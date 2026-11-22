@@ -5,7 +5,11 @@ import { MediaVolume } from "./media-volume";
 import { MediaPlayback } from "./media-playback";
 import "./media-menu.css";
 import { SOLDIER_VOICES, SOLDIER_PATH } from "./soldier-voice";
-import { mountVoiceFrequency } from "./voice-frequency-setting";
+import {
+  mountVoiceFrequency,
+  VOICE_PREVIEW_OMITTED,
+} from "./voice-frequency-setting";
+import { shouldPlayVoice } from "./voice-frequency";
 import { openAssetDownloadMenu } from "./asset-download-menu";
 import {
   openControlVoiceMenu,
@@ -136,10 +140,22 @@ export function mountMediaMenu(
     media.addEventListener("playing", playing);
     for (const event of ["pause", "ended", "waiting", "emptied", "error"])
       media.addEventListener(event, stopIndicator);
-    const playback = new MediaPlayback(media, (message) => {
-      status.textContent = message;
-    });
     const selection = d.querySelector<HTMLSelectElement>("select");
+    const playback = new MediaPlayback(
+      media,
+      (message) => {
+        status.textContent = message;
+      },
+      selection
+        ? () => {
+            const clip = SOLDIER_VOICES.find(
+              (v) => selection.value === `voice:${v.id}`,
+            );
+            if (clip && !shouldPlayVoice("soldier", clip))
+              return VOICE_PREVIEW_OMITTED;
+          }
+        : undefined,
+    );
     const source = () =>
       `${import.meta.env.BASE_URL}${video ? PV_SOURCE : selection!.value.startsWith("voice:") ? `${SOLDIER_PATH}${selection!.value.slice(6)}.wav` : `assets/audio/bgm-v1/${selection!.value}.mp3`}`;
     const load = (autoplay = false) => {
@@ -147,7 +163,9 @@ export function mountMediaMenu(
       void playback.load(source(), autoplay);
     };
     if (selection) {
-      mountVoiceFrequency(selection.closest("label")!, "soldier", status);
+      mountVoiceFrequency(selection.closest("label")!, "soldier", status, () => {
+        if (selection.value.startsWith("voice:")) load();
+      });
       selection.onchange = () => {
         level.value = String(
           selection.value.startsWith("voice:") ? volume() : musicVolume(),

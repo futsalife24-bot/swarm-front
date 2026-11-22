@@ -18,7 +18,10 @@ import {
   type ControlVoicePacks,
 } from "./control-voice-packs";
 import { closeMenuDialog, menuDialog } from "./menu-ui";
-import { mountVoiceFrequency } from "./voice-frequency-setting";
+import {
+  mountVoiceFrequency,
+  VOICE_PREVIEW_OMITTED,
+} from "./voice-frequency-setting";
 import "./control-voice-menu.css";
 
 export interface ControlVoiceHost {
@@ -26,7 +29,7 @@ export interface ControlVoiceHost {
   setControlVoiceRate(rate: ControlVoiceRate): void;
   setControlVoice(voice: ControlVoiceId): void;
   setControlVoiceEnabled(enabled: boolean): void;
-  previewControlVoice(voice: ControlVoiceId): Promise<boolean>;
+  previewControlVoice(voice: ControlVoiceId): Promise<boolean | "filtered">;
   stopControlPreview(): void;
 }
 
@@ -70,7 +73,9 @@ export function openControlVoiceMenu(
     host.setControlVoiceRate(Number(rate.value) as ControlVoiceRate);
   const list = d.querySelector<HTMLElement>(".cv-list")!;
   const status = d.querySelector<HTMLElement>(".cv-status")!;
-  mountVoiceFrequency(rate.closest("label")!, "control", status);
+  mountVoiceFrequency(rate.closest("label")!, "control", status, () =>
+    host.stopControlPreview(),
+  );
   const progress = new Map<ControlVoiceId, number>();
   let closed = false;
   const ownerClosed = () => closeMenuDialog(d);
@@ -176,9 +181,11 @@ export function openControlVoiceMenu(
       preview.disabled = true;
       const played = await host.previewControlVoice(voice);
       if (closed) return;
-      status.textContent = played
-        ? `${CONTROL_VOICE_NAMES[voice]}のサンプルを再生しています。`
-        : "試聴できません。音量・保存状態を確認してください。";
+      if (played === "filtered") status.textContent = VOICE_PREVIEW_OMITTED;
+      else
+        status.textContent = played
+          ? `${CONTROL_VOICE_NAMES[voice]}のサンプルを再生しています。`
+          : "試聴できません。音量・保存状態を確認してください。";
       preview.disabled = false;
     };
     el.append(preview);

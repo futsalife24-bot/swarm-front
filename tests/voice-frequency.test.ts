@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ControlVoiceQueue } from "../src/client/control-voice";
 import {
   loadVoiceFrequency,
   saveVoiceFrequency,
@@ -16,6 +17,33 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+it("rejects a filtered control line without interrupting a warning", () => {
+  saveVoiceFrequency("control", "low");
+  const stop = vi.fn();
+  const queue = new ControlVoiceQueue({ ready: () => true, start: () => stop });
+  expect(queue.request("boss-detected")).toBe("playing");
+  expect(queue.request("home")).toBe("filtered");
+  expect(queue.current).toBe("boss-detected");
+  expect(stop).not.toHaveBeenCalled();
+});
+
+it("uses the current frequency when a queued control line finishes loading", async () => {
+  const start = vi.fn(() => vi.fn());
+  let ready = false;
+  const queue = new ControlVoiceQueue({
+    ready: () => ready,
+    prepare: async () => {
+      ready = true;
+    },
+    start,
+  });
+  expect(queue.request("home")).toBe("queued");
+  saveVoiceFrequency("control", "low");
+  await Promise.resolve();
+  expect(queue.waiting).toBeUndefined();
+  expect(start).not.toHaveBeenCalled();
+});
 
 const levels = ["high", "medium", "low"] as const;
 const examples = {

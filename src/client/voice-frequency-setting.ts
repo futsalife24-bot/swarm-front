@@ -6,10 +6,14 @@ import {
   type VoiceCategory,
 } from "./voice-frequency";
 
+export const VOICE_PREVIEW_OMITTED =
+  "この台詞は発言頻度の設定で省略されました。";
+
 export function mountVoiceFrequency(
   after: Element,
   category: VoiceCategory,
   status: HTMLElement,
+  onSaved?: () => void,
 ) {
   const label = document.createElement("label");
   label.className = "voice-frequency-setting";
@@ -26,6 +30,7 @@ export function mountVoiceFrequency(
       saveVoiceFrequency(category, select.value)
     ) {
       status.textContent = "設定を保存しました。";
+      onSaved?.();
     } else {
       select.value = loadVoiceFrequency(category);
       status.textContent = "設定を保存できませんでした。";
