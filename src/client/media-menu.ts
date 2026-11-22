@@ -5,6 +5,7 @@ import { MediaVolume } from "./media-volume";
 import { MediaPlayback } from "./media-playback";
 import "./media-menu.css";
 import { SOLDIER_VOICES, SOLDIER_PATH } from "./soldier-voice";
+import { mountVoiceFrequency } from "./voice-frequency-setting";
 import { openAssetDownloadMenu } from "./asset-download-menu";
 import {
   openControlVoiceMenu,
@@ -145,7 +146,8 @@ export function mountMediaMenu(
       media.dataset.track = video ? "pv-v13" : selection!.value;
       void playback.load(source(), autoplay);
     };
-    if (selection)
+    if (selection) {
+      mountVoiceFrequency(selection.closest("label")!, "soldier", status);
       selection.onchange = () => {
         level.value = String(
           selection.value.startsWith("voice:") ? volume() : musicVolume(),
@@ -153,6 +155,7 @@ export function mountMediaMenu(
         applyVolume();
         load(true);
       };
+    }
     d.querySelector<HTMLButtonElement>("[data-play]")!.onclick = () => {
       output.unlock();
       playback.play();

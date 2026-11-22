@@ -14,6 +14,18 @@ body .cv-dialog .cv-intro {
   font-size: 12px;
   margin: 0 0 6px;
 }
+.cv-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 6px;
+}
+.cv-dialog .cv-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
 .cv-list {
   display: grid;
   gap: 4px;
