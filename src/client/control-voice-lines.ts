@@ -9,6 +9,7 @@
 
 import { ARMORY_TOUR } from "./armory-tour-steps";
 import type { ControlVoiceId } from "./control-voice";
+import type { VoiceLineClassification } from "./voice-frequency";
 import {
   enemyIdentificationLine,
   type EnemyReportId,
@@ -70,6 +71,7 @@ export interface ControlVoiceLine {
   text: string;
   tag: ControlVoiceTag;
   priority: ControlVoicePriority;
+  classification: VoiceLineClassification;
   production: ControlVoiceProduction;
   /** 採用フラグ。false の行はファイルがあっても再生しない（本人のチェックで切り替える）。 */
   adopted: boolean;
@@ -94,6 +96,39 @@ const R = "required",
 const adoptedByDefault = (production: ControlVoiceProduction) =>
   production !== "optional";
 
+// 警告と基礎訓練に加え、操作を促す案内、作戦結果・撤収、通信障害を残す。
+const CRITICAL_LINE_IDS = new Set([
+  "tut-battle-multi",
+  "tut-buddy-menu",
+  "tut-card",
+  "tut-defense",
+  "tut-lobby",
+  "tut-revive",
+  "adv-complete",
+  "adv-failed",
+  "srv-extract",
+  "srv-ended",
+  "daily-victory",
+  "daily-destroyed",
+  "daily-ended",
+  "wave-incoming",
+  "wave-final",
+  "stage-clear",
+  "result-win",
+  "result-lose",
+  "retire-ack",
+  "revived",
+  "levelup",
+  "return-soon",
+  "return-save",
+  "coop-member-left",
+  "coop-disconnect",
+  "coop-resync",
+  "coop-closed",
+  "armory-full",
+  "tutorial-combat",
+]);
+
 function rows(
   set: ControlVoiceSet,
   category: ControlVoiceCategory,
@@ -103,10 +138,18 @@ function rows(
   options: {
     adopted?: (production: ControlVoiceProduction) => boolean;
     blocked?: (id: string) => ControlVoiceBlock | undefined;
+    classification?: VoiceLineClassification;
   } = {},
 ): ControlVoiceLine[] {
   return list.map(([id, trigger, text, production, tag, priority]) => {
     const blocked = options.blocked?.(id);
+    const linePriority = priority ?? defaults.priority;
+    const critical =
+      linePriority === "warning" ||
+      (category === "training" &&
+        linePriority === "tutorial" &&
+        id !== "tut-skip") ||
+      CRITICAL_LINE_IDS.has(id);
     return {
       id,
       set,
@@ -115,7 +158,10 @@ function rows(
       trigger,
       text,
       tag: tag ?? defaults.tag,
-      priority: priority ?? defaults.priority,
+      priority: linePriority,
+      classification: critical
+        ? "critical"
+        : (options.classification ?? "flavor"),
       production,
       adopted: (options.adopted ?? adoptedByDefault)(production),
       ...(blocked ? { blocked } : {}),
@@ -1214,6 +1260,7 @@ const ARMORY_TOUR_LINES = rows(
     text,
     R,
   ]),
+  { classification: "critical" },
 );
 
 const TUTORIAL_HIROMI_ONLY = ["hiromi"] as const;
