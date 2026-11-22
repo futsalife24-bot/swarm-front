@@ -17,9 +17,11 @@ export function mountVoiceFrequency(
 ) {
   const label = document.createElement("label");
   label.className = "voice-frequency-setting";
-  label.textContent =
+  const name =
     category === "control" ? "管制AIの発言頻度" : "兵士の発言頻度";
+  label.textContent = name;
   const select = document.createElement("select");
+  select.setAttribute("aria-label", name);
   for (const [value, text] of Object.entries(VOICE_FREQUENCY_LABELS)) {
     select.add(new Option(text, value));
   }
