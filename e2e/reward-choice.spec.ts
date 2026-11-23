@@ -114,7 +114,7 @@ test("result banks overflow, favorites survive home and reload, and armory delet
     await page.locator("#regear").click();
     await page.locator("#open-armory").click();
     await expect(
-      page.getByRole("heading", { name: "武器庫", exact: true }),
+      page.getByRole("heading", { name: "武器一覧", exact: true }),
     ).toBeVisible();
     await page.reload();
     // Reload restores the co-op entry; return through the visible title action.

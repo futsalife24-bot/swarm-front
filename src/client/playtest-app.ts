@@ -1,5 +1,6 @@
 import { retryGameDocument } from "./exit-confirmation";
 import {
+  destinationLabel,
   installMenuNavigation,
   readMenuDestination,
   type MenuDestination,
@@ -829,7 +830,7 @@ async function openDailyDefense() {
     );
     d.querySelector<HTMLButtonElement>("#pt-defense-prepare")!.onclick = () => {
       if (save.pending.length || save.result?.choice === "pending") {
-        message("武器庫の整理と戦果の受取りを完了してください。");
+        message("武器一覧の整理と戦果の受取りを完了してください。");
         return;
       }
       stage = normalSaveId(defenseStage(save));
@@ -1260,7 +1261,7 @@ function editControlLayout(returnTo: () => void) {
 /** 設定を開く。resume があれば、ショップから戻った音声設定を元の状態で開き直す。 */
 function settingsUI(resume?: VoiceSettingsReturn) {
   const d = dialog(
-    "設定",
+    destinationLabel("settings"),
     `<label>音量 <input id="pt-volume" type="range" min="0" max="1" step=".05" value="${sound.volume}"></label><label>描画 <select id="pt-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><button id="pt-save-export">現在の保存を書き出す</button>`,
   );
   addPlayerNameSetting(d.querySelector<HTMLElement>(".menu-dialog-body")!);
@@ -2376,7 +2377,7 @@ function gear() {
       })
       .join(
         "",
-      )}</div></section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer"><p class="status">${!ready ? (save.pending.length ? "所持上限を超えています。武器庫で整理してください。" : "通常ステージのクリアで解放されます。") : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
+      )}</div></section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer"><p class="status">${!ready ? (save.pending.length ? "所持上限を超えています。武器一覧で整理してください。" : "通常ステージのクリアで解放されます。") : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
   );
   if (firstSupplyGearNotice) {
     firstSupplyGearNotice = false;
@@ -2690,7 +2691,7 @@ function openVoiceShopScreen(target?: VoiceTarget, back?: VoiceSettingsReturn) {
   if (!developerMode && mode !== "normal") return;
   shopReturn = back;
   setScreen("voiceShop");
-  header("ショップ", '<div class="pt-shop"></div>');
+  header(destinationLabel("voiceShop"), '<div class="pt-shop"></div>');
   mountShop(
     ui.querySelector(".pt-shop")!,
     voiceShopHost,
@@ -2739,14 +2740,14 @@ function base() {
   header(
     "基地",
     `<div class="pt-base-menu">
-      ${card("pt-base-weapons", "weapons", "武器", "一覧・比較・整理", ftueStatus && pendingCount ? `整理待ち ${pendingCount}丁` : `${allWeapons(save).length}丁を所持`)}
+      ${card("pt-base-weapons", "weapons", destinationLabel("armory"), "一覧・比較・整理", ftueStatus && pendingCount ? `整理待ち ${pendingCount}丁` : `${allWeapons(save).length}丁を所持`)}
       ${card("pt-base-accessories", "accessories", "アクセサリ", "作成・装備・合成", `${save.accessories.length}個を所持`)}
       ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", "兵士ごとの成長を管理")}
       ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", ftueStatus && buddyUnchosen ? "最初の1体を選べます" : "進撃に同行する相棒")}
-      ${card("pt-base-supply", "supply", "補給ポッド", developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "演出選択・ランダム（取得なし）" : mode === "normal" ? (ftueStatus && !firstSupplyDone ? "初回10連 未実施" : "武器・バディ・武装片を補給") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
-      ${card("pt-base-voice-shop", "voiceShop", "ショップ", "管制AI・兵士の声を購入", mode === "normal" || developerMode ? "攻略コインで永続解放" : "通常プレイで利用できます", !developerMode && mode !== "normal")}
+      ${card("pt-base-supply", "supply", destinationLabel("supply"), developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "演出選択・ランダム（取得なし）" : mode === "normal" ? (ftueStatus && !firstSupplyDone ? "初回10連 未実施" : "武器・バディ・武装片を補給") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
+      ${card("pt-base-voice-shop", "voiceShop", destinationLabel("voiceShop"), "管制AI・兵士の声を購入", mode === "normal" || developerMode ? "攻略コインで永続解放" : "通常プレイで利用できます", !developerMode && mode !== "normal")}
       ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", "カードの効果・融合条件を確認")}
-      ${card("pt-base-workshop", "workshop", "工房", "武器のレベル強化・変換・改造", mode === "normal" ? "武装片を使って性能を強化" : "通常プレイで利用できます", mode !== "normal")}
+      ${card("pt-base-workshop", "workshop", destinationLabel("workshop"), "武器のレベル強化・変換・改造", mode === "normal" ? "武装片を使って性能を強化" : "通常プレイで利用できます", mode !== "normal")}
     </div>`,
   );
   bindCard("pt-base-workshop", "workshop", openBaseWorkshop, mode !== "normal");
@@ -2777,7 +2778,9 @@ function supply() {
   if (!developerMode && mode !== "normal") return;
   setScreen("supply");
   header(
-    developerMode ? "補給ポッド・演出確認" : "補給ポッド",
+    developerMode
+      ? `${destinationLabel("supply")}・演出確認`
+      : destinationLabel("supply"),
     '<div class="pt-supply"></div>',
   );
   void sound.prepareControlScene("supply");
@@ -2847,7 +2850,7 @@ function armory() {
   if (!armoryKind) {
     checked.clear();
     header(
-      "武器",
+      destinationLabel("armory"),
       `<div class="pt-armory-genres">${(Object.keys(weaponGenres) as Family[]).map((family) => `<button data-genre="${family}"><strong>${weaponGenres[family]}</strong><span>${allWeapons(save).filter((w) => familyOf(w.kind) === family).length}丁</span><small>武器一覧へ ›</small></button>`).join("")}</div>`,
     );
     ui.querySelectorAll<HTMLButtonElement>("[data-genre]").forEach(
@@ -2867,7 +2870,7 @@ function armory() {
     ),
   );
   header(
-    armoryKind === "all" ? "武器一覧" : weaponGenres[armoryKind],
+    armoryKind === "all" ? destinationLabel("armory") : weaponGenres[armoryKind],
     `<p class="pt-armory-summary">通常 ${save.inventory.length}丁 / 超過 ${save.pending.length}丁 · 系統ごと16丁、全体160丁</p>${weaponList(allWeapons(save), "armory")}`,
   );
   const toolbar = ui.querySelector(".pt-list-tools")!;
