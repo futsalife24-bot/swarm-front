@@ -923,6 +923,12 @@ function endCollection() {
   );
 }
 function choice() {
+  if (!SHOW_AD_UI) {
+    world = null;
+    // 通常報酬は保存済みなので、受領状態を確定して戦果を開く。
+    commit(chooseReward(save, false), result);
+    return;
+  }
   setScreen("choice");
   world = null;
   const r = save.result!;
@@ -999,13 +1005,9 @@ function result() {
     );
     ui.querySelector(".pt-result > section")!.insertAdjacentHTML(
       "afterbegin",
-      `<p class="pt-reward-notes">${estimate ? `初回 ${estimate.first}／星 ${estimate.stars}／最高到達 ${estimate.front}／` : ""}週${SUPPLY_GRANTS.weeklyClearCap}回までのクリア +${SUPPLY_GRANTS.weeklyClear}／当日の初クリア +${SUPPLY_GRANTS.dailyFirstClear}（週上限内・当日未受領時）<br>${transferCode() ? "クラウド同期後に補給へ反映" : "クラウド保存を作ると受け取れます"}${change ? `<br>${esc(change)}` : ""}</p>`,
+      `<p class="pt-reward-notes">${estimate ? `初回 ${estimate.first}／星 ${estimate.stars}／最高到達 ${estimate.front}／` : ""}週${SUPPLY_GRANTS.weeklyClearCap}回までのクリア +${SUPPLY_GRANTS.weeklyClear}／当日の初クリア +${SUPPLY_GRANTS.dailyFirstClear}（週上限内・当日未受領時）<br>${transferCode() ? "クラウド同期後に補給へ反映" : "クラウド保存を作ると受け取れます"}${change ? `<br>${esc(change)}` : ""}</p>${survivalBreakthroughRewardMarkup(save, r)}`,
     );
   }
-  $("pt-result-retry").insertAdjacentHTML(
-    "beforebegin",
-    survivalBreakthroughRewardMarkup(save, r),
-  );
   bind("pt-result-retry", gear);
   if (
     r.win &&
