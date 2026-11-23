@@ -141,7 +141,7 @@ export class FrontSettings {
       })
       .join(
         "",
-      )}<label>ジャイロ<button id="front-setting-gyro" role="switch" aria-label="ジャイロ" aria-checked="${p.gyroEnabled}">${p.gyroEnabled ? "オン" : "オフ"}</button></label><label>描画品質<select id="front-setting-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><label>描画上限<select id="front-setting-frameRate"><option value="60">60fps</option><option value="30">30fps</option></select></label><label>画面演出を抑える<button id="front-setting-motion" role="switch" aria-label="動きを抑える" aria-checked="${getMenuReducedMotion()}">${getMenuReducedMotion() ? "オン" : "オフ"}</button></label><button id="front-setting-layout">操作ボタンの配置</button></div><p id="front-settings-status" role="status"></p></section>`;
+      )}<label>ジャイロ<button id="front-setting-gyro" role="switch" aria-label="ジャイロ" aria-checked="${p.gyroEnabled}">${p.gyroEnabled ? "オン" : "オフ"}</button></label><label>描画品質<select id="front-setting-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><label>描画上限<select id="front-setting-frameRate"><option value="60">60fps</option><option value="30">30fps</option></select></label><label>動きを抑える<button id="front-setting-motion" role="switch" aria-label="動きを抑える" aria-checked="${getMenuReducedMotion()}">${getMenuReducedMotion() ? "オン" : "オフ"}</button></label><button id="front-setting-layout">操作ボタンの配置</button></div><p id="front-settings-status" role="status"></p></section>`;
     const status = root.querySelector<HTMLElement>("#front-settings-status")!;
     if (allowDownloads) {
       const download = document.createElement("button");
@@ -174,8 +174,11 @@ export class FrontSettings {
       const trace = document.createElement("button");
       trace.type = "button";
       trace.id = "front-setting-network-trace";
+      trace.setAttribute("role", "switch");
+      trace.setAttribute("aria-label", "通信の詳細診断");
       const label = () => {
-        trace.textContent = `通信の詳細診断：${networkDiagnosticsEnabled() ? "オン" : "オフ"}`;
+        trace.textContent = networkDiagnosticsEnabled() ? "オン" : "オフ";
+        trace.setAttribute("aria-checked", String(networkDiagnosticsEnabled()));
       };
       label();
       trace.onclick = () => {
@@ -187,7 +190,9 @@ export class FrontSettings {
           status.textContent = "診断設定を保存できませんでした。";
         }
       };
-      root.querySelector(".front-settings-grid")!.append(trace);
+      const traceRow = document.createElement("label");
+      traceRow.append("通信の詳細診断", trace);
+      root.querySelector(".front-settings-grid")!.append(traceRow);
     }
     status.textContent = this.error || "変更はこの端末に自動保存されます。";
     const write = (next: FrontPreferences) => {

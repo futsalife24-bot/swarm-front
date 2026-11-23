@@ -21,7 +21,7 @@ export function openSupplyResult(r: Result) {
     openWeaponDetail(r.weapon, {
       locked: false,
       lockDisabled: true,
-      note: "補給結果の詳細です。ロックは武器庫で変更できます。",
+      note: "補給結果の詳細です。ロックは武器一覧で変更できます。",
       onLock: () => {},
     });
   } else if (r.type === "buddy" && r.buddyId) {

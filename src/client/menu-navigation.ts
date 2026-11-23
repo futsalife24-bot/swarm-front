@@ -14,6 +14,11 @@ const destinations = {
 } as const;
 export type MenuDestination = keyof typeof destinations;
 
+/** 場所の表示名の唯一の正（基地カード・見出し・案内文はここから読む）。 */
+export function destinationLabel(destination: MenuDestination) {
+  return destinations[destination];
+}
+
 export function readMenuDestination(
   value: string | null,
 ): MenuDestination | undefined {
