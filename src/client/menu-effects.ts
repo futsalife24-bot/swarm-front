@@ -68,8 +68,8 @@ const EASE_ENTER = "cubic-bezier(.65,0,.25,1)";
  * R7 C: 確認ダイアログ・一時停止は、最前面のパネルだけが8px・0.985倍でせり上がる。
  * 動きを減らす設定では90msのフェードだけ。処理の確定はこの動きの終了を待たない。
  */
-export function menuRise(panel: HTMLElement) {
-  if (!panel.isConnected || document.hidden) return () => {};
+export function menuRise(panel: HTMLElement | null) {
+  if (!panel?.isConnected || document.hidden) return () => {};
   if (reduced.matches) {
     const fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 90,
@@ -110,7 +110,8 @@ export function menuTicker(
   const started = performance.now();
   const step = (now: number) => {
     if (!node.isConnected) return;
-    const t = Math.min(1, (now - started) / duration);
+    // rAF の時刻は開始時刻より前になり得るため 0 未満を切り捨てる（開始値を超えて逆走させない）。
+    const t = Math.min(1, Math.max(0, (now - started) / duration));
     // 終盤で減速する（部品の反応）。
     const eased = 1 - Math.pow(1 - t, 3);
     node.textContent = t >= 1 ? final : format(from + (to - from) * eased);
