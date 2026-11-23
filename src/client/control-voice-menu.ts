@@ -32,6 +32,11 @@ import {
 import { soldierVoicePacks } from "./control-voice-packs";
 import { hasVoicePurchase } from "./voice-purchases";
 import type { VoiceShopHost } from "./voice-shop";
+import type {
+  OpenVoiceShop,
+  VoiceSettingsReturn,
+  VoiceTarget,
+} from "./return-context";
 import "./control-voice-menu.css";
 
 export interface ControlVoiceHost {
@@ -82,7 +87,8 @@ export function openControlVoiceMenu(
   host: ControlVoiceHost,
   packs: ControlVoicePacks = controlVoicePacks,
   shop?: VoiceShopHost,
-  openVoiceShop?: () => void,
+  openVoiceShop?: OpenVoiceShop,
+  resume: VoiceSettingsReturn = {},
 ) {
   const d = menuDialog(
     "音声設定",
@@ -134,10 +140,29 @@ export function openControlVoiceMenu(
     },
     { once: true },
   );
-  function goShop() {
+  const body = d.querySelector<HTMLElement>(".menu-dialog-body")!;
+  function goShop(target: VoiceTarget) {
     if (!openVoiceShop) return;
+    const back: VoiceSettingsReturn = {
+      via: resume.via,
+      scrollTop: body.scrollTop,
+      focus: target,
+    };
     closeMenuDialog(owner ?? d);
-    openVoiceShop();
+    openVoiceShop(target, back);
+  }
+  /** 戻ったとき、案内ボタンを押した行へスクロールとフォーカスを返す。 */
+  function restoreResume() {
+    if (resume.scrollTop !== undefined) body.scrollTop = resume.scrollTop;
+    const target = resume.focus;
+    if (!target) return;
+    const container = target.role === "soldier" ? soldierList : list;
+    const row = container.querySelector<HTMLElement>(
+      `.cv-row[data-voice="${target.voice}"]`,
+    );
+    row
+      ?.querySelector<HTMLElement>("[data-cv-action=shop]")
+      ?.focus({ preventScroll: true });
   }
   async function render() {
     const generation = ++drawing;
@@ -220,7 +245,9 @@ export function openControlVoiceMenu(
     el.append(pick, size, label);
     el.append(previewButton(voice, unlocked, state));
     if (!unlocked && isLmfControlVoice(voice))
-      el.append(shopButton(CONTROL_VOICE_NAMES[voice]));
+      el.append(
+        shopButton(CONTROL_VOICE_NAMES[voice], { role: "control", voice }),
+      );
     if (unlocked && entry && state !== "ready") {
       const action = document.createElement("button");
       action.type = "button";
@@ -265,7 +292,7 @@ export function openControlVoiceMenu(
     };
     return preview;
   }
-  function shopButton(name: string) {
+  function shopButton(name: string, target: VoiceTarget) {
     const action = document.createElement("button");
     action.type = "button";
     action.dataset.cvAction = "shop";
@@ -275,7 +302,7 @@ export function openControlVoiceMenu(
     action.title = openVoiceShop
       ? "ショップへ移動します"
       : "ショップは基地から開けます";
-    action.onclick = goShop;
+    action.onclick = () => goShop(target);
     return action;
   }
   async function renderSoldiers(message?: string) {
@@ -369,7 +396,8 @@ export function openControlVoiceMenu(
       preview.disabled = false;
     };
     el.append(preview);
-    if (!owned && lmf) el.append(shopButton(entry.name));
+    if (!owned && lmf)
+      el.append(shopButton(entry.name, { role: "soldier", voice: entry.id }));
     if (owned && lmf && packEntry && state !== "ready") {
       const action = document.createElement("button");
       action.type = "button";
@@ -432,7 +460,8 @@ export function openControlVoiceMenu(
       void render();
     }
   }
-  void render();
-  void renderSoldiers();
+  void Promise.all([render(), renderSoldiers()]).then(() => {
+    if (!closed) restoreResume();
+  });
   return d;
 }

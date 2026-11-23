@@ -5,6 +5,7 @@ import {
   type MenuDestination,
 } from "./menu-navigation";
 import { nextStageDropChange } from "../shared/drop-progression";
+import type { VoiceSettingsReturn, VoiceTarget } from "./return-context";
 import { SUPPLY_GRANTS } from "../shared/supply-grants";
 import {
   createBuddyBattleState,
@@ -1248,7 +1249,8 @@ function editControlLayout(returnTo: () => void) {
     "<span>救急箱</span><small>1 / H</small>";
   ui.querySelector('option[value="revive"]')!.textContent = "救急箱";
 }
-function settingsUI() {
+/** 設定を開く。resume があれば、ショップから戻った音声設定を元の状態で開き直す。 */
+function settingsUI(resume?: VoiceSettingsReturn) {
   const d = dialog(
     "設定",
     `<label>音量 <input id="pt-volume" type="range" min="0" max="1" step=".05" value="${sound.volume}"></label><label>描画 <select id="pt-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><button id="pt-save-export">現在の保存を書き出す</button>`,
@@ -1290,6 +1292,7 @@ function settingsUI() {
     sound,
     voiceShopHost,
     openVoiceShopScreen,
+    resume,
   );
   d.querySelector("#pt-volume")!.addEventListener(
     "input",
@@ -1918,6 +1921,8 @@ let releaseRewardDetails: (() => void) | undefined;
 let releaseSupplyVoice: (() => void) | undefined;
 const previousMenus: { screen: string; family: Family | "all" | null }[] = [];
 let returningToMenu = false;
+/** ショップへ入った入口が音声設定のときだけ持つ戻り文脈。 */
+let shopReturn: VoiceSettingsReturn | undefined;
 function navigateCampaignMenu(destination: MenuDestination) {
   // The workshop reads and saves directly. Refresh its owner before a drawer exit.
   if (mode === "normal" && ui.querySelector(".weapon-workshop")) {
@@ -1935,13 +1940,16 @@ function navigateCampaignMenu(destination: MenuDestination) {
       armory,
       workshop: openBaseWorkshop,
       supply,
-      voiceShop: openVoiceShopScreen,
+      voiceShop: () => openVoiceShopScreen(),
       report,
     };
     routes[destination]();
   });
 }
 function backToMenu() {
+  // 設定の音声設定から入ったショップは、入口の画面へ戻したうえで音声設定を開き直す。
+  const voiceSettings = screen === "voiceShop" ? shopReturn : undefined;
+  shopReturn = undefined;
   const previous = previousMenus.pop();
   const routes: Record<string, () => void> = {
     home,
@@ -1953,7 +1961,7 @@ function backToMenu() {
     growth,
     accessories,
     supply,
-    voiceShop: openVoiceShopScreen,
+    voiceShop: () => openVoiceShopScreen(),
   };
   if (previous?.screen === "armory") armoryKind = previous.family;
   returningToMenu = true;
@@ -1962,6 +1970,7 @@ function backToMenu() {
   } finally {
     returningToMenu = false;
   }
+  if (voiceSettings) settingsUI(voiceSettings);
 }
 function setScreen(next: string) {
   releaseRewardDetails?.();
@@ -2665,8 +2674,9 @@ function openBaseWorkshop() {
     backToMenu();
   });
 }
-function openVoiceShopScreen() {
+function openVoiceShopScreen(target?: VoiceTarget, back?: VoiceSettingsReturn) {
   if (!developerMode && mode !== "normal") return;
+  shopReturn = back;
   setScreen("voiceShop");
   header("ショップ", '<div class="pt-shop"></div>');
   mountShop(
@@ -2682,6 +2692,7 @@ function openVoiceShopScreen() {
       confirmDialog.dataset.voiceShopConfirm = "true";
       return confirmDialog;
     },
+    target,
   );
 }
 function base() {
@@ -2740,7 +2751,7 @@ function base() {
   bindCard(
     "pt-base-voice-shop",
     "voiceShop",
-    openVoiceShopScreen,
+    () => openVoiceShopScreen(),
     !developerMode && mode !== "normal",
   );
   bindCard("pt-base-survival", "survivalCards", () =>

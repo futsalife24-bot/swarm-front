@@ -105,3 +105,7 @@
     grid-template-columns: minmax(0, 1fr) 64px 54px 60px;
   }
 }
+.voice-shop-row[data-target="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
