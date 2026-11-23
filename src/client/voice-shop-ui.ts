@@ -212,6 +212,7 @@ export function mountVoiceShop(
     );
     status.textContent =
       message ?? (canRecord ? "" : "この端末には購入記録を保存できません。");
+    guidance.hidden = !!message;
   }
 
   render();

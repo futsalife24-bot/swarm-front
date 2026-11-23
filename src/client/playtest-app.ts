@@ -29,6 +29,7 @@ import { backgroundMusic } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
 import { mountVoiceShop } from "./voice-shop-ui";
 import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
+import { localVoiceStorage } from "./voice-purchases";
 import {
   normalSaveId,
   campaignNumber,
@@ -1650,7 +1651,7 @@ let mode: SaveMode = "normal",
   saving: ProgressSave | undefined,
   retryAfter: (() => void) | undefined;
 const voiceShopHost: VoiceShopHost = {
-  voiceStorage,
+  voiceStorage: voiceStorage ?? localVoiceStorage(),
   getVoiceCoins: () => save?.coins ?? 0,
   purchaseVoice: (voice) =>
     purchaseVoice(

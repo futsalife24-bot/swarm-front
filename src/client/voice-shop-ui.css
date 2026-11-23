@@ -1,4 +1,4 @@
-.voice-shop {
+.pt-voice-shop {
   display: grid;
   gap: 8px;
   flex: 1;
@@ -103,9 +103,6 @@
 }
 @media (max-width: 760px) {
   .voice-shop-row {
-    grid-template-columns: minmax(0, 1fr) 72px 70px;
-  }
-  .voice-shop-price {
-    display: none;
+    grid-template-columns: minmax(0, 1fr) 64px 54px 60px;
   }
 }

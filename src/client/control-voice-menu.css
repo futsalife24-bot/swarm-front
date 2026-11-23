@@ -57,7 +57,7 @@ body .cv-dialog .cv-rate select {
   border-radius: 4px;
   min-height: 40px;
 }
-.cv-row[data-state="locked"]:not(:has([data-cv-action="buy"])) {
+.cv-row[data-state="locked"]:not(:has([data-cv-action="shop"])) {
   opacity: 0.62;
 }
 body .cv-dialog .cv-pick {
@@ -109,7 +109,7 @@ body .cv-dialog .cv-row button {
   padding: 4px 10px;
   font-size: 12px;
 }
-body .cv-dialog .cv-row [data-cv-action="buy"] {
+body .cv-dialog .cv-row [data-cv-action="shop"] {
   font-size: 11px;
   padding-inline: 3px;
   white-space: nowrap;
