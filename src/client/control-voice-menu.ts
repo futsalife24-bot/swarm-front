@@ -2,7 +2,7 @@ import {
   CONTROL_VOICE_RATES,
   type ControlVoiceRate,
 } from "./control-voice-rate";
-/** 設定 → 管制AIボイス: 声の選択・ダウンロード・試聴。 */
+/** 設定 → 音声設定: 声の選択・ダウンロード・試聴。 */
 import { loadVoiceEnabled } from "./control-voice-enabled";
 import { formatDownloadBytes } from "./asset-download";
 import {
@@ -75,7 +75,7 @@ export function openControlVoiceMenu(
   shop?: VoiceShopHost,
 ) {
   const d = menuDialog(
-    "管制AIボイス",
+    "音声設定",
     '<div class="cv-options"><p class="cv-intro">未ダウンロードの声は再生されません。<span data-cv-coins></span></p><label class="cv-rate">再生速度 <select aria-label="管制AIの再生速度"></select></label></div><div class="cv-list" role="radiogroup" aria-label="使う声"></div><p class="cv-status" role="status" aria-live="polite"></p><small class="cv-note">音声はこのブラウザに保存します。基礎訓練と初回ガイドはヒロミの声です。武器強化案内も、LMFの声を選択中はヒロミの声で再生します。</small>',
     "SETTINGS / VOICE",
   );
