@@ -81,9 +81,27 @@ body .media-dialog .sound-test-soldier button {
   font-size: 12px;
 }
 .media-dialog audio {
-  display: block;
-  width: 100%;
-  margin-bottom: 12px;
+  display: none;
+}
+.sound-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.sound-seek input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  accent-color: var(--mint);
+}
+.sound-seek-time {
+  min-width: 36px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.media-actions input {
+  accent-color: var(--mint);
 }
 .media-actions {
   display: flex;

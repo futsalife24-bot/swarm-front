@@ -102,7 +102,7 @@ export function mountMediaMenu(
     if (active) return;
     const d = menuDialog(
       video ? "SWARM FRONT PV" : "サウンドテスト",
-      `${video ? '<video controls playsinline preload="none" aria-label="SWARM FRONT PV"></video>' : `<div class="sound-test-voice-guide"><p>兵士ボイスの変更は 設定 → 音声設定 からできます。</p><button type="button" data-sound-voice-settings>音声設定へ</button></div><label class="sound-test-select">BGM / 全${SOUND_TEST_TRACKS.length}曲<select aria-label="試聴する音声">${SOUND_TEST_TRACKS.map((track) => `<option value="${track.id}">${track.label}</option>`).join("")}</select></label><audio controls preload="none" aria-label="音声試聴"></audio>`}<div class="media-actions"><button type="button" data-play>再生</button><button type="button" data-pause>一時停止</button><button type="button" data-reload>再読み込み</button><label>試聴音量<input type="range" min="0" max="1" step="any" aria-label="試聴音量"></label></div><p class="media-status" role="status"></p><p class="media-note">音量はこの画面だけに適用されます。閉じるとゲームのBGMに戻ります。</p>`,
+      `${video ? '<video controls playsinline preload="none" aria-label="SWARM FRONT PV"></video>' : `<div class="sound-test-voice-guide"><p>兵士ボイスの変更は 設定 → 音声設定 からできます。</p><button type="button" data-sound-voice-settings>音声設定へ</button></div><label class="sound-test-select">BGM / 全${SOUND_TEST_TRACKS.length}曲<select aria-label="試聴する音声">${SOUND_TEST_TRACKS.map((track) => `<option value="${track.id}">${track.label}</option>`).join("")}</select></label><audio preload="none" aria-label="音声試聴"></audio><div class="sound-seek"><output class="sound-seek-time" data-seek-now>0:00</output><input type="range" min="0" max="0" step="any" value="0" aria-label="再生位置" data-seek disabled><output class="sound-seek-time" data-seek-total>0:00</output></div>`}<div class="media-actions"><button type="button" data-play>再生</button><button type="button" data-pause>一時停止</button><button type="button" data-reload>再読み込み</button><label>試聴音量<input type="range" min="0" max="1" step="any" aria-label="試聴音量"></label></div><p class="media-status" role="status"></p><p class="media-note">音量はこの画面だけに適用されます。閉じるとゲームのBGMに戻ります。</p>`,
       video ? "PROMOTION VIDEO / 30 SEC" : "SOUND PLAYER",
     );
     active = d;
@@ -116,7 +116,9 @@ export function mountMediaMenu(
     const unlockOutput = () => output.unlock();
     const gestures = ["pointerdown", "touchend", "click", "keydown"];
     for (const event of gestures) media.addEventListener(event, unlockOutput);
-    const level = d.querySelector<HTMLInputElement>('input[type="range"]')!;
+    const level = d.querySelector<HTMLInputElement>(
+      'input[aria-label="試聴音量"]',
+    )!;
     level.value = String(video ? volume() : musicVolume());
     const applyVolume = () => {
       output.volume = Number(level.value) * (video ? 1 : 0.55);
@@ -124,6 +126,40 @@ export function mountMediaMenu(
     };
     level.oninput = applyVolume;
     applyVolume();
+    const seek = d.querySelector<HTMLInputElement>("[data-seek]");
+    if (seek) {
+      const now = d.querySelector<HTMLElement>("[data-seek-now]")!;
+      const total = d.querySelector<HTMLElement>("[data-seek-total]")!;
+      const clock = (s: number) =>
+        `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+      let dragging = false;
+      const sync = () => {
+        const length = Number.isFinite(media.duration) ? media.duration : 0;
+        seek.max = String(length);
+        seek.disabled = length <= 0;
+        if (!dragging) seek.value = String(media.currentTime);
+        now.textContent = clock(Number(seek.value));
+        total.textContent = clock(length);
+      };
+      seek.addEventListener("input", () => {
+        dragging = true;
+        now.textContent = clock(Number(seek.value));
+      });
+      seek.addEventListener("change", () => {
+        dragging = false;
+        media.currentTime = Number(seek.value);
+        sync();
+      });
+      for (const event of [
+        "timeupdate",
+        "durationchange",
+        "loadedmetadata",
+        "emptied",
+        "seeked",
+      ])
+        media.addEventListener(event, sync);
+      sync();
+    }
     const status = d.querySelector<HTMLElement>(".media-status")!;
     const light = document.createElement("span");
     light.className = "media-playing-light";
