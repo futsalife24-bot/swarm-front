@@ -128,7 +128,7 @@ try {
   await page.locator("#pt-end-collection").click();
   if (await page.locator("#pt-confirm").isVisible())
     await page.locator("#pt-confirm").click();
-  await page.locator("#pt-normal-reward").click();
+  await page.locator("#pt-result-retry").waitFor();
   await page.screenshot({ path: `${out}/result.png` });
   const reward = await page.evaluate(
     () => window.__playtest.save.result.weapons[0].id,

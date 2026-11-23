@@ -215,9 +215,12 @@ try {
       return { id, input };
     });
     await page.reload();
-    await page.locator("#pt-normal-reward").waitFor();
-    await capture("reward");
-    await page.locator("#pt-normal-reward").tap();
+    if (baseline) {
+      await page.locator("#pt-normal-reward").waitFor();
+      await capture("reward");
+      await page.locator("#pt-normal-reward").tap();
+    }
+    await page.locator('body[data-screen="result"]').waitFor();
     await capture("result");
     if (!baseline) {
       assert.match(

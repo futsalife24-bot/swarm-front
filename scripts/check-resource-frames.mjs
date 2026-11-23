@@ -171,9 +171,7 @@ try {
       m.persistProgress(s);
     });
     await p.reload();
-    await p.locator("#pt-normal-reward").waitFor();
-    await shot("reward-choice");
-    await p.locator("#pt-normal-reward").click();
+    await p.locator("#pt-result-retry").waitFor();
     await shot("result");
     assert.equal(
       await p.locator("[data-resource=materials][data-purpose=gain]").count(),
