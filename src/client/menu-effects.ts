@@ -91,6 +91,24 @@ export function menuRise(panel: HTMLElement | null) {
 }
 
 /**
+ * R7 B: 画面型ダイアログの入場。通常はスプリットシャッターが1つだけ動くので、パネル自身は動かさない。
+ * 動きを減らす設定では 120ms のフェードだけ。シャッターを出せなかった場合は、せり上がり1つで代える。
+ */
+export function menuScreenEntrance(
+  panel: HTMLElement | null,
+  shutter: boolean,
+) {
+  if (!panel?.isConnected || document.hidden) return () => {};
+  if (reduced.matches) {
+    const fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 120,
+      easing: "linear",
+    });
+    return () => fade.cancel();
+  }
+  return shutter ? () => {} : menuRise(panel);
+}
+/**
  * R7 E: 数値だけを from→to へ送る number ticker（既定500ms）。
  * 動きを減らす設定・非表示中は最終値を即時に出す。値は常に最終値へ収束する。
  */
