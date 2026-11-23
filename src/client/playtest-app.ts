@@ -27,7 +27,7 @@ import {
 } from "./loading-screen";
 import { backgroundMusic } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
-import { mountVoiceShop } from "./voice-shop-ui";
+import { mountShop } from "./shop-ui";
 import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
 import { localVoiceStorage } from "./voice-purchases";
 import {
@@ -2668,9 +2668,9 @@ function openBaseWorkshop() {
 function openVoiceShopScreen() {
   if (!developerMode && mode !== "normal") return;
   setScreen("voiceShop");
-  header("ボイスショップ", '<div class="pt-voice-shop"></div>');
-  mountVoiceShop(
-    ui.querySelector(".pt-voice-shop")!,
+  header("ショップ", '<div class="pt-shop"></div>');
+  mountShop(
+    ui.querySelector(".pt-shop")!,
     voiceShopHost,
     (title, content, action, confirmLabel) => {
       const confirmDialog = confirmAction(
@@ -2721,7 +2721,7 @@ function base() {
       ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", "兵士ごとの成長を管理")}
       ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", ftueStatus && buddyUnchosen ? "最初の1体を選べます" : "進撃に同行する相棒")}
       ${card("pt-base-supply", "supply", "補給ポッド", developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "演出選択・ランダム（取得なし）" : mode === "normal" ? (ftueStatus && !firstSupplyDone ? "初回10連 未実施" : "武器・バディ・武装片を補給") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
-      ${card("pt-base-voice-shop", "voiceShop", "ボイスショップ", "管制AI・兵士の声を購入", mode === "normal" || developerMode ? "攻略コインで永続解放" : "通常プレイで利用できます", !developerMode && mode !== "normal")}
+      ${card("pt-base-voice-shop", "voiceShop", "ショップ", "管制AI・兵士の声を購入", mode === "normal" || developerMode ? "攻略コインで永続解放" : "通常プレイで利用できます", !developerMode && mode !== "normal")}
       ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", "カードの効果・融合条件を確認")}
       ${card("pt-base-workshop", "workshop", "工房", "武器のレベル強化・変換・改造", mode === "normal" ? "武装片を使って性能を強化" : "通常プレイで利用できます", mode !== "normal")}
     </div>`,

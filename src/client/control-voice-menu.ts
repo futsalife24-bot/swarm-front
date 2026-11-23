@@ -62,12 +62,12 @@ const LOCKED: Record<ControlVoiceId, string> = {
   hiyori: "支給ボックスで受け取ると使えます",
   yoko: "今後の配布で解放",
   borus: NOTES.borus,
-  burou: "ボイスショップで購入すると使えます",
+  burou: "ショップで購入すると使えます",
   kabaru: NOTES.kabaru,
-  ryua: "ボイスショップで購入すると使えます",
-  mogu: "ボイスショップで購入すると使えます",
-  raseru: "ボイスショップで購入すると使えます",
-  monshitto: "ボイスショップで購入すると使えます",
+  ryua: "ショップで購入すると使えます",
+  mogu: "ショップで購入すると使えます",
+  raseru: "ショップで購入すると使えます",
+  monshitto: "ショップで購入すると使えます",
   nikorasu: NOTES.nikorasu,
 };
 const STATE_LABEL: Record<ControlVoicePackState, string> = {
@@ -270,11 +270,11 @@ export function openControlVoiceMenu(
     action.type = "button";
     action.dataset.cvAction = "shop";
     action.textContent = "ショップで購入";
-    action.setAttribute("aria-label", `${name}をボイスショップで確認する`);
+    action.setAttribute("aria-label", `${name}をショップで確認する`);
     action.disabled = !openVoiceShop;
     action.title = openVoiceShop
-      ? "ボイスショップへ移動します"
-      : "ボイスショップは基地から開けます";
+      ? "ショップへ移動します"
+      : "ショップは基地から開けます";
     action.onclick = goShop;
     return action;
   }
