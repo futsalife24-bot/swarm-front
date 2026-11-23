@@ -228,8 +228,20 @@ function showTarget(root: HTMLElement, target: VoiceTarget) {
   );
   if (!row) return;
   row.dataset.target = "true";
-  row.scrollIntoView({ block: "center" });
-  row
-    .querySelector<HTMLElement>("button:not(:disabled)")
-    ?.focus({ preventScroll: true });
+  const catalog = row.closest<HTMLElement>(".voice-shop-catalog");
+  const align = () => {
+    if (row.isConnected) row.scrollIntoView({ block: "center" });
+  };
+  // 画面の組み立て直後はレイアウトが落ち着くまで高さが変わるため、描画後と寸法変化の間だけ位置を合わせ直す。
+  requestAnimationFrame(() => {
+    align();
+    row
+      .querySelector<HTMLElement>("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  });
+  if (catalog) {
+    const watch = new ResizeObserver(align);
+    watch.observe(catalog);
+    setTimeout(() => watch.disconnect(), 800);
+  }
 }
