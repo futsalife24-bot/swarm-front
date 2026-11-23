@@ -2332,7 +2332,8 @@ body :is(#settings-preferences, .pause-card) .setting-control output {
   font: 13px monospace;
   color: #c9f7e6;
 }
-body :is(#settings-preferences, .pause-card) .setting-control select {
+body :is(#settings-preferences, .pause-card) .setting-control select,
+.menu-dialog:has(#pt-resume) .setting-control button[role="switch"] {
   width: 100%;
   min-width: 0;
   min-height: 38px;
