@@ -14,6 +14,7 @@ import { createSupplyService, type SupplyError } from "./supply-service";
 import { createCloudSave } from "./cloud-save";
 import { applySupplyReceipt } from "./supply-rewards";
 import { getMenuReducedMotion } from "./menu-effects";
+import { resourceFrame, shortageNote } from "./resource-frame";
 import {
   loadSupplyReveal,
   supplyResults,
@@ -44,7 +45,7 @@ export function mountSupplyMenu(
     needsCloud = false,
     reveal: Reveal | null = null;
   host.innerHTML = `<div class="supply-menu">
-    <section><p>補給券 <strong class="supply-count" data-supply-count>確認中…</strong></p>
+    <section><p class="supply-wallet">${resourceFrame("tickets", 0).replace('class="resource-amount"', 'class="resource-amount supply-count" data-supply-count')}<span class="supply-short" data-supply-short role="status"></span></p>
       <div class="supply-actions"><button type="button" data-supply-draw="1" disabled>1回 · 1枚</button><button type="button" data-supply-draw="10"${options.firstTime ? ' class="primary"' : ""} disabled>10連 · 10枚</button><button type="button" data-supply-recover hidden>前回の補給を再開</button><button type="button" data-supply-cloud hidden>クラウド保存を作成</button><button type="button" data-supply-refresh>再確認</button></div>
       <p class="supply-guarantee">10連は最後の1個がSR以上確定</p>
       ${options.firstTime ? `<p data-supply-ftue-note>ST1 初回クリアの補給です。10連は最後の1個がSR以上確定</p>` : ""}
@@ -75,6 +76,7 @@ export function mountSupplyMenu(
     </section></div>`;
   const $ = <T extends HTMLElement>(selector: string) =>
     host.querySelector<T>(selector)!;
+  $("[data-supply-count]").textContent = "確認中…";
   const feedback = (message: string) => {
     if (!closed) $("[data-supply-feedback]").textContent = message;
   };
@@ -99,10 +101,15 @@ export function mountSupplyMenu(
     }
     const hasStarter = !!getSave().buddies?.starterChosen;
     $("[data-supply-count]").textContent = snapshot
-      ? `${snapshot.tickets}枚`
+      ? snapshot.tickets.toLocaleString("ja-JP")
       : needsCloud
         ? "未作成"
         : "確認中…";
+    // 券が足りない理由は見える文字で示す（10連に必要な枚数まで）。
+    $("[data-supply-short]").innerHTML =
+      snapshot && snapshot.tickets < 10
+        ? `10連まで${shortageNote("tickets", snapshot.tickets, 10)}`
+        : "";
     host
       .querySelectorAll<HTMLButtonElement>("[data-supply-draw]")
       .forEach((button) => {

@@ -28,6 +28,17 @@
 .resource-points {
   --resource-color: #8bdbac;
 }
+.resource-tickets {
+  --resource-color: #ffd9a0;
+}
+.resource-short {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #e8bc78;
+  font-size: 12px;
+  white-space: nowrap;
+}
 .resource-frame .resource-icon {
   width: 25px;
   height: 25px;

@@ -1,4 +1,5 @@
 import type { FrontResultRewards } from "./front-result-rewards";
+import { resourceFrame } from "./resource-frame";
 import { gearReadOnlyRows, type GearRowState } from "./gear-weapon-list";
 
 /**
@@ -42,7 +43,7 @@ export function frontResultRewardsMarkup(rewards: FrontResultRewards): string {
         ? ["unsaved", "未保存"]
         : ["planned", "獲得予定"];
     chips.push(
-      `<li class="fr-chip" data-state="${state[0]}"><span>攻略コイン</span><b>+${rewards.coins}</b>${rewards.treasureCoins > 0 ? `<small>宝箱${rewards.treasureCoins}を含む</small>` : ""}<em>${state[1]}</em></li>`,
+      `<li class="fr-chip" data-state="${state[0]}">${resourceFrame("coins", rewards.coins, "gain")}${rewards.treasureCoins > 0 ? `<small>宝箱${rewards.treasureCoins}を含む</small>` : ""}<em>${state[1]}</em></li>`,
     );
   }
   if (rewards.progress)

@@ -36,7 +36,7 @@
 }
 .voice-shop-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px 72px 66px;
+  grid-template-columns: minmax(0, 1fr) 96px 72px 66px;
   align-items: center;
   gap: 6px;
   min-height: 40px;
@@ -50,7 +50,13 @@
 }
 .voice-shop-identity {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
   min-width: 0;
+}
+.voice-shop-identity strong {
+  grid-column: 1 / -1;
 }
 .voice-shop-identity strong {
   font-size: 14px;
@@ -62,6 +68,8 @@
 }
 .voice-shop-price,
 .voice-shop-state {
+  display: flex;
+  justify-content: flex-end;
   color: #c3d1d2;
   font-size: 12px;
   text-align: right;
@@ -96,13 +104,16 @@
   justify-content: space-between;
   gap: 12px;
 }
+.voice-shop-confirmation dd .resource-frame {
+  margin: 0;
+}
 .voice-shop-confirmation dt,
 .voice-shop-confirmation dd {
   margin: 0;
 }
 @media (max-width: 760px) {
   .voice-shop-row {
-    grid-template-columns: minmax(0, 1fr) 64px 54px 60px;
+    grid-template-columns: minmax(0, 1fr) 90px 54px 60px;
   }
 }
 .voice-shop-row[data-target="true"] {

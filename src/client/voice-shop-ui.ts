@@ -6,6 +6,7 @@ import {
   type LmfSoldierVoiceId,
 } from "./lmf-voices";
 import { menuMotion, menuTrace } from "./menu-effects";
+import { resourceFrame, shortageNote } from "./resource-frame";
 import { readVoicePurchases } from "./voice-purchases";
 import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
 import type { VoiceTarget } from "./return-context";
@@ -97,7 +98,7 @@ export function buildVoicePurchaseConfirmation(
 }
 
 function confirmationMarkup(confirmation: VoicePurchaseConfirmation) {
-  return `<p><strong>${confirmation.name}</strong>を購入します。</p><dl class="voice-shop-confirmation"><div><dt>価格</dt><dd>${confirmation.price.toLocaleString()}コイン</dd></div><div><dt>所持コイン</dt><dd>${confirmation.currentCoins.toLocaleString()}コイン</dd></div><div><dt>購入後の残高</dt><dd>${confirmation.balanceAfterPurchase.toLocaleString()}コイン</dd></div></dl>`;
+  return `<p><strong>${confirmation.name}</strong>を購入します。</p><dl class="voice-shop-confirmation"><div><dt>価格</dt><dd>${resourceFrame("coins", confirmation.price, "cost")}</dd></div><div><dt>現在の残高</dt><dd>${resourceFrame("coins", confirmation.currentCoins)}</dd></div><div><dt>購入後の残高</dt><dd>${resourceFrame("coins", confirmation.balanceAfterPurchase)}</dd></div></dl>`;
 }
 
 function purchases(shop: VoiceShopHost) {
@@ -129,11 +130,18 @@ function shopRow(
   identity.innerHTML = `<strong>${row.name}</strong><small>${row.roleLabel}</small>`;
   const price = document.createElement("span");
   price.className = "voice-shop-price";
-  price.textContent = `${row.price.toLocaleString()}コイン`;
+  price.innerHTML = resourceFrame("coins", row.price, "cost");
   const state = document.createElement("span");
   state.className = "voice-shop-state";
   state.textContent = row.owned ? "購入済み" : "未購入";
   el.append(identity, price, state);
+  if (!row.owned && canRecord && !row.affordable) {
+    // 残高不足の理由は title ではなく見える文字で示す（R5 無効ボタン）。
+    const short = document.createElement("span");
+    short.className = "voice-shop-short";
+    short.innerHTML = shortageNote("coins", shop.getVoiceCoins(), row.price);
+    identity.append(short);
+  }
 
   if (!row.owned) {
     const action = document.createElement("button");

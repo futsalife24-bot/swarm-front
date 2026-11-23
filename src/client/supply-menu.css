@@ -53,11 +53,12 @@
   margin: 6px 0;
   line-height: 1.5;
 }
-.supply-menu .supply-count {
-  display: inline-block;
-  margin: 8px 0 14px;
-  font-size: 32px;
-  color: #ffe6a2;
+.supply-menu .supply-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 8px;
 }
 .supply-menu .supply-actions {
   display: flex;
@@ -104,10 +105,6 @@
   }
   .supply-menu section {
     padding: 10px;
-  }
-  .supply-menu .supply-count {
-    font-size: 26px;
-    margin: 4px 0 8px;
   }
   .supply-rates th,
   .supply-rates td {
