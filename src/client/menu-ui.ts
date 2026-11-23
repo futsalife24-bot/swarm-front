@@ -67,6 +67,8 @@ export function menuDialog(
     reveal.disconnect();
     stopEntrance();
   });
+  // R4-5: 画面型（シャッター）は「画面型」幅、それ以外は既定の「確認」幅。
+  if (motion === "shutter") dialog.classList.add("is-screen-dialog");
   if (title === "更新履歴") menuNew(dialog.querySelector(".release-entry h3"));
   showModalAfterFullscreen(dialog);
   enter();
@@ -97,6 +99,59 @@ export function menuDialog(
     changed.disconnect();
   });
   return dialog;
+}
+
+/**
+ * 画面型ダイアログ（設定・音声設定・サウンドテスト・作戦選択等）の幅クラス。
+ * 幅は R4-5 の2種類だけ：確認＝最大760px（既定）／画面型＝ビューポート幅−32px。
+ */
+export function markScreenDialog<T extends HTMLElement>(dialog: T): T {
+  dialog.classList.add("is-screen-dialog");
+  return dialog;
+}
+
+export interface ConfirmActionsOptions {
+  /** 結果が分かる名前（例：「購入する」「解体する」）。「確定」だけにしない。 */
+  confirmLabel: string;
+  cancelLabel?: string;
+  confirmId?: string;
+  cancelId?: string;
+  /** 取り消せない操作（既存の危険操作の色を使う。配置は変えない）。 */
+  danger?: boolean;
+}
+
+/**
+ * R5-1 確認ダイアログの共通の型：「本文 → 下部アクション」。
+ * 下部アクションは右から 主操作（確定）／キャンセル。見出しの右上には何も置かない
+ * （ヘッダーの「閉じる ×」は確認では出さない。キャンセルが同じ効果を持つ＝R5-2）。
+ */
+export function mountConfirmActions(
+  dialog: HTMLDialogElement,
+  options: ConfirmActionsOptions,
+) {
+  dialog.classList.add("is-confirm-dialog");
+  dialog.querySelector(":scope > header > .dialog-close")?.remove();
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "confirm-cancel";
+  cancel.textContent = options.cancelLabel ?? "キャンセル";
+  cancel.autofocus = true;
+  if (options.cancelId) cancel.id = options.cancelId;
+  const confirm = document.createElement("button");
+  confirm.type = "button";
+  confirm.className = options.danger ? "danger" : "primary";
+  confirm.textContent = options.confirmLabel;
+  if (options.confirmId) confirm.id = options.confirmId;
+  const actions = document.createElement("div");
+  actions.className = "dialog-actions confirm-actions";
+  actions.append(cancel, confirm);
+  const body = dialog.querySelector(":scope > .menu-dialog-body");
+  if (body) body.after(actions);
+  else dialog.append(actions);
+  cancel.onclick = () => dialog.close();
+  // 誤操作を避けるため、開いた時の初期フォーカスはキャンセル（従来の「閉じる」と同じ）。
+  if (dialog.open) cancel.focus({ preventScroll: true });
+  return { cancel, confirm, actions };
 }
 
 const paths = {

@@ -124,7 +124,7 @@ import {
 } from "./layout";
 import { installLandscapeGuard } from "./landscape";
 import { installZoomGuard } from "./zoom-guard";
-import { menuDialog } from "./menu-ui";
+import { menuDialog, mountConfirmActions } from "./menu-ui";
 import { RewardedAdSession, type AdOutcome } from "./rewarded-ad";
 
 import { openBestiary } from "./bestiary";
@@ -546,9 +546,16 @@ function offerTraining(next: () => void) {
   markSeen("offer");
   const d = dialog(
     "初陣訓練",
-    '<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p><button id="pt-offer-training" class="primary">初陣訓練を受ける</button><button id="pt-offer-later">あとで</button>',
+    '<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p>',
     "riser",
   );
+  // R5-1 共通の確認部品（本文 → 下部アクション。右から 受ける／あとで）。
+  mountConfirmActions(d, {
+    confirmLabel: "初陣訓練を受ける",
+    cancelLabel: "あとで",
+    confirmId: "pt-offer-training",
+    cancelId: "pt-offer-later",
+  });
   void sound.say("tut-offer");
   let chosen = false;
   d.querySelector<HTMLButtonElement>("#pt-offer-training")!.onclick = () => {
@@ -648,6 +655,7 @@ function pause() {
         // 結果画面の敗北案内より後で要求し、最新の撤退確認を優先する。
         void sound.say("retire-ack");
       },
+      "リタイアする",
     );
   };
   d.addEventListener("close", () => {
@@ -1793,24 +1801,20 @@ function confirmAction(
   title: string,
   content: string,
   action: () => void,
-  confirmLabel = "確定",
+  /** 結果が分かる名前（R5-1）。「確定」だけにしない。 */
+  confirmLabel: string,
+  danger = false,
 ) {
   const d = dialog(title, content, "riser");
-  // 長い素材・報酬一覧の外に置き、短い横画面でも確認と取消を見失わない。
-  const cancel = d.querySelector<HTMLButtonElement>(".dialog-close")!;
-  cancel.id = "pt-cancel";
-  cancel.textContent = "キャンセル";
-  cancel.setAttribute("aria-label", "キャンセル");
-  const confirm = document.createElement("button");
-  confirm.id = "pt-confirm";
-  confirm.className = "primary";
-  confirm.textContent = confirmLabel;
-  const actions = document.createElement("nav");
-  actions.className = "pt-confirm-actions";
-  cancel.before(actions);
-  actions.append(confirm, cancel);
-  d.querySelector<HTMLButtonElement>("#pt-cancel")!.onclick = () => d.close();
-  d.querySelector<HTMLButtonElement>("#pt-confirm")!.onclick = () => {
+  // R5-1 共通の確認部品：本文 → 下部アクション（右から 確定／キャンセル）。
+  // 長い素材・報酬一覧の外（本文の下）に置き、短い横画面でも見失わない。
+  const { confirm } = mountConfirmActions(d, {
+    confirmLabel,
+    confirmId: "pt-confirm",
+    cancelId: "pt-cancel",
+    danger,
+  });
+  confirm.onclick = () => {
     d.close();
     try {
       action();
@@ -2205,6 +2209,7 @@ function enterMenu(after: () => void) {
           if (mode === "normal") trackOnce("ftue_start", "ftue:start");
           after();
         },
+        "開始する",
       );
 }
 
@@ -2677,6 +2682,7 @@ function toggleLock(id: string, after: () => void) {
       "ロックを解除",
       `<p>${esc(WEAPONS[allWeapons(save).find((w) => w.id === id)!.kind].name)} のロックを解除します。</p>`,
       apply,
+      "ロックを解除する",
     );
   else apply();
 }
@@ -2701,7 +2707,7 @@ function openVoiceShopScreen(target?: VoiceTarget, back?: VoiceSettingsReturn) {
         title,
         content,
         action,
-        confirmLabel ?? "確定",
+        confirmLabel ?? "購入する",
       );
       confirmDialog.dataset.voiceShopConfirm = "true";
       return confirmDialog;
@@ -2899,6 +2905,7 @@ function dismantleUI(ids: string[], redraw: () => void = armory) {
         checked.clear();
         redraw();
       }),
+    "解体する",
   );
 }
 function equipWeapon(id: string, slot: number, after: () => void) {
@@ -3041,14 +3048,12 @@ function growth() {
             SKILLS.filter((k) => v[k] !== p.levels[k]),
           );
         }),
+      "育成を確定する",
     );
-    const actions = document.createElement("footer");
-    actions.className = "growth-confirm-actions";
-    actions.append(
-      d.querySelector("#pt-cancel")!,
-      d.querySelector("#pt-confirm")!,
+    // 共通の確認部品の下部アクションに、育成確認だけの見た目を足す（構造は共通）。
+    d.querySelector(".confirm-actions")!.classList.add(
+      "growth-confirm-actions",
     );
-    d.append(actions);
   });
   bindGrowthUI(ui, p.levels, save.points, save.coins);
   bind("pt-growth-cancel", growth);
@@ -3157,6 +3162,7 @@ function accessories() {
       "一括合成の確認",
       `<p>消費 ${preview.consumed.length}個 / 完成 ${preview.created.length}個</p>${preview.consumed.map((a) => `<p>消費 ${ACCESSORY_NAMES[a.kind]} R${a.rarity}</p>`).join("")}${preview.created.map((a) => `<p>完成 ${ACCESSORY_NAMES[a.kind]} R${a.rarity}</p>`).join("")}`,
       () => crafted(preview.save, "pt-synthesis"),
+      "合成する",
     );
   });
   bind("pt-accessory-off", () => {
@@ -3188,6 +3194,7 @@ function accessories() {
               "ロック解除",
               `<p>${ACCESSORY_NAMES[a.kind]} R${a.rarity}</p>`,
               change,
+              "ロックを解除する",
             )
           : change();
       }),
@@ -3208,6 +3215,7 @@ function accessories() {
             n.powder += a.rarity;
             commit(n, accessories);
           },
+          "解体する",
         );
       }),
   );

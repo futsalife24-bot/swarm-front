@@ -24,7 +24,7 @@ export function showEncounterFilm(
     '<video controls playsinline muted preload="metadata" aria-label="会敵ムービー"></video><p class="film-status" role="status">映像を読み込み中…</p><button class="film-retry" hidden>再読み込み</button>',
     "ENEMY REPORT",
   );
-  d.classList.add("report-film-dialog");
+  d.classList.add("report-film-dialog", "is-screen-dialog");
   const video = d.querySelector("video")!;
   const status = d.querySelector<HTMLElement>(".film-status")!;
   const retry = d.querySelector<HTMLButtonElement>(".film-retry")!;

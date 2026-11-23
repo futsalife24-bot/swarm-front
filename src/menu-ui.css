@@ -1077,6 +1077,15 @@ body .menu-dialog {
   box-shadow: 0 24px 100px #000a;
   overflow: hidden;
 }
+/*
+ * ダイアログ幅は2種類だけ（R4-5）：
+ *  確認＝最大760px（上の既定）／画面型＝ビューポート幅−32px（.is-screen-dialog）。
+ * 画面ごとに幅を書かず、画面型は is-screen-dialog を付けるだけにする。
+ */
+body dialog.is-screen-dialog {
+  width: calc(100vw - 32px);
+  max-width: none;
+}
 .menu-dialog::backdrop {
   background: #030d17ce;
   backdrop-filter: blur(5px);
@@ -1229,6 +1238,24 @@ body .menu-dialog {
   background: #563333;
   border-color: #c4836c;
   color: #ffe1cf;
+}
+/*
+ * 確認ダイアログの共通の型（R5-1）：本文 → 下部アクション。
+ * 右から 主操作（確定）／キャンセル。見出しの右上には何も置かない。
+ * DOM は「キャンセル → 確定」の順なので、右端が必ず確定になる。
+ */
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+body .confirm-actions button {
+  min-width: 96px;
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .dismantle-review {
   list-style: none;
@@ -2598,7 +2625,7 @@ body .pause-card > :not(.pause-settings) {
 }
 /* Settings keep both sections visible in landscape; each column scrolls independently. */
 body .menu-dialog:has(.settings-columns) {
-  width: min(1100px, calc(100vw - 32px - var(--safe-left) - var(--safe-right)));
+  width: calc(100vw - 32px); /* 画面型（R4-5） */
   height: min(
     610px,
     calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom))

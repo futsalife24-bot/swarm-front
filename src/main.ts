@@ -88,7 +88,13 @@ import "./mobile-ui.css";
 import "./menu-ui.css";
 import "./menu-theme.css";
 import "./client/stage-clear.css";
-import { menuDialog, menuIcon, restoreMenuPosition } from "./client/menu-ui";
+import {
+  markScreenDialog,
+  menuDialog,
+  menuIcon,
+  mountConfirmActions,
+  restoreMenuPosition,
+} from "./client/menu-ui";
 import {
   defaultLayout,
   parseLayout,
@@ -930,6 +936,7 @@ function openSettings(back: () => void) {
     `<p class="settings-status" role="status">${esc(saveError || "変更はこの端末に自動保存されます。")}</p><div class="settings-content settings-columns"><p>PC: WASD移動 / クリック射撃・マウス照準 / R装填 / Q切替 / Space回避 / E長押し蘇生 / Escマウス解放</p><p>スマホ: 左スティック移動 / 右側ドラッグ照準 / 射撃ボタン長押し。味方3.5m以内で蘇生を2.5秒長押し。</p><label>視点感度 <input id="sense" type="range" min="0.1" max="6" step="0.1" value="${save.sensitivity}"></label><label>射撃ボタンの視点感度 <input id="fire-sense" type="range" min="0.1" max="6" step="0.1" value="${save.fireSensitivity ?? save.sensitivity}"></label><label>ジャイロ <button id="gyro" type="button" role="switch" aria-label="ジャイロ" aria-checked="${save.gyroEnabled === true}">${save.gyroEnabled ? "オン" : "オフ"}</button><span id="gyro-status" role="status">端末を動かして照準。反応しない場合はオフ→オンで許可を確認。</span></label><label>ジャイロ感度 <input id="gyro-sense" type="range" min="0.1" max="6" step="0.1" value="${save.gyroSensitivity ?? 1}"></label><label>全体音量 <input id="volume" type="range" min="0" max="1" step="0.05" value="${save.volume}"></label><label>BGM音量 <input id="bgm-volume" type="range" min="0" max="1" step="0.05" value="${save.bgmVolume ?? 1}"></label><label>SE音量 <input id="se-volume" type="range" min="0" max="1" step="0.05" value="${save.seVolume ?? 1}"></label><label>描画品質 <select id="quality"><option value="1" ${save.quality === 1 ? "selected" : ""}>標準（精細な地形・質感）</option><option value="0.65" ${save.quality === 0.65 ? "selected" : ""}>軽量（従来の描画）</option></select></label><label>描画上限 <select id="frame-rate"><option value="60" ${(save.frameRate ?? 60) === 60 ? "selected" : ""}>60fps（なめらか）</option><option value="30" ${save.frameRate === 30 ? "selected" : ""}>30fps（省電力）</option></select></label><label>ミニマップ <select id="map-rotate"><option value="fixed" ${save.mapRotates ? "" : "selected"}>北を上に固定</option><option value="follow" ${save.mapRotates ? "selected" : ""}>視点に合わせて回す</option></select></label><label>ダメージ表示 <select id="damage-numbers"><option value="self" ${(save.damageNumbers ?? "self") === "self" ? "selected" : ""}>自分のみ</option><option value="all" ${save.damageNumbers === "all" ? "selected" : ""}>味方も表示</option><option value="off" ${save.damageNumbers === "off" ? "selected" : ""}>表示しない</option></select></label><p>道中の緑の戦利品は接近して回収。勝利時に確定、敗北・復帰できない切断では未確定品を失います。保存済みの武器は失いません。端末変更・ブラウザデータ削除で引き継げません。クラウド保存や完全な改ざん防止はありません。</p><button id="export">保存データを書き出す</button></div>`,
     "SYSTEM CONFIGURATION",
   );
+  markScreenDialog(dialog);
   const content = dialog.querySelector<HTMLElement>(".settings-content")!;
   const original = [...content.children];
   for (const key of ["preferences", "save"]) {
@@ -1694,10 +1701,14 @@ function armory() {
       `<p>選択した <b>${weapons.length}丁</b>を分解し、${resourceFrame("powder", amount, "gain")}を獲得します。元には戻せません。</p><p>${breakdown}</p><ul class="dismantle-review">${weapons.map((w) => `<li><b>${weaponGrade(w)} · ${weaponName(w)}</b><span>${esc(weaponDetails(w))}</span></li>`).join("")}</ul>`,
       "ARSENAL / DISMANTLE",
     );
-    const actions = document.createElement("div");
-    actions.className = "dialog-actions";
-    actions.innerHTML = `<button id="dismantle-cancel">やめる</button><button id="dismantle-confirm" class="danger">${weapons.length}丁を分解（+${amount}）</button>`;
-    review.append(actions);
+    // R5-1 共通の確認部品（本文 → 下部アクション。右から 確定／キャンセル）。
+    mountConfirmActions(review, {
+      confirmLabel: `${weapons.length}丁を分解（+${amount}）`,
+      cancelLabel: "キャンセル",
+      confirmId: "dismantle-confirm",
+      cancelId: "dismantle-cancel",
+      danger: true,
+    });
     const approved = await new Promise<boolean>((resolve) => {
       review.addEventListener(
         "close",

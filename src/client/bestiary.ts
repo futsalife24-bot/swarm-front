@@ -42,7 +42,7 @@ export function openBestiary(
   let selectedKey: EnemyReportId | undefined;
   const identification = reportIdentification(options.controlVoice);
   const dialog = document.createElement("dialog");
-  dialog.className = "bestiary";
+  dialog.className = "bestiary is-screen-dialog";
   dialog.setAttribute("aria-labelledby", "bestiary-title");
   dialog.innerHTML = `<header><div><div class="eyebrow">ANOMALOUS STRUCTURES</div><h2 id="bestiary-title">エネミーレポート</h2></div><button type="button" id="report-close" autofocus>タイトルへ戻る</button></header><div class="report-layout"><nav class="enemy-list" aria-label="敵の一覧"><p class="report-scroll-guide">${ENEMY_REPORT_ORDER.length}種の敵 · 一覧は上下にスクロール ↕</p>${ENEMY_REPORT_ORDER.map(
     (key, index) => {

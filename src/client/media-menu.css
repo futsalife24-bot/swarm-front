@@ -139,7 +139,6 @@ body .media-dialog .media-note {
   color: #b3cbd2;
 }
 body .pv-dialog {
-  width: min(1100px, calc(100vw - 24px));
   height: min(
     820px,
     calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom))
