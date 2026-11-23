@@ -2,6 +2,16 @@ import "./screen-transition.css";
 import { guardMenuTransitionInput } from "./menu-transition-input";
 
 const mounted = new WeakSet<HTMLElement>();
+let prepareDialogShutter: (() => (() => boolean) | undefined) | undefined;
+
+/**
+ * R7 B: 画面型ダイアログ（設定・音声設定・サウンドテスト・作戦選択）の遷移。
+ * 開く前の画面を撮って返す。返した関数を開いた時点で呼ぶとスプリットシャッターを1回再生する。
+ * 撮れない（未対応・動きを減らす設定・非表示）ときは undefined。
+ */
+export function prepareScreenDialogShutter() {
+  return prepareDialogShutter?.();
+}
 const menuSelector =
   ".home-command,.menu-screen,.front-settings,.layout-editor,.front-pause,.room-entry,.lobby,.front-lobby,.armory,.result";
 
@@ -143,6 +153,7 @@ export function mountScreenTransitions(root: HTMLElement) {
   let pending: MutationObserver | undefined;
   let active: MutationObserver | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
+  let pendingExpiry: ReturnType<typeof setTimeout> | undefined;
   let animations: Animation[] = [];
   const clear = () => {
     pending?.disconnect();
@@ -150,6 +161,7 @@ export function mountScreenTransitions(root: HTMLElement) {
     active?.disconnect();
     active = undefined;
     clearTimeout(expiry);
+    clearTimeout(pendingExpiry);
     animations.forEach((animation) => animation.cancel());
     animations = [];
     overlay?.remove();
@@ -164,6 +176,104 @@ export function mountScreenTransitions(root: HTMLElement) {
   const identity = () => {
     const screen = root.querySelector(menuSelector);
     return `${screen?.className ?? ""}|${root.querySelector("h1")?.textContent ?? ""}`;
+  };
+  const buildScene = (dialog: HTMLDialogElement | undefined) => {
+    const sheet = snapshotStyles();
+    const scene = document.documentElement.cloneNode(false) as HTMLElement;
+    const body = document.body.cloneNode(false) as HTMLElement;
+    scene.append(body);
+    const frozenRoot = freeze(root);
+    body.append(frozenRoot);
+    if (dialog) {
+      // Keep the dialog's ancestor selectors and inherited typography intact.
+      // Body-mounted dialogs already have the same ancestry in the snapshot.
+      if (!root.contains(dialog)) body.append(freeze(dialog));
+      const backdrop = document.createElement("div");
+      const style = getComputedStyle(dialog, "::backdrop");
+      Object.assign(backdrop.style, {
+        position: "fixed",
+        inset: "0",
+        background: style.background,
+        backdropFilter: style.backdropFilter,
+        zIndex: "9999",
+      });
+      const frozenDialog = Array.from(body.querySelectorAll("dialog[open]")).at(
+        -1,
+      );
+      frozenDialog?.before(backdrop);
+    }
+    // Native dialogs become static visual surfaces inside the inert shadow.
+    for (const native of body.querySelectorAll<HTMLDialogElement>(
+      "dialog[open]",
+    )) {
+      const original = native.id ? document.getElementById(native.id) : dialog;
+      if (!original) continue;
+      const rect = original.getBoundingClientRect();
+      Object.assign(native.style, {
+        position: "fixed",
+        margin: "0",
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        boxSizing: "border-box",
+        display: "block",
+      });
+    }
+    return { sheet, scene };
+  };
+  const playShutter = (sheet: CSSStyleSheet, scene: HTMLElement) => {
+    const layer = document.createElement("div");
+    layer.className = "split-shutter";
+    layer.setAttribute("aria-hidden", "true");
+    layer.inert = true;
+    // Share the native top layer without modal/focus/lifecycle side effects.
+    layer.setAttribute("popover", "manual");
+    document.body.append(layer);
+    overlay = layer;
+    inputGuard.captureHeld();
+    try {
+      layer.showPopover();
+    } catch {
+      /* Fixed stacking on older browsers. */
+    }
+    for (let i = 0; i < 6; i++) {
+      const strip = document.createElement("div");
+      strip.className = "split-shutter-strip";
+      strip.style.clipPath = `inset(${(i * 100) / 6}% 0 ${100 - ((i + 1) * 100) / 6}% 0)`;
+      const shadow = strip.attachShadow({ mode: "open" });
+      shadow.adoptedStyleSheets = [sheet];
+      const staticStyle = document.createElement("style");
+      staticStyle.textContent =
+        "html,body{width:100vw!important;height:100dvh!important;overflow:hidden!important}html{background:#080e13}*,*::before,*::after{animation:none!important;transition:none!important;pointer-events:none!important}dialog{z-index:10000}";
+      shadow.append(staticStyle, scene.cloneNode(true));
+      layer.append(strip);
+      for (const scroll of shadow.querySelectorAll<HTMLElement>(
+        "[data-shutter-top]",
+      )) {
+        scroll.scrollTop = Number(scroll.dataset.shutterTop);
+        scroll.scrollLeft = Number(scroll.dataset.shutterLeft);
+      }
+      animations.push(
+        strip.animate(
+          [
+            { transform: "translateX(0)" },
+            { transform: `translateX(${i % 2 ? 102 : -102}%)` },
+          ],
+          {
+            duration: 310,
+            delay: 80 + i * 30,
+            easing: "cubic-bezier(.65,0,.25,1)",
+            fill: "forwards",
+          },
+        ),
+      );
+    }
+    active = new MutationObserver(() => {
+      if (!root.querySelector(menuSelector)) clear();
+    });
+    active.observe(root, { childList: true });
+    expiry = setTimeout(clear, 550);
   };
   const capture = (event: Event) => {
     // The outgoing picture still covers the destination: never let another
@@ -208,50 +318,24 @@ export function mountScreenTransitions(root: HTMLElement) {
       return;
     const before = identity();
     const oldFirst = root.firstElementChild;
-    const sheet = snapshotStyles();
-    const scene = document.documentElement.cloneNode(false) as HTMLElement;
-    const body = document.body.cloneNode(false) as HTMLElement;
-    scene.append(body);
-    const frozenRoot = freeze(root);
-    body.append(frozenRoot);
-    if (dialog) {
-      // Keep the dialog's ancestor selectors and inherited typography intact.
-      // Body-mounted dialogs already have the same ancestry in the snapshot.
-      if (!root.contains(dialog)) body.append(freeze(dialog));
-      const backdrop = document.createElement("div");
-      const style = getComputedStyle(dialog, "::backdrop");
-      Object.assign(backdrop.style, {
-        position: "fixed",
-        inset: "0",
-        background: style.background,
-        backdropFilter: style.backdropFilter,
-        zIndex: "9999",
-      });
-      const frozenDialog = Array.from(body.querySelectorAll("dialog[open]")).at(
-        -1,
-      );
-      frozenDialog?.before(backdrop);
-    }
-    // Native dialogs become static visual surfaces inside the inert shadow.
-    for (const native of body.querySelectorAll<HTMLDialogElement>(
-      "dialog[open]",
-    )) {
-      const original = native.id ? document.getElementById(native.id) : dialog;
-      if (!original) continue;
-      const rect = original.getBoundingClientRect();
-      Object.assign(native.style, {
-        position: "fixed",
-        margin: "0",
-        left: `${rect.left}px`,
-        top: `${rect.top}px`,
-        width: `${rect.width}px`,
-        height: `${rect.height}px`,
-        boxSizing: "border-box",
-        display: "block",
-      });
-    }
+    const shutterOwned = new Set(
+      document.querySelectorAll('dialog[data-motion="shutter"]'),
+    );
+    const { sheet, scene } = buildScene(dialog);
     const start = () => {
       const nextDialog = currentDialog();
+      // R7 B: 画面型ダイアログは開く側が明示的にシャッターを1回だけ再生する（R7-3）。
+      // ここで重ねて再生しない。経路（サイドメニュー経由など）で動きを変えない（R7-2）。
+      if (
+        Array.from(
+          document.querySelectorAll('dialog[data-motion="shutter"]'),
+        ).some((node) => !shutterOwned.has(node))
+      ) {
+        pending?.disconnect();
+        pending = undefined;
+        clearTimeout(pendingExpiry);
+        return;
+      }
       if (identity() === before && nextDialog === dialog) return;
       // R7 C: 確認・一時停止の開閉は、そのパネルのせり上がりだけで表す。
       // 同じ画面の上での開閉に、画面全体のシャッターを重ねない（R7-1）。
@@ -270,58 +354,8 @@ export function mountScreenTransitions(root: HTMLElement) {
       }
       pending?.disconnect();
       pending = undefined;
-      clearTimeout(expiry);
-      const layer = document.createElement("div");
-      layer.className = "split-shutter";
-      layer.setAttribute("aria-hidden", "true");
-      layer.inert = true;
-      // Share the native top layer without modal/focus/lifecycle side effects.
-      layer.setAttribute("popover", "manual");
-      document.body.append(layer);
-      overlay = layer;
-      inputGuard.captureHeld();
-      try {
-        layer.showPopover();
-      } catch {
-        /* Fixed stacking on older browsers. */
-      }
-      for (let i = 0; i < 6; i++) {
-        const strip = document.createElement("div");
-        strip.className = "split-shutter-strip";
-        strip.style.clipPath = `inset(${(i * 100) / 6}% 0 ${100 - ((i + 1) * 100) / 6}% 0)`;
-        const shadow = strip.attachShadow({ mode: "open" });
-        shadow.adoptedStyleSheets = [sheet];
-        const staticStyle = document.createElement("style");
-        staticStyle.textContent =
-          "html,body{width:100vw!important;height:100dvh!important;overflow:hidden!important}html{background:#080e13}*,*::before,*::after{animation:none!important;transition:none!important;pointer-events:none!important}dialog{z-index:10000}";
-        shadow.append(staticStyle, scene.cloneNode(true));
-        layer.append(strip);
-        for (const scroll of shadow.querySelectorAll<HTMLElement>(
-          "[data-shutter-top]",
-        )) {
-          scroll.scrollTop = Number(scroll.dataset.shutterTop);
-          scroll.scrollLeft = Number(scroll.dataset.shutterLeft);
-        }
-        animations.push(
-          strip.animate(
-            [
-              { transform: "translateX(0)" },
-              { transform: `translateX(${i % 2 ? 102 : -102}%)` },
-            ],
-            {
-              duration: 310,
-              delay: 80 + i * 30,
-              easing: "cubic-bezier(.65,0,.25,1)",
-              fill: "forwards",
-            },
-          ),
-        );
-      }
-      active = new MutationObserver(() => {
-        if (!root.querySelector(menuSelector)) clear();
-      });
-      active.observe(root, { childList: true });
-      expiry = setTimeout(clear, 550);
+      clearTimeout(pendingExpiry);
+      playShutter(sheet, scene);
     };
     pending = new MutationObserver(() => {
       start();
@@ -348,7 +382,29 @@ export function mountScreenTransitions(root: HTMLElement) {
       .forEach((node) =>
         pending?.observe(node, { attributes: true, attributeFilter: ["open"] }),
       );
-    expiry = setTimeout(clear, 900);
+    pendingExpiry = setTimeout(clear, 900);
+  };
+  // R7 B: 画面型ダイアログを開く側が呼ぶ。開く前の画面を撮り、開いた時点で再生する。
+  prepareDialogShutter = () => {
+    if (
+      reduced() ||
+      document.hidden ||
+      document.querySelector(".title-entry") ||
+      !root.querySelector(menuSelector)
+    )
+      return undefined;
+    const outgoing = Array.from(
+      document.querySelectorAll<HTMLDialogElement>(
+        "dialog[open]:not(.title-entry):not(.menu-navigation-drawer)",
+      ),
+    ).at(-1);
+    const { sheet, scene } = buildScene(outgoing);
+    return () => {
+      if (reduced() || document.hidden) return false;
+      clear();
+      playShutter(sheet, scene);
+      return true;
+    };
   };
   document.addEventListener("click", capture, true);
   document.addEventListener("keydown", capture, true);

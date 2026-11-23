@@ -1263,6 +1263,7 @@ function settingsUI(resume?: VoiceSettingsReturn) {
   const d = dialog(
     destinationLabel("settings"),
     `<label>音量 <input id="pt-volume" type="range" min="0" max="1" step=".05" value="${sound.volume}"></label><label>描画 <select id="pt-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><button id="pt-save-export">現在の保存を書き出す</button>`,
+    "shutter",
   );
   addPlayerNameSetting(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   const developerEntry = currentUnlock().entries.settingsDeveloper.open
@@ -1775,7 +1776,7 @@ function message(text: string) {
 function dialog(
   title: string,
   content: string,
-  motion: "screen" | "riser" = "screen",
+  motion: "screen" | "riser" | "shutter" = "screen",
 ) {
   modalCount++;
   controls.enabled = false;

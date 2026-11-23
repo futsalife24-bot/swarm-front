@@ -94,6 +94,7 @@ export function openControlVoiceMenu(
     "音声設定",
     '<div class="cv-options"><p class="cv-intro">未ダウンロードの声は再生されません。</p><label class="cv-rate">管制AIの再生速度 <select aria-label="管制AIの再生速度"></select></label></div><section class="cv-section" aria-label="管制AIボイス"><h3>管制AI</h3><div class="cv-list" role="radiogroup" aria-label="使う管制AIの声"></div></section><section class="cv-section" aria-label="兵士ボイス"><div class="cv-options"><h3>兵士</h3></div><div class="cv-list" data-cv-soldier-list role="radiogroup" aria-label="使う兵士の声"></div></section><p class="cv-status" role="status" aria-live="polite"></p><small class="cv-note">音声はこのブラウザに保存します。基礎訓練と初回ガイドはヒロミの声です。武器強化案内も、LMFの管制AI声を選択中はヒロミの声で再生します。</small>',
     "SETTINGS / VOICE",
+    "shutter",
   );
   d.classList.add("cv-dialog");
   const rate = d.querySelector<HTMLSelectElement>(".cv-rate select")!;
