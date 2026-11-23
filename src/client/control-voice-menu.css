@@ -26,9 +26,30 @@ body .cv-dialog .cv-rate {
   align-items: center;
   gap: 6px;
 }
-body .cv-dialog .cv-rate select {
-  min-height: 36px;
+/* 同種の欄(再生速度・発言頻度)は幅・高さ・右端を揃える。値は1行で読める。 */
+body .cv-dialog :is(.cv-rate, label.voice-frequency-setting) {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+body .cv-dialog :is(.cv-rate, label.voice-frequency-setting) select {
+  flex: none;
+  box-sizing: border-box;
+  width: 148px;
+  height: 38px;
+  min-height: 38px;
   padding: 4px 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body .cv-dialog .cv-intro {
+  flex: 1 1 100%;
 }
 .cv-dialog .cv-options label {
   display: inline-flex;
