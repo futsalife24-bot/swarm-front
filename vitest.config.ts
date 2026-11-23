@@ -48,6 +48,8 @@ export default defineConfig({
       "tests/control-voice.test.ts",
       "tests/control-announcer.test.ts",
       "tests/control-voice-packs.test.ts",
+      "tests/voice-shop.test.ts",
+      "tests/voice-clip-resolver.test.ts",
       "tests/supply-box.test.ts",
       "tests/supply-*.test.ts",
       "tests/playtest-vault.test.ts",
@@ -104,4 +106,3 @@ export default defineConfig({
     fileParallelism: false,
   },
 });
-

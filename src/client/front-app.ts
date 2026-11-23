@@ -35,7 +35,6 @@ import "../mobile-ui.css";
 import "../menu-ui.css";
 import "../menu-theme.css";
 import "./coop-lobby.css";
-import { loadProgress } from "./progression-save";
 import "./rebuild.css";
 import "./playtest.css";
 import "./gear-weapon-list.css";
@@ -106,8 +105,10 @@ import {
 import {
   soldier,
   initializeProgress,
+  loadProgress,
   persistProgress,
 } from "./progression-save";
+import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
 import { recordFrontSoloEncounters } from "./progression-front-solo";
 import { readFrontProgress } from "./front-progress";
 import {
@@ -164,12 +165,25 @@ const progressStorage = {
   getItem: (key: string) => localStorage.getItem(key),
   setItem: (key: string, value: string) => localStorage.setItem(key, value),
 };
+const voiceShop: VoiceShopHost = {
+  getVoiceCoins: () => readFrontCampaign(progressStorage).save?.coins ?? 0,
+  purchaseVoice: (voice) =>
+    purchaseVoice(
+      voice,
+      () => {
+        const save = loadProgress("normal");
+        if (!save) throw Error("先に攻略モードでセーブを作成してください。");
+        return save;
+      },
+      persistProgress,
+    ),
+};
 const view = new Renderer(
   $("world") as HTMLCanvasElement,
   FRONT_RUN_CONFIG.enemyCap + 1,
 );
 const battleFps = new BattleFps();
-const settings = new FrontSettings(controls, sound, view);
+const settings = new FrontSettings(controls, sound, view, voiceShop);
 const minimap = new Minimap();
 let soldierLiveReview: import("./soldier-live-review").LiveReview | undefined;
 if (

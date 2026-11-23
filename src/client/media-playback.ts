@@ -1,8 +1,10 @@
+type MediaSource = string | ((signal: AbortSignal) => Promise<Blob>);
+
 /** One requested clip, with cancellable loading and bounded Blob lifetime. */
 export class MediaPlayback {
   private request?: AbortController;
   private objectUrl?: string;
-  private source = "";
+  private source: MediaSource = "";
   private disposed = false;
   private revision = 0;
   private hide = () => {
@@ -28,7 +30,7 @@ export class MediaPlayback {
     media.addEventListener("error", this.failed);
     if (filteredMessage) media.addEventListener("play", this.blockPlayback);
   }
-  async load(source: string, autoplay = false) {
+  async load(source: MediaSource, autoplay = false) {
     if (this.disposed) return;
     this.request?.abort();
     this.source = source;
@@ -39,9 +41,10 @@ export class MediaPlayback {
     const revision = this.revision;
     this.status("読み込み中…");
     try {
-      const response = await fetch(source, { signal: request.signal });
-      if (!response.ok) throw new Error("Media unavailable");
-      const blob = await response.blob();
+      const blob =
+        typeof source === "string"
+          ? await fetchMedia(source, request.signal)
+          : await source(request.signal);
       if (this.disposed || request.signal.aborted) return;
       // Existing static hosting returns complete files; Blob enables seeking.
       this.objectUrl = URL.createObjectURL(blob);
@@ -90,4 +93,10 @@ export class MediaPlayback {
     this.media.removeEventListener("play", this.blockPlayback);
     this.clear();
   }
+}
+
+export async function fetchMedia(source: string, signal: AbortSignal) {
+  const response = await fetch(source, { signal });
+  if (!response.ok) throw new Error("Media unavailable");
+  return response.blob();
 }

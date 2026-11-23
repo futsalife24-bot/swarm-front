@@ -1,4 +1,5 @@
 import { openControlVoiceMenu } from "./control-voice-menu";
+import type { VoiceShopHost } from "./voice-shop";
 import { mountControlVoiceVolume } from "./control-voice-volume";
 import {
   diagnosticBuild,
@@ -83,6 +84,7 @@ export class FrontSettings {
     private controls: Controls,
     private sound: Sound,
     private view: Renderer,
+    private voiceShop?: VoiceShopHost,
   ) {
     try {
       const loaded = loadEnvironmentPreferences();
@@ -153,7 +155,8 @@ export class FrontSettings {
     const voice = document.createElement("button");
     voice.type = "button";
     voice.textContent = "管制AIボイス";
-    voice.onclick = () => openControlVoiceMenu(undefined, this.sound);
+    voice.onclick = () =>
+      openControlVoiceMenu(undefined, this.sound, undefined, this.voiceShop);
     root.querySelector(".front-settings-grid")!.append(voice);
     mountControlVoiceVolume(
       root.querySelector("#front-setting-seVolume")!.closest("label")!,

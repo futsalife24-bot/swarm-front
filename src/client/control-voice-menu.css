@@ -10,15 +10,25 @@ body .cv-dialog h2 {
 body .cv-dialog .menu-dialog-body {
   padding: 8px 14px;
 }
-body .cv-dialog .cv-intro {
-  font-size: 12px;
-  margin: 0 0 6px;
-}
 .cv-options {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 4px 12px;
   margin-bottom: 6px;
+}
+body .cv-dialog :is(.cv-intro, .cv-rate) {
+  font-size: 12px;
+  margin: 0;
+}
+body .cv-dialog .cv-rate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body .cv-dialog .cv-rate select {
+  min-height: 36px;
+  padding: 4px 8px;
 }
 .cv-dialog .cv-options label {
   display: inline-flex;
@@ -40,7 +50,7 @@ body .cv-dialog .cv-intro {
   border-radius: 4px;
   min-height: 40px;
 }
-.cv-row[data-state="locked"] {
+.cv-row[data-state="locked"]:not(:has([data-cv-action="buy"])) {
   opacity: 0.62;
 }
 body .cv-dialog .cv-pick {
@@ -91,6 +101,11 @@ body .cv-dialog .cv-row button {
   min-height: 36px;
   padding: 4px 10px;
   font-size: 12px;
+}
+body .cv-dialog .cv-row [data-cv-action="buy"] {
+  font-size: 11px;
+  padding-inline: 3px;
+  white-space: nowrap;
 }
 body .cv-dialog .cv-status {
   margin: 6px 0 0;

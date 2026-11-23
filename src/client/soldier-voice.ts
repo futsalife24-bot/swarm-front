@@ -1,5 +1,53 @@
 import type { World } from "../shared/game";
 import type { VoiceLineClassification } from "./voice-frequency";
+import {
+  LMF_SOLDIER_VOICES,
+  LMF_VOICE_NAMES,
+  isLmfSoldierVoice,
+  type LmfSoldierVoiceId,
+} from "./lmf-voices";
+import { hasVoicePurchase, localVoiceStorage } from "./voice-purchases";
+import type { VoiceVariant } from "./voice-clip-resolver";
+
+export const DEFAULT_SOLDIER_VOICE = "young-soldier";
+export type SoldierVoiceId = typeof DEFAULT_SOLDIER_VOICE | LmfSoldierVoiceId;
+export const SOLDIER_VOICE_STORAGE_KEY = "swarm-front-soldier-voice-v1";
+export const SOLDIER_VOICE_REGISTRY = [
+  { id: DEFAULT_SOLDIER_VOICE, name: "若い兵士", free: true },
+  ...LMF_SOLDIER_VOICES.map((id) => ({
+    id,
+    name: LMF_VOICE_NAMES[id],
+    free: false as const,
+  })),
+] as const;
+
+export function loadSoldierVoice(store = localVoiceStorage()): SoldierVoiceId {
+  try {
+    const id = store?.getItem(SOLDIER_VOICE_STORAGE_KEY);
+    if (isLmfSoldierVoice(id) && hasVoicePurchase(id, store)) return id;
+  } catch {
+    /* 選択を読み込めない端末では同梱の声を使う。 */
+  }
+  return DEFAULT_SOLDIER_VOICE;
+}
+
+export function saveSoldierVoice(
+  voice: SoldierVoiceId,
+  store = localVoiceStorage(),
+) {
+  if (
+    !store ||
+    (voice !== DEFAULT_SOLDIER_VOICE &&
+      !(isLmfSoldierVoice(voice) && hasVoicePurchase(voice, store)))
+  )
+    return false;
+  try {
+    store.setItem(SOLDIER_VOICE_STORAGE_KEY, voice);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const SOLDIER_VOICES = [
   { id: "reload", label: "装填中！", classification: "flavor" },
@@ -20,6 +68,25 @@ export const SOLDIER_VOICES = [
 }[];
 export type SoldierClip = (typeof SOLDIER_VOICES)[number]["id"];
 export const SOLDIER_PATH = "assets/audio/voice-young-soldier-v1/";
+
+const PACKED_SOLDIER_CLIPS: Record<SoldierClip, [string, VoiceVariant?]> = {
+  fire: ["fire", "a"],
+  "fire-alt": ["fire", "b"],
+  hurt: ["hurt", "a"],
+  "hurt-alt-v2": ["hurt", "b"],
+  reload: ["reload", "a"],
+  "reload-alt": ["reload", "b"],
+  wave: ["wave", "a"],
+  "wave-alt": ["wave", "b"],
+  empty: ["empty"],
+  cover: ["cover"],
+  warning: ["warning"],
+};
+
+export function soldierVoiceClip(voice: LmfSoldierVoiceId, clip: SoldierClip) {
+  const [scene, variant] = PACKED_SOLDIER_CLIPS[clip];
+  return { key: `voice-soldier-${voice}-v1/${scene}`, variant };
+}
 
 /** Local presentation only. Observe even while muted so old lines never queue. */
 export class SoldierVoice {

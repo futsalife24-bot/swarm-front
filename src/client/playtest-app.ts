@@ -27,6 +27,7 @@ import {
 } from "./loading-screen";
 import { backgroundMusic } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
+import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
 import {
   normalSaveId,
   campaignNumber,
@@ -492,12 +493,7 @@ function buddyGuide(w: World) {
 }
 /** C-6 F4: 進撃ソロだけ。戦闘は止めず、条件が揃ったときだけ1行を出す。 */
 function battleReminder(w: World, warn: number) {
-  if (
-    developerMode ||
-    screen !== "battle" ||
-    w.phase !== "battle"
-  )
-    return;
+  if (developerMode || screen !== "battle" || w.phase !== "battle") return;
   const allowed =
     !!w.solo &&
     !w.defense &&
@@ -1008,7 +1004,13 @@ function result() {
     survivalBreakthroughRewardMarkup(save, r),
   );
   bind("pt-result-retry", gear);
-  if (r.win && !developerMode && mode === "normal" && r.first && r.stage === 1) {
+  if (
+    r.win &&
+    !developerMode &&
+    mode === "normal" &&
+    r.first &&
+    r.stage === 1
+  ) {
     void createSupplyService()
       .status()
       .then((snapshot) => {
@@ -1018,13 +1020,16 @@ function result() {
           firstVictory: r.first,
           stage: r.stage,
           firstBuddyChosen: save.buddies?.starterChosen === true,
-          firstSupplyDone: (save.receipts ?? []).some((receipt) => receipt.startsWith("supply:")),
+          firstSupplyDone: (save.receipts ?? []).some((receipt) =>
+            receipt.startsWith("supply:"),
+          ),
           ticketsAvailable: snapshot.tickets,
         });
         if (route === "none" || screen !== "result") return;
         ftueRouteToSupply = save.buddies?.starterChosen === true;
         const primary = $("pt-result-retry");
-        primary.textContent = route === "buddy" ? "最初のバディを選ぶ" : "初回補給を受け取る";
+        primary.textContent =
+          route === "buddy" ? "最初のバディを選ぶ" : "初回補給を受け取る";
         primary.onclick = () => {
           if (route === "buddy") {
             ftueRouteToSupply = true;
@@ -1034,7 +1039,10 @@ function result() {
             supply();
           }
         };
-        primary.insertAdjacentHTML("afterend", '<button id="pt-result-ftue-original">装備変更・再出撃</button>');
+        primary.insertAdjacentHTML(
+          "afterend",
+          '<button id="pt-result-ftue-original">装備変更・再出撃</button>',
+        );
         bind("pt-result-ftue-original", gear);
       })
       .catch(() => {
@@ -1278,6 +1286,7 @@ function settingsUI() {
     () => sound.volume,
     () => sound.musicVolume,
     sound,
+    voiceShop,
   );
   d.querySelector("#pt-volume")!.addEventListener(
     "input",
@@ -1602,11 +1611,21 @@ const esc = (v: unknown) =>
         c
       ]!,
   );
+const developerMode = developerAuthorized && developerRequested;
+const developerVoiceData = developerMode
+  ? new Map<string, string>()
+  : undefined;
+const voiceStorage = developerVoiceData && {
+  getItem: (key: string) =>
+    developerVoiceData.get(key) ?? localStorage.getItem(key),
+  setItem: (key: string, value: string) =>
+    void developerVoiceData.set(key, value),
+};
 const ui = $("ui"),
   hud = $("hud"),
   controls = new Controls(),
   view = new Renderer($("world") as HTMLCanvasElement, 120),
-  sound = new Sound(),
+  sound = new Sound(undefined, voiceStorage),
   minimap = new Minimap();
 const buddySkill = attachBuddySkill(controls, sound, () =>
   placeControls(layout),
@@ -1628,7 +1647,23 @@ let mode: SaveMode = "normal",
   notice = "",
   saving: ProgressSave | undefined,
   retryAfter: (() => void) | undefined;
-const developerMode = developerAuthorized && developerRequested;
+const voiceShop: VoiceShopHost = {
+  voiceStorage,
+  getVoiceCoins: () => save?.coins ?? 0,
+  purchaseVoice: (voice) =>
+    purchaseVoice(
+      voice,
+      () => {
+        if (!save || saving) throw Error("攻略の保存を確認してください。");
+        return save;
+      },
+      (next) => {
+        persistCampaignProgress(next);
+        save = next;
+      },
+      voiceStorage,
+    ),
+};
 const retryKey = developerMode
   ? "swarm-front-developer-retry"
   : "swarm-front-playtest-retry";
@@ -1833,11 +1868,14 @@ function showSaveConflict(base: ProgressSave, pending: ProgressSave) {
       if (!completed) resume();
     });
 }
+function persistCampaignProgress(next: ProgressSave) {
+  if (developerMode) validateProgress(next);
+  else persistProgress(next);
+}
 function commit(next: ProgressSave, after: () => void = () => {}) {
   if (saving) return false;
   try {
-    if (sampleMenus || developerMode) validateProgress(next);
-    else persistProgress(next);
+    persistCampaignProgress(next);
   } catch (e) {
     if (e instanceof SaveConflictError) {
       showSaveConflict(save, next);
@@ -2234,10 +2272,7 @@ function showHome(initialized: boolean) {
               })
           : undefined,
       firstTraining: () =>
-        startTraining(
-          () => (initialized ? home() : showHome(false)),
-          "first",
-        ),
+        startTraining(() => (initialized ? home() : showHome(false)), "first"),
       training: () =>
         startTraining(() => (initialized ? home() : showHome(false))),
       replayGuides: () => {
@@ -2663,7 +2698,12 @@ function base() {
   bindCard("pt-base-accessories", "accessories", accessories);
   bindCard("pt-base-growth", "growth", growth);
   bindCard("pt-base-buddy", "buddy", buddy);
-  bindCard("pt-base-supply", "supply", supply, !(developerMode || mode === "normal"));
+  bindCard(
+    "pt-base-supply",
+    "supply",
+    supply,
+    !(developerMode || mode === "normal"),
+  );
   bindCard("pt-base-survival", "survivalCards", () =>
     navigateMenu(import.meta.env.BASE_URL + "front?cards=1"),
   );
@@ -2722,7 +2762,9 @@ function buddy() {
     ui.querySelector(".pt-buddy")!,
     () => save,
     (next) => {
-      const firstStarter = save.buddies?.starterChosen !== true && next.buddies?.starterChosen === true;
+      const firstStarter =
+        save.buddies?.starterChosen !== true &&
+        next.buddies?.starterChosen === true;
       save = next;
       if (firstStarter && ftueRouteToSupply) {
         supplyFirstTime = true;
