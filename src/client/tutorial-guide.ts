@@ -1,4 +1,9 @@
-import { menuGuide, menuMotion } from "./menu-effects";
+import {
+  bindFieldTabKeys,
+  fieldTabCrossfade,
+  mountFieldTabs,
+  selectFieldTab,
+} from "./field-tabs";
 const sections = [
   {
     label: "各ページ",
@@ -127,7 +132,7 @@ export function openTutorialGuide(
   }
   const body = d.querySelector<HTMLElement>(".menu-dialog-body")!;
   const tabs = document.createElement("div");
-  tabs.className = "tutorial-tabs";
+  tabs.className = "tutorial-tabs field-tabs";
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "チュートリアルの項目");
   tabs.innerHTML = sections
@@ -138,42 +143,23 @@ export function openTutorialGuide(
     .join("");
   body.before(tabs);
   const buttons = [...tabs.querySelectorAll<HTMLButtonElement>("button")];
-  const select = (index: number) => {
-    buttons.forEach((button, i) => {
-      button.setAttribute("aria-selected", String(i === index));
-      button.tabIndex = i === index ? 0 : -1;
+  const select = (index: number, animate = true) => {
+    selectFieldTab(tabs, index);
+    buttons.forEach((_, i) => {
       d.querySelector<HTMLElement>(`#tutorial-panel-${i}`)!.hidden =
         i !== index;
     });
     body.scrollTop = 0;
-    menuGuide(buttons[index]);
-    menuMotion(
-      d.querySelector(`#tutorial-panel-${index} .tutorial-entries`),
-      [
-        { transform: "translateY(4px) scale(.99)", opacity: 0.7 },
-        { transform: "translateY(0) scale(1)", opacity: 1 },
-      ],
-      260,
-    );
+    // R7 G: tab indicator（selectFieldTab）＋中身のクロスフェードだけ。
+    if (animate)
+      fieldTabCrossfade(
+        d.querySelector(`#tutorial-panel-${index} .tutorial-entries`),
+      );
   };
-  select(0);
+  select(0, false);
+  mountFieldTabs(tabs);
+  bindFieldTabKeys(tabs);
   buttons.forEach((button, i) => {
     button.onclick = () => select(i);
-    button.onkeydown = (event) => {
-      const index =
-        event.key === "ArrowRight"
-          ? (i + 1) % buttons.length
-          : event.key === "ArrowLeft"
-            ? (i + buttons.length - 1) % buttons.length
-            : event.key === "Home"
-              ? 0
-              : event.key === "End"
-                ? buttons.length - 1
-                : -1;
-      if (index < 0) return;
-      event.preventDefault();
-      select(index);
-      buttons[index].focus();
-    };
   });
 }

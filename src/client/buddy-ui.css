@@ -291,19 +291,10 @@
   gap: 8px;
   flex: none;
 }
-.bd-tabs {
-  display: flex;
-  gap: 4px;
-}
 .bd-tabs button {
   position: relative;
   min-height: 36px;
   padding: 4px 14px;
-}
-.bd-tabs button[aria-selected="true"] {
-  border-color: var(--bd-amber);
-  color: #ffe3ad;
-  box-shadow: inset 0 -2px var(--bd-amber);
 }
 .bd-dot {
   position: absolute;
