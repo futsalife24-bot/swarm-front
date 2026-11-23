@@ -85,6 +85,7 @@ export class FrontSettings {
     private sound: Sound,
     private view: Renderer,
     private voiceShop?: VoiceShopHost,
+    private openVoiceShop?: () => void,
   ) {
     try {
       const loaded = loadEnvironmentPreferences();
@@ -154,9 +155,15 @@ export class FrontSettings {
     }
     const voice = document.createElement("button");
     voice.type = "button";
-    voice.textContent = "管制AIボイス";
+    voice.textContent = "音声設定";
     voice.onclick = () =>
-      openControlVoiceMenu(undefined, this.sound, undefined, this.voiceShop);
+      openControlVoiceMenu(
+        undefined,
+        this.sound,
+        undefined,
+        this.voiceShop,
+        this.openVoiceShop,
+      );
     root.querySelector(".front-settings-grid")!.append(voice);
     mountControlVoiceVolume(
       root.querySelector("#front-setting-seVolume")!.closest("label")!,

@@ -2,7 +2,7 @@ import {
   CONTROL_VOICE_RATES,
   type ControlVoiceRate,
 } from "./control-voice-rate";
-/** 設定 → 音声設定: 声の選択・ダウンロード・試聴。 */
+/** 設定 → 音声設定: 管制AI・兵士の声の選択・ダウンロード・試聴。 */
 import { loadVoiceEnabled } from "./control-voice-enabled";
 import { formatDownloadBytes } from "./asset-download";
 import {
@@ -22,8 +22,16 @@ import {
   mountVoiceFrequency,
   VOICE_PREVIEW_OMITTED,
 } from "./voice-frequency-setting";
-import { isLmfControlVoice, type LmfControlVoiceId } from "./lmf-voices";
-import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
+import { isLmfControlVoice, isLmfSoldierVoice } from "./lmf-voices";
+import {
+  SOLDIER_VOICE_REGISTRY,
+  loadSoldierVoice,
+  saveSoldierVoice,
+  type SoldierVoiceId,
+} from "./soldier-voice";
+import { soldierVoicePacks } from "./control-voice-packs";
+import { hasVoicePurchase } from "./voice-purchases";
+import type { VoiceShopHost } from "./voice-shop";
 import "./control-voice-menu.css";
 
 export interface ControlVoiceHost {
@@ -32,6 +40,7 @@ export interface ControlVoiceHost {
   setControlVoice(voice: ControlVoiceId): void;
   setControlVoiceEnabled(enabled: boolean): void;
   previewControlVoice(voice: ControlVoiceId): Promise<boolean | "filtered">;
+  previewSoldierVoice(voice: SoldierVoiceId): Promise<boolean | "filtered">;
   stopControlPreview(): void;
 }
 
@@ -53,12 +62,12 @@ const LOCKED: Record<ControlVoiceId, string> = {
   hiyori: "支給ボックスで受け取ると使えます",
   yoko: "今後の配布で解放",
   borus: NOTES.borus,
-  burou: "購入すると使えます",
+  burou: "ボイスショップで購入すると使えます",
   kabaru: NOTES.kabaru,
-  ryua: "購入すると使えます",
-  mogu: "購入すると使えます",
-  raseru: "購入すると使えます",
-  monshitto: "購入すると使えます",
+  ryua: "ボイスショップで購入すると使えます",
+  mogu: "ボイスショップで購入すると使えます",
+  raseru: "ボイスショップで購入すると使えます",
+  monshitto: "ボイスショップで購入すると使えます",
   nikorasu: NOTES.nikorasu,
 };
 const STATE_LABEL: Record<ControlVoicePackState, string> = {
@@ -73,10 +82,11 @@ export function openControlVoiceMenu(
   host: ControlVoiceHost,
   packs: ControlVoicePacks = controlVoicePacks,
   shop?: VoiceShopHost,
+  openVoiceShop?: () => void,
 ) {
   const d = menuDialog(
     "音声設定",
-    '<div class="cv-options"><p class="cv-intro">未ダウンロードの声は再生されません。<span data-cv-coins></span></p><label class="cv-rate">再生速度 <select aria-label="管制AIの再生速度"></select></label></div><div class="cv-list" role="radiogroup" aria-label="使う声"></div><p class="cv-status" role="status" aria-live="polite"></p><small class="cv-note">音声はこのブラウザに保存します。基礎訓練と初回ガイドはヒロミの声です。武器強化案内も、LMFの声を選択中はヒロミの声で再生します。</small>',
+    '<div class="cv-options"><p class="cv-intro">未ダウンロードの声は再生されません。</p><label class="cv-rate">管制AIの再生速度 <select aria-label="管制AIの再生速度"></select></label><label class="cv-rate">兵士の発言頻度 <select data-cv-soldier-rate aria-label="兵士の発言頻度"></select></label></div><section class="cv-section" aria-label="管制AIボイス"><h3>管制AI</h3><div class="cv-list" role="radiogroup" aria-label="使う管制AIの声"></div></section><section class="cv-section" aria-label="兵士ボイス"><h3>兵士</h3><div class="cv-list" data-cv-soldier-list role="radiogroup" aria-label="使う兵士の声"></div></section><p class="cv-status" role="status" aria-live="polite"></p><small class="cv-note">音声はこのブラウザに保存します。基礎訓練と初回ガイドはヒロミの声です。武器強化案内も、LMFの管制AI声を選択中はヒロミの声で再生します。</small>',
     "SETTINGS / VOICE",
   );
   d.classList.add("cv-dialog");
@@ -91,44 +101,55 @@ export function openControlVoiceMenu(
   rate.onchange = () =>
     host.setControlVoiceRate(Number(rate.value) as ControlVoiceRate);
   const list = d.querySelector<HTMLElement>(".cv-list")!;
+  const soldierList = d.querySelector<HTMLElement>("[data-cv-soldier-list]")!;
   const status = d.querySelector<HTMLElement>(".cv-status")!;
   mountVoiceFrequency(rate.closest("label")!, "control", status, () =>
     host.stopControlPreview(),
   );
-  const coins = d.querySelector<HTMLElement>("[data-cv-coins]")!;
+  mountVoiceFrequency(
+    d.querySelector("[data-cv-soldier-rate]")!.closest("label")!,
+    "soldier",
+    status,
+    () => host.stopControlPreview(),
+  );
   const progress = new Map<ControlVoiceId, number>();
+  const storage = shop?.voiceStorage;
   let closed = false;
-  let purchasing = false;
+  let drawing = 0;
+  let soldierDrawing = 0;
   const ownerClosed = () => closeMenuDialog(d);
   owner?.addEventListener("close", ownerClosed, { once: true });
   const unsubscribe = packs.subscribe(() => void render());
+  const unsubscribeSoldier = soldierVoicePacks.subscribe(
+    () => void renderSoldiers(),
+  );
   d.addEventListener(
     "close",
     () => {
       closed = true;
-      // 閉じても保存中のダウンロードは止めない（完了すれば保存される）。
       host.stopControlPreview();
       unsubscribe();
+      unsubscribeSoldier();
       owner?.removeEventListener("close", ownerClosed);
     },
     { once: true },
   );
-  let drawing = 0;
+  function goShop() {
+    if (!openVoiceShop) return;
+    closeMenuDialog(owner ?? d);
+    openVoiceShop();
+  }
   async function render() {
     const generation = ++drawing;
-    const selected = loadVoiceEnabled()
-      ? loadControlVoice(shop?.voiceStorage)
-      : "none";
+    const selected = loadVoiceEnabled() ? loadControlVoice(storage) : "none";
     const states = await Promise.all(
       CONTROL_VOICES.map((voice) => packs.state(voice)),
     );
     if (closed || generation !== drawing) return;
-    const balance = shop?.getVoiceCoins() ?? 0;
-    coins.textContent = shop ? ` 所持 ${balance.toLocaleString()}コイン` : "";
     list.replaceChildren(
       noVoiceRow(selected === "none"),
-      ...CONTROL_VOICES.map((voice, i) =>
-        row(voice, states[i], selected === voice, balance),
+      ...CONTROL_VOICES.map((voice, index) =>
+        row(voice, states[index], selected === voice),
       ),
     );
   }
@@ -149,10 +170,8 @@ export function openControlVoiceMenu(
     voice: ControlVoiceId,
     state: ControlVoicePackState,
     selected: boolean,
-    balance: number,
   ) {
-    const unlocked =
-        voice !== "yoko" && isControlVoiceUnlocked(voice, shop?.voiceStorage),
+    const unlocked = voice !== "yoko" && isControlVoiceUnlocked(voice, storage),
       entry = packs.entry(voice);
     const el = document.createElement("div");
     el.className = "cv-row";
@@ -199,6 +218,29 @@ export function openControlVoiceMenu(
           ? `${STATE_LABEL[state]} ${percent}%`
           : STATE_LABEL[state];
     el.append(pick, size, label);
+    el.append(previewButton(voice, unlocked, state));
+    if (!unlocked && isLmfControlVoice(voice))
+      el.append(shopButton(CONTROL_VOICE_NAMES[voice]));
+    if (unlocked && entry && state !== "ready") {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.dataset.cvAction = "download";
+      action.textContent = state === "outdated" ? "更新" : "ダウンロード";
+      action.disabled = state === "downloading";
+      action.setAttribute(
+        "aria-label",
+        `${CONTROL_VOICE_NAMES[voice]}の音声を${action.textContent}`,
+      );
+      action.onclick = () => void download(voice);
+      el.append(action);
+    }
+    return el;
+  }
+  function previewButton(
+    voice: ControlVoiceId,
+    unlocked: boolean,
+    state: ControlVoicePackState,
+  ) {
     const preview = document.createElement("button");
     preview.type = "button";
     preview.dataset.cvAction = "preview";
@@ -221,23 +263,114 @@ export function openControlVoiceMenu(
           : "試聴できません。音量・保存状態を確認してください。";
       preview.disabled = false;
     };
+    return preview;
+  }
+  function shopButton(name: string) {
+    const action = document.createElement("button");
+    action.type = "button";
+    action.dataset.cvAction = "shop";
+    action.textContent = "ショップで購入";
+    action.setAttribute("aria-label", `${name}をボイスショップで確認する`);
+    action.disabled = !openVoiceShop;
+    action.title = openVoiceShop
+      ? "ボイスショップへ移動します"
+      : "ボイスショップは基地から開けます";
+    action.onclick = goShop;
+    return action;
+  }
+  async function renderSoldiers(message?: string) {
+    const generation = ++soldierDrawing;
+    const selected = loadSoldierVoice(storage);
+    const states = await Promise.all(
+      SOLDIER_VOICE_REGISTRY.map(async ({ id }) =>
+        id === "young-soldier" || !isLmfSoldierVoice(id)
+          ? ("ready" as const)
+          : await soldierVoicePacks.state(id),
+      ),
+    );
+    if (closed || generation !== soldierDrawing) return;
+    soldierList.replaceChildren(
+      ...SOLDIER_VOICE_REGISTRY.map((entry, index) =>
+        soldierRow(entry, states[index], selected === entry.id),
+      ),
+    );
+    if (message) status.textContent = message;
+  }
+  function soldierRow(
+    entry: (typeof SOLDIER_VOICE_REGISTRY)[number],
+    state: ControlVoicePackState,
+    selected: boolean,
+  ) {
+    const lmf = isLmfSoldierVoice(entry.id);
+    const owned = entry.free || hasVoicePurchase(entry.id, storage);
+    const packEntry = lmf ? soldierVoicePacks.entry(entry.id) : undefined;
+    const el = document.createElement("div");
+    el.className = "cv-row";
+    el.dataset.voice = entry.id;
+    el.dataset.role = "soldier";
+    el.dataset.selected = String(selected);
+    el.dataset.state = owned ? state : "locked";
+    const pick = document.createElement("label");
+    pick.className = "cv-pick";
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "cv-soldier-voice";
+    radio.value = entry.id;
+    radio.checked = selected;
+    radio.disabled = !owned;
+    radio.onchange = () => {
+      if (!saveSoldierVoice(entry.id, storage)) {
+        status.textContent = "兵士の声を保存できませんでした。";
+        void renderSoldiers();
+        return;
+      }
+      status.textContent = `${entry.name}の兵士ボイスに切り替えました。`;
+      void renderSoldiers();
+    };
+    const name = document.createElement("b");
+    name.textContent = entry.name + (selected ? " · 選択中" : "");
+    const note = document.createElement("small");
+    note.textContent = entry.free
+      ? "既定の兵士ボイス"
+      : ["borus", "kabaru", "nikorasu"].includes(entry.id)
+        ? "管制AI・兵士の両方で使えます"
+        : "兵士の台詞";
+    pick.append(radio, name, note);
+    const size = document.createElement("span");
+    size.className = "cv-size";
+    size.textContent = packEntry ? formatDownloadBytes(packEntry.bytes) : "—";
+    const label = document.createElement("span");
+    label.className = "cv-state";
+    label.textContent = !owned
+      ? packEntry
+        ? "未購入"
+        : "音声準備中"
+      : entry.free
+        ? "同梱"
+        : state === "ready"
+          ? "保存済み"
+          : STATE_LABEL[state];
+    el.append(pick, size, label);
+    const preview = document.createElement("button");
+    preview.type = "button";
+    preview.dataset.cvAction = "soldier-preview";
+    preview.textContent = "試聴";
+    preview.setAttribute("aria-label", `${entry.name}の兵士ボイスを試聴`);
+    preview.disabled = !owned || (lmf && state !== "ready");
+    preview.onclick = async () => {
+      preview.disabled = true;
+      const played = await host.previewSoldierVoice(entry.id);
+      if (closed) return;
+      if (played === "filtered") status.textContent = VOICE_PREVIEW_OMITTED;
+      else
+        status.textContent = played
+          ? `${entry.name}の兵士ボイスを再生しています。`
+          : "試聴できません。音量・保存状態を確認してください。";
+      preview.disabled = false;
+    };
     el.append(preview);
-    if (!unlocked && shop && isLmfControlVoice(voice)) {
-      const action = document.createElement("button");
-      action.type = "button";
-      action.dataset.cvAction = "buy";
-      action.textContent = `${VOICE_PRICE_COINS}コインで購入`;
-      action.setAttribute(
-        "aria-label",
-        `${CONTROL_VOICE_NAMES[voice]}を${action.textContent}`,
-      );
-      action.disabled = purchasing || balance < VOICE_PRICE_COINS;
-      action.title =
-        balance < VOICE_PRICE_COINS ? "攻略コインが足りません" : "";
-      action.onclick = () => void buy(voice, action);
-      el.append(action);
-    }
-    if (unlocked && entry && state !== "ready") {
+    if (!owned && lmf) el.append(shopButton(entry.name));
+    if (owned && lmf && packEntry && state !== "ready") {
       const action = document.createElement("button");
       action.type = "button";
       action.dataset.cvAction = "download";
@@ -245,25 +378,31 @@ export function openControlVoiceMenu(
       action.disabled = state === "downloading";
       action.setAttribute(
         "aria-label",
-        `${CONTROL_VOICE_NAMES[voice]}の音声を${action.textContent}`,
+        `${entry.name}の兵士音声を${action.textContent}`,
       );
-      action.onclick = () => void download(voice);
+      action.onclick = async () => {
+        const voice = entry.id;
+        if (!isLmfSoldierVoice(voice)) return;
+        status.textContent = `${entry.name}の兵士音声をダウンロードしています…`;
+        try {
+          await soldierVoicePacks.download(voice);
+          if (!closed)
+            status.textContent = `${entry.name}の兵士音声を保存しました。`;
+        } catch (error) {
+          if (!closed)
+            status.textContent =
+              error instanceof DOMException &&
+              error.name === "QuotaExceededError"
+                ? "保存容量が足りません。端末の空き容量を確保して再試行してください。"
+                : error instanceof TypeError
+                  ? "通信できませんでした。接続を確認して再試行してください。"
+                  : (error as Error).message;
+        }
+        void renderSoldiers();
+      };
       el.append(action);
     }
     return el;
-  }
-  function buy(voice: LmfControlVoiceId, button: HTMLButtonElement) {
-    if (!shop || purchasing) return;
-    purchasing = button.disabled = true;
-    try {
-      shop.purchaseVoice(voice);
-      status.textContent = `${CONTROL_VOICE_NAMES[voice]}を購入しました。`;
-    } catch (error) {
-      status.textContent = (error as Error).message;
-    } finally {
-      purchasing = false;
-      void render();
-    }
   }
   async function download(voice: ControlVoiceId) {
     status.textContent = `${CONTROL_VOICE_NAMES[voice]}の音声をダウンロードしています…`;
@@ -294,5 +433,6 @@ export function openControlVoiceMenu(
     }
   }
   void render();
+  void renderSoldiers();
   return d;
 }

@@ -7,6 +7,7 @@ const destinations = {
   armory: "武器一覧",
   workshop: "工房",
   supply: "補給",
+  voiceShop: "ボイスショップ",
   report: "エネミーレポート",
   settings: "設定・操作",
   title: "タイトル",
@@ -148,6 +149,7 @@ const menus = new Set([
   "base",
   "buddy",
   "supply",
+  "voiceShop",
   "workshop",
   "accessories",
   "growth",
@@ -179,7 +181,7 @@ export function installMenuNavigation(
     if (
       modal &&
       (modal.querySelector(
-        "#pt-save-conflict, #pt-save-retry, #pt-export-unsaved",
+        "#pt-save-conflict, #pt-save-retry, #pt-export-unsaved, [data-voice-shop-confirm]",
       ) ||
         !modal.matches(".menu-dialog,.bestiary") ||
         !modal.querySelector(

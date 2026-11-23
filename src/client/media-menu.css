@@ -53,12 +53,20 @@ body .media-dialog label.voice-frequency-setting {
   gap: 8px;
   margin: 0 0 8px;
 }
-.sound-test-soldier {
+.sound-test-voice-guide {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
   margin-bottom: 8px;
+  font-size: 12px;
+}
+body .media-dialog .sound-test-voice-guide p {
+  margin: 0;
+}
+body .media-dialog .sound-test-voice-guide button {
+  min-height: 36px;
+  padding: 4px 10px;
   font-size: 12px;
 }
 body .media-dialog .sound-test-soldier label {

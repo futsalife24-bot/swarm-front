@@ -183,7 +183,9 @@ const view = new Renderer(
   FRONT_RUN_CONFIG.enemyCap + 1,
 );
 const battleFps = new BattleFps();
-const settings = new FrontSettings(controls, sound, view, voiceShop);
+const settings = new FrontSettings(controls, sound, view, voiceShop, () =>
+  navigateMenu(import.meta.env.BASE_URL + "?base=1&menu=voiceShop"),
+);
 const minimap = new Minimap();
 let soldierLiveReview: import("./soldier-live-review").LiveReview | undefined;
 if (

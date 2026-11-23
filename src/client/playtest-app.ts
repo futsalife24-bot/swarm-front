@@ -27,6 +27,7 @@ import {
 } from "./loading-screen";
 import { backgroundMusic } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
+import { mountVoiceShop } from "./voice-shop-ui";
 import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
 import {
   normalSaveId,
@@ -1286,7 +1287,8 @@ function settingsUI() {
     () => sound.volume,
     () => sound.musicVolume,
     sound,
-    voiceShop,
+    voiceShopHost,
+    openVoiceShopScreen,
   );
   d.querySelector("#pt-volume")!.addEventListener(
     "input",
@@ -1647,7 +1649,7 @@ let mode: SaveMode = "normal",
   notice = "",
   saving: ProgressSave | undefined,
   retryAfter: (() => void) | undefined;
-const voiceShop: VoiceShopHost = {
+const voiceShopHost: VoiceShopHost = {
   voiceStorage,
   getVoiceCoins: () => save?.coins ?? 0,
   purchaseVoice: (voice) =>
@@ -1769,7 +1771,12 @@ function dialog(title: string, content: string) {
   });
   return d;
 }
-function confirmAction(title: string, content: string, action: () => void) {
+function confirmAction(
+  title: string,
+  content: string,
+  action: () => void,
+  confirmLabel = "確定",
+) {
   const d = dialog(title, content);
   // 長い素材・報酬一覧の外に置き、短い横画面でも確認と取消を見失わない。
   const cancel = d.querySelector<HTMLButtonElement>(".dialog-close")!;
@@ -1779,7 +1786,7 @@ function confirmAction(title: string, content: string, action: () => void) {
   const confirm = document.createElement("button");
   confirm.id = "pt-confirm";
   confirm.className = "primary";
-  confirm.textContent = "確定";
+  confirm.textContent = confirmLabel;
   const actions = document.createElement("nav");
   actions.className = "pt-confirm-actions";
   cancel.before(actions);
@@ -1927,6 +1934,7 @@ function navigateCampaignMenu(destination: MenuDestination) {
       armory,
       workshop: openBaseWorkshop,
       supply,
+      voiceShop: openVoiceShopScreen,
       report,
     };
     routes[destination]();
@@ -1944,6 +1952,7 @@ function backToMenu() {
     growth,
     accessories,
     supply,
+    voiceShop: openVoiceShopScreen,
   };
   if (previous?.screen === "armory") armoryKind = previous.family;
   returningToMenu = true;
@@ -1975,6 +1984,7 @@ function setScreen(next: string) {
         "workshop",
         "buddy",
         "supply",
+        "voiceShop",
         "growth",
         "accessories",
       ].includes(screen)
@@ -2044,7 +2054,9 @@ function header(title: string, body: string, nav = true) {
               ? "PERSONNEL"
               : screen === "accessories"
                 ? "EQUIPMENT"
-                : "OPERATION RESULTS";
+                : screen === "voiceShop"
+                  ? "SHOP"
+                  : "OPERATION RESULTS";
   const panel =
     screen === "gear" ? "gear" : screen === "result" ? "result" : "armory";
   ui.innerHTML = `<section class="panel ${panel} menu-screen pt-screen"><header class="menu-header"><div><div class="eyebrow">${eyebrow}${developerMode ? " · 管理者モード" : mode === "test" ? " · TEST DATA" : ""}</div><h1>${esc(title)}</h1></div><nav>${sampleMenus && nav ? '<button id="pt-home">サンプル終了</button>' : ""}</nav></header><p class="pt-status" role="status">${esc(notice)}</p>${["base", "armory", "growth", "accessories"].includes(screen) ? resourceWallet(save) : ""}${body}</section>`;
@@ -2652,6 +2664,25 @@ function openBaseWorkshop() {
     backToMenu();
   });
 }
+function openVoiceShopScreen() {
+  if (!developerMode && mode !== "normal") return;
+  setScreen("voiceShop");
+  header("ボイスショップ", '<div class="pt-voice-shop"></div>');
+  mountVoiceShop(
+    ui.querySelector(".pt-voice-shop")!,
+    voiceShopHost,
+    (title, content, action, confirmLabel) => {
+      const confirmDialog = confirmAction(
+        title,
+        content,
+        action,
+        confirmLabel ?? "確定",
+      );
+      confirmDialog.dataset.voiceShopConfirm = "true";
+      return confirmDialog;
+    },
+  );
+}
 function base() {
   setScreen("base");
   const unlock = currentUnlock();
@@ -2689,6 +2720,7 @@ function base() {
       ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", "兵士ごとの成長を管理")}
       ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", ftueStatus && buddyUnchosen ? "最初の1体を選べます" : "進撃に同行する相棒")}
       ${card("pt-base-supply", "supply", "補給ポッド", developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "演出選択・ランダム（取得なし）" : mode === "normal" ? (ftueStatus && !firstSupplyDone ? "初回10連 未実施" : "武器・バディ・武装片を補給") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
+      ${card("pt-base-voice-shop", "voiceShop", "ボイスショップ", "管制AI・兵士の声を購入", mode === "normal" || developerMode ? "攻略コインで永続解放" : "通常プレイで利用できます", !developerMode && mode !== "normal")}
       ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", "カードの効果・融合条件を確認")}
       ${card("pt-base-workshop", "workshop", "工房", "武器のレベル強化・変換・改造", mode === "normal" ? "武装片を使って性能を強化" : "通常プレイで利用できます", mode !== "normal")}
     </div>`,
@@ -2703,6 +2735,12 @@ function base() {
     "supply",
     supply,
     !(developerMode || mode === "normal"),
+  );
+  bindCard(
+    "pt-base-voice-shop",
+    "voiceShop",
+    openVoiceShopScreen,
+    !developerMode && mode !== "normal",
   );
   bindCard("pt-base-survival", "survivalCards", () =>
     navigateMenu(import.meta.env.BASE_URL + "front?cards=1"),
@@ -3156,7 +3194,8 @@ installMenuNavigation(ui, {
   enabled: (destination) =>
     campaignMenuUnlocked(destination, currentUnlock()) &&
     (destination !== "workshop" || mode === "normal") &&
-    (destination !== "supply" || developerMode || mode === "normal"),
+    (destination !== "supply" || developerMode || mode === "normal") &&
+    (destination !== "voiceShop" || developerMode || mode === "normal"),
 });
 loadMode("normal");
 const requestedMenu = readMenuDestination(

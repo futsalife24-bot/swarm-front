@@ -40,6 +40,13 @@ body .cv-dialog .cv-rate select {
   display: grid;
   gap: 4px;
 }
+.cv-section h3 {
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+.cv-section + .cv-section {
+  margin-top: 8px;
+}
 .cv-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 58px 86px 54px 106px;

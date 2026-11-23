@@ -19,6 +19,7 @@ import {
   loadSoldierVoice,
   soldierVoiceClip,
   type SoldierClip,
+  type SoldierVoiceId,
 } from "./soldier-voice";
 import type { World } from "../shared/game";
 import {
@@ -415,6 +416,47 @@ export class Sound {
     });
     this.voiceClips.played(key, path);
     return true;
+  }
+  async previewSoldierVoice(voice: SoldierVoiceId) {
+    const clip: SoldierClip = "reload";
+    const line = SOLDIER_VOICES.find(({ id }) => id === clip)!;
+    if (!shouldPlayVoice("soldier", line)) return "filtered" as const;
+    this.stopControlPreview();
+    const generation = this.previewGeneration;
+    const owned =
+      voice === "young-soldier" || hasVoicePurchase(voice, this.voiceStorage);
+    if (!owned) return false;
+    this.soldierRequest++;
+    this.speech?.stop();
+    this.speech = undefined;
+    this.unlock();
+    let key: string;
+    let variant: VoiceVariations | undefined;
+    if (voice === "young-soldier") {
+      await this.load();
+    } else {
+      if ((await this.soldierPacks.state(voice)) !== "ready") return false;
+      if (generation !== this.previewGeneration) return false;
+      ({ key, variant } = soldierVoiceClip(voice, clip));
+      await this.prepareVoiceClips("soldier", key, variant);
+    }
+    if (
+      generation !== this.previewGeneration ||
+      !this.context ||
+      this.context.state !== "running" ||
+      this.effectsVolume <= 0
+    )
+      return false;
+    let buffer: AudioBuffer | undefined;
+    if (voice === "young-soldier") {
+      buffer = this.buffers.get(`voice:${clip}`);
+    } else {
+      const path = this.resolveVoicePath("soldier", key!, variant, 0);
+      if (!path) return false;
+      buffer = this.buffers.get(`soldier:${path}`);
+      if (buffer) this.voiceClips.played(key!, path);
+    }
+    return this.startSoldier(clip, buffer);
   }
   setControlVoice(voice: ControlVoiceId) {
     if (!this.canUseControlVoice(voice)) return;

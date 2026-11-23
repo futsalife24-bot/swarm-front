@@ -5,20 +5,24 @@ import {
   unlockState,
   type UnlockEntry,
 } from "../src/client/unlock-stage";
-import type { MenuDestination } from "../src/client/menu-navigation";
+import {
+  readMenuDestination,
+  type MenuDestination,
+} from "../src/client/menu-navigation";
 import {
   baseCardView,
   campaignMenuUnlocked,
 } from "../src/client/unlock-wiring";
-import { freshProgress, type ProgressSave } from "../src/client/progression-save";
+import {
+  freshProgress,
+  type ProgressSave,
+} from "../src/client/progression-save";
 import { freshBuddyProgress } from "../src/shared/buddy-progression";
 import { OPERATION_KEYS } from "../src/client/tutorial-flags";
 
 const noFlags = { seen: [] as string[] };
-const isOpen = (
-  state: ReturnType<typeof unlockState>,
-  entry: UnlockEntry,
-) => state.entries[entry].open;
+const isOpen = (state: ReturnType<typeof unlockState>, entry: UnlockEntry) =>
+  state.entries[entry].open;
 
 function saveAtStage(stage: number, mode: "normal" | "test" = "normal") {
   const save = freshProgress(mode);
@@ -70,9 +74,7 @@ describe("unlockState (C-7 U0)", () => {
       const result = state.entries[entry];
       expect(result.reason.length > 0, entry).toBe(!result.open);
     }
-    expect(state.entries.base.reason).toBe(
-      "ST1 前哨掃討のクリアで開きます",
-    );
+    expect(state.entries.base.reason).toBe("ST1 前哨掃討のクリアで開きます");
     expect(state.entries.growth.reason).toBe("ST2 のクリアで開きます");
     expect(state.entries.enemyReport.reason).toBe(
       "敵と遭遇すると記録が始まります",
@@ -269,6 +271,7 @@ describe("C-7 U2 wiring", () => {
       armory: (stage) => stage >= 1,
       workshop: (stage) => stage >= 3,
       supply: (stage) => stage >= 1,
+      voiceShop: (stage) => stage >= 1,
       report: (stage) => stage >= 1,
       settings: () => true,
       title: () => true,
@@ -282,6 +285,11 @@ describe("C-7 U2 wiring", () => {
         ).toBe(open(stage));
       }
     }
+  });
+
+  it("accepts the voice-shop campaign route only by its exact key", () => {
+    expect(readMenuDestination("voiceShop")).toBe("voiceShop");
+    expect(readMenuDestination("voice-shop")).toBeUndefined();
   });
 
   it("shows F8 status text only on open base cards", () => {
@@ -310,6 +318,7 @@ describe("C-7 U2 wiring", () => {
       "growth",
       "buddy",
       "supply",
+      "voiceShop",
       "survivalCards",
       "workshop",
     ] as const)
@@ -317,25 +326,23 @@ describe("C-7 U2 wiring", () => {
   });
 
   it("keeps mode-disabled cards disabled without a lock announcement", () => {
-    const state = unlockState(
-      saveAtStage(3, "test"),
-      noFlags,
-      { mode: "test" },
-    );
-    expect(baseCardView(state, "supply", "通常プレイで利用できます", true)).toEqual(
-      {
-        disabled: true,
-        ariaDisabled: false,
-        status: "通常プレイで利用できます",
-      },
-    );
-    expect(baseCardView(state, "workshop", "通常プレイで利用できます", true)).toEqual(
-      {
-        disabled: true,
-        ariaDisabled: false,
-        status: "通常プレイで利用できます",
-      },
-    );
+    const state = unlockState(saveAtStage(3, "test"), noFlags, {
+      mode: "test",
+    });
+    expect(
+      baseCardView(state, "supply", "通常プレイで利用できます", true),
+    ).toEqual({
+      disabled: true,
+      ariaDisabled: false,
+      status: "通常プレイで利用できます",
+    });
+    expect(
+      baseCardView(state, "workshop", "通常プレイで利用できます", true),
+    ).toEqual({
+      disabled: true,
+      ariaDisabled: false,
+      status: "通常プレイで利用できます",
+    });
   });
 
   it("wires the pending-weapon safety valve into navigation and cards", () => {

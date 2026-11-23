@@ -1,0 +1,218 @@
+import {
+  LMF_CONTROL_VOICES,
+  LMF_SOLDIER_VOICES,
+  LMF_VOICE_NAMES,
+  type LmfControlVoiceId,
+  type LmfSoldierVoiceId,
+} from "./lmf-voices";
+import { readVoicePurchases } from "./voice-purchases";
+import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
+import "./voice-shop-ui.css";
+
+export const VOICE_SHOP_GUIDANCE = "声の変更は 設定 → 音声設定 からできます。";
+
+export type VoiceShopRole = "control" | "soldier";
+export type VoiceShopVoice = LmfControlVoiceId | LmfSoldierVoiceId;
+
+export interface VoiceShopRow {
+  readonly voice: VoiceShopVoice;
+  readonly role: VoiceShopRole;
+  readonly roleLabel: string;
+  readonly name: string;
+  readonly price: number;
+  readonly owned: boolean;
+  readonly affordable: boolean;
+  readonly balanceAfterPurchase: number;
+}
+
+export interface VoiceShopView {
+  readonly balance: number;
+  readonly controlRows: readonly VoiceShopRow[];
+  readonly soldierRows: readonly VoiceShopRow[];
+}
+
+export interface VoicePurchaseConfirmation {
+  readonly name: string;
+  readonly price: number;
+  readonly currentCoins: number;
+  readonly balanceAfterPurchase: number;
+  readonly affordable: boolean;
+}
+
+export type VoiceShopConfirm = (
+  title: string,
+  content: string,
+  action: () => void,
+  confirmLabel?: string,
+) => unknown;
+
+function row(
+  voice: VoiceShopVoice,
+  role: VoiceShopRole,
+  roleLabel: string,
+  purchased: ReadonlySet<LmfControlVoiceId | LmfSoldierVoiceId>,
+  balance: number,
+): VoiceShopRow {
+  return {
+    voice,
+    role,
+    roleLabel,
+    name: LMF_VOICE_NAMES[voice],
+    price: VOICE_PRICE_COINS,
+    owned: purchased.has(voice),
+    affordable: balance >= VOICE_PRICE_COINS,
+    balanceAfterPurchase: balance - VOICE_PRICE_COINS,
+  };
+}
+
+export function buildVoiceShopView(
+  purchased: readonly (LmfControlVoiceId | LmfSoldierVoiceId)[],
+  balance: number,
+): VoiceShopView {
+  const owned = new Set(purchased);
+  return {
+    balance,
+    controlRows: LMF_CONTROL_VOICES.map((voice) =>
+      row(voice, "control", "管制AI", owned, balance),
+    ),
+    soldierRows: LMF_SOLDIER_VOICES.map((voice) =>
+      row(voice, "soldier", "兵士", owned, balance),
+    ),
+  };
+}
+
+export function buildVoicePurchaseConfirmation(
+  name: string,
+  currentCoins: number,
+): VoicePurchaseConfirmation {
+  return {
+    name,
+    price: VOICE_PRICE_COINS,
+    currentCoins,
+    balanceAfterPurchase: currentCoins - VOICE_PRICE_COINS,
+    affordable: currentCoins >= VOICE_PRICE_COINS,
+  };
+}
+
+function confirmationMarkup(confirmation: VoicePurchaseConfirmation) {
+  return `<p><strong>${confirmation.name}</strong>を購入します。</p><dl class="voice-shop-confirmation"><div><dt>価格</dt><dd>${confirmation.price.toLocaleString()}コイン</dd></div><div><dt>所持コイン</dt><dd>${confirmation.currentCoins.toLocaleString()}コイン</dd></div><div><dt>購入後の残高</dt><dd>${confirmation.balanceAfterPurchase.toLocaleString()}コイン</dd></div></dl>`;
+}
+
+function purchases(shop: VoiceShopHost) {
+  if (!shop.voiceStorage) return [];
+  try {
+    return readVoicePurchases(shop.voiceStorage);
+  } catch {
+    return [];
+  }
+}
+
+function shopRow(
+  row: VoiceShopRow,
+  shop: VoiceShopHost,
+  canRecord: boolean,
+  confirmPurchase: (
+    target: VoiceShopRow,
+    confirmation: VoicePurchaseConfirmation,
+  ) => void,
+) {
+  const el = document.createElement("div");
+  el.className = "voice-shop-row";
+  el.dataset.voice = row.voice;
+  el.dataset.role = row.role;
+  el.dataset.owned = String(row.owned);
+
+  const identity = document.createElement("div");
+  identity.className = "voice-shop-identity";
+  identity.innerHTML = `<strong>${row.name}</strong><small>${row.roleLabel}</small>`;
+  const price = document.createElement("span");
+  price.className = "voice-shop-price";
+  price.textContent = `${row.price.toLocaleString()}コイン`;
+  const state = document.createElement("span");
+  state.className = "voice-shop-state";
+  state.textContent = row.owned ? "購入済み" : "未購入";
+  el.append(identity, price, state);
+
+  if (!row.owned) {
+    const action = document.createElement("button");
+    action.type = "button";
+    action.dataset.voiceShopAction = "buy";
+    action.textContent = "購入";
+    action.setAttribute("aria-label", `${row.name}を購入確認へ進む`);
+    action.disabled = !canRecord || !row.affordable;
+    action.title = !canRecord
+      ? "この端末には購入記録を保存できません"
+      : !row.affordable
+        ? "攻略コインが足りません"
+        : "購入内容を確認します";
+    action.onclick = () => {
+      const confirmation = buildVoicePurchaseConfirmation(
+        row.name,
+        shop.getVoiceCoins(),
+      );
+      if (!confirmation.affordable) return;
+      confirmPurchase(row, confirmation);
+    };
+    el.append(action);
+  }
+  return el;
+}
+
+export function mountVoiceShop(
+  root: HTMLElement,
+  shop: VoiceShopHost,
+  confirm: VoiceShopConfirm,
+) {
+  const status = document.createElement("p");
+  status.className = "voice-shop-status";
+  status.role = "status";
+  status.setAttribute("aria-live", "polite");
+  root.innerHTML = `<header class="voice-shop-balance"><span>所持攻略コイン</span><strong data-voice-shop-coins></strong></header><section class="voice-shop-section" data-voice-shop-section="control"><h3>管制AI</h3><div class="voice-shop-list" role="list" aria-label="管制AIボイス"></div></section><section class="voice-shop-section" data-voice-shop-section="soldier"><h3>兵士</h3><div class="voice-shop-list" role="list" aria-label="兵士ボイス"></div></section>`;
+  root.after(status);
+  const balance = root.querySelector<HTMLElement>("[data-voice-shop-coins]")!;
+  const controlList = root.querySelector<HTMLElement>(
+    '[data-voice-shop-section="control"] .voice-shop-list',
+  )!;
+  const soldierList = root.querySelector<HTMLElement>(
+    '[data-voice-shop-section="soldier"] .voice-shop-list',
+  )!;
+  const guidance = document.createElement("p");
+  guidance.className = "voice-shop-guidance";
+  guidance.textContent = VOICE_SHOP_GUIDANCE;
+  status.after(guidance);
+
+  function confirmPurchase(
+    target: VoiceShopRow,
+    confirmation: VoicePurchaseConfirmation,
+  ) {
+    confirm(
+      `${target.name}の購入確認`,
+      confirmationMarkup(confirmation),
+      () => {
+        shop.purchaseVoice(target.voice);
+        render(`${target.name}を購入しました。${VOICE_SHOP_GUIDANCE}`);
+      },
+      "購入する",
+    );
+  }
+
+  function render(message?: string) {
+    const canRecord = !!shop.voiceStorage;
+    const view = buildVoiceShopView(purchases(shop), shop.getVoiceCoins());
+    balance.textContent = `${view.balance.toLocaleString()}コイン`;
+    controlList.replaceChildren(
+      ...view.controlRows.map((entry) =>
+        shopRow(entry, shop, canRecord, confirmPurchase),
+      ),
+    );
+    soldierList.replaceChildren(
+      ...view.soldierRows.map((entry) =>
+        shopRow(entry, shop, canRecord, confirmPurchase),
+      ),
+    );
+    status.textContent =
+      message ?? (canRecord ? "" : "この端末には購入記録を保存できません。");
+  }
+
+  render();
+}

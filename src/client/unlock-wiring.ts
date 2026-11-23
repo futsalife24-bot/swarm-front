@@ -6,6 +6,7 @@ const NAV_UNLOCK_ENTRIES: Partial<Record<MenuDestination, UnlockEntry>> = {
   armory: "weapons",
   workshop: "workshop",
   supply: "supply",
+  voiceShop: "base",
   report: "enemyReport",
 };
 
@@ -15,6 +16,7 @@ export type BaseCardEntry =
   | "growth"
   | "buddy"
   | "supply"
+  | "voiceShop"
   | "survivalCards"
   | "workshop";
 
@@ -38,7 +40,8 @@ export function baseCardView(
   openStatus: string,
   modeDisabled = false,
 ): BaseCardView {
-  const { open, reason } = unlock.entries[entry];
+  const unlockEntry = entry === "voiceShop" ? "base" : entry;
+  const { open, reason } = unlock.entries[unlockEntry];
   return {
     disabled: modeDisabled || !open,
     ariaDisabled: !open,
