@@ -18,6 +18,10 @@ import {
   type ControlVoicePacks,
 } from "./control-voice-packs";
 import { closeMenuDialog, menuDialog } from "./menu-ui";
+import {
+  mountVoiceFrequency,
+  VOICE_PREVIEW_OMITTED,
+} from "./voice-frequency-setting";
 import "./control-voice-menu.css";
 
 export interface ControlVoiceHost {
@@ -25,7 +29,7 @@ export interface ControlVoiceHost {
   setControlVoiceRate(rate: ControlVoiceRate): void;
   setControlVoice(voice: ControlVoiceId): void;
   setControlVoiceEnabled(enabled: boolean): void;
-  previewControlVoice(voice: ControlVoiceId): Promise<boolean>;
+  previewControlVoice(voice: ControlVoiceId): Promise<boolean | "filtered">;
   stopControlPreview(): void;
 }
 
@@ -53,7 +57,7 @@ export function openControlVoiceMenu(
 ) {
   const d = menuDialog(
     "管制AIボイス",
-    '<p class="cv-intro">声は端末に保存して使います。未ダウンロードの声は再生されません。</p><label class="cv-rate">再生速度 <select aria-label="管制AIの再生速度"></select></label><div class="cv-list" role="radiogroup" aria-label="使う声"></div><p class="cv-status" role="status" aria-live="polite"></p><small class="cv-note">保存先はこのブラウザです。端末の空き容量が少ないと自動で消えることがあります。武器強化の実画面案内は選択中の声で、基礎訓練と初回ガイドはヒロミの声で再生します。</small>',
+    '<p class="cv-intro">声は端末に保存して使います。未ダウンロードの声は再生されません。</p><div class="cv-options"><label class="cv-rate">再生速度 <select aria-label="管制AIの再生速度"></select></label></div><div class="cv-list" role="radiogroup" aria-label="使う声"></div><p class="cv-status" role="status" aria-live="polite"></p><small class="cv-note">保存先はこのブラウザです。端末の空き容量が少ないと自動で消えることがあります。武器強化の実画面案内は選択中の声で、基礎訓練と初回ガイドはヒロミの声で再生します。</small>',
     "SETTINGS / VOICE",
   );
   d.classList.add("cv-dialog");
@@ -69,6 +73,9 @@ export function openControlVoiceMenu(
     host.setControlVoiceRate(Number(rate.value) as ControlVoiceRate);
   const list = d.querySelector<HTMLElement>(".cv-list")!;
   const status = d.querySelector<HTMLElement>(".cv-status")!;
+  mountVoiceFrequency(rate.closest("label")!, "control", status, () =>
+    host.stopControlPreview(),
+  );
   const progress = new Map<ControlVoiceId, number>();
   let closed = false;
   const ownerClosed = () => closeMenuDialog(d);
@@ -174,9 +181,11 @@ export function openControlVoiceMenu(
       preview.disabled = true;
       const played = await host.previewControlVoice(voice);
       if (closed) return;
-      status.textContent = played
-        ? `${CONTROL_VOICE_NAMES[voice]}のサンプルを再生しています。`
-        : "試聴できません。音量・保存状態を確認してください。";
+      if (played === "filtered") status.textContent = VOICE_PREVIEW_OMITTED;
+      else
+        status.textContent = played
+          ? `${CONTROL_VOICE_NAMES[voice]}のサンプルを再生しています。`
+          : "試聴できません。音量・保存状態を確認してください。";
       preview.disabled = false;
     };
     el.append(preview);

@@ -11,21 +11,31 @@ export class MediaPlayback {
   private pageHide = () => this.pause();
   private failed = () =>
     this.status("読み込めませんでした。「再読み込み」をお試しください。");
+  private blockPlayback = () => {
+    const message = this.filteredMessage?.();
+    if (!message) return false;
+    this.pause();
+    this.status(message);
+    return true;
+  };
   constructor(
     private media: HTMLMediaElement,
     private status: (message: string) => void,
+    private filteredMessage?: () => string | undefined,
   ) {
     document.addEventListener("visibilitychange", this.hide);
     window.addEventListener("pagehide", this.pageHide);
     media.addEventListener("error", this.failed);
+    if (filteredMessage) media.addEventListener("play", this.blockPlayback);
   }
   async load(source: string, autoplay = false) {
     if (this.disposed) return;
     this.request?.abort();
-    const request = new AbortController();
-    this.request = request;
     this.source = source;
     this.clear();
+    if (this.blockPlayback()) return;
+    const request = new AbortController();
+    this.request = request;
     const revision = this.revision;
     this.status("読み込み中…");
     try {
@@ -43,7 +53,7 @@ export class MediaPlayback {
     }
   }
   play() {
-    if (this.disposed || document.hidden) return;
+    if (this.disposed || document.hidden || this.blockPlayback()) return;
     if (!this.objectUrl) {
       void this.load(this.source, true);
       return;
@@ -77,6 +87,7 @@ export class MediaPlayback {
     document.removeEventListener("visibilitychange", this.hide);
     window.removeEventListener("pagehide", this.pageHide);
     this.media.removeEventListener("error", this.failed);
+    this.media.removeEventListener("play", this.blockPlayback);
     this.clear();
   }
 }

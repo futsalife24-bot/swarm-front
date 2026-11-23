@@ -49,9 +49,13 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function preview() {
+function preview(filteredMessage?: () => string | undefined) {
   const status = vi.fn();
-  const p = new MediaPlayback(media as unknown as HTMLMediaElement, status);
+  const p = new MediaPlayback(
+    media as unknown as HTMLMediaElement,
+    status,
+    filteredMessage,
+  );
   cleanups.push(() => p.dispose());
   const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
   const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
@@ -60,6 +64,26 @@ function preview() {
 const response = () => new Response(new Blob(["clip"]));
 
 describe("media preview lifetime", () => {
+  it("blocks filtered clips on load and from the native play control", async () => {
+    const fetcher = vi.fn().mockResolvedValue(response());
+    vi.stubGlobal("fetch", fetcher);
+    let filtered = true;
+    const { p, status } = preview(() => (filtered ? "省略" : undefined));
+    await p.load("/voice.wav", true);
+    p.play();
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(media.play).not.toHaveBeenCalled();
+    expect(status).toHaveBeenLastCalledWith("省略");
+
+    filtered = false;
+    await p.load("/voice.wav");
+    expect(media.src).toBe("blob:test");
+    filtered = true;
+    media.paused = false;
+    media.dispatchEvent(new Event("play"));
+    expect(media.paused).toBe(true);
+    expect(status).toHaveBeenLastCalledWith("省略");
+  });
   it("opens paused, plays on request and releases the clip on close", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response()));
     const { p, revoke } = preview();

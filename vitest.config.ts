@@ -44,6 +44,7 @@ export default defineConfig({
       "tests/encounter-film.test.ts",
       "tests/encounter-film-assets.test.ts",
       "tests/audio.test.ts",
+      "tests/voice-frequency.test.ts",
       "tests/control-voice.test.ts",
       "tests/control-announcer.test.ts",
       "tests/control-voice-packs.test.ts",

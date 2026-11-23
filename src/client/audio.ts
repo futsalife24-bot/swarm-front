@@ -36,7 +36,9 @@ import {
   controlVoiceIdsForScene,
   playableLine,
   type ControlVoiceScene,
+  type ControlVoiceLine,
 } from "./control-voice-lines";
+import { shouldPlayVoice } from "./voice-frequency";
 import { ControlAnnouncer } from "./control-announcer";
 import {
   controlVoicePacks,
@@ -128,9 +130,9 @@ export class Sound {
         this.stopControlPreview();
         return this.prepareControlVoice([line.id], voice);
       },
-      start: (path, onEnded) => {
+      start: (path, onEnded, line) => {
         this.stopControlPreview();
-        return this.startControl(path, onEnded);
+        return this.startControl(path, line, onEnded);
       },
     },
     {
@@ -363,6 +365,8 @@ export class Sound {
     this.previewStop = undefined;
   }
   async previewControlVoice(voice: ControlVoiceId) {
+    const line = controlVoiceLine("home")!;
+    if (!shouldPlayVoice("control", line)) return "filtered" as const;
     this.stopControlPreview();
     const generation = this.previewGeneration;
     if (
@@ -374,7 +378,7 @@ export class Sound {
     if (generation !== this.previewGeneration) return false;
     this.controlVoice.stop();
     this.unlock();
-    await this.prepareControlVoice(["home"], voice);
+    await this.prepareControlVoice([line.id], voice);
     if (generation !== this.previewGeneration) return false;
     if (
       !this.context ||
@@ -382,9 +386,10 @@ export class Sound {
       this.controlOutputVolume <= 0
     )
       return false;
-    const path = controlVoicePath(controlVoiceLine("home")!, voice);
+    const path = controlVoicePath(line, voice);
     if (!this.buffers.has(`control:${path}`)) return false;
-    this.previewStop = this.startControl(path, () => {
+    if (!shouldPlayVoice("control", line)) return "filtered" as const;
+    this.previewStop = this.startControl(path, line, () => {
       this.previewStop = undefined;
     });
     return true;
@@ -459,7 +464,11 @@ export class Sound {
   async say(id: string, _waitMs = 1500) {
     return this.controlVoice.request(id);
   }
-  private startControl(path: string, onEnded: () => void) {
+  private startControl(
+    path: string,
+    line: ControlVoiceLine,
+    onEnded: () => void,
+  ) {
     const c = this.context,
       bytes = this.bytes.get(`control:${path}`);
     if (!c || !bytes || !this.controlMaster)
@@ -490,6 +499,10 @@ export class Sound {
     audio.onended = audio.onerror = finish;
     const play = () => {
       if (audio.paused === false || audio.ended) return;
+      if (!shouldPlayVoice("control", line)) {
+        finish();
+        return;
+      }
       void audio.play().catch((error: unknown) => {
         // 自動再生の制約だけは、最新の1本を次の操作まで保持する。
         // 割込み・非表示・無音化はfinish経由で破棄され、復活しない。
@@ -612,10 +625,10 @@ export class Sound {
     if (!c || !buffer || !this.master) return;
     // 管制AIの発話中は兵士の掛け声を重ねない。
     if (this.controlVoice.current) return;
-    if (this.speech) {
-      if (clip !== "warning") return;
-      this.speech.stop();
-    }
+    if (this.speech && clip !== "warning") return;
+    const line = SOLDIER_VOICES.find((voice) => voice.id === clip);
+    if (!line || !shouldPlayVoice("soldier", line)) return;
+    this.speech?.stop();
     const source = c.createBufferSource(),
       gain = c.createGain();
     source.buffer = buffer;

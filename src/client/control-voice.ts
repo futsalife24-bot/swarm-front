@@ -4,6 +4,7 @@ import {
   type ControlVoiceLine,
   type ControlVoiceSet,
 } from "./control-voice-lines";
+import { shouldPlayVoice } from "./voice-frequency";
 
 export const CONTROL_VOICES = ["hiromi", "hiyori", "yoko"] as const;
 export type ControlVoiceId = (typeof CONTROL_VOICES)[number];
@@ -170,7 +171,7 @@ export interface ControlVoiceBackend {
   /** 保存済み音声だけを準備する。新しい要求が来れば結果は採用しない。 */
   prepare?(line: ControlVoiceLine, voice: ControlVoiceId): Promise<void>;
   /** 再生を始め、止める関数を返す。終わったら onEnded を1回呼ぶ。 */
-  start(path: string, onEnded: () => void): () => void;
+  start(path: string, onEnded: () => void, line: ControlVoiceLine): () => void;
 }
 
 export class ControlVoiceQueue {
@@ -221,6 +222,7 @@ export class ControlVoiceQueue {
     )
       return "duplicate";
     if (!allowAudio || !this.enabled) return "unavailable";
+    if (!shouldPlayVoice("control", line)) return "filtered";
     this.stop();
     if (this.backend.ready(this.path(line))) return this.begin(line);
     if (!this.backend.prepare) return "unavailable";
@@ -257,16 +259,22 @@ export class ControlVoiceQueue {
     playing?.stop();
   }
   private begin(line: ControlVoiceLine): ControlVoiceResult {
+    // 準備待ちの間に変わった発言頻度も適用する。
+    if (!shouldPlayVoice("control", line)) return "filtered";
     this.recent = { id: line.id, at: this.now() };
     let stop = () => {};
     const entry = { line, stop: () => stop() };
     this.playing = entry;
     try {
-      stop = this.backend.start(this.path(line), () => {
-        if (this.playing !== entry) return;
-        this.recent = { id: line.id, at: this.now() };
-        this.playing = undefined;
-      });
+      stop = this.backend.start(
+        this.path(line),
+        () => {
+          if (this.playing !== entry) return;
+          this.recent = { id: line.id, at: this.now() };
+          this.playing = undefined;
+        },
+        line,
+      );
     } catch {
       if (this.playing === entry) this.playing = undefined;
       return "unavailable";
