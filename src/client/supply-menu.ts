@@ -107,7 +107,7 @@ export function mountSupplyMenu(
         : "確認中…";
     // 券が足りない理由は見える文字で示す（10連に必要な枚数まで）。
     $("[data-supply-short]").innerHTML =
-      snapshot && hasStarter && snapshot.tickets < 10
+      snapshot && snapshot.tickets < 10
         ? `10連まで${shortageNote("tickets", snapshot.tickets, 10)}`
         : "";
     host
