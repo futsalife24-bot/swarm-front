@@ -76,9 +76,9 @@ const LOCKED: Record<ControlVoiceId, string> = {
   nikorasu: NOTES.nikorasu,
 };
 const STATE_LABEL: Record<ControlVoicePackState, string> = {
-  missing: "未ダウンロード",
+  missing: "↓ 未ダウンロード",
   downloading: "ダウンロード中",
-  ready: "保存済み",
+  ready: "✓ 保存済み",
   outdated: "更新あり",
 };
 
@@ -374,9 +374,9 @@ export function openControlVoiceMenu(
         ? "未購入"
         : "音声準備中"
       : entry.free
-        ? "同梱"
+        ? "✓ 同梱"
         : state === "ready"
-          ? "保存済み"
+          ? STATE_LABEL.ready
           : STATE_LABEL[state];
     el.append(pick, size, label);
     const preview = document.createElement("button");

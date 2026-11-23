@@ -114,7 +114,7 @@ body .cv-dialog .cv-pick {
 }
 .cv-state {
   font-size: 12px;
-  color: #a9e8d0;
+  color: inherit;
   white-space: nowrap;
 }
 .cv-row[data-state="missing"] .cv-state,
@@ -162,8 +162,8 @@ body .cv-dialog .cv-status {
 }
 
 .cv-row[data-selected="true"] {
-  background: #294d48;
-  border: 2px solid #a9e8d0;
+  background: var(--state-selected-surface);
+  border: 2px solid var(--state-selected-edge);
 }
 .cv-none .cv-pick {
   grid-column: 1 / 4;

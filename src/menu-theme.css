@@ -5,6 +5,9 @@
   --field-metal: #1c2d33;
   --field-light: #bcf3d8;
   --field-amber: #e8bc78;
+  /* 「選択中」の唯一の表し方（R1-2）。新しい16進色は使わず既存トークンから作る。所持・購入済みには使わない。 */
+  --state-selected-surface: color-mix(in srgb, var(--field-light) 24%, var(--field-metal));
+  --state-selected-edge: var(--field-light);
   --field-cut: polygon(
     6px 0,
     100% 0,
