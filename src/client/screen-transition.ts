@@ -253,6 +253,16 @@ export function mountScreenTransitions(root: HTMLElement) {
     const start = () => {
       const nextDialog = currentDialog();
       if (identity() === before && nextDialog === dialog) return;
+      // R7 C: 確認・一時停止の開閉は、そのパネルのせり上がりだけで表す。
+      // 同じ画面の上での開閉に、画面全体のシャッターを重ねない（R7-1）。
+      if (
+        identity() === before &&
+        (dialog?.dataset.motion === "riser" ||
+          nextDialog?.dataset.motion === "riser")
+      ) {
+        clear();
+        return;
+      }
       // Do not cover a battle or its loading/choice UI.
       if (!root.querySelector(menuSelector)) {
         clear();

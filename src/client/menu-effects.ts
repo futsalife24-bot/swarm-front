@@ -61,6 +61,69 @@ export function getMenuReducedMotion() {
   return dom && document.documentElement.dataset.menuReducedMotion === "true";
 }
 const ease = "cubic-bezier(.2,.75,.25,1)";
+/** R7-5: 出入り＝この曲線、部品の反応＝上の ease。この2種類だけを使う。 */
+const EASE_ENTER = "cubic-bezier(.65,0,.25,1)";
+
+/**
+ * R7 C: 確認ダイアログ・一時停止は、最前面のパネルだけが8px・0.985倍でせり上がる。
+ * 動きを減らす設定では90msのフェードだけ。処理の確定はこの動きの終了を待たない。
+ */
+export function menuRise(panel: HTMLElement) {
+  if (!panel.isConnected || document.hidden) return () => {};
+  if (reduced.matches) {
+    const fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 90,
+      easing: "linear",
+    });
+    return () => fade.cancel();
+  }
+  return menuMotion(
+    panel,
+    [
+      { opacity: 0, transform: "translateY(8px) scale(.985)" },
+      { opacity: 1, transform: "translateY(0) scale(1)" },
+    ],
+    240,
+    () => {},
+    1,
+    { easing: EASE_ENTER },
+  );
+}
+
+/**
+ * R7 E: 数値だけを from→to へ送る number ticker（既定500ms）。
+ * 動きを減らす設定・非表示中は最終値を即時に出す。値は常に最終値へ収束する。
+ */
+export function menuTicker(
+  node: HTMLElement | null,
+  from: number,
+  to: number,
+  format: (value: number) => string = (value) =>
+    Math.round(value).toLocaleString("ja-JP"),
+  duration = 500,
+) {
+  if (!node) return;
+  const final = format(to);
+  node.textContent = final;
+  if (!node.isConnected || reduced.matches || document.hidden || from === to)
+    return;
+  const started = performance.now();
+  const step = (now: number) => {
+    if (!node.isConnected) return;
+    const t = Math.min(1, (now - started) / duration);
+    // 終盤で減速する（部品の反応）。
+    const eased = 1 - Math.pow(1 - t, 3);
+    node.textContent = t >= 1 ? final : format(from + (to - from) * eased);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  node.textContent = format(from);
+  requestAnimationFrame(step);
+  // フレームが止まる状況でも、表示は必ず最終値で終わる。
+  setTimeout(() => {
+    if (node.isConnected) node.textContent = final;
+  }, duration + 120);
+}
+
 export function menuMotion(
   element: Element | null,
   frames: Keyframe[],

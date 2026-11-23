@@ -1,5 +1,5 @@
 import { showModalAfterFullscreen } from "./landscape";
-import { menuMotion, menuNew } from "./menu-effects";
+import { menuMotion, menuNew, menuRise } from "./menu-effects";
 
 /** A dialog awaiting fullscreen has no native close event until it is open. */
 export function closeMenuDialog(dialog: HTMLDialogElement) {
@@ -15,10 +15,13 @@ export function menuDialog(
   title: string,
   content: string,
   eyebrow = "FIELD MANUAL",
+  /** "riser"＝確認・一時停止（R7 C：せり上がりだけ。画面全体のシャッターは出さない）。 */
+  motion: "screen" | "riser" = "screen",
 ) {
   const trigger = document.activeElement as HTMLElement | null;
   const dialog = document.createElement("dialog");
   dialog.className = "menu-dialog";
+  if (motion === "riser") dialog.dataset.motion = "riser";
   dialog.setAttribute("aria-labelledby", "menu-dialog-title");
   dialog.innerHTML = `<header><div><div class="eyebrow">${eyebrow}</div><h2 id="menu-dialog-title">${title}</h2></div><button type="button" class="dialog-close" aria-label="閉じる" autofocus>閉じる ×</button></header><div class="menu-dialog-body" tabindex="0">${content}</div>`;
   dialog.querySelector<HTMLButtonElement>(".dialog-close")!.onclick = () =>
@@ -32,14 +35,17 @@ export function menuDialog(
   const enter = () => {
     if (!dialog.open) return;
     reveal.disconnect();
-    stopEntrance = menuMotion(
-      dialog,
-      [
-        { opacity: 0, transform: "translateY(8px) scale(.985)" },
-        { opacity: 1, transform: "translateY(0) scale(1)" },
-      ],
-      240,
-    );
+    stopEntrance =
+      motion === "riser"
+        ? menuRise(dialog)
+        : menuMotion(
+            dialog,
+            [
+              { opacity: 0, transform: "translateY(8px) scale(.985)" },
+              { opacity: 1, transform: "translateY(0) scale(1)" },
+            ],
+            240,
+          );
   };
   const reveal = new MutationObserver(enter);
   reveal.observe(dialog, { attributes: true, attributeFilter: ["open"] });
