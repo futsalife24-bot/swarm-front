@@ -24,6 +24,7 @@ import { mountSupplyMenu } from "./supply-menu";
 import { mountSupplyPreview } from "./supply-preview";
 import {
   battleLoadingMarkup,
+  markBattleLoadingReady,
   updateBattleLoadingStatus,
 } from "./loading-screen";
 import { backgroundMusic } from "./bgm";
@@ -329,6 +330,7 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
     );
     if (generation !== loadingGeneration || screen !== "loading") return;
     loadReady = true;
+    markBattleLoadingReady();
     $("pt-enter").hidden = false;
     bind("pt-enter", () => {
       void (async () => {
@@ -413,6 +415,7 @@ async function launchAnomalyTest() {
     );
     if (generation !== loadingGeneration || screen !== "loading") return;
     loadReady = true;
+    markBattleLoadingReady();
     $("pt-enter").hidden = false;
     bind("pt-enter", () => {
       if (!loadReady || generation !== loadingGeneration) return;
