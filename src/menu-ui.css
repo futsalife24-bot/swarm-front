@@ -292,19 +292,27 @@ body[data-screen="title"]
   gap: 8px;
 }
 
-.tutorial-tabs {
+.tutorial-tabs,
+.shop-tabs {
   display: flex;
-  flex: none;
   gap: 8px;
+}
+.tutorial-tabs {
+  flex: none;
   padding: 8px 16px;
   border-bottom: 1px solid var(--menu-edge);
 }
-.tutorial-tabs button {
+.shop-tabs {
+  flex-wrap: wrap;
+}
+.tutorial-tabs button,
+.shop-tabs button {
   flex: 1;
   min-height: 38px;
   padding: 6px 10px;
 }
-.tutorial-tabs button[aria-selected="true"] {
+.tutorial-tabs button[aria-selected="true"],
+body #ui .shop-tabs button[aria-selected="true"] {
   background: #285449;
   border-color: #b0e6d4;
   color: #fff;

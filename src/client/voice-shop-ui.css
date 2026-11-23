@@ -1,31 +1,30 @@
-.pt-voice-shop {
+.pt-shop,
+.shop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+.shop-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.voice-shop-catalog {
   display: grid;
+  align-content: start;
   gap: 8px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding-right: 2px;
 }
-.voice-shop-balance,
 .voice-shop-section,
 .voice-shop-status,
 .voice-shop-guidance {
   margin: 0;
-}
-.voice-shop-balance {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  border: 1px solid #63777b;
-  border-radius: 4px;
-  background: #243a3d;
-}
-.voice-shop-balance strong {
-  color: #a9e8d0;
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
 }
 .voice-shop-section h3 {
   margin: 4px 0 0;

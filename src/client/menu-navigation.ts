@@ -7,7 +7,7 @@ const destinations = {
   armory: "武器一覧",
   workshop: "工房",
   supply: "補給",
-  voiceShop: "ボイスショップ",
+  voiceShop: "ショップ",
   report: "エネミーレポート",
   settings: "設定・操作",
   title: "タイトル",

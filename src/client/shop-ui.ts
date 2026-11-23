@@ -1,0 +1,60 @@
+import { resourceFrame } from "./resource-frame";
+import type { VoiceShopHost } from "./voice-shop";
+import { mountVoiceTab, type VoiceShopConfirm } from "./voice-shop-ui";
+
+const categories = [{ id: "voice", label: "ボイス", mount: mountVoiceTab }];
+
+export function mountShop(
+  root: HTMLElement,
+  shop: VoiceShopHost,
+  confirm: VoiceShopConfirm,
+) {
+  root.innerHTML = `<div class="shop-toolbar"><div class="shop-tabs" role="tablist" aria-label="商品カテゴリ"></div><span data-shop-balance></span></div><div class="shop-panel" id="shop-panel" role="tabpanel" tabindex="0"></div>`;
+  const tablist = root.querySelector<HTMLElement>(".shop-tabs")!;
+  const panel = root.querySelector<HTMLElement>(".shop-panel")!;
+  const balance = root.querySelector<HTMLElement>("[data-shop-balance]")!;
+  const refreshBalance = () => {
+    balance.innerHTML = resourceFrame("coins", shop.getVoiceCoins());
+  };
+
+  const buttons = categories.map(({ id, label }, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.role = "tab";
+    button.id = `shop-tab-${id}`;
+    button.textContent = label;
+    button.setAttribute("aria-controls", panel.id);
+    button.onclick = () => select(index);
+    button.onkeydown = (event) => {
+      const count = categories.length;
+      const targets: Record<string, number> = {
+        ArrowLeft: (index + count - 1) % count,
+        ArrowRight: (index + 1) % count,
+        Home: 0,
+        End: count - 1,
+      };
+      const next = targets[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select(next);
+      buttons[next].focus();
+    };
+    return button;
+  });
+
+  function select(index: number) {
+    const selected = buttons[index];
+    if (selected.ariaSelected === "true") return;
+    buttons.forEach((button) => {
+      button.ariaSelected = String(button === selected);
+      button.tabIndex = button === selected ? 0 : -1;
+    });
+    panel.setAttribute("aria-labelledby", selected.id);
+    panel.replaceChildren();
+    refreshBalance();
+    categories[index].mount(panel, shop, confirm, refreshBalance);
+  }
+
+  tablist.append(...buttons);
+  select(0);
+}

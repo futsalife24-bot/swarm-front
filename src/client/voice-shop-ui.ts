@@ -158,18 +158,18 @@ function shopRow(
   return el;
 }
 
-export function mountVoiceShop(
+export function mountVoiceTab(
   root: HTMLElement,
   shop: VoiceShopHost,
   confirm: VoiceShopConfirm,
+  refreshBalance: () => void,
 ) {
   const status = document.createElement("p");
   status.className = "voice-shop-status";
   status.role = "status";
   status.setAttribute("aria-live", "polite");
-  root.innerHTML = `<header class="voice-shop-balance"><span>所持攻略コイン</span><strong data-voice-shop-coins></strong></header><section class="voice-shop-section" data-voice-shop-section="control"><h3>管制AI</h3><div class="voice-shop-list" role="list" aria-label="管制AIボイス"></div></section><section class="voice-shop-section" data-voice-shop-section="soldier"><h3>兵士</h3><div class="voice-shop-list" role="list" aria-label="兵士ボイス"></div></section>`;
-  root.after(status);
-  const balance = root.querySelector<HTMLElement>("[data-voice-shop-coins]")!;
+  root.innerHTML = `<div class="voice-shop-catalog"><section class="voice-shop-section" data-voice-shop-section="control"><h3>管制AI</h3><div class="voice-shop-list" role="list" aria-label="管制AIボイス"></div></section><section class="voice-shop-section" data-voice-shop-section="soldier"><h3>兵士</h3><div class="voice-shop-list" role="list" aria-label="兵士ボイス"></div></section></div>`;
+  root.append(status);
   const controlList = root.querySelector<HTMLElement>(
     '[data-voice-shop-section="control"] .voice-shop-list',
   )!;
@@ -190,6 +190,7 @@ export function mountVoiceShop(
       confirmationMarkup(confirmation),
       () => {
         shop.purchaseVoice(target.voice);
+        refreshBalance();
         render(`${target.name}を購入しました。${VOICE_SHOP_GUIDANCE}`);
       },
       "購入する",
@@ -199,7 +200,6 @@ export function mountVoiceShop(
   function render(message?: string) {
     const canRecord = !!shop.voiceStorage;
     const view = buildVoiceShopView(purchases(shop), shop.getVoiceCoins());
-    balance.textContent = `${view.balance.toLocaleString()}コイン`;
     controlList.replaceChildren(
       ...view.controlRows.map((entry) =>
         shopRow(entry, shop, canRecord, confirmPurchase),
