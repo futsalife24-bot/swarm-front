@@ -1,6 +1,7 @@
 import { resourceFrame } from "./resource-frame";
 import type { VoiceShopHost } from "./voice-shop";
 import { mountVoiceTab, type VoiceShopConfirm } from "./voice-shop-ui";
+import type { VoiceTarget } from "./return-context";
 
 const categories = [{ id: "voice", label: "ボイス", mount: mountVoiceTab }];
 
@@ -8,6 +9,8 @@ export function mountShop(
   root: HTMLElement,
   shop: VoiceShopHost,
   confirm: VoiceShopConfirm,
+  /** 設定から案内された商品。ボイスタブの該当する役割・行を開く。 */
+  target?: VoiceTarget,
 ) {
   root.innerHTML = `<div class="shop-toolbar"><div class="shop-tabs" role="tablist" aria-label="商品カテゴリ"></div><span data-shop-balance></span></div><div class="shop-panel" id="shop-panel" role="tabpanel" tabindex="0"></div>`;
   const tablist = root.querySelector<HTMLElement>(".shop-tabs")!;
@@ -52,7 +55,7 @@ export function mountShop(
     panel.setAttribute("aria-labelledby", selected.id);
     panel.replaceChildren();
     refreshBalance();
-    categories[index].mount(panel, shop, confirm, refreshBalance);
+    categories[index].mount(panel, shop, confirm, refreshBalance, target);
   }
 
   tablist.append(...buttons);

@@ -10,6 +10,7 @@ import {
   type ControlVoiceHost,
 } from "./control-voice-menu";
 import type { VoiceShopHost } from "./voice-shop";
+import type { OpenVoiceShop, VoiceSettingsReturn } from "./return-context";
 
 export const SOUND_TEST_TRACKS: readonly { id: MusicTrack; label: string }[] = [
   { id: "title", label: "タイトル / 戦線の灯" },
@@ -35,7 +36,9 @@ export function mountMediaMenu(
   musicVolume: () => number = volume,
   controlVoice?: ControlVoiceHost,
   shop?: VoiceShopHost,
-  openVoiceShop?: () => void,
+  openVoiceShop?: OpenVoiceShop,
+  /** ショップから戻ったとき、音声設定（とサウンドテスト）を元の状態で開き直す。 */
+  resume?: VoiceSettingsReturn,
 ) {
   const entries = document.createElement("nav");
   entries.className = "settings-media";
@@ -49,23 +52,39 @@ export function mountMediaMenu(
   const voiceButton = entries.querySelector<HTMLButtonElement>(
     "[data-control-voice]",
   );
+  /** 音声設定を開く。サウンドテスト経由なら、閉じたときにその曲のサウンドテストへ戻る。 */
+  const openVoice = (entry: VoiceSettingsReturn = {}) => {
+    if (!controlVoice) return;
+    const via = entry.via;
+    const voice = openControlVoiceMenu(
+      owner,
+      controlVoice,
+      undefined,
+      shop,
+      openVoiceShop,
+      entry,
+    );
+    active = voice;
+    voice.addEventListener(
+      "close",
+      () => {
+        active = undefined;
+        if (via && owner.open) {
+          const test = open(false, via.track);
+          requestAnimationFrame(() =>
+            test
+              ?.querySelector<HTMLElement>("[data-sound-voice-settings]")
+              ?.focus({ preventScroll: true }),
+          );
+        }
+      },
+      { once: true },
+    );
+  };
   if (voiceButton && controlVoice)
     voiceButton.onclick = () => {
       if (active) return;
-      active = openControlVoiceMenu(
-        owner,
-        controlVoice,
-        undefined,
-        shop,
-        openVoiceShop,
-      );
-      active.addEventListener(
-        "close",
-        () => {
-          active = undefined;
-        },
-        { once: true },
-      );
+      openVoice();
     };
   entries.querySelector<HTMLButtonElement>("[data-download-menu]")!.onclick =
     () => {
@@ -79,7 +98,7 @@ export function mountMediaMenu(
         { once: true },
       );
     };
-  const open = (video: boolean) => {
+  const open = (video: boolean, track?: string) => {
     if (active) return;
     const d = menuDialog(
       video ? "SWARM FRONT PV" : "サウンドテスト",
@@ -148,6 +167,8 @@ export function mountMediaMenu(
     const playback = new MediaPlayback(media, (message) => {
       status.textContent = message;
     });
+    if (selection && track && SOUND_TEST_TRACKS.some((t) => t.id === track))
+      selection.value = track;
     const load = (autoplay = false) => {
       const track = video ? "pv-v13" : selection!.value;
       media.dataset.track = track;
@@ -165,21 +186,9 @@ export function mountMediaMenu(
     );
     if (voiceSettings && controlVoice)
       voiceSettings.onclick = () => {
+        const via = { track: selection!.value };
         d.close();
-        active = openControlVoiceMenu(
-          owner,
-          controlVoice,
-          undefined,
-          shop,
-          openVoiceShop,
-        );
-        active.addEventListener(
-          "close",
-          () => {
-            active = undefined;
-          },
-          { once: true },
-        );
+        openVoice({ via });
       };
     d.querySelector<HTMLButtonElement>("[data-play]")!.onclick = () => {
       output.unlock();
@@ -208,9 +217,11 @@ export function mountMediaMenu(
       { once: true },
     );
     load();
+    return d;
   };
   entries.querySelector<HTMLButtonElement>("[data-sound-test]")!.onclick = () =>
     open(false);
   entries.querySelector<HTMLButtonElement>("[data-pv]")!.onclick = () =>
     open(true);
+  if (resume) openVoice(resume);
 }

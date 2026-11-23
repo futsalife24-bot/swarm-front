@@ -7,6 +7,7 @@ import {
 } from "./lmf-voices";
 import { readVoicePurchases } from "./voice-purchases";
 import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
+import type { VoiceTarget } from "./return-context";
 import "./voice-shop-ui.css";
 
 export const VOICE_SHOP_GUIDANCE = "声の変更は 設定 → 音声設定 からできます。";
@@ -163,6 +164,7 @@ export function mountVoiceTab(
   shop: VoiceShopHost,
   confirm: VoiceShopConfirm,
   refreshBalance: () => void,
+  target?: VoiceTarget,
 ) {
   const status = document.createElement("p");
   status.className = "voice-shop-status";
@@ -216,4 +218,30 @@ export function mountVoiceTab(
   }
 
   render();
+  if (target) showTarget(root, target);
+}
+
+/** 案内された役割セクションの該当行を見える位置へ出し、強調してフォーカスする。 */
+function showTarget(root: HTMLElement, target: VoiceTarget) {
+  const row = root.querySelector<HTMLElement>(
+    `[data-voice-shop-section="${target.role}"] .voice-shop-row[data-voice="${target.voice}"]`,
+  );
+  if (!row) return;
+  row.dataset.target = "true";
+  const catalog = row.closest<HTMLElement>(".voice-shop-catalog");
+  const align = () => {
+    if (row.isConnected) row.scrollIntoView({ block: "center" });
+  };
+  // 画面の組み立て直後はレイアウトが落ち着くまで高さが変わるため、描画後と寸法変化の間だけ位置を合わせ直す。
+  requestAnimationFrame(() => {
+    align();
+    row
+      .querySelector<HTMLElement>("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  });
+  if (catalog) {
+    const watch = new ResizeObserver(align);
+    watch.observe(catalog);
+    setTimeout(() => watch.disconnect(), 800);
+  }
 }
