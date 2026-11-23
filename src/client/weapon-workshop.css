@@ -31,8 +31,6 @@
   margin: 0;
 }
 .workshop-actions section {
-  border: 1px solid #57978766;
-  border-radius: 10px;
   padding: 10px;
 }
 .workshop-actions h2 {
@@ -49,9 +47,6 @@
 .workshop-confirm {
   width: min(520px, calc(100vw - 32px)); /* 確認＝最大760px以内（R4-5） */
   color: #e1efec;
-  background: #102c2a;
-  border: 1px solid #76bc9d;
-  border-radius: 10px;
 }
 @media (max-width: 620px) {
   .workshop-actions {

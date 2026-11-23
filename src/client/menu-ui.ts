@@ -29,13 +29,13 @@ export function menuDialog(
 ) {
   const trigger = document.activeElement as HTMLElement | null;
   const dialog = document.createElement("dialog");
-  dialog.className = "menu-dialog";
+  dialog.className = "menu-dialog field-panel";
   if (motion !== "screen") dialog.dataset.motion = motion;
   // R7 B: 開く前の画面を撮っておき、開いた時点で明示的に1回だけ再生する。
   const playShutter =
     motion === "shutter" ? prepareScreenDialogShutter() : undefined;
   dialog.setAttribute("aria-labelledby", "menu-dialog-title");
-  dialog.innerHTML = `<header><div><div class="eyebrow">${eyebrow}</div><h2 id="menu-dialog-title">${title}</h2></div><button type="button" class="dialog-close" aria-label="閉じる" autofocus>閉じる ×</button></header><div class="menu-dialog-body" tabindex="0">${content}</div>`;
+  dialog.innerHTML = `<header class="field-header"><div><div class="eyebrow">${eyebrow}</div><h2 id="menu-dialog-title">${title}</h2></div><button type="button" class="dialog-close" aria-label="閉じる" autofocus>閉じる ×</button></header><div class="menu-dialog-body" tabindex="0">${content}</div>`;
   dialog.querySelector<HTMLButtonElement>(".dialog-close")!.onclick = () =>
     dialog.close();
   dialog.addEventListener("close", () => {
@@ -143,7 +143,7 @@ export function mountConfirmActions(
   confirm.textContent = options.confirmLabel;
   if (options.confirmId) confirm.id = options.confirmId;
   const actions = document.createElement("div");
-  actions.className = "dialog-actions confirm-actions";
+  actions.className = "dialog-actions field-footer confirm-actions";
   actions.append(cancel, confirm);
   const body = dialog.querySelector(":scope > .menu-dialog-body");
   if (body) body.after(actions);

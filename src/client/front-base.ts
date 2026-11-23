@@ -84,11 +84,11 @@ export function openFrontBase(
     allUnlocked
       ? `進撃${FRONT_SURVIVAL_UNLOCKS.find((r) => r.ids.includes(id))?.stage ?? ""}突破で解放`
       : `攻略${FRONT_CAMPAIGN_UNLOCKS.find((r) => r.ids.includes(id))?.stage ?? ""}クリアで解放`;
-  root.innerHTML = `<section class="panel menu-screen pt-screen front-base${departure ? " front-departure-deck" : ""}" aria-label="生存カード設定・デッキ編成">
-    <header class="menu-header base-header"><h1>${departure ? "カードデッキ編成" : "生存カード"}</h1>${departure ? '<small class="front-departure-weapon">武器は固定：ライフル</small>' : ""}<span class="base-service">${progress.wins}勝 · ${progress.credits}功績</span><nav><button id="front-save-pool" class="primary">出撃にセット</button><button id="base-back">${departure ? (departure.coop ? "ロビーへ" : "タイトルへ") : "戻る"}</button></nav></header>
+  root.innerHTML = `<section class="panel field-panel menu-screen pt-screen front-base${departure ? " front-departure-deck" : ""}" aria-label="生存カード設定・デッキ編成">
+    <header class="menu-header field-header base-header"><h1>${departure ? "カードデッキ編成" : "生存カード"}</h1>${departure ? '<small class="front-departure-weapon">武器は固定：ライフル</small>' : ""}<span class="base-service">${progress.wins}勝 · ${progress.credits}功績</span><nav><button id="front-save-pool" class="primary">出撃にセット</button><button id="base-back">${departure ? (departure.coop ? "ロビーへ" : "タイトルへ") : "戻る"}</button></nav></header>
     <div class="base-deck-bar"><label class="sr-only" for="base-slot">保存デッキ</label><select id="base-slot"></select><label class="sr-only" for="base-name">デッキ名</label><input id="base-name" maxlength="24" placeholder="デッキ名（24文字まで）"><button id="base-store">デッキ保存</button><button id="base-load">呼び出す</button><span id="base-count"></span></div>
     <div class="base-workbench"><section class="base-catalog" aria-label="強化候補">
-      <div class="base-catalog-heading"><div role="tablist" aria-label="強化と融合"><button id="base-upgrades" role="tab" aria-selected="true" aria-controls="base-grid">強化 ${baseIds.length}</button><button id="base-fusions" role="tab" aria-selected="false" aria-controls="base-grid" tabindex="-1">融合 ${FRONT_FUSION_IDS.length}</button></div><span id="base-fusion-count"></span></div>
+      <div class="base-catalog-heading"><div class="field-tabs" role="tablist" aria-label="強化と融合"><button id="base-upgrades" role="tab" aria-selected="true" aria-controls="base-grid">強化 ${baseIds.length}</button><button id="base-fusions" role="tab" aria-selected="false" aria-controls="base-grid" tabindex="-1">融合 ${FRONT_FUSION_IDS.length}</button></div><span id="base-fusion-count"></span></div>
       <div id="base-grid" role="tabpanel" aria-labelledby="base-upgrades" tabindex="0"></div>
     </section><aside id="base-detail" class="base-detail" aria-label="強化・融合の説明"></aside></div>
     <p id="front-pool-status" role="status">${esc(draft.error || (!allUnlocked && decks.error) || discovery.error || (allUnlocked ? "獲得済みから不要なカードを除外できます。再抽選は作戦ごとに回復。融合は素材育成後に出現。" : "開幕も選んだ候補からランダム3択。候補は6種以上。出撃には「出撃にセット」。"))}</p>
@@ -311,9 +311,9 @@ export function openFrontBase(
   // 上書き・編集破棄の確認はゲーム内のキーボード対応ダイアログで行う。
   function confirmAction(text: string, label: string, action: () => void) {
     const dialog = document.createElement("dialog");
-    dialog.className = "base-confirm";
+    dialog.className = "base-confirm field-panel field-confirm";
     dialog.setAttribute("aria-labelledby", "base-confirm-title");
-    dialog.innerHTML = `<h2 id="base-confirm-title">${esc(text)}</h2><div class="confirm-actions"><button data-cancel autofocus>編集を続ける</button><button data-confirm class="primary">${esc(label)}</button></div>`;
+    dialog.innerHTML = `<h2 id="base-confirm-title">${esc(text)}</h2><div class="confirm-actions field-footer"><button data-cancel autofocus>編集を続ける</button><button data-confirm class="primary">${esc(label)}</button></div>`;
     dialog.addEventListener("keydown", (event) => event.stopPropagation());
     root.append(dialog);
     dialog.querySelector<HTMLButtonElement>("[data-cancel]")!.onclick = () =>
