@@ -1,3 +1,9 @@
+import {
+  bindFieldTabKeys,
+  fieldTabCrossfade,
+  mountFieldTabs,
+  selectFieldTab,
+} from "./field-tabs";
 import { menuTicker } from "./menu-effects";
 import { resourceFrame } from "./resource-frame";
 import type { VoiceShopHost } from "./voice-shop";
@@ -13,7 +19,7 @@ export function mountShop(
   /** 設定から案内された商品。ボイスタブの該当する役割・行を開く。 */
   target?: VoiceTarget,
 ) {
-  root.innerHTML = `<div class="shop-toolbar"><div class="shop-tabs" role="tablist" aria-label="商品カテゴリ"></div><span data-shop-balance></span></div><div class="shop-panel" id="shop-panel" role="tabpanel" tabindex="0"></div>`;
+  root.innerHTML = `<div class="shop-toolbar"><div class="shop-tabs field-tabs" role="tablist" aria-label="商品カテゴリ"></div><span data-shop-balance></span></div><div class="shop-panel" id="shop-panel" role="tabpanel" tabindex="0"></div>`;
   const tablist = root.querySelector<HTMLElement>(".shop-tabs")!;
   const panel = root.querySelector<HTMLElement>(".shop-panel")!;
   const balance = root.querySelector<HTMLElement>("[data-shop-balance]")!;
@@ -39,36 +45,23 @@ export function mountShop(
     button.textContent = label;
     button.setAttribute("aria-controls", panel.id);
     button.onclick = () => select(index);
-    button.onkeydown = (event) => {
-      const count = categories.length;
-      const targets: Record<string, number> = {
-        ArrowLeft: (index + count - 1) % count,
-        ArrowRight: (index + 1) % count,
-        Home: 0,
-        End: count - 1,
-      };
-      const next = targets[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      select(next);
-      buttons[next].focus();
-    };
     return button;
   });
 
   function select(index: number) {
     const selected = buttons[index];
     if (selected.ariaSelected === "true") return;
-    buttons.forEach((button) => {
-      button.ariaSelected = String(button === selected);
-      button.tabIndex = button === selected ? 0 : -1;
-    });
+    const first = shown === undefined;
+    selectFieldTab(tablist, index);
     panel.setAttribute("aria-labelledby", selected.id);
     panel.replaceChildren();
     refreshBalance();
     categories[index].mount(panel, shop, confirm, refreshBalance, target);
+    if (!first) fieldTabCrossfade(panel);
   }
 
   tablist.append(...buttons);
+  bindFieldTabKeys(tablist);
   select(0);
+  mountFieldTabs(tablist);
 }

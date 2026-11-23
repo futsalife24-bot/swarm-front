@@ -102,19 +102,10 @@ body.front-game #ui .base-deck-bar :is(input, select, button) {
   margin: 4px 0;
   flex: none;
 }
-.base-catalog-heading [role="tablist"] {
-  display: flex;
-  gap: 4px;
-}
 body.front-game #ui .base-catalog-heading button {
   padding: 5px 10px;
   min-height: 32px;
   font-size: 12px;
-}
-.base-catalog-heading [aria-selected="true"] {
-  border-color: var(--gold);
-  color: #ffe5a7;
-  background: #493e29;
 }
 #base-fusion-count {
   color: #f5d992;

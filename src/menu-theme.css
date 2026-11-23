@@ -175,13 +175,46 @@ body .pause-card select {
   color: #dce7dc;
   box-shadow: inset 0 2px 5px #0005;
 }
-/* 札（タブ）の土台（R0-1）。見た目の統一は次項目。詳細度0で既存の画面側指定を壊さない。 */
-:where(.field-tabs) {
+/* 札（タブ）の共通部品（R0-1 / R1 選択中=ミント / R7 G）。全画面で同じ形：
+   選択中＝ミントの枠・面・文字＋下のミントの indicator（field-tabs.ts が位置を動かす）。
+   画面側は寸法（余白・最小高さ・等幅）だけを持ち、色・下線・面は持たない。 */
+.field-tabs {
+  position: relative;
   display: flex;
   gap: 4px;
 }
-:where(.field-tabs) > button[aria-selected="true"] {
+body :is(#ui, dialog, .pause-card) .field-tabs.field-tabs > button[role="tab"][aria-selected="true"] {
   border-color: var(--state-selected-edge);
+  background: var(--state-selected-surface);
+  color: var(--field-light);
+  box-shadow: none;
+}
+/* 選択の切替で動くのは indicator と中身のクロスフェードだけ（R7 G）。札の色は即時に替える。 */
+body .field-tabs.field-tabs > button[role="tab"] {
+  transition: none;
+}
+.field-tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 2px;
+  width: 0;
+  background: var(--field-light);
+  pointer-events: none;
+  transition:
+    transform 180ms cubic-bezier(0.65, 0, 0.25, 1),
+    width 180ms cubic-bezier(0.65, 0, 0.25, 1);
+}
+.field-tab-indicator.is-instant {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-tab-indicator {
+    transition: none;
+  }
+}
+html[data-menu-reduced-motion="true"] .field-tab-indicator {
+  transition: none;
 }
 /* 確認ダイアログ（R4-5: 最大760px）。パネルの外観は .field-panel と同じ。 */
 body .field-confirm {

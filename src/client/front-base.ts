@@ -30,6 +30,12 @@ import {
 } from "./front-upgrade-ui";
 import { renderSurvivalCardM } from "./survival-card";
 import { menuMotion, menuTrace } from "./menu-effects";
+import {
+  bindFieldTabKeys,
+  fieldTabCrossfade,
+  mountFieldTabs,
+  selectFieldTab,
+} from "./field-tabs";
 
 const esc = (s: string) =>
   s.replace(
@@ -408,35 +414,18 @@ export function openFrontBase(
   };
   for (const mode of ["upgrades", "fusions"] as const) {
     $("base-" + mode).onclick = () => {
+      const changed = tab !== mode;
       tab = mode;
-      for (const other of ["upgrades", "fusions"]) {
-        $("base-" + other).setAttribute(
-          "aria-selected",
-          String(mode === other),
-        );
-        $("base-" + other).tabIndex = mode === other ? 0 : -1;
-      }
+      selectFieldTab($("base-upgrades").parentElement!, mode === "upgrades" ? 0 : 1);
       $("base-grid").setAttribute("aria-labelledby", "base-" + mode);
       $("base-grid").scrollTop = 0;
       if (mode === "fusions") selected = FRONT_FUSION_IDS[0];
       render();
-    };
-    $("base-" + mode).onkeydown = (e) => {
-      if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
-        e.preventDefault();
-        const next =
-          e.key === "Home"
-            ? "upgrades"
-            : e.key === "End"
-              ? "fusions"
-              : mode === "upgrades"
-                ? "fusions"
-                : "upgrades";
-        $("base-" + next).click();
-        $("base-" + next).focus();
-      }
+      if (changed) fieldTabCrossfade($("base-grid"));
     };
   }
+  mountFieldTabs($("base-upgrades").parentElement!);
+  bindFieldTabKeys($("base-upgrades").parentElement!);
   const leaveEditor = (action: () => void, label = "変更を破棄して戻る") =>
     loadoutDirty || nameDirty
       ? confirmAction("編集中の変更があります", label, action)
