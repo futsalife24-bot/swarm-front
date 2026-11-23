@@ -44,10 +44,6 @@
   border: 1px solid #63777b;
   border-radius: 4px;
 }
-.voice-shop-row[data-owned="true"] {
-  background: #294d48;
-  border-color: #a9e8d0;
-}
 .voice-shop-identity {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -76,7 +72,11 @@
   white-space: nowrap;
 }
 .voice-shop-row[data-owned="true"] .voice-shop-state {
-  color: #a9e8d0;
+  color: inherit;
+  font-weight: 700;
+}
+.voice-shop-row[data-short="true"] .voice-shop-state {
+  color: var(--field-amber);
 }
 .voice-shop-row button {
   min-height: 34px;

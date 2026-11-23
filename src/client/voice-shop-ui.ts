@@ -133,14 +133,17 @@ function shopRow(
   price.innerHTML = resourceFrame("coins", row.price, "cost");
   const state = document.createElement("span");
   state.className = "voice-shop-state";
-  state.textContent = row.owned ? "購入済み" : "未購入";
+  const short = !row.owned && canRecord && !row.affordable;
+  el.dataset.short = String(short);
+  // 色を消しても読めるよう、購入済みは「✓」、残高不足は「残高不足」を文字で出す（R1-2）。
+  state.textContent = row.owned ? "✓ 購入済み" : short ? "残高不足" : "未購入";
   el.append(identity, price, state);
-  if (!row.owned && canRecord && !row.affordable) {
+  if (short) {
     // 残高不足の理由は title ではなく見える文字で示す（R5 無効ボタン）。
-    const short = document.createElement("span");
-    short.className = "voice-shop-short";
-    short.innerHTML = shortageNote("coins", shop.getVoiceCoins(), row.price);
-    identity.append(short);
+    const note = document.createElement("span");
+    note.className = "voice-shop-short";
+    note.innerHTML = shortageNote("coins", shop.getVoiceCoins(), row.price);
+    identity.append(note);
   }
 
   if (!row.owned) {
