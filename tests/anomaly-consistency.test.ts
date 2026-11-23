@@ -6,16 +6,12 @@ import {
   controlVoiceLine,
   playableLine,
 } from "../src/client/control-voice-lines";
+import { CONTROL_VOICE_PACKS } from "../src/client/control-voice-pack-catalog";
 import {
-  CONTROL_VOICE_PACKS,
-} from "../src/client/control-voice-pack-catalog";
-import {
-  CONTROL_VOICE_SET_VOICES,
+  ORIGINAL_CONTROL_VOICES,
   controlVoicePath,
 } from "../src/client/control-voice";
-import {
-  parseVoicePack,
-} from "../src/client/control-voice-packs";
+import { parseVoicePack } from "../src/client/control-voice-packs";
 import { ENEMY_REPORT_ENTRIES } from "../src/client/enemy-report-entries";
 import {
   ENEMY_MOTION_FILES,
@@ -35,10 +31,7 @@ import {
   type EnemyReportId,
 } from "../src/shared/enemy-identity";
 import { ENEMY_REPORT_ORDER } from "../src/shared/enemy-report-order";
-import {
-  WORM_BODY_COUNT,
-  WORM_UNIT_COUNT,
-} from "../src/shared/worm";
+import { WORM_BODY_COUNT, WORM_UNIT_COUNT } from "../src/shared/worm";
 import { foundryOptic } from "../src/shared/foundry-defs";
 import { HOUND_VOLLEY_SPREADS } from "../src/shared/hound-volley";
 
@@ -120,13 +113,16 @@ describe("ANOMALY report consistency", () => {
   });
 
   it("ships every adopted identification clip in all three voice packs", () => {
-    expect(CONTROL_VOICE_PACKS.map((pack) => pack.voice)).toEqual([
+    const originalPacks = CONTROL_VOICE_PACKS.filter(({ url }) =>
+      url.endsWith("-v5.bin"),
+    );
+    expect(originalPacks.map((pack) => pack.voice)).toEqual([
       "hiromi",
       "hiyori",
       "yoko",
     ]);
     const indexes = new Map(
-      CONTROL_VOICE_PACKS.map((pack) => [
+      originalPacks.map((pack) => [
         pack.voice,
         parseVoicePack(
           packBytes(pack.url).buffer.slice(
@@ -141,7 +137,7 @@ describe("ANOMALY report consistency", () => {
       const line = controlVoiceLine(id)!;
       expect(line.text).toMatch(/^識別名、.+。$/u);
       expect(playableLine(line)).toBe(true);
-      for (const voice of CONTROL_VOICE_SET_VOICES[line.set]) {
+      for (const voice of ORIGINAL_CONTROL_VOICES) {
         const key = controlVoicePath(line, voice);
         expect(indexes.get(voice)!.has(key), key).toBe(true);
       }
@@ -186,16 +182,18 @@ describe("ANOMALY report consistency", () => {
     walk("src");
     for (const file of files)
       for (const phrase of forbidden)
-        expect(fs.readFileSync(file, "utf8"), `${file}: ${phrase}`).not.toContain(
-          phrase,
-        );
+        expect(
+          fs.readFileSync(file, "utf8"),
+          `${file}: ${phrase}`,
+        ).not.toContain(phrase);
   });
 
   it("binds CATENA and VOLLEY report values to their combat contracts", () => {
     expect(WORM_BODY_COUNT).toBe(14);
     expect(WORM_UNIT_COUNT).toBe(1 + WORM_BODY_COUNT);
-    const combatMouths = Array.from({ length: WORM_UNIT_COUNT }, (_, part) =>
-      part,
+    const combatMouths = Array.from(
+      { length: WORM_UNIT_COUNT },
+      (_, part) => part,
     ).filter((part) => foundryOptic(part, WORM_BODY_COUNT) !== undefined);
     expect(combatMouths).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
     expect(Math.ceil(WORM_BODY_COUNT / 2)).toBe(7);
@@ -204,4 +202,3 @@ describe("ANOMALY report consistency", () => {
     expect(HOUND_VOLLEY_SPREADS).toEqual([-0.16, 0, 0.16]);
   });
 });
-

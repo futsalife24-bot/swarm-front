@@ -1,6 +1,6 @@
-// 管制AIボイスの任意ダウンロード用パックを作る（2026-11-14）。
-// 原本: assets-src/voice-<set>-<voice>-v<N>/*.wav（公開物には含めない）
-// 出力: public/assets/voice-packs/control-voice-<voice>-v<PACK>.bin と
+// 管制AI・兵士ボイスの任意ダウンロード用パックを作る。
+// 原本: assets-src/voice-<set>-<voice>-v<N>/*.{wav,mp3}（公開物には含めない）
+// 出力: public/assets/voice-packs/<role>-voice-<voice>-v<PACK>.bin と
 //       src/client/control-voice-pack-catalog.ts（容量・SHA-256・収録本数）
 // 使い方: node scripts/build-voice-packs.mjs [ffmpegのパス]
 //   ffmpeg は引数 → 環境変数 FFMPEG → PATH の順に探す。
@@ -15,6 +15,10 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import {
+  LMF_CONTROL_VOICES,
+  LMF_SOLDIER_VOICES,
+} from "../src/client/lmf-voices.ts";
 
 const run = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -26,15 +30,38 @@ const CATALOG = path.join(
   "client",
   "control-voice-pack-catalog.ts",
 );
-const VOICES = ["hiromi", "hiyori", "yoko"];
-/** パックの版。中身を作り直したら上げる（URLが変わり、古い保存は「更新あり」になる）。 */
-const PACK_VERSION = 5;
+const ORIGINAL_VOICES = ["hiromi", "hiyori", "yoko"];
+const ORIGINAL_PACK_VERSION = 5;
+const LMF_PACK_VERSION = 1;
+const SORTIE_LINES = new Set(
+  JSON.parse(
+    fs.readFileSync(
+      new URL("./voice-sortie-lines.json", import.meta.url),
+      "utf8",
+    ),
+  ),
+);
+/** 出撃中の管制ボイスに焼き込む無線音（mid）。 */
+const RADIO_MID = {
+  lowHz: 300,
+  highHz: 3400,
+  compressorThreshold: 0.125,
+  compressorRatio: 3,
+  compressorAttackMs: 10,
+  compressorReleaseMs: 80,
+  driveDb: 2,
+  limiter: 0.95,
+  noiseSeconds: 0.09,
+  noiseDb: -14,
+  noiseSeed: 949,
+};
+const SAMPLE_RATE = 44100;
 /** 声の台詞向け: モノラル 44.1kHz・MP3 64kbps（全ブラウザの decodeAudioData で展開できる形式）。 */
 const ENCODE = [
   "-ac",
   "1",
   "-ar",
-  "44100",
+  String(SAMPLE_RATE),
   "-c:a",
   "libmp3lame",
   "-b:a",
@@ -48,7 +75,21 @@ const ENCODE = [
 const ffmpeg = process.argv[2] || process.env.FFMPEG || "ffmpeg";
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "swarm-voice-pack-"));
 
-async function encode(file) {
+function radioFilters() {
+  const p = RADIO_MID;
+  const band = `highpass=f=${p.lowHz},lowpass=f=${p.highHz}`;
+  const compressor = `acompressor=threshold=${p.compressorThreshold}:ratio=${p.compressorRatio}:attack=${p.compressorAttackMs}:release=${p.compressorReleaseMs}`;
+  const speech = `[0:a]aformat=sample_rates=${SAMPLE_RATE}:channel_layouts=mono,${band},${compressor},volume=${p.driveDb}dB,alimiter=limit=${p.limiter}:level=false:latency=1[speech]`;
+  const noise = `anoisesrc=color=white:sample_rate=${SAMPLE_RATE}:duration=${p.noiseSeconds}:seed=${p.noiseSeed},${band},volume=${p.noiseDb}dB,asplit=2[head][tail]`;
+  return [
+    "-filter_complex",
+    `${speech};${noise};[head][speech][tail]concat=n=3:v=0:a=1[radio]`,
+    "-map",
+    "[radio]",
+  ];
+}
+
+async function encode(file, radio) {
   const out = path.join(
     temp,
     `${createHash("sha1").update(file).digest("hex")}.mp3`,
@@ -60,6 +101,7 @@ async function encode(file) {
     "-y",
     "-i",
     file,
+    ...(radio ? radioFilters() : []),
     ...ENCODE,
     out,
   ]);
@@ -81,30 +123,77 @@ async function pool(items, size, work) {
 }
 
 const catalog = [];
+const packSpecs = [
+  ...ORIGINAL_VOICES.map((voice) => ({
+    voice,
+    role: "control",
+    sets: "control|tutorial",
+    version: ORIGINAL_PACK_VERSION,
+    optional: false,
+  })),
+  ...LMF_CONTROL_VOICES.map((voice) => ({
+    voice,
+    role: "control",
+    sets: "control",
+    version: LMF_PACK_VERSION,
+    optional: true,
+  })),
+  ...LMF_SOLDIER_VOICES.map((voice) => ({
+    voice,
+    role: "soldier",
+    sets: "soldier",
+    version: LMF_PACK_VERSION,
+    optional: true,
+  })),
+];
 try {
   fs.mkdirSync(OUTPUT, { recursive: true });
-  for (const voice of VOICES) {
+  for (const {
+    voice,
+    role,
+    sets: sourceSets,
+    version,
+    optional,
+  } of packSpecs) {
     const folders = fs
       .readdirSync(SOURCE, { withFileTypes: true })
       .filter(
         (d) =>
           d.isDirectory() &&
-          new RegExp(`^voice-(control|tutorial)-${voice}-v\\d+$`).test(d.name),
+          new RegExp(`^voice-(${sourceSets})-${voice}-v\\d+$`).test(d.name),
       )
       .map((d) => d.name)
       .sort();
+    if (optional && !folders.length) {
+      console.warn(`原本フォルダがないためスキップ: ${role}-voice-${voice}`);
+      continue;
+    }
     const sources = folders.flatMap((folder) =>
       fs
         .readdirSync(path.join(SOURCE, folder))
-        .filter((name) => name.endsWith(".wav"))
+        .filter((name) => /\.(wav|mp3)$/i.test(name))
         .sort()
         .map((name) => ({
           key: `${folder}/${name.slice(0, -4)}`,
           file: path.join(SOURCE, folder, name),
         })),
     );
-    if (!sources.length) throw Error(`no source clips for ${voice}`);
-    const encoded = await pool(sources, 8, (s) => encode(s.file));
+    if (!sources.length)
+      throw Error(`原本ファイルがありません: ${role}-voice-${voice}`);
+    if (new Set(sources.map(({ key }) => key)).size !== sources.length)
+      throw Error(
+        `拡張子を除いた台詞名が重複しています: ${role}-voice-${voice}`,
+      );
+    const radio = optional && role === "control";
+    const encoded = await pool(sources, 8, (source) =>
+      encode(
+        source.file,
+        radio &&
+          SORTIE_LINES.has(
+            source.key.split("/")[1].replace(/(?:-[ab])?(?:-short)?$/, ""),
+          ),
+      ),
+    );
     let offset = 0;
     const clips = sources.map((s, i) => {
       const clip = { key: s.key, offset, length: encoded[i].length };
@@ -115,7 +204,7 @@ try {
       JSON.stringify({
         format: 1,
         voice,
-        version: PACK_VERSION,
+        version,
         codec: "mp3",
         clips,
       }),
@@ -126,9 +215,18 @@ try {
     header.writeUInt8(1, 4);
     header.writeUInt32LE(index.length, 8);
     const pack = Buffer.concat([header, index, ...encoded]);
-    const file = `control-voice-${voice}-v${PACK_VERSION}.bin`;
-    fs.writeFileSync(path.join(OUTPUT, file), pack);
-    const wavBytes = sources.reduce((n, s) => n + fs.statSync(s.file).size, 0);
+    const file = `${role}-voice-${voice}-v${version}.bin`;
+    const destination = path.join(OUTPUT, file);
+    if (!optional && fs.existsSync(destination)) {
+      if (!pack.equals(fs.readFileSync(destination)))
+        throw Error(
+          `既存版と生成結果が一致しません。既存ファイルは保持します: ${file}`,
+        );
+    } else fs.writeFileSync(destination, pack);
+    const sourceBytes = sources.reduce(
+      (n, s) => n + fs.statSync(s.file).size,
+      0,
+    );
     const sets = Object.fromEntries(
       folders.map((folder) => [
         folder,
@@ -136,6 +234,7 @@ try {
       ]),
     );
     catalog.push({
+      role,
       voice,
       url: `assets/voice-packs/${file}`,
       bytes: pack.length,
@@ -144,20 +243,20 @@ try {
       sets,
     });
     console.log(
-      `${file}: ${clips.length} clips, ${(pack.length / 1048576).toFixed(2)} MiB (WAV ${(wavBytes / 1048576).toFixed(1)} MiB)`,
+      `${file}: ${clips.length} clips, ${(pack.length / 1048576).toFixed(2)} MiB (原本 ${(sourceBytes / 1048576).toFixed(1)} MiB)`,
     );
   }
   const body = catalog
     .map(
       (p) =>
-        `  {\n    voice: "${p.voice}",\n    url: "${p.url}",\n    bytes: ${p.bytes},\n    sha256: "${p.sha256}",\n    clips: ${p.clips},\n    sets: ${JSON.stringify(p.sets)},\n  },`,
+        `  {\n    role: "${p.role}",\n    voice: "${p.voice}",\n    url: "${p.url}",\n    bytes: ${p.bytes},\n    sha256: "${p.sha256}",\n    clips: ${p.clips},\n    sets: ${JSON.stringify(p.sets)},\n  },`,
     )
     .join("\n");
   const prettier = await import("prettier");
   fs.writeFileSync(
     CATALOG,
     await prettier.format(
-      `// 自動生成: node scripts/build-voice-packs.mjs（手で編集しない）\n// 管制AIボイスの任意ダウンロード用パック一覧。\nexport interface ControlVoicePackEntry {\n  voice: "hiromi" | "hiyori" | "yoko";\n  url: string;\n  bytes: number;\n  sha256: string;\n  clips: number;\n  sets: Record<string, number>;\n}\nexport const CONTROL_VOICE_PACK_FORMAT = 1;\nexport const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [\n${body}\n];\n`,
+      `// 自動生成: node scripts/build-voice-packs.mjs（手で編集しない）\n// 管制AI・兵士ボイスの任意ダウンロード用パック一覧。\nimport type { ControlVoiceId } from "./control-voice";\nimport type { LmfSoldierVoiceId } from "./lmf-voices";\nexport type ControlVoicePackEntry = (\n  | { role: "control"; voice: ControlVoiceId }\n  | { role: "soldier"; voice: LmfSoldierVoiceId }\n) & {\n  url: string;\n  bytes: number;\n  sha256: string;\n  clips: number;\n  sets: Record<string, number>;\n};\nexport type VoicePackRole = ControlVoicePackEntry["role"];\nexport const CONTROL_VOICE_PACK_FORMAT = 1;\nexport const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [\n${body}\n];\n`,
       { parser: "typescript" },
     ),
   );

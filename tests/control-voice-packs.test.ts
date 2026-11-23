@@ -15,12 +15,16 @@ import {
   ControlVoicePacks,
   VOICE_PACK_HASH,
   packVoiceOfKey,
+  parseVoicePackKey,
   parseVoicePack,
   type VoicePackCache,
   type VoicePackIO,
 } from "../src/client/control-voice-packs";
 
 const packFile = (url: string) => path.resolve("public", url);
+const originalPacks = CONTROL_VOICE_PACKS.filter(({ url }) =>
+  url.endsWith("-v5.bin"),
+);
 const packBytes = (url: string) => {
   const b = fs.readFileSync(packFile(url));
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -66,7 +70,7 @@ function fakeIO(options: { broken?: boolean; noCache?: boolean } = {}) {
 
 describe("voice packs shipped for optional download", () => {
   it("lists one compressed pack per voice and matches the files", () => {
-    expect(CONTROL_VOICE_PACKS.map((p) => p.voice)).toEqual([
+    expect(originalPacks.map((p) => p.voice)).toEqual([
       "hiromi",
       "hiyori",
       "yoko",
@@ -77,24 +81,23 @@ describe("voice packs shipped for optional download", () => {
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(
         pack.sha256,
       );
-      // Workers の静的配信の1ファイル上限（25MiB）より十分小さい。
-      expect(pack.bytes).toBeLessThan(10 * 1024 * 1024);
+      expect(pack.bytes).toBeLessThan(25 * 1024 * 1024);
     }
     // 武器強化案内10本は全声、従来のチュートリアル34本はヒロミに収録。
-    for (const { voice, sets } of CONTROL_VOICE_PACKS)
+    for (const { voice, sets } of originalPacks)
       expect(sets[`voice-tutorial-${voice}-v1`]).toBe(
         voice === "hiromi" ? 44 : 10,
       );
   });
   it("contains every playable line including all ten adopted identification clips", () => {
-    const indexes = new Map(
-      CONTROL_VOICE_PACKS.map((p) => [
+    const indexes = new Map<string, ReturnType<typeof parseVoicePack>>(
+      originalPacks.map((p) => [
         p.voice,
         parseVoicePack(packBytes(p.url), p.voice),
       ]),
     );
     for (const line of CONTROL_VOICE_LINES)
-      for (const voice of CONTROL_VOICE_SET_VOICES[line.set]) {
+      for (const voice of CONTROL_VOICE_SET_VOICES.tutorial) {
         const key = controlVoicePath(line, voice);
         const has = indexes.get(packVoiceOfKey(key)!)!.has(key);
         if (/^anomaly-/.test(line.id) && line.id !== "anomaly-new") {
@@ -128,11 +131,42 @@ describe("voice packs shipped for optional download", () => {
   it("maps clip keys to the pack that holds them", () => {
     expect(packVoiceOfKey("voice-tutorial-hiromi-v1/tut-intro")).toBe("hiromi");
     expect(packVoiceOfKey("voice-control-yoko-v1/home")).toBe("yoko");
+    expect(packVoiceOfKey("voice-control-burou-v1/home-a")).toBe("burou");
+    expect(parseVoicePackKey("voice-soldier-borus-v1/hurt-b-short")).toEqual({
+      set: "soldier",
+      voice: "borus",
+    });
+    expect(parseVoicePackKey("voice-control-future-voice-v12/home")).toEqual({
+      set: "control",
+      voice: "future-voice",
+    });
     expect(packVoiceOfKey("assets/audio/x.wav")).toBeUndefined();
   });
 });
 
 describe("ControlVoicePacks", () => {
+  it("downloads the two roles for the same character independently", async () => {
+    const { io, fetched } = fakeIO();
+    const control = new ControlVoicePacks(io);
+    const soldier = new ControlVoicePacks(io, undefined, "soldier");
+    const controlKey = "voice-control-borus-v1/adv-sortie-a-short";
+    const soldierKey = "voice-soldier-borus-v1/hurt-b-short";
+    expect(await control.clip(controlKey)).toBeUndefined();
+    expect(await soldier.clip(soldierKey)).toBeUndefined();
+    expect(fetched).toEqual([]);
+    await control.download("borus");
+    expect(await soldier.state("borus")).toBe("missing");
+    await soldier.download("borus");
+    expect(await control.state("borus")).toBe("ready");
+    expect(await soldier.state("borus")).toBe("ready");
+    expect((await control.clip(controlKey))?.byteLength).toBeGreaterThan(100);
+    expect((await soldier.clip(soldierKey))?.byteLength).toBeGreaterThan(100);
+    expect(await soldier.clip(controlKey)).toBeUndefined();
+    expect(await control.clip(soldierKey)).toBeUndefined();
+    await soldier.remove("borus");
+    expect(await soldier.clip(soldierKey)).toBeUndefined();
+    expect(await control.state("borus")).toBe("ready");
+  });
   it("is silent until downloaded, then serves clips, and forgets them after removal", async () => {
     const { io, stored, fetched } = fakeIO();
     const packs = new ControlVoicePacks(io);

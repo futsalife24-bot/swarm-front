@@ -16,6 +16,8 @@ import {
   SoldierVoice,
   SOLDIER_VOICES,
   SOLDIER_PATH,
+  loadSoldierVoice,
+  soldierVoiceClip,
   type SoldierClip,
 } from "./soldier-voice";
 import type { World } from "../shared/game";
@@ -42,8 +44,18 @@ import { shouldPlayVoice } from "./voice-frequency";
 import { ControlAnnouncer } from "./control-announcer";
 import {
   controlVoicePacks,
+  packVoiceOfKey,
+  soldierVoicePacks,
   type ControlVoicePacks,
 } from "./control-voice-packs";
+import type { VoicePackRole } from "./control-voice-pack-catalog";
+import { isLmfControlVoice, isLmfSoldierVoice } from "./lmf-voices";
+import { hasVoicePurchase, type VoiceStorage } from "./voice-purchases";
+import {
+  VOICE_SHORT_ENEMY_THRESHOLD,
+  VoiceClipResolver,
+  type VoiceVariations,
+} from "./voice-clip-resolver";
 const LEVELS: Record<string, number> = {
   ...Object.fromEntries(ANOMALY_VOICE_KEYS.map((key) => [key, 0.24])),
   rifle: 0.62,
@@ -108,6 +120,8 @@ export class Sound {
   private speech?: AudioBufferSourceNode;
   private speechRun = "";
   private speechOwner = "";
+  private soldierRequest = 0;
+  private activeVoiceEnemies = 0;
   private active = false;
   private controlSources = new Map<HTMLAudioElement, () => void>();
   private announcer = new ControlAnnouncer();
@@ -115,31 +129,11 @@ export class Sound {
   soldierVoiceEnabled = true;
   /** 管制AI音声。全体音量と専用の倍率を通り、SE音量から独立する。 */
   private controlRate = loadControlVoiceRate();
-  private controlPreparing = new Map<string, Promise<void>>();
+  private voicePreparing = new Map<string, Promise<void>>();
+  private voiceClips = new VoiceClipResolver();
   private previewGeneration = 0;
   private previewStop?: () => void;
-  readonly controlVoice = new ControlVoiceQueue(
-    {
-      ready: (path) =>
-        !!this.controlMaster &&
-        this.context?.state === "running" &&
-        this.controlOutputVolume > 0 &&
-        !document.hidden &&
-        this.buffers.has(`control:${path}`),
-      prepare: (line, voice) => {
-        this.stopControlPreview();
-        return this.prepareControlVoice([line.id], voice);
-      },
-      start: (path, onEnded, line) => {
-        this.stopControlPreview();
-        return this.startControl(path, line, onEnded);
-      },
-    },
-    {
-      voice: loadControlVoice(),
-      enabled: loadVoiceEnabled(),
-    },
-  );
+  readonly controlVoice: ControlVoiceQueue;
   get volume() {
     return this.level;
   }
@@ -198,21 +192,40 @@ export class Sound {
     if (this.controlOutputVolume === 0) this.controlVoice.stop();
   }
   constructor(
-    /** 管制AIの声の取得元（設定でダウンロードしたパック）。テストで差し替える。 */
     private readonly packs: ControlVoicePacks = controlVoicePacks,
+    private readonly voiceStorage?: VoiceStorage,
+    private readonly soldierPacks: ControlVoicePacks = soldierVoicePacks,
   ) {
-    // パックの保存・削除で、展開済みの声を捨てる（削除後は無音に戻る）。
-    packs.subscribe((voice) => {
-      const pattern = new RegExp(`^control:voice-[a-z]+-${voice}-v\\d+/`);
-      let removed = false;
-      for (const map of [this.buffers, this.bytes] as Map<string, unknown>[])
-        for (const key of [...map.keys()])
-          if (pattern.test(key)) {
-            map.delete(key);
-            removed = true;
-          }
-      if (removed) this.controlVoice.stop();
-    });
+    this.controlVoice = new ControlVoiceQueue(
+      {
+        ready: (path) =>
+          !!this.controlMaster &&
+          this.context?.state === "running" &&
+          this.controlOutputVolume > 0 &&
+          !document.hidden &&
+          this.canUseControlVoice(this.controlVoice.voice) &&
+          !!this.resolveVoicePath("control", path, this.controlVariants(path)),
+        prepare: (line, voice) => {
+          this.stopControlPreview();
+          return this.prepareControlVoice([line.id], voice);
+        },
+        start: (key, onEnded, line) => {
+          this.stopControlPreview();
+          const path = this.resolveVoicePath(
+            "control",
+            key,
+            this.controlVariants(key),
+          );
+          if (!path) throw Error("control voice not ready");
+          const stop = this.startControl(path, line, onEnded);
+          this.voiceClips.played(key, path);
+          return stop;
+        },
+      },
+      { voice: loadControlVoice(voiceStorage), enabled: loadVoiceEnabled() },
+    );
+    this.watchVoicePack("control", packs);
+    this.watchVoicePack("soldier", soldierPacks);
     void this.preload();
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
@@ -365,13 +378,15 @@ export class Sound {
     this.previewStop = undefined;
   }
   async previewControlVoice(voice: ControlVoiceId) {
-    const line = controlVoiceLine("home")!;
+    const line = controlVoiceLine(
+      isLmfControlVoice(voice) ? "adv-sortie" : "home",
+    )!;
     if (!shouldPlayVoice("control", line)) return "filtered" as const;
     this.stopControlPreview();
     const generation = this.previewGeneration;
     if (
       voice === "yoko" ||
-      !isControlVoiceUnlocked(voice) ||
+      !isControlVoiceUnlocked(voice, this.voiceStorage) ||
       (await this.packs.state(voice)) !== "ready"
     )
       return false;
@@ -386,18 +401,26 @@ export class Sound {
       this.controlOutputVolume <= 0
     )
       return false;
-    const path = controlVoicePath(line, voice);
-    if (!this.buffers.has(`control:${path}`)) return false;
+    const key = controlVoicePath(line, voice);
+    const path = this.resolveVoicePath(
+      "control",
+      key,
+      this.controlVariants(key),
+      0,
+    );
+    if (!path) return false;
     if (!shouldPlayVoice("control", line)) return "filtered" as const;
     this.previewStop = this.startControl(path, line, () => {
       this.previewStop = undefined;
     });
+    this.voiceClips.played(key, path);
     return true;
   }
   setControlVoice(voice: ControlVoiceId) {
+    if (!this.canUseControlVoice(voice)) return;
     // 保存先がなくても、この起動中は選んだ声を使う。
     this.setControlVoiceEnabled(true);
-    saveControlVoice(voice);
+    saveControlVoice(voice, this.voiceStorage);
     if (this.controlVoice.voice === voice) return;
     this.controlVoice.stop();
     this.controlVoice.voice = voice;
@@ -411,36 +434,108 @@ export class Sound {
     ids: readonly string[],
     voice = this.controlVoice.voice,
   ) {
+    if (!this.canUseControlVoice(voice)) return;
     await Promise.all(
-      ids.map(async (id) => {
+      ids.map((id) => {
         const line = controlVoiceLine(id);
         if (!line || !playableLine(line)) return;
-        const path = controlVoicePath(line, voice),
-          key = `control:${path}`;
-        if (this.buffers.has(key)) return;
-        let preparing = this.controlPreparing.get(key);
-        if (!preparing) {
-          preparing = (async () => {
-            try {
-              const bytes =
-                this.bytes.get(key) ?? (await this.packs.clip(path));
-              if (!bytes) return;
-              this.bytes.set(key, bytes);
-              const context = this.context;
-              if (!context) return;
-              if (context.state !== "running") await context.resume();
-              const buffer = await context.decodeAudioData(bytes.slice(0));
-              // パック変更中に準備を始めた旧クリップは採用しない。
-              if (this.bytes.get(key) === bytes) this.buffers.set(key, buffer);
-            } catch {
-              /* 未DL・保存/デコード失敗は無音。ゲーム進行は止めない。 */
-            }
-          })().finally(() => this.controlPreparing.delete(key));
-          this.controlPreparing.set(key, preparing);
-        }
-        await preparing;
+        const key = controlVoicePath(line, voice);
+        return this.prepareVoiceClips(
+          "control",
+          key,
+          this.controlVariants(key),
+        );
       }),
     );
+  }
+
+  private canUseControlVoice(voice: ControlVoiceId) {
+    return (
+      !isLmfControlVoice(voice) || hasVoicePurchase(voice, this.voiceStorage)
+    );
+  }
+
+  private controlVariants(key: string): VoiceVariations | undefined {
+    return isLmfControlVoice(packVoiceOfKey(key)) ? undefined : "single";
+  }
+
+  private resolveVoicePath(
+    role: VoicePackRole,
+    key: string,
+    variant?: VoiceVariations,
+    enemies = this.activeVoiceEnemies,
+  ) {
+    return this.voiceClips.resolve(
+      key,
+      enemies,
+      (path) => this.buffers.has(`${role}:${path}`),
+      variant,
+    );
+  }
+
+  private prepareVoiceClips(
+    role: VoicePackRole,
+    key: string,
+    variant?: VoiceVariations,
+  ) {
+    // 長さは再生時点で決めるため、保存済みパックから通常版と短縮版を準備する。
+    return Promise.all(
+      this.voiceClips
+        .candidates(key, VOICE_SHORT_ENEMY_THRESHOLD, variant)
+        .map((path) => this.prepareVoiceBuffer(role, path)),
+    );
+  }
+
+  private prepareVoiceBuffer(role: VoicePackRole, path: string) {
+    const key = `${role}:${path}`;
+    if (this.buffers.has(key)) return;
+    const pending = this.voicePreparing.get(key);
+    if (pending) return pending;
+    const packs = role === "control" ? this.packs : this.soldierPacks;
+    let job: Promise<void> | undefined;
+    job = (async () => {
+      try {
+        const bytes = await (this.bytes.get(key) ?? packs.clip(path));
+        if (!bytes || this.voicePreparing.get(key) !== job) return;
+        this.bytes.set(key, bytes);
+        const context = this.context;
+        if (!context) return;
+        if (context.state !== "running") await context.resume();
+        const buffer = await context.decodeAudioData(bytes.slice(0));
+        if (this.voicePreparing.get(key) === job) this.buffers.set(key, buffer);
+      } catch {
+        /* 未保存やデコード失敗でゲーム進行を止めない。 */
+      }
+    })().finally(() => {
+      if (this.voicePreparing.get(key) === job) this.voicePreparing.delete(key);
+    });
+    this.voicePreparing.set(key, job);
+    return job;
+  }
+
+  private watchVoicePack(role: VoicePackRole, packs: ControlVoicePacks) {
+    packs.subscribe((voice) => {
+      const prefix = `${role}:`;
+      let removed = false;
+      for (const map of [this.buffers, this.bytes, this.voicePreparing])
+        for (const key of map.keys())
+          if (
+            key.startsWith(prefix) &&
+            packVoiceOfKey(key.slice(prefix.length), role) === voice
+          ) {
+            map.delete(key);
+            removed = true;
+          }
+      if (!removed) return;
+      if (role === "control") {
+        this.stopControlPreview();
+        this.controlVoice.stop();
+      } else if (voice === loadSoldierVoice(this.voiceStorage)) {
+        this.soldierRequest++;
+        this.speech?.stop();
+        this.speech = undefined;
+      }
+    });
   }
 
   private announced: string[] = [];
@@ -474,6 +569,7 @@ export class Sound {
     if (!c || !bytes || !this.controlMaster)
       throw Error("control voice not ready");
     // 発話は同時に1本: 管制AIが話し始めたら兵士の掛け声を止める。
+    this.soldierRequest++;
     this.speech?.stop();
     this.speech = undefined;
     // MediaElement のタイムストレッチでピッチを保持。SE/兵士の再生系は変更しない。
@@ -531,6 +627,7 @@ export class Sound {
   }
   /** Cancel speech immediately; the next snapshot is only a new baseline. */
   resetSpeech() {
+    this.soldierRequest++;
     this.speech?.stop();
     this.speech = undefined;
     for (const voice of this.anomalyVoices) {
@@ -553,12 +650,15 @@ export class Sound {
     active &&= !document.hidden;
     if (!active && this.active) this.stop(true);
     this.active = active;
+    this.activeVoiceEnemies = 0;
     if (!w) {
       this.tracker = new CombatAudio();
       this.resetSpeech();
       this.announcer.suspend();
       return;
     }
+    for (const enemy of w.enemies)
+      if (enemy.hp > 0 && enemy.active !== false) this.activeVoiceEnemies++;
     const p = w.players.find((p) => p.id === id);
     if (this.speechRun !== w.run || this.speechOwner !== id) {
       this.resetSpeech();
@@ -620,20 +720,49 @@ export class Sound {
     }
   }
   private speak(clip: SoldierClip) {
+    const request = ++this.soldierRequest;
+    const voice = loadSoldierVoice(this.voiceStorage);
+    const bundled = this.buffers.get(`voice:${clip}`);
+    if (!isLmfSoldierVoice(voice)) {
+      this.startSoldier(clip, bundled);
+      return;
+    }
+    const { key, variant } = soldierVoiceClip(voice, clip);
+    void this.prepareVoiceClips("soldier", key, variant).then(() => {
+      if (
+        request !== this.soldierRequest ||
+        !this.soldierVoiceEnabled ||
+        voice !== loadSoldierVoice(this.voiceStorage)
+      )
+        return;
+      const path = this.resolveVoicePath("soldier", key, variant);
+      if (
+        this.startSoldier(
+          clip,
+          (path && this.buffers.get(`soldier:${path}`)) || bundled,
+        ) &&
+        path
+      )
+        this.voiceClips.played(key, path);
+    });
+  }
+
+  private startSoldier(clip: SoldierClip, buffer?: AudioBuffer) {
     const c = this.context,
-      buffer = this.buffers.get(`voice:${clip}`);
-    if (!c || !buffer || !this.master) return;
+      master = this.master;
+    if (!c || !buffer || !master || c.state !== "running" || document.hidden)
+      return false;
     // 管制AIの発話中は兵士の掛け声を重ねない。
-    if (this.controlVoice.current) return;
-    if (this.speech && clip !== "warning") return;
+    if (this.controlVoice.current) return false;
+    if (this.speech && clip !== "warning") return false;
     const line = SOLDIER_VOICES.find((voice) => voice.id === clip);
-    if (!line || !shouldPlayVoice("soldier", line)) return;
+    if (!line || !shouldPlayVoice("soldier", line)) return false;
     this.speech?.stop();
     const source = c.createBufferSource(),
       gain = c.createGain();
     source.buffer = buffer;
     gain.gain.value = 0.95;
-    source.connect(gain).connect(this.master);
+    source.connect(gain).connect(master);
     this.speech = source;
     source.onended = () => {
       if (this.speech === source) this.speech = undefined;
@@ -641,6 +770,7 @@ export class Sound {
       gain.disconnect();
     };
     source.start();
+    return true;
   }
   play(type: string, gain = 1, pan = 0, key = type, delay = 0) {
     const c = this.context;
