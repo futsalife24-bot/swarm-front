@@ -73,7 +73,7 @@ export function resourceFrame(
   const number = Math.max(0, Math.trunc(amount)).toLocaleString("ja-JP");
   const description = `${item.name} ${label} ${number}`;
   const sign = purpose === "gain" ? "+" : purpose === "cost" ? "−" : "";
-  return `<span class="resource-frame resource-${kind}" data-resource="${kind}" data-purpose="${purpose}" role="img" aria-label="${description}" title="${description}"><svg class="resource-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${item.icon}</svg>${purpose === "used" ? `<span class="resource-purpose">${label}</span>` : ""}<strong class="resource-amount">${sign}${number}</strong></span>`;
+  return `<span class="resource-frame field-resource resource-${kind}" data-resource="${kind}" data-purpose="${purpose}" role="img" aria-label="${description}" title="${description}"><svg class="resource-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${item.icon}</svg>${purpose === "used" ? `<span class="resource-purpose">${label}</span>` : ""}<strong class="resource-amount">${sign}${number}</strong></span>`;
 }
 
 /** 残高不足を見える文字で示す（「あと」＋不足分の札）。足りているときは空。 */
@@ -90,5 +90,5 @@ export function shortageNote(
 export function resourceWallet(
   save: Record<WalletKind, number>,
 ): string {
-  return `<div class="resource-wallet" aria-label="所持アイテム">${walletKinds.map((kind) => `<button type="button" class="resource-help" data-resource-help="${kind}" aria-label="${resources[kind].name}の説明・所持${save[kind]}">${resourceFrame(kind, save[kind])}<span class="resource-help-mark" aria-hidden="true">i</span></button>`).join("")}</div>`;
+  return `<div class="resource-wallet field-resource" aria-label="所持アイテム">${walletKinds.map((kind) => `<button type="button" class="resource-help" data-resource-help="${kind}" aria-label="${resources[kind].name}の説明・所持${save[kind]}">${resourceFrame(kind, save[kind])}<span class="resource-help-mark" aria-hidden="true">i</span></button>`).join("")}</div>`;
 }

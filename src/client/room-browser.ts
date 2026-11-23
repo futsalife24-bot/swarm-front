@@ -19,7 +19,7 @@ export function setRoomBrowserBusy(root: HTMLElement, busy: boolean) {
 }
 /** 招待で集まる部屋と、一覧から入る部屋を切り替える。 */
 export function roomBrowserMarkup(endpoint: string, status: string) {
-  return `<section class="panel room-entry room-browser"><header><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力プレイ</h1></div><button id="home">タイトルへ</button></header>
+  return `<section class="panel room-entry room-browser field-panel"><header class="field-header"><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力プレイ</h1></div><button id="home">タイトルへ</button></header>
   <div class="room-access" role="group" aria-label="募集方法"><button type="button" data-room-access="private" aria-pressed="true">IDで招待</button><button type="button" data-room-access="public" aria-pressed="false">フリーマッチング</button></div>
   <p id="room-access-help" class="fine">招待リンクか部屋IDを共有して、仲間と集まります。一覧には表示されません。</p>
   <input id="room-visibility" type="hidden" value="private">

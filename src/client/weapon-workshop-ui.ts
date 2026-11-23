@@ -77,7 +77,7 @@ export function openWeaponWorkshop(
     const canRaise = plan.target > plan.current;
     const damageAt = (level: number) =>
       stats({ ...w, level }).damage.toFixed(1);
-    const upgrade = `<section class="workshop-level" aria-label="レベル強化">
+    const upgrade = `<section class="workshop-level field-detail" aria-label="レベル強化">
       <h2>レベル強化 <small>Lv${plan.current}/${plan.limit}</small></h2>
       <p>${atCap ? "上限到達" : `次のLv · 武装片 ${levelUpCost(w)} · 威力 ${damageAt(plan.current)} → ${damageAt(plan.current + 1)}`}</p>
       <div class="workshop-goal" role="group" aria-label="目標レベル">
@@ -96,7 +96,7 @@ export function openWeaponWorkshop(
         d = stats(item);
       return `火力 ${d.damage.toFixed(1)} · 装填 ${d.mag}${"speed" in d ? ` · 弾速 ${Number(d.speed).toFixed(1)}m/s` : ""}`;
     };
-    root.innerHTML = `<section class="panel menu-screen pt-screen weapon-workshop" aria-label="工房"><header class="menu-header"><h1>工房</h1><nav><button id="workshop-back">戻る</button></nav></header><div class="resource-wallet" aria-label="所持アイテム">${resourceFrame("powder", save.powder)}</div><label>対象武器<select id="workshop-weapon">${save.inventory.map((item) => `<option value="${esc(item.id)}" ${item.id === id ? "selected" : ""}>Lv${weaponLevel(item)}/${armoryLevelLimit(item)} ${esc(WEAPONS[item.kind].name)} / ${weaponGrade(item)}</option>`).join("")}</select></label><p>Lv${weaponLevel(w)}/${armoryLevelLimit(w)} · ${weaponGrade(w)} · ${metrics()} · 改造：${Object.entries(
+    root.innerHTML = `<section class="panel field-panel menu-screen pt-screen weapon-workshop" aria-label="工房"><header class="menu-header field-header"><h1>工房</h1><nav><button id="workshop-back">戻る</button></nav></header><div class="resource-wallet field-resource" aria-label="所持アイテム">${resourceFrame("powder", save.powder)}</div><label>対象武器<select id="workshop-weapon">${save.inventory.map((item) => `<option value="${esc(item.id)}" ${item.id === id ? "selected" : ""}>Lv${weaponLevel(item)}/${armoryLevelLimit(item)} ${esc(WEAPONS[item.kind].name)} / ${weaponGrade(item)}</option>`).join("")}</select></label><p>Lv${weaponLevel(w)}/${armoryLevelLimit(w)} · ${weaponGrade(w)} · ${metrics()} · 改造：${Object.entries(
       WEAPON_MOD_NAMES,
     )
       .map(
@@ -105,7 +105,7 @@ export function openWeaponWorkshop(
       )
       .join(
         "、",
-      )}</p><div class="workshop-actions">${upgrade}<section><h2>同レベル変換</h2><label>別武器種<select id="workshop-kind">${(
+      )}</p><div class="workshop-actions">${upgrade}<section class="field-detail"><h2>同レベル変換</h2><label>別武器種<select id="workshop-kind">${(
       Object.keys(WEAPONS) as Kind[]
     )
       .filter((k) => k !== w.kind)
@@ -144,9 +144,9 @@ export function openWeaponWorkshop(
     const confirm = (candidate: ProgressSave, action: string) => {
       if (busy || root.querySelector("dialog[open]")) return;
       const dialog = document.createElement("dialog");
-      dialog.className = "workshop-confirm";
+      dialog.className = "workshop-confirm field-panel field-confirm";
       const destination = candidate.inventory.find((item) => item.id === id)!;
-      dialog.innerHTML = `<h2>${action}を確定</h2><p>${esc(WEAPONS[w.kind].name)} → ${esc(WEAPONS[destination.kind].name)} / Lv${weaponLevel(destination)}・${weaponGrade(destination)}</p><p>${resourceFrame("powder", save.powder)} → ${resourceFrame("powder", candidate.powder)}</p><p>${metrics()} → ${metrics(candidate)}</p><p role="status"></p><div class="confirm-actions"><button data-cancel>戻る</button><button data-commit class="primary">${action}して保存</button></div>`;
+      dialog.innerHTML = `<h2>${action}を確定</h2><p>${esc(WEAPONS[w.kind].name)} → ${esc(WEAPONS[destination.kind].name)} / Lv${weaponLevel(destination)}・${weaponGrade(destination)}</p><p>${resourceFrame("powder", save.powder)} → ${resourceFrame("powder", candidate.powder)}</p><p>${metrics()} → ${metrics(candidate)}</p><p role="status"></p><div class="confirm-actions field-footer"><button data-cancel>戻る</button><button data-commit class="primary">${action}して保存</button></div>`;
       root.append(dialog);
       dialog.showModal();
       dialog.querySelector<HTMLButtonElement>("[data-cancel]")!.onclick =

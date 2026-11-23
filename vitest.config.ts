@@ -100,6 +100,7 @@ export default defineConfig({
       "tests/render.test.ts",
       "tests/rescue.test.ts",
       "tests/hornet.test.ts",
+      "tests/css-hex-baseline.test.ts",
     ],
     testTimeout: 30000,
     // Full mission simulations compete for CPU and can exhaust the wall-clock timeout.

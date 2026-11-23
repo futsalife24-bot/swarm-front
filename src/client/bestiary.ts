@@ -42,9 +42,9 @@ export function openBestiary(
   let selectedKey: EnemyReportId | undefined;
   const identification = reportIdentification(options.controlVoice);
   const dialog = document.createElement("dialog");
-  dialog.className = "bestiary is-screen-dialog";
+  dialog.className = "bestiary field-panel is-screen-dialog";
   dialog.setAttribute("aria-labelledby", "bestiary-title");
-  dialog.innerHTML = `<header><div><div class="eyebrow">ANOMALOUS STRUCTURES</div><h2 id="bestiary-title">エネミーレポート</h2></div><button type="button" id="report-close" autofocus>タイトルへ戻る</button></header><div class="report-layout"><nav class="enemy-list" aria-label="敵の一覧"><p class="report-scroll-guide">${ENEMY_REPORT_ORDER.length}種の敵 · 一覧は上下にスクロール ↕</p>${ENEMY_REPORT_ORDER.map(
+  dialog.innerHTML = `<header class="field-header"><div><div class="eyebrow">ANOMALOUS STRUCTURES</div><h2 id="bestiary-title">エネミーレポート</h2></div><button type="button" id="report-close" autofocus>タイトルへ戻る</button></header><div class="report-layout"><nav class="enemy-list" aria-label="敵の一覧"><p class="report-scroll-guide">${ENEMY_REPORT_ORDER.length}種の敵 · 一覧は上下にスクロール ↕</p>${ENEMY_REPORT_ORDER.map(
     (key, index) => {
       const [knownRole] = entries[key];
       const knownName = ENEMY_REPORT_NAMES[key];
@@ -62,11 +62,11 @@ export function openBestiary(
             : access(key) === "solo"
               ? "クリア後に記録されます"
               : "未遭遇";
-      return `<button type="button" data-enemy="${key}" aria-pressed="false"><span class="eyebrow">${String(index + 1).padStart(2, "0")}</span><span><strong>${name}</strong><small>${role}</small></span><span aria-hidden="true">›</span></button>`;
+      return `<button type="button" class="field-row" data-enemy="${key}" aria-pressed="false"><span class="eyebrow">${String(index + 1).padStart(2, "0")}</span><span><strong>${name}</strong><small>${role}</small></span><span aria-hidden="true">›</span></button>`;
     },
   ).join(
     "",
-  )}</nav><section class="report-detail report-unselected" aria-label="選択した敵の解説"><div class="specimen"><div class="specimen-label eyebrow">3D SPECIMEN</div><div class="enemy-viewport"></div><p class="viewer-hint">ドラッグで回転 · ピンチ / ホイールで拡大</p></div><article class="enemy-description" tabindex="0" aria-label="敵の解説。上下にスクロールできます" aria-live="polite"></article></section></div>`;
+  )}</nav><section class="report-detail report-unselected" aria-label="選択した敵の解説"><div class="specimen"><div class="specimen-label eyebrow">3D SPECIMEN</div><div class="enemy-viewport"></div><p class="viewer-hint">ドラッグで回転 · ピンチ / ホイールで拡大</p></div><article class="enemy-description field-detail" tabindex="0" aria-label="敵の解説。上下にスクロールできます" aria-live="polite"></article></section></div>`;
   document.body.append(dialog);
   showModalAfterFullscreen(dialog);
   backgroundMusic().setReport(true);

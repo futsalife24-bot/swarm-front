@@ -34,11 +34,13 @@ body:not([data-screen="battle"]):not([data-screen="layout"]):not(
     radial-gradient(ellipse at 12% 45%, #354d494d, transparent 62%),
     linear-gradient(120deg, #0a1117f7, #101e26f2 65%, #0c181ee8);
 }
-body #ui .panel:is(.gear, .armory, .lobby, .result, .room-entry),
-body .menu-dialog,
-body .weapon-help-dialog,
-body .bestiary,
-body .pause-card {
+/* 共通部品（R0-2）: 画面の一覧ではなく、共通クラスを付ければテーマが当たる。
+   .field-panel=パネル / .field-header=見出し / .field-row=行 / .field-detail=詳細箱 /
+   .field-footer=下部操作帯 / .field-danger=危険操作 / .field-tabs=札(土台) /
+   .field-resource=リソース札 / .field-confirm=確認ダイアログ。
+   #ui 内のパネルは従来と同じ詳細度(1,2,1)を保つ。 */
+body .field-panel,
+body #ui .panel.field-panel {
   position: relative;
   border: 1px solid #536b70;
   border-top: 2px solid #82938c;
@@ -53,8 +55,8 @@ body .pause-card {
     inset 0 0 0 4px #0b151aaa,
     inset 0 0 0 5px #829b9714;
 }
-body #ui .panel:is(.gear, .armory, .lobby, .result, .room-entry)::after,
-body :is(.menu-dialog, .weapon-help-dialog, .bestiary, .pause-card)::after {
+body .field-panel::after,
+body #ui .panel.field-panel::after {
   content: "";
   position: absolute;
   inset: 5px;
@@ -65,10 +67,8 @@ body :is(.menu-dialog, .weapon-help-dialog, .bestiary, .pause-card)::after {
     linear-gradient(#698c86, #698c86) left top / 12px 2px no-repeat;
   opacity: 0.65;
 }
-body
-  #ui
-  :is(.menu-header, .armory > header, .lobby-header, .room-entry > header),
-body :is(.menu-dialog, .bestiary, .weapon-help-dialog) > header {
+body #ui :is(.menu-header, .field-header),
+body header.field-header {
   border-bottom-color: #718c8545;
   background-image: linear-gradient(
     90deg,
@@ -81,7 +81,7 @@ body :is(.menu-dialog, .bestiary, .weapon-help-dialog) > header {
   background-repeat: no-repeat;
 }
 body #ui .panel h1,
-body :is(.menu-dialog, .bestiary, .weapon-help-dialog, .pause-card) h2 {
+body .field-panel h2 {
   color: #e2e9df;
   text-shadow: 0 2px 1px #0006;
 }
@@ -159,9 +159,7 @@ body dialog button:is([aria-selected="true"], [aria-pressed="true"]) {
     inset 3px 0 #b6e9cd,
     inset 0 1px #d0f3de30;
 }
-body:not([data-screen="battle"])
-  #ui
-  :is(#armory-dismantle, [data-dismantle-one]),
+body:not([data-screen="battle"]) #ui button.field-danger,
 body dialog button.danger,
 body .pause-card button.danger {
   border-color: #b985618f;
@@ -176,6 +174,18 @@ body .pause-card select {
   background-color: #101f26;
   color: #dce7dc;
   box-shadow: inset 0 2px 5px #0005;
+}
+/* 札（タブ）の土台（R0-1）。見た目の統一は次項目。詳細度0で既存の画面側指定を壊さない。 */
+:where(.field-tabs) {
+  display: flex;
+  gap: 4px;
+}
+:where(.field-tabs) > button[aria-selected="true"] {
+  border-color: var(--state-selected-edge);
+}
+/* 確認ダイアログ（R4-5: 最大760px）。パネルの外観は .field-panel と同じ。 */
+body .field-confirm {
+  max-width: min(760px, calc(100vw - 32px));
 }
 body :is(#ui, dialog, .pause-card) input[type="range"] {
   accent-color: #b7dbbc;
@@ -207,23 +217,22 @@ body[data-screen="title"] .home-operation {
 body[data-screen="title"] .command-heading {
   border-bottom: 1px solid #85988970;
 }
-body #ui :is(.weapon-row, .armory-row),
-body .bestiary .enemy-list button {
+body #ui .field-row,
+body .field-row.field-row {
   border-radius: 1px;
   background: linear-gradient(110deg, #203038, #17262e);
   box-shadow:
     inset 0 1px #c4dacd0b,
     inset 0 -1px #050f1644;
 }
-body #ui :is(.weapon-row, .armory-row):hover {
+body #ui .field-row:hover {
   background: #2d4447;
 }
-body #ui .weapon-row:is(.equipped-0, .equipped-1),
-body #ui .armory-row.selected {
+body #ui .field-row:is(.equipped-0, .equipped-1, .selected) {
   background: linear-gradient(90deg, #31473e, #1c3438);
 }
-body #ui :is(.armory-detail, .lobby-mission, .squad-member),
-body .bestiary .enemy-description {
+body #ui .field-detail,
+body .field-detail.field-detail {
   border-radius: 1px;
   background-color: #12242a;
   box-shadow: inset 0 1px #bdd7c51a;
@@ -231,9 +240,8 @@ body .bestiary .enemy-description {
 body #ui .armory-detail {
   background: linear-gradient(130deg, #263a38, #14262d 60%);
 }
-body #ui .gear-footer,
-body #ui .armory-detail-actions,
-body .dialog-actions {
+body #ui .field-footer,
+body .field-footer {
   border-top-color: #86968660;
   background-image: linear-gradient(
     90deg,

@@ -507,7 +507,7 @@ function prep(coop = false) {
 /** Defense/daily retain their existing two-weapon equipment editor. */
 function weaponPrep(coop: boolean) {
   $("ui").innerHTML =
-    `<section class="panel gear menu-screen pt-screen front-prep"><header class="menu-header"><h1>出撃準備</h1><nav><button id="front-base">生存カード</button><button id="front-back">${coop ? "部屋を退出" : "タイトルへ"}</button></nav></header><div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 出撃先</span></div>${
+    `<section class="panel gear field-panel menu-screen pt-screen front-prep"><header class="menu-header"><h1>出撃準備</h1><nav><button id="front-base">生存カード</button><button id="front-back">${coop ? "部屋を退出" : "タイトルへ"}</button></nav></header><div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 出撃先</span></div>${
       coop
         ? `<p class="front-room-mode">${modeNames[mode]}<small>参加した部屋の作戦</small></p>`
         : `<select id="front-mode" aria-label="作戦">${Object.entries(modeNames)
@@ -523,7 +523,7 @@ function weaponPrep(coop: boolean) {
       )
       .join(
         "",
-      )}</div></section></aside><section class="gear-arsenal">${frontWeaponRows()}</section></div><footer class="gear-footer"><p class="status">${mode === "survival" ? "専用武器1種類 · カードでビルドを育成" : `装備${selectedFrontSlot + 1}を選択中 · 一覧タップで入替`}<small>${coop ? "準備完了後、部隊長が出撃します" : mode === "survival" ? "生存カードの候補を確認して出撃" : "攻略の所持武器と自分の強化候補を使用"}</small></p><button id="front-launch" class="primary">${coop ? "準備完了" : "ソロ出撃 ↗"}</button></footer></section>`;
+      )}</div></section></aside><section class="gear-arsenal">${frontWeaponRows()}</section></div><footer class="gear-footer field-footer"><p class="status">${mode === "survival" ? "専用武器1種類 · カードでビルドを育成" : `装備${selectedFrontSlot + 1}を選択中 · 一覧タップで入替`}<small>${coop ? "準備完了後、部隊長が出撃します" : mode === "survival" ? "生存カードの候補を確認して出撃" : "攻略の所持武器と自分の強化候補を使用"}</small></p><button id="front-launch" class="primary">${coop ? "準備完了" : "ソロ出撃 ↗"}</button></footer></section>`;
   $("ui")
     .querySelectorAll<HTMLButtonElement>("[data-front-slot]")
     .forEach((button) => {
@@ -713,7 +713,7 @@ async function loadBattle() {
   } catch (error) {
     if (current !== loadSerial) return;
     $("ui").innerHTML =
-      `<section class="pause-card rebuild-panel"><h1>読み込みを完了できませんでした</h1><p>${esc((error as Error).message)}</p><button id="front-back">戻る</button></section>`;
+      `<section class="pause-card field-panel rebuild-panel"><h1>読み込みを完了できませんでした</h1><p>${esc((error as Error).message)}</p><button id="front-back">戻る</button></section>`;
     $("front-back").onclick = leave;
   }
 }
@@ -1019,13 +1019,13 @@ function paintLobby() {
   if (!net.preparing && members.find((m) => m.id === net.id)?.ready)
     completeFirstGuide("lobby");
   $("ui").innerHTML =
-    `<section class="panel lobby front-lobby front-unified-lobby"><header class="lobby-header"><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力ロビー <span class="room-access-label" data-access="${access.state}">${access.label}</span></h1><div class="lobby-room"><small class="lobby-room-name">${esc(net.roomName)}</small><span class="lobby-room-id">部屋ID <code id="front-room-password">${esc(net.roomId || "接続中")}</code><button id="front-copy-password" aria-label="部屋IDをコピー" title="部屋IDをコピー" ${net.roomId ? "" : "disabled"}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></span></div></div><div class="lobby-share"><button id="front-copy" ${net.roomId ? "" : "disabled"}>招待リンクを共有</button></div><span>${present.length} / 4 人</span><button id="front-leave">退出</button></header><div class="lobby-workspace"><section class="lobby-mission" aria-label="出撃情報"><div class="eyebrow">SURVIVAL</div><h2>${esc(modeNames[net.mode])}</h2><p>${net.mode === "survival" ? "出撃から60分で帰還・保存猶予2分。" : "協力して作戦に挑みます。"}</p><p class="front-room-access fine">${esc(access.detail)}${net.roomListed === true ? " 直接招待する場合は部屋IDまたはリンクを共有できます。" : ""}</p><div class="lobby-actions"><p class="status" role="status">${esc(lobbyStatus)}</p><button id="front-edit-loadout" ${online ? "" : "disabled"}>${net.mode === "survival" ? "カードデッキ編成" : "出撃準備・装備変更"}</button><button class="primary" id="front-start" ${canStart ? "" : "disabled"}>全員で出撃 ↗</button></div></section><section class="lobby-squad" aria-label="参加メンバー"><div class="squad-heading"><h2>参加メンバー</h2><small>装備 / 状況</small></div><div class="squad-cards">${Array.from(
+    `<section class="panel lobby field-panel front-lobby front-unified-lobby"><header class="lobby-header field-header"><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力ロビー <span class="room-access-label" data-access="${access.state}">${access.label}</span></h1><div class="lobby-room"><small class="lobby-room-name">${esc(net.roomName)}</small><span class="lobby-room-id">部屋ID <code id="front-room-password">${esc(net.roomId || "接続中")}</code><button id="front-copy-password" aria-label="部屋IDをコピー" title="部屋IDをコピー" ${net.roomId ? "" : "disabled"}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></span></div></div><div class="lobby-share"><button id="front-copy" ${net.roomId ? "" : "disabled"}>招待リンクを共有</button></div><span>${present.length} / 4 人</span><button id="front-leave">退出</button></header><div class="lobby-workspace"><section class="lobby-mission field-detail" aria-label="出撃情報"><div class="eyebrow">SURVIVAL</div><h2>${esc(modeNames[net.mode])}</h2><p>${net.mode === "survival" ? "出撃から60分で帰還・保存猶予2分。" : "協力して作戦に挑みます。"}</p><p class="front-room-access fine">${esc(access.detail)}${net.roomListed === true ? " 直接招待する場合は部屋IDまたはリンクを共有できます。" : ""}</p><div class="lobby-actions"><p class="status" role="status">${esc(lobbyStatus)}</p><button id="front-edit-loadout" ${online ? "" : "disabled"}>${net.mode === "survival" ? "カードデッキ編成" : "出撃準備・装備変更"}</button><button class="primary" id="front-start" ${canStart ? "" : "disabled"}>全員で出撃 ↗</button></div></section><section class="lobby-squad" aria-label="参加メンバー"><div class="squad-heading"><h2>参加メンバー</h2><small>装備 / 状況</small></div><div class="squad-cards">${Array.from(
       { length: 4 },
       (_, i) => {
         const m = members[i];
         if (!m)
-          return `<article class="squad-member empty"><span class="member-number">0${i + 1}</span><div><b>参加待ち</b><small>${net.roomListed === true ? "部屋一覧から参加できます" : "招待リンクから参加できます"}</small></div></article>`;
-        return `<article data-fx-member="${esc(m.id)}" class="squad-member ${m.id === net.id ? "self" : ""}"><div class="member-heading"><b><span class="member-number">0${i + 1}</span> ${esc(m.name || `隊員 ${i + 1}`)}${m.id === net.id ? "（あなた）" : ""}</b><span class="member-status ${m.connected && m.ready ? "is-ready" : "is-preparing"}">${!m.connected ? "切断中" : m.ready ? "準備完了" : "準備中…"}</span></div><div class="member-weapons">${[
+          return `<article class="squad-member field-detail empty"><span class="member-number">0${i + 1}</span><div><b>参加待ち</b><small>${net.roomListed === true ? "部屋一覧から参加できます" : "招待リンクから参加できます"}</small></div></article>`;
+        return `<article data-fx-member="${esc(m.id)}" class="squad-member field-detail ${m.id === net.id ? "self" : ""}"><div class="member-heading"><b><span class="member-number">0${i + 1}</span> ${esc(m.name || `隊員 ${i + 1}`)}${m.id === net.id ? "（あなた）" : ""}</b><span class="member-status ${m.connected && m.ready ? "is-ready" : "is-preparing"}">${!m.connected ? "切断中" : m.ready ? "準備完了" : "準備中…"}</span></div><div class="member-weapons">${[
           ...(net.mode === "survival" ? [0] : [0, 1]),
         ]
           .map((slot) => {
@@ -1284,14 +1284,14 @@ function paintOverlay() {
   $("pause").hidden =
     gate.paused || info.phase === "victory" || info.phase === "defeat";
   if (connectionFatal) {
-    ui.innerHTML = `<section class="pause-card rebuild-panel"><h1>接続を終了しました</h1><p>${esc(connectionFatal)}</p><button id="front-leave" class="primary">タイトルへ</button></section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel"><h1>接続を終了しました</h1><p>${esc(connectionFatal)}</p><button id="front-leave" class="primary">タイトルへ</button></section>`;
     $("front-leave").onclick = leave;
   } else if (
     gate.paused &&
     info.phase !== "victory" &&
     info.phase !== "defeat"
   ) {
-    ui.innerHTML = `<section class="pause-card rebuild-panel front-pause"><header><h1>${network ? "操作を停止中" : "一時停止"}</h1><button id="front-resume" class="primary">再開</button></header>${network || info.returnAt != null ? `<p class="front-pause-note">${gate.pauseReason}${info.returnAt !== null && info.returnAt !== undefined ? ` · 帰還まで ${formatRebuildTime(Math.max(0, info.returnAt - now()))}` : ""}</p>` : ""}${frontUpgradeDetails(info, import.meta.env.BASE_URL, discoveredFusions)}<div class="pause-actions"><button id="front-settings">設定・操作</button>${network ? '<button id="front-diagnostics">通信診断を保存</button>' : ""}<button id="front-leave">タイトルへ</button></div></section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel front-pause"><header><h1>${network ? "操作を停止中" : "一時停止"}</h1><button id="front-resume" class="primary">再開</button></header>${network || info.returnAt != null ? `<p class="front-pause-note">${gate.pauseReason}${info.returnAt !== null && info.returnAt !== undefined ? ` · 帰還まで ${formatRebuildTime(Math.max(0, info.returnAt - now()))}` : ""}</p>` : ""}${frontUpgradeDetails(info, import.meta.env.BASE_URL, discoveredFusions)}<div class="pause-actions"><button id="front-settings">設定・操作</button>${network ? '<button id="front-diagnostics">通信診断を保存</button>' : ""}<button id="front-leave">タイトルへ</button></div></section>`;
     document
       .getElementById("front-diagnostics")
       ?.addEventListener("click", () => {
@@ -1354,7 +1354,7 @@ function paintOverlay() {
       offer.cardIds.some((card) => isFrontFusion(card))
     )
       guide("fusion");
-    ui.innerHTML = `<section class="pause-card rebuild-panel rebuild-selection"><header><button id="front-choice-owned" aria-haspopup="dialog">現在の強化 ${info.growthVersion === 3 ? `${Object.values(info.levels).filter((n) => n > 0).length}/6枠` : `${info.picks}/${info.maxPicks}`}</button><h1 class="front-choice-title">強化を選べ</h1><div class="rebuild-selection-actions">${info.selectionDeadline !== null ? '<span id="front-countdown"></span>' : ""}${offer.kind === "additional" ? `<button id="rebuild-reroll" ${info.canReroll ? "" : "disabled"}>再抽選 残り${info.rerollsRemaining}</button>` : ""}</div></header><div class="rebuild-cards">${offer.cardIds
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel rebuild-selection"><header><button id="front-choice-owned" aria-haspopup="dialog">現在の強化 ${info.growthVersion === 3 ? `${Object.values(info.levels).filter((n) => n > 0).length}/6枠` : `${info.picks}/${info.maxPicks}`}</button><h1 class="front-choice-title">強化を選べ</h1><div class="rebuild-selection-actions">${info.selectionDeadline !== null ? '<span id="front-countdown"></span>' : ""}${offer.kind === "additional" ? `<button id="rebuild-reroll" ${info.canReroll ? "" : "disabled"}>再抽選 残り${info.rerollsRemaining}</button>` : ""}</div></header><div class="rebuild-cards">${offer.cardIds
       .map((card) =>
         frontUpgradeCardMarkup(info!, card, import.meta.env.BASE_URL),
       )
@@ -1400,7 +1400,7 @@ function paintOverlay() {
     const retryButton = rewardError
       ? '<button id="front-retry-save">保存を再試行</button>'
       : "";
-    ui.innerHTML = `<section class="pause-card rebuild-panel front-result-panel"><header><h1>${frontResultTitle(info.mode, info.phase)}</h1>${survivalResult ? retryButton : ""}<button id="front-leave" class="primary">タイトルへ</button></header><p>${esc(world.reason)}</p><div class="rebuild-result"><b>${formatRebuildTime(world.time)}</b><b>取得 ${info.picks}${info.growthVersion === 3 ? "回" : `/${info.maxPicks}`}</b><b>最大 ${info.maxChain}連鎖</b></div><p>${(info.growthVersion === 3 ? FRONT_FUSION_IDS.filter((f) => info!.levels[f] > 0).map((f) => FRONT_UPGRADE_CATALOG[f].name) : info.evolved.map((f) => FRONT_EVOLUTIONS[f].name)).join("・") || (info.growthVersion === 3 ? "融合なし" : "未進化")}</p>${rewards}${survivalResult ? (rewardError ? `<p role="alert">${esc(rewardText)}</p>` : "") : retryButton}</section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel front-result-panel"><header><h1>${frontResultTitle(info.mode, info.phase)}</h1>${survivalResult ? retryButton : ""}<button id="front-leave" class="primary">タイトルへ</button></header><p>${esc(world.reason)}</p><div class="rebuild-result"><b>${formatRebuildTime(world.time)}</b><b>取得 ${info.picks}${info.growthVersion === 3 ? "回" : `/${info.maxPicks}`}</b><b>最大 ${info.maxChain}連鎖</b></div><p>${(info.growthVersion === 3 ? FRONT_FUSION_IDS.filter((f) => info!.levels[f] > 0).map((f) => FRONT_UPGRADE_CATALOG[f].name) : info.evolved.map((f) => FRONT_EVOLUTIONS[f].name)).join("・") || (info.growthVersion === 3 ? "融合なし" : "未進化")}</p>${rewards}${survivalResult ? (rewardError ? `<p role="alert">${esc(rewardText)}</p>` : "") : retryButton}</section>`;
     $("front-leave").onclick = leave;
     guardMenuExit($("front-leave").closest("section")!, (proceed) => {
       if (rewardError) {

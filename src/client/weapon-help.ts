@@ -139,7 +139,7 @@ document.addEventListener(
       : effects[trigger.dataset.effectHelp as Effect];
     if (!entry) return;
     const dialog = document.createElement("dialog");
-    dialog.className = "weapon-help-dialog";
+    dialog.className = "weapon-help-dialog field-panel";
     dialog.setAttribute("aria-labelledby", "weapon-help-title");
     dialog.setAttribute("aria-describedby", "weapon-help-body");
     const title = document.createElement("h2");
