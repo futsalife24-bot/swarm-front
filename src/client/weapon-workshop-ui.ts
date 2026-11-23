@@ -146,7 +146,7 @@ export function openWeaponWorkshop(
       const dialog = document.createElement("dialog");
       dialog.className = "workshop-confirm";
       const destination = candidate.inventory.find((item) => item.id === id)!;
-      dialog.innerHTML = `<h2>${action}を確定</h2><p>${esc(WEAPONS[w.kind].name)} → ${esc(WEAPONS[destination.kind].name)} / Lv${weaponLevel(destination)}・${weaponGrade(destination)}</p><p>${resourceFrame("powder", save.powder)} → ${resourceFrame("powder", candidate.powder)}</p><p>${metrics()} → ${metrics(candidate)}</p><button data-commit>確定して保存</button><button data-cancel>戻る</button><p role="status"></p>`;
+      dialog.innerHTML = `<h2>${action}を確定</h2><p>${esc(WEAPONS[w.kind].name)} → ${esc(WEAPONS[destination.kind].name)} / Lv${weaponLevel(destination)}・${weaponGrade(destination)}</p><p>${resourceFrame("powder", save.powder)} → ${resourceFrame("powder", candidate.powder)}</p><p>${metrics()} → ${metrics(candidate)}</p><p role="status"></p><div class="confirm-actions"><button data-cancel>戻る</button><button data-commit class="primary">${action}して保存</button></div>`;
       root.append(dialog);
       dialog.showModal();
       dialog.querySelector<HTMLButtonElement>("[data-cancel]")!.onclick =

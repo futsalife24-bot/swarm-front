@@ -62,7 +62,7 @@ for (const width of [844, 640])
       .getByRole("textbox", { name: "部隊で表示する名前" })
       .fill("比較隊員");
     await page.getByRole("button", { name: "この名前で登録" }).click();
-    await page.getByRole("button", { name: "確定", exact: true }).click();
+    await page.getByRole("button", { name: "開始する", exact: true }).click();
     await page.screenshot({ path: `${evidence}/legacy-prep-${width}.png` });
     await page.locator("#pt-start").click();
     await expect(

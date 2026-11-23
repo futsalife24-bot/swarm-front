@@ -386,24 +386,13 @@ body.front-game #ui .front-base #front-pool-status {
   min-height: 16px;
 }
 .base-confirm {
-  max-width: min(440px, 90vw);
+  width: min(440px, calc(100vw - 32px)); /* 確認＝最大760px以内（R4-5） */
   background: #102832;
   color: #e4f2ef;
   border: 1px solid #a9c8bc;
 }
 .base-confirm h2 {
   font-size: 17px;
-}
-.base-confirm > div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-body.front-game #ui .base-confirm button {
-  min-height: 40px;
-  padding: 8px 12px;
-  font-size: 14px;
 }
 .base-confirm::backdrop {
   background: #040e16bd;

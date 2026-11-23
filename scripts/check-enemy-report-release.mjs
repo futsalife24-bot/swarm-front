@@ -55,7 +55,7 @@ try{
    await page.evaluate(()=>{
     for(const button of document.querySelectorAll('dialog[open] button')){
      if(!button.getClientRects().length)continue;
-     if(/^(確定|あとで)$/.test((button.textContent||'').trim()))button.click();
+     if(/^(確定|開始する|あとで)$/.test((button.textContent||'').trim()))button.click();
     }
    });
    await page.waitForTimeout(400);

@@ -11,14 +11,6 @@
  */
 body dialog.menu-dialog.weapon-detail-dialog {
   box-sizing: border-box;
-  width: min(
-    780px,
-    calc(
-      100vw - 24px - env(safe-area-inset-left, 0px) -
-        env(safe-area-inset-right, 0px)
-    )
-  );
-  max-width: none;
   max-height: calc(100dvh - 16px);
   overflow: hidden;
 }

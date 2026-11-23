@@ -313,7 +313,7 @@ export function openFrontBase(
     const dialog = document.createElement("dialog");
     dialog.className = "base-confirm";
     dialog.setAttribute("aria-labelledby", "base-confirm-title");
-    dialog.innerHTML = `<h2 id="base-confirm-title">${esc(text)}</h2><div><button data-cancel autofocus>編集を続ける</button><button data-confirm>${esc(label)}</button></div>`;
+    dialog.innerHTML = `<h2 id="base-confirm-title">${esc(text)}</h2><div class="confirm-actions"><button data-cancel autofocus>編集を続ける</button><button data-confirm class="primary">${esc(label)}</button></div>`;
     dialog.addEventListener("keydown", (event) => event.stopPropagation());
     root.append(dialog);
     dialog.querySelector<HTMLButtonElement>("[data-cancel]")!.onclick = () =>

@@ -42,7 +42,7 @@ export function openSupplyBox(
     "支給ボックス",
     '<p class="sb-intro">配布された支給品は、受け取るまでここに保管されます。</p><div class="sb-list" aria-label="受け取れる支給品"></div><p class="sb-status" role="status" aria-live="polite"></p>',
   );
-  d.classList.add("sb-dialog");
+  d.classList.add("sb-dialog", "is-screen-dialog");
   const list = d.querySelector<HTMLElement>(".sb-list")!;
   const status = d.querySelector<HTMLElement>(".sb-status")!;
   const all = document.createElement("button");

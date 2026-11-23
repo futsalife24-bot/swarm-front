@@ -1311,7 +1311,7 @@ function paintOverlay() {
     const exitDialog = document.createElement("dialog");
     exitDialog.className = "front-owned-dialog front-leave-dialog";
     exitDialog.setAttribute("aria-labelledby", "front-leave-title");
-    exitDialog.innerHTML = `<h2 id="front-leave-title">途中退出しますか？</h2><p>${network ? "部隊から退出します。" : "この出撃を終了します。"}途中退出では今回の武器・コインを受け取れません。作戦中の強化も失われます。${!network && info.mode === "survival" ? "ソロは60秒後の「帰還して戦果を保存」で受け取れます。" : "切断中も作戦は継続し、結果確定後は2分以内に再接続して保存できます。"}</p><div class="pause-actions"><button id="front-leave-cancel" autofocus>キャンセル</button><button id="front-leave-confirm">戦果なしで退出</button></div>`;
+    exitDialog.innerHTML = `<h2 id="front-leave-title">途中退出しますか？</h2><p>${network ? "部隊から退出します。" : "この出撃を終了します。"}途中退出では今回の武器・コインを受け取れません。作戦中の強化も失われます。${!network && info.mode === "survival" ? "ソロは60秒後の「帰還して戦果を保存」で受け取れます。" : "切断中も作戦は継続し、結果確定後は2分以内に再接続して保存できます。"}</p><div class="confirm-actions"><button id="front-leave-cancel" autofocus>キャンセル</button><button id="front-leave-confirm" class="primary">戦果なしで退出</button></div>`;
     ui.append(exitDialog);
     exitDialog.addEventListener("keydown", (event) => event.stopPropagation());
     $("front-leave").onclick = () => exitDialog.showModal();

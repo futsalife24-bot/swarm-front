@@ -50,7 +50,7 @@ function open(select: HTMLSelectElement, picker: Picker) {
   // Use textContent for all option text; saved/user-provided names stay plain text.
   const dialog = menuDialog("選択", "", "SWARM FRONT");
   picker.dialog = dialog;
-  dialog.classList.add("game-select-dialog");
+  dialog.classList.add("game-select-dialog", "is-screen-dialog");
   const title = dialog.querySelector("h2")!;
   title.id = `game-select-title-${++nextId}`;
   title.textContent = label(select);
