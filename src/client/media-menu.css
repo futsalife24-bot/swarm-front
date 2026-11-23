@@ -46,6 +46,9 @@ body .media-dialog label.sound-test-select {
 .sound-test-select select {
   width: 100%;
   min-width: 0;
+  box-sizing: border-box;
+  height: 38px;
+  min-height: 38px;
 }
 body .media-dialog label.voice-frequency-setting {
   display: flex;
