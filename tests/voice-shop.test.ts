@@ -15,6 +15,10 @@ import {
 } from "../src/client/soldier-voice";
 import { VOICE_PURCHASES_KEY } from "../src/client/voice-purchases";
 import { purchaseVoice, VOICE_PRICE_COINS } from "../src/client/voice-shop";
+import {
+  buildVoicePurchaseConfirmation,
+  buildVoiceShopView,
+} from "../src/client/voice-shop-ui";
 
 function fixture(coins = 1000, rejectPurchaseWrite = false) {
   const data = new Map<string, string>();
@@ -107,5 +111,50 @@ describe("攻略コインでボイスを購入", () => {
     expect(loadProgress("normal", store)?.coins).toBe(1000);
     expect(store.getItem(VOICE_PURCHASES_KEY)).toBeNull();
     expect(isControlVoiceUnlocked("borus", store)).toBe(false);
+  });
+});
+
+describe("ボイスショップの表示モデル", () => {
+  it("管制8枠・兵士6枠の14行と500コインの価格を表示する", () => {
+    const view = buildVoiceShopView([], 1000);
+    expect(view.controlRows).toHaveLength(8);
+    expect(view.soldierRows).toHaveLength(6);
+    expect(view.balance).toBe(1000);
+    for (const entry of [...view.controlRows, ...view.soldierRows]) {
+      expect(entry.price).toBe(VOICE_PRICE_COINS);
+      expect(entry.owned).toBe(false);
+      expect(entry.affordable).toBe(true);
+      expect(entry.balanceAfterPurchase).toBe(500);
+    }
+  });
+
+  it("両役割キャラは同じ購入記録を共有する", () => {
+    const view = buildVoiceShopView(["borus"], 499);
+    const control = view.controlRows.find(({ voice }) => voice === "borus")!;
+    const soldier = view.soldierRows.find(({ voice }) => voice === "borus")!;
+    expect(control.owned).toBe(true);
+    expect(soldier.owned).toBe(true);
+    expect(view.balance).toBe(499);
+    expect(view.controlRows.find(({ voice }) => voice === "burou")!.owned).toBe(
+      false,
+    );
+    expect(view.soldierRows.find(({ voice }) => voice === "safil")!.owned).toBe(
+      false,
+    );
+  });
+
+  it("確認ダイアログ用の残高計算を作る", () => {
+    const enough = buildVoicePurchaseConfirmation("ボルス", 1000);
+    expect(enough).toEqual({
+      name: "ボルス",
+      price: VOICE_PRICE_COINS,
+      currentCoins: 1000,
+      balanceAfterPurchase: 500,
+      affordable: true,
+    });
+    expect(
+      buildVoicePurchaseConfirmation("サフィル", VOICE_PRICE_COINS - 1)
+        .affordable,
+    ).toBe(false);
   });
 });

@@ -62,7 +62,7 @@ async function checkNavigation(page: Page, frame: Locator, heading: Locator) {
 
   await click(page, page.locator(toggle));
   const drawer = page.getByRole("dialog", { name: "サイドメニュー" });
-  await expect(drawer.locator("[data-menu-destination]")).toHaveCount(8);
+  await expect(drawer.locator("[data-menu-destination]")).toHaveCount(9);
   await drawer.getByRole("button", { name: "メニューを閉じる" }).click();
   await expect(drawer).toBeHidden();
   await click(page, page.locator(back));
@@ -124,6 +124,7 @@ for (const [width, height] of [
       ["#pt-base-weapons", "armory"],
       ["#pt-base-workshop", "workshop"],
       ["#pt-base-supply", "supply"],
+      ["#pt-base-voice-shop", "voiceShop"],
     ]) {
       await click(page, ui.locator(entry));
       await expect(page.locator("xpath=/html/body")).toHaveAttribute(

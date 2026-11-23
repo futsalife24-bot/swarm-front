@@ -2,32 +2,14 @@ import { backgroundMusic, type MusicTrack } from "./bgm";
 import { menuMotion } from "./menu-effects";
 import { closeMenuDialog, menuDialog } from "./menu-ui";
 import { MediaVolume } from "./media-volume";
-import { MediaPlayback, fetchMedia } from "./media-playback";
+import { MediaPlayback } from "./media-playback";
 import "./media-menu.css";
-import {
-  mountVoiceFrequency,
-  VOICE_PREVIEW_OMITTED,
-} from "./voice-frequency-setting";
-import { shouldPlayVoice } from "./voice-frequency";
-import {
-  SOLDIER_VOICES,
-  SOLDIER_PATH,
-  SOLDIER_VOICE_REGISTRY,
-  loadSoldierVoice,
-  saveSoldierVoice,
-  soldierVoiceClip,
-  type SoldierClip,
-} from "./soldier-voice";
 import { openAssetDownloadMenu } from "./asset-download-menu";
 import {
   openControlVoiceMenu,
   type ControlVoiceHost,
 } from "./control-voice-menu";
-import { soldierVoicePacks } from "./control-voice-packs";
-import { hasVoicePurchase, type VoiceStorage } from "./voice-purchases";
-import { isLmfSoldierVoice } from "./lmf-voices";
-import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
-import { VoiceClipResolver } from "./voice-clip-resolver";
+import type { VoiceShopHost } from "./voice-shop";
 
 export const SOUND_TEST_TRACKS: readonly { id: MusicTrack; label: string }[] = [
   { id: "title", label: "タイトル / 戦線の灯" },
@@ -53,11 +35,12 @@ export function mountMediaMenu(
   musicVolume: () => number = volume,
   controlVoice?: ControlVoiceHost,
   shop?: VoiceShopHost,
+  openVoiceShop?: () => void,
 ) {
   const entries = document.createElement("nav");
   entries.className = "settings-media";
   entries.setAttribute("aria-label", "データ保存・音楽・映像");
-  entries.innerHTML = `<button type="button" data-download-menu>データを事前ダウンロード</button>${controlVoice ? '<button type="button" data-control-voice>管制AIボイス</button>' : ""}<button type="button" data-sound-test>サウンドテスト</button><button type="button" data-pv>PVを見る</button>`;
+  entries.innerHTML = `<button type="button" data-download-menu>データを事前ダウンロード</button>${controlVoice ? '<button type="button" data-control-voice>音声設定</button>' : ""}<button type="button" data-sound-test>サウンドテスト</button><button type="button" data-pv>PVを見る</button>`;
   const panel = owner.querySelector("#settings-save");
   const name = panel?.querySelector(".player-name-setting");
   if (name) name.after(entries);
@@ -69,7 +52,13 @@ export function mountMediaMenu(
   if (voiceButton && controlVoice)
     voiceButton.onclick = () => {
       if (active) return;
-      active = openControlVoiceMenu(owner, controlVoice, undefined, shop);
+      active = openControlVoiceMenu(
+        owner,
+        controlVoice,
+        undefined,
+        shop,
+        openVoiceShop,
+      );
       active.addEventListener(
         "close",
         () => {
@@ -94,7 +83,7 @@ export function mountMediaMenu(
     if (active) return;
     const d = menuDialog(
       video ? "SWARM FRONT PV" : "サウンドテスト",
-      `${video ? '<video controls playsinline preload="none" aria-label="SWARM FRONT PV"></video>' : `<div class="sound-test-soldier"><label>兵士の声 <select data-soldier-voice aria-label="兵士の声"></select></label><button type="button" data-soldier-action hidden></button><span data-soldier-state role="status"></span></div><label class="sound-test-select">BGM / 全${SOUND_TEST_TRACKS.length}曲・兵士ボイス / ${SOLDIER_VOICES.length}台詞<select aria-label="試聴する音声"><optgroup label="BGM">${SOUND_TEST_TRACKS.map((track) => `<option value="${track.id}">${track.label}</option>`).join("")}</optgroup><optgroup label="兵士ボイス">${SOLDIER_VOICES.map((clip) => `<option value="voice:${clip.id}">${clip.label}</option>`).join("")}</optgroup></select></label><audio controls preload="none" aria-label="音声試聴"></audio>`}<div class="media-actions"><button type="button" data-play>再生</button><button type="button" data-pause>一時停止</button><button type="button" data-reload>再読み込み</button><label>試聴音量<input type="range" min="0" max="1" step="any" aria-label="試聴音量"></label></div><p class="media-status" role="status"></p><p class="media-note">音量はこの画面だけに適用されます。閉じるとゲームのBGMに戻ります。</p>`,
+      `${video ? '<video controls playsinline preload="none" aria-label="SWARM FRONT PV"></video>' : `<div class="sound-test-voice-guide"><p>兵士ボイスの変更は 設定 → 音声設定 からできます。</p><button type="button" data-sound-voice-settings>音声設定へ</button></div><label class="sound-test-select">BGM / 全${SOUND_TEST_TRACKS.length}曲<select aria-label="試聴する音声">${SOUND_TEST_TRACKS.map((track) => `<option value="${track.id}">${track.label}</option>`).join("")}</select></label><audio controls preload="none" aria-label="音声試聴"></audio>`}<div class="media-actions"><button type="button" data-play>再生</button><button type="button" data-pause>一時停止</button><button type="button" data-reload>再読み込み</button><label>試聴音量<input type="range" min="0" max="1" step="any" aria-label="試聴音量"></label></div><p class="media-status" role="status"></p><p class="media-note">音量はこの画面だけに適用されます。閉じるとゲームのBGMに戻ります。</p>`,
       video ? "PROMOTION VIDEO / 30 SEC" : "SOUND PLAYER",
     );
     active = d;
@@ -133,7 +122,6 @@ export function mountMediaMenu(
       stopIndicator();
       if (!video) {
         light.hidden = false;
-        // A slow level meter reads as "audio is playing" without a blink.
         const stops = [...light.children].map((bar, i) =>
           menuMotion(
             bar,
@@ -157,49 +145,42 @@ export function mountMediaMenu(
     const selection = d.querySelector<HTMLSelectElement>(
       ".sound-test-select select",
     );
-    const playback = new MediaPlayback(
-      media,
-      (message) => {
-        status.textContent = message;
-      },
-      selection
-        ? () => {
-            const clip = SOLDIER_VOICES.find(
-              (v) => selection.value === `voice:${v.id}`,
-            );
-            if (clip && !shouldPlayVoice("soldier", clip))
-              return VOICE_PREVIEW_OMITTED;
-          }
-        : undefined,
-    );
-    const resolver = new VoiceClipResolver();
+    const playback = new MediaPlayback(media, (message) => {
+      status.textContent = message;
+    });
     const load = (autoplay = false) => {
       const track = video ? "pv-v13" : selection!.value;
       media.dataset.track = track;
-      const source = track.startsWith("voice:")
-        ? soldierSample(
-            track.slice(6) as SoldierClip,
-            resolver,
-            shop?.voiceStorage,
-          )
-        : `${import.meta.env.BASE_URL}${video ? PV_SOURCE : `assets/audio/bgm-v1/${track}.mp3`}`;
+      const source = `${import.meta.env.BASE_URL}${video ? PV_SOURCE : `assets/audio/bgm-v1/${track}.mp3`}`;
       void playback.load(source, autoplay);
     };
-    if (selection) {
-      mountVoiceFrequency(selection.closest("label")!, "soldier", status, () => {
-        if (selection.value.startsWith("voice:")) load();
-      });
-      mountSoldierVoiceChoices(d, shop, (autoplay) => {
-        if (selection.value.startsWith("voice:")) load(autoplay);
-      });
+    if (selection)
       selection.onchange = () => {
-        level.value = String(
-          selection.value.startsWith("voice:") ? volume() : musicVolume(),
-        );
+        level.value = String(musicVolume());
         applyVolume();
         load(true);
       };
-    }
+    const voiceSettings = d.querySelector<HTMLButtonElement>(
+      "[data-sound-voice-settings]",
+    );
+    if (voiceSettings && controlVoice)
+      voiceSettings.onclick = () => {
+        d.close();
+        active = openControlVoiceMenu(
+          owner,
+          controlVoice,
+          undefined,
+          shop,
+          openVoiceShop,
+        );
+        active.addEventListener(
+          "close",
+          () => {
+            active = undefined;
+          },
+          { once: true },
+        );
+      };
     d.querySelector<HTMLButtonElement>("[data-play]")!.onclick = () => {
       output.unlock();
       playback.play();
@@ -232,144 +213,4 @@ export function mountMediaMenu(
     open(false);
   entries.querySelector<HTMLButtonElement>("[data-pv]")!.onclick = () =>
     open(true);
-}
-
-function soldierSample(
-  clip: SoldierClip,
-  resolver: VoiceClipResolver,
-  storage?: VoiceStorage,
-) {
-  const bundled = `${import.meta.env.BASE_URL}${SOLDIER_PATH}${clip}.wav`;
-  const voice = loadSoldierVoice(storage);
-  if (!isLmfSoldierVoice(voice)) return bundled;
-  return async (signal: AbortSignal) => {
-    const { key, variant } = soldierVoiceClip(voice, clip);
-    for (const path of resolver.candidates(key, 0, variant)) {
-      const bytes = await soldierVoicePacks.clip(path);
-      signal.throwIfAborted();
-      if (!bytes) continue;
-      resolver.played(key, path);
-      return new Blob([bytes], { type: "audio/mpeg" });
-    }
-    return fetchMedia(bundled, signal);
-  };
-}
-
-function mountSoldierVoiceChoices(
-  dialog: HTMLDialogElement,
-  shop: VoiceShopHost | undefined,
-  refreshSample: (autoplay?: boolean) => void,
-) {
-  const select = dialog.querySelector<HTMLSelectElement>(
-    "[data-soldier-voice]",
-  )!;
-  const action = dialog.querySelector<HTMLButtonElement>(
-    "[data-soldier-action]",
-  )!;
-  const status = dialog.querySelector<HTMLElement>("[data-soldier-state]")!;
-  const storage = shop?.voiceStorage;
-  let current = loadSoldierVoice(storage);
-  let busy = false;
-  let closed = false;
-  let renderId = 0;
-
-  async function render(message?: string) {
-    const id = ++renderId;
-    action.disabled = true;
-    const voice = isLmfSoldierVoice(current) ? current : undefined;
-    const state = voice ? await soldierVoicePacks.state(voice) : "ready";
-    if (closed || renderId !== id) return;
-    select.replaceChildren(
-      ...SOLDIER_VOICE_REGISTRY.map(({ id, name, free }) => {
-        const bought = free || hasVoicePurchase(id, storage);
-        return new Option(
-          bought ? name : `${name}（${VOICE_PRICE_COINS}コイン）`,
-          id,
-        );
-      }),
-    );
-    select.value = current;
-    const bought = !!voice && hasVoicePurchase(voice, storage);
-    const offered = !!voice && !!soldierVoicePacks.entry(voice);
-    const buying = !!voice && !bought && !!shop;
-    const downloading = bought && offered && state !== "ready";
-    const affordable = (shop?.getVoiceCoins() ?? 0) >= VOICE_PRICE_COINS;
-    action.hidden = !buying && !downloading;
-    action.disabled =
-      busy || (buying && !affordable) || state === "downloading";
-    action.dataset.soldierAction = buying ? "buy" : "download";
-    action.textContent = buying
-      ? `${VOICE_PRICE_COINS}コインで購入`
-      : state === "outdated"
-        ? "更新"
-        : "ダウンロード";
-    status.textContent =
-      message ??
-      (!voice
-        ? ""
-        : state === "downloading"
-          ? "ダウンロード中…"
-          : buying && !affordable
-            ? "攻略コインが足りません"
-            : !offered
-              ? "音声準備中"
-              : !bought
-                ? "未購入"
-                : state === "ready"
-                  ? "保存済み"
-                  : "未ダウンロード（若い兵士の声で再生）");
-  }
-
-  select.onchange = () => {
-    const choice = SOLDIER_VOICE_REGISTRY.find(({ id }) => id === select.value);
-    if (!choice) return;
-    current = choice.id;
-    if (choice.free || hasVoicePurchase(choice.id, storage)) {
-      if (!saveSoldierVoice(choice.id, storage)) {
-        current = loadSoldierVoice(storage);
-        void render("兵士の声を保存できませんでした。");
-        return;
-      }
-      refreshSample(true);
-    }
-    void render();
-  };
-  action.onclick = async () => {
-    const voice = current;
-    if (busy || !isLmfSoldierVoice(voice)) return;
-    busy = action.disabled = true;
-    const buy = action.dataset.soldierAction === "buy";
-    let message: string | undefined;
-    try {
-      if (buy) {
-        shop!.purchaseVoice(voice);
-        if (!closed && current === voice) {
-          if (saveSoldierVoice(voice, storage)) refreshSample();
-          else message = "購入しました。兵士の声を保存できませんでした。";
-        }
-      } else {
-        await soldierVoicePacks.download(voice);
-        if (!closed && voice === loadSoldierVoice(storage)) refreshSample();
-      }
-    } catch (error) {
-      message =
-        error instanceof TypeError
-          ? "通信できませんでした。接続を確認して再試行してください。"
-          : (error as Error).message;
-    } finally {
-      busy = false;
-      if (current === voice) void render(message);
-      else void render();
-    }
-  };
-  const unsubscribe = soldierVoicePacks.subscribe(() => void render());
-  dialog.addEventListener(
-    "close",
-    () => {
-      closed = true;
-      unsubscribe();
-    },
-    { once: true },
-  );
-  void render();
 }
