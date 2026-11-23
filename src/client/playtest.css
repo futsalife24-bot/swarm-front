@@ -551,8 +551,38 @@ sup {
   color: #b4c8cf;
 }
 .pt-loading progress {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
   width: min(80%, 650px);
   height: 20px;
+  border: 1px solid #78939d5c;
+  border-radius: 4px;
+  background: #0c202b;
+  color: var(--mint);
+  accent-color: var(--mint);
+  overflow: hidden;
+}
+.pt-loading progress::-webkit-progress-bar {
+  background: #0c202b;
+}
+.pt-loading progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.pt-loading progress::-moz-progress-bar {
+  background: var(--mint);
+}
+.pt-loading #pt-load-percent {
+  color: var(--mint);
+}
+.pt-loading h1 {
+  margin: 0;
+}
+.pt-loading[data-state="ready"] h1 {
+  color: var(--mint);
+}
+.pt-loading #pt-enter {
+  min-width: 220px;
 }
 .pt-loading p {
   margin: 0;
