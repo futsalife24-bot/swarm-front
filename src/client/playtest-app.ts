@@ -546,6 +546,7 @@ function offerTraining(next: () => void) {
   const d = dialog(
     "初陣訓練",
     '<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p><button id="pt-offer-training" class="primary">初陣訓練を受ける</button><button id="pt-offer-later">あとで</button>',
+    "riser",
   );
   void sound.say("tut-offer");
   let chosen = false;
@@ -568,6 +569,7 @@ function tutorial(id: string, title: string, body: string) {
     const d = dialog(
       title,
       `<p>${esc(body)}</p><button id="pt-tutorial-skip">スキップして続ける</button>`,
+      "riser",
     );
     // G2（ソロ）: 既存の「戦闘の基本」に管制AIの声を重ねる。
     if (id === "combat") void sound.say("tutorial-combat");
@@ -608,6 +610,7 @@ function pause() {
     world?.solo && !world.defense
       ? advancePauseMarkup(getAdvanceBuddyView(world, "solo"))
       : '<button id="pt-resume">タップで再開</button><button id="pt-pause-layout">設定・操作</button><button id="pt-retire">リタイア</button>',
+    "riser",
   );
   view.drone?.mount(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   d.querySelector<HTMLButtonElement>("#pt-pause-layout")!.onclick = () => {
@@ -1768,12 +1771,16 @@ function message(text: string) {
   if (node) node.textContent = text;
   else dialog("お知らせ", `<p>${esc(text)}</p>`);
 }
-function dialog(title: string, content: string) {
+function dialog(
+  title: string,
+  content: string,
+  motion: "screen" | "riser" = "screen",
+) {
   modalCount++;
   controls.enabled = false;
   // Native dialogs need a free pointer, including first encounters while firing.
   if (document.pointerLockElement) document.exitPointerLock();
-  const d = menuDialog(esc(title), content, "SWARM FRONT");
+  const d = menuDialog(esc(title), content, "SWARM FRONT", motion);
   d.addEventListener("close", () => {
     modalCount--;
     controls.reset();
@@ -1786,7 +1793,7 @@ function confirmAction(
   action: () => void,
   confirmLabel = "確定",
 ) {
-  const d = dialog(title, content);
+  const d = dialog(title, content, "riser");
   // 長い素材・報酬一覧の外に置き、短い横画面でも確認と取消を見失わない。
   const cancel = d.querySelector<HTMLButtonElement>(".dialog-close")!;
   cancel.id = "pt-cancel";

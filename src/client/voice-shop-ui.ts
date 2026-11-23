@@ -5,6 +5,7 @@ import {
   type LmfControlVoiceId,
   type LmfSoldierVoiceId,
 } from "./lmf-voices";
+import { menuMotion, menuTrace } from "./menu-effects";
 import { readVoicePurchases } from "./voice-purchases";
 import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
 import type { VoiceTarget } from "./return-context";
@@ -194,9 +195,27 @@ export function mountVoiceTab(
         shop.purchaseVoice(target.voice);
         refreshBalance();
         render(`${target.name}を購入しました。${VOICE_SHOP_GUIDANCE}`);
+        markPurchased(target.voice);
       },
       "購入する",
     );
+  }
+
+  /** 購入した行だけに、購入済み表示への切替の動きを付ける（R7 E。画面全体は動かさない）。 */
+  function markPurchased(voice: VoiceShopVoice) {
+    const state = root.querySelector<HTMLElement>(
+      `.voice-shop-row[data-voice="${voice}"] .voice-shop-state`,
+    );
+    if (!state) return;
+    menuMotion(
+      state,
+      [
+        { opacity: 0, transform: "translateY(4px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      240,
+    );
+    menuTrace(state.closest<HTMLElement>(".voice-shop-row"), true);
   }
 
   function render(message?: string) {

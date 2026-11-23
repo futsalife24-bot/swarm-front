@@ -1,3 +1,4 @@
+import { menuTicker } from "./menu-effects";
 import { resourceFrame } from "./resource-frame";
 import type { VoiceShopHost } from "./voice-shop";
 import { mountVoiceTab, type VoiceShopConfirm } from "./voice-shop-ui";
@@ -16,8 +17,18 @@ export function mountShop(
   const tablist = root.querySelector<HTMLElement>(".shop-tabs")!;
   const panel = root.querySelector<HTMLElement>(".shop-panel")!;
   const balance = root.querySelector<HTMLElement>("[data-shop-balance]")!;
+  let shown: number | undefined;
+  /** 残高の変化は、その数値だけを number ticker で送る（R7 E）。値は即座に確定済み。 */
   const refreshBalance = () => {
-    balance.innerHTML = resourceFrame("coins", shop.getVoiceCoins());
+    const next = shop.getVoiceCoins();
+    balance.innerHTML = resourceFrame("coins", next);
+    if (shown !== undefined && shown !== next)
+      menuTicker(
+        balance.querySelector<HTMLElement>(".resource-amount"),
+        shown,
+        next,
+      );
+    shown = next;
   };
 
   const buttons = categories.map(({ id, label }, index) => {

@@ -23,6 +23,7 @@ import { FrontChestVisuals } from "./front-chest-visuals";
 import {
   createSquadEffects,
   menuMotion,
+  menuRise,
   menuNew,
   menuTerrain,
   menuTrace,
@@ -1241,6 +1242,8 @@ function pause() {
       : "戦闘を一時停止しています。",
   );
   paintOverlay();
+  // R7 C: 一時停止の開きは、パネルだけのせり上がり（画面全体は動かさない）。
+  menuRise(document.querySelector<HTMLElement>("#ui .front-pause"));
 }
 let releaseResultWeaponActions = () => {};
 function paintOverlay() {
