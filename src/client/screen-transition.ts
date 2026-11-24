@@ -426,7 +426,7 @@ export function mountScreenTransitions(root: HTMLElement) {
         stopCard = playMenuCardTransition({
           id: cardId,
           title: root.querySelector("h1")?.textContent ?? "",
-          picture: landing ? captureMenuCard(landing) : picture,
+          picture,
           landing: landing || undefined,
           drawBackdrop: frozen
             ? (backdrop) =>
@@ -511,10 +511,14 @@ export function mountScreenTransitions(root: HTMLElement) {
   };
   document.addEventListener("click", capture, true);
   document.addEventListener("keydown", capture, true);
-  window.addEventListener("resize", clear);
+  // Card motion handles viewport changes itself after its initial fullscreen wait.
+  const clearShutter = () => {
+    if (!stopCard) clear();
+  };
+  window.addEventListener("resize", clearShutter);
   window.addEventListener("blur", clear);
   document.addEventListener("visibilitychange", clear);
-  document.addEventListener("fullscreenchange", clear);
+  document.addEventListener("fullscreenchange", clearShutter);
   document.addEventListener("swarm-motion-preference", clear);
   preference.addEventListener("change", clear);
 }
