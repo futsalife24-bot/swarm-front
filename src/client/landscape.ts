@@ -26,9 +26,15 @@ export function installLandscapeGuard(onPortrait: () => void) {
   const appFullscreen = matchMedia("(display-mode: fullscreen)");
   const gate = document.getElementById("portrait")!;
   const sync = () => {
+    const portraitMenu = document.body.querySelector(
+      ":scope > dialog[data-portrait-menu][open]",
+    );
     for (const child of document.body.children) {
       if (child instanceof HTMLElement && child !== gate)
-        child.inert = portrait.matches;
+        child.inert =
+          portrait.matches &&
+          child !== portraitMenu &&
+          !(portraitMenu && child.matches(".menu-navigation-drawer"));
     }
     if (portrait.matches) onPortrait();
   };

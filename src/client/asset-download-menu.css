@@ -13,7 +13,7 @@ body .download-dialog .menu-dialog-body {
 }
 .download-packs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 body .download-dialog .download-packs .download-pack {
@@ -22,8 +22,7 @@ body .download-dialog .download-packs .download-pack {
   align-items: start;
   gap: 3px 7px;
   padding: 8px;
-  border: 1px solid #63777b;
-  border-radius: 4px;
+  border: 1px solid var(--field-line);
   margin: 0;
   min-height: 44px;
   cursor: pointer;
@@ -32,6 +31,7 @@ body .download-dialog .download-packs .download-pack {
   margin: 2px 0;
   width: 18px;
   height: 18px;
+  accent-color: var(--field-light);
 }
 .download-pack strong {
   display: block;
@@ -41,20 +41,24 @@ body .download-dialog .download-packs .download-pack {
   display: block;
   font-size: 11px;
   line-height: 1.4;
-  color: #c3d1d2;
+  color: var(--field-button-text);
 }
 .download-pack-state {
   grid-column: 2;
   font-size: 11px;
-  color: #a9e8d0;
+  color: var(--field-light);
 }
 .download-controls {
   flex: none;
-  background: #17252b;
-  border-top: 1px solid #63777b;
+  max-height: 55dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--field-metal);
+  border-top: 1px solid var(--field-line);
   padding: 8px 14px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
   gap: 4px 10px;
 }
 .download-summary {
@@ -76,29 +80,80 @@ body .download-dialog .download-packs .download-pack {
 .download-controls progress {
   width: 100%;
   height: 9px;
-  accent-color: #9ed9bb;
+  accent-color: var(--field-light);
 }
-body .download-controls .download-status {
+body .download-controls :is(.download-selection, .download-status) {
   grid-column: 1 / -1;
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
 }
+.download-selection {
+  max-height: 2.8em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
 .download-controls > small {
   grid-column: 1 / -1;
   font-size: 10px;
   line-height: 1.4;
-  color: #c3d1d2;
+  color: var(--field-button-text);
 }
-@media (max-width: 560px) {
-  .download-packs {
-    grid-template-columns: 1fr;
+@media (orientation: landscape) and (min-width: 760px) and (min-height: 360px) {
+  body .download-dialog[open] {
+    display: grid;
+    height: 100dvh;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .download-dialog > header {
+    grid-column: 1 / -1;
+  }
+  .download-dialog > .reading-guide {
+    display: none;
   }
   .download-controls {
-    grid-template-columns: 1fr;
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--field-line);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .download-selection {
+    max-height: 4.2em;
   }
   .download-actions {
     grid-column: 1;
     grid-row: auto;
+  }
+  .download-actions [data-download] {
+    flex: 1;
+    min-width: 0;
+  }
+}
+@media (max-width: 560px) {
+  .download-packs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .download-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .download-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 359px) {
+  body .download-dialog > header {
+    padding-block: 4px;
+  }
+  .download-dialog > .reading-guide {
+    display: none;
+  }
+  .download-controls {
+    padding-block: 4px;
+    row-gap: 2px;
   }
 }
