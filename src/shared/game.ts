@@ -25,7 +25,12 @@ import {
   type RebuildAttribution,
 } from "./rebuild-combat";
 import { stepCalyx, stepPollen, advancePollen } from "./calyx";
-import { HOUND_VOLLEY_SPREADS, HOUND_VOLLEY_SPEED, HOUND_VOLLEY_GRAVITY, HOUND_VOLLEY_TARGET_HEIGHT } from "./hound-volley";
+import {
+  HOUND_VOLLEY_SPREADS,
+  HOUND_VOLLEY_SPEED,
+  HOUND_VOLLEY_GRAVITY,
+  HOUND_VOLLEY_TARGET_HEIGHT,
+} from "./hound-volley";
 import {
   BASTION,
   bastionDamage,
@@ -358,6 +363,7 @@ export interface World {
   defense?: DailyDefense;
   anomalyTest?: AnomalyTestState;
   training?: boolean;
+  tutorialStage?: boolean;
   solo?: SoloProgression;
   foundrySpawns?: FoundrySpawnBatch[];
   foundrySpawned?: number;

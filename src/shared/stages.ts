@@ -492,6 +492,7 @@ export function mapFor(w: {
   stage?: number;
   campaignPlan?: StagePlan;
   training?: boolean;
+  tutorialStage?: boolean;
   defense?: unknown;
   front?: unknown;
   anomalyTest?: unknown;
@@ -499,7 +500,9 @@ export function mapFor(w: {
   return w.defense || w.front || w.anomalyTest
     ? DEFENSE_MAPS[stageFor(w).map]
     : w.training
-      ? TRAINING_MAP
+      ? w.tutorialStage
+        ? TUTORIAL_STAGE_MAP
+        : TRAINING_MAP
       : (stageFor(w).elevated ? ELEVATED_MAPS : MAPS)[stageFor(w).map];
 }
 
@@ -515,6 +518,25 @@ export const TRAINING_MAP: ArenaMap = {
     { x: 24, z: -12, w: 2, d: 74, h: 5 },
     { x: 0, z: -48, w: 50, d: 2, h: 6 },
     { x: 0, z: 24, w: 50, d: 2, h: 3 },
+  ],
+};
+
+/** 基礎訓練の建物。進撃や生存の地形の一覧には含めない。 */
+export const TUTORIAL_STAGE_MAP: ArenaMap = {
+  name: "基礎訓練ドック",
+  biome: "city",
+  ground: 0x29373a,
+  color: 0x445357,
+  sky: 0x526b71,
+  blocks: [
+    ...[-24, 24].map((x) => ({ x, z: -4, w: 2, d: 100, h: 8 })),
+    { x: 0, z: 45, w: 48, d: 2, h: 8 },
+    { x: 0, z: -53, w: 48, d: 2, h: 8 },
+    ...[-15, 15].map((x) => ({ x, z: 19, w: 18, d: 2, h: 6 })),
+    ...[-14, 14].map((x) => ({ x, z: -26, w: 19, d: 2, h: 6 })),
+    ...[-8, 8].map((x) => ({ x, z: -19, w: 4, d: 2, h: 2.5 })),
+    { x: 4, z: -23, w: 5, d: 3.5, h: 0.7 },
+    { x: 2, z: -23, w: 3, d: 3.5, h: 0.35 },
   ],
 };
 

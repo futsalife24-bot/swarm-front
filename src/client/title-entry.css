@@ -192,21 +192,21 @@ body dialog.title-entry .title-entry-start:disabled {
   background: #000;
 }
 .title-entry-link-dot {
-  background: #29a86e;
-  box-shadow: 0 0 12px #4ce29d;
+  background: color-mix(in srgb, var(--field-light) 60%, var(--field-metal));
+  box-shadow: 0 0 12px var(--field-light);
 }
 .title-entry-noise {
   position: absolute;
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  background: #063027;
+  background: color-mix(in srgb, var(--field-metal) 78%, var(--field-light));
 }
 [data-opening="noise"] .title-entry-noise {
   inset: -8px;
   background: repeating-linear-gradient(
-    #08271e 0 3px,
-    #1e4d3e 3px 4px,
-    #10372b 4px 9px
+    color-mix(in srgb, var(--field-metal) 65%, black) 0 3px,
+    var(--field-line) 3px 4px,
+    var(--field-metal) 4px 9px
   );
 }

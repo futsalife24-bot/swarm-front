@@ -76,9 +76,8 @@ import { mountTitleMotion, trackTitleAction } from "./title-motion";
 import { startArmoryTour } from "./armory-tour";
 import { openTutorialGuide } from "./tutorial-guide";
 import { watchSupplyVoice } from "./supply-voice";
-import { openBasicTraining } from "./tutorial-launch";
-import type { TutorialCourse } from "./tutorial-run";
 import { openTutorialConnection } from "./tutorial-connection";
+import { TutorialStage } from "./tutorial-stage";
 import { TutorialVoice } from "./tutorial-voice";
 import {
   ensureTutorialFlags,
@@ -356,6 +355,27 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
         // 戦闘の開始処理を先に確定し、入場の円形ワイプの終了は待たない（R7-1）。
         const entrySource = document.querySelector<HTMLElement>(".pt-loading");
         if (!resume) start(world!);
+        firstBattleVoice = undefined;
+        if (
+          !resume &&
+          !daily &&
+          !developerMode &&
+          mode === "normal" &&
+          stage === 1 &&
+          hasSeen("ftue:tutorial-campaign") &&
+          !hasSeen("ftue:tutorial-sortie")
+        ) {
+          markSeen("ftue:tutorial-sortie");
+          markSeen(`ftue:tutorial-run:${world!.run}`);
+          tutorialVoice.replace("tut2-first-sortie");
+        }
+        if (hasSeen(`ftue:tutorial-run:${world!.run}`)) {
+          firstBattleVoice = {
+            run: world!.run,
+            killed: hasSeen("ftue:tutorial-kill"),
+            hurt: hasSeen("ftue:tutorial-hurt"),
+          };
+        }
         controls.input.yaw = world!.players[0].yaw;
         controls.input.pitch = world!.players[0].pitch;
         accumulator = 0;
@@ -364,12 +384,16 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
         checkpointNow();
         // 「戦闘の基本」は戦場が見えてからせり上がりで出す。
         playBattleEntry(entrySource, () => {
-          if (!resume && !daily && screen === "battle")
+          if (resume || daily || screen !== "battle") return;
+          if (firstBattleVoice?.run === world?.run && firstBattleVoice) {
+            void sound.say("tutorial-combat");
+          } else if (!hasSeen("ftue:tutorial-sortie") || developerMode) {
             tutorial(
               "combat",
               "戦闘の基本",
               "全WAVEの敵を倒せばクリア。タッチ：左スティックで移動、右側ドラッグで照準、射撃を長押し。PC：WASDで移動、右ドラッグで照準、左クリック長押しで射撃。時間・救急箱なしは追加目標です。",
             );
+          }
         });
       })();
     });
@@ -527,26 +551,28 @@ function battleReminder(w: World, warn: number) {
   if (text) battleCaption.show(text);
 }
 /** 基礎訓練を開く（タイトル・初回の誘いから）。訓練は報酬なし・保存なし。 */
-function startTraining(after: () => void, course: TutorialCourse = "full") {
+function startTraining(after: () => void, toSortie = false) {
+  if (tutorialStage) return;
   sound.controlVoice.stop();
-  let weapons: unknown;
-  try {
-    weapons = soldier(save).equipped.map((id) =>
-      save.inventory.find((w) => w.id === id)!,
-    );
-  } catch {
-    weapons = undefined;
-  }
-  openBasicTraining({
-    layout,
-    course,
-    config: () => ({
-      preferences: preferences.snapshot(),
-      weapons,
-      solo: true,
-    }),
-    onExit: () => after(),
-  });
+  setScreen("tutorial-stage");
+  tutorialStage = new TutorialStage(
+    ui,
+    view,
+    controls,
+    tutorialVoice,
+    toSortie,
+    (completed) => {
+      if (completed && !developerMode) markSeen("training");
+      after();
+    },
+  );
+  world = tutorialStage.world;
+  sound.soldierVoiceEnabled = false;
+  hud.innerHTML = '<div class="crosshair" aria-hidden="true">+</div>';
+  hud.hidden = false;
+  $("controls").hidden = false;
+  $("pause").hidden = false;
+  placeControls(layout);
 }
 /** 新しい進行で初めて「ソロ → 進撃」に入るときの誘い（1回だけ・断れる）。 */
 function offerTraining(next: () => void) {
@@ -556,13 +582,13 @@ function offerTraining(next: () => void) {
   }
   markSeen("offer");
   const d = dialog(
-    "初陣訓練",
-    "<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p>",
+    "基礎訓練",
+    "<p>基本操作をひととおり確認できます。あとからタイトルの「チュートリアル」でも受けられます。</p>",
     "riser",
   );
   // R5-1 共通の確認部品（本文 → 下部アクション。右から 受ける／あとで）。
   mountConfirmActions(d, {
-    confirmLabel: "初陣訓練を受ける",
+    confirmLabel: "基礎訓練を受ける",
     cancelLabel: "あとで",
     confirmId: "pt-offer-training",
     cancelId: "pt-offer-later",
@@ -572,12 +598,16 @@ function offerTraining(next: () => void) {
   d.querySelector<HTMLButtonElement>("#pt-offer-training")!.onclick = () => {
     chosen = true;
     d.close();
-    startTraining(next, "first");
+    tutorialVoice.say("tut2-open-3");
+    startTraining(next, true);
   };
   d.querySelector<HTMLButtonElement>("#pt-offer-later")!.onclick = () =>
     d.close();
   d.addEventListener("close", () => {
-    if (!chosen) next();
+    if (!chosen) {
+      tutorialVoice.replace("tut2-skip-brief");
+      next();
+    }
   });
 }
 function tutorial(id: string, title: string, body: string) {
@@ -615,6 +645,7 @@ function battleUI(next: "battle" | "collection" = "battle") {
   }
 }
 function pause() {
+  if (tutorialStage) return tutorialStage.pause();
   if (world?.anomalyTest) {
     pauseAnomalyTest();
     return;
@@ -1057,7 +1088,12 @@ function result() {
           ),
           ticketsAvailable: snapshot.tickets,
         });
-        if (route === "none" || screen !== "result") return;
+        if (
+          route === "none" ||
+          screen !== "result" ||
+          save.result?.run !== r.run
+        )
+          return;
         ftueRouteToSupply = save.buddies?.starterChosen === true;
         const primary = $("pt-result-retry");
         primary.textContent =
@@ -1082,7 +1118,12 @@ function result() {
       });
   }
   // 敗北は作戦キュー adv-failed の声が先に鳴るため、勝利の時だけ案内する。
-  if (r.win) sound.announce("result-win", `${r.run}:result`);
+  if (r.win && hasSeen(`ftue:tutorial-run:${r.run}`)) {
+    if (!hasSeen("ftue:tutorial-result")) {
+      markSeen("ftue:tutorial-result");
+      tutorialVoice.replace("tut2-first-clear");
+    }
+  } else if (r.win) sound.announce("result-win", `${r.run}:result`);
   if (r.win) guide("result");
   if (r.win) announceUnlockStage(r.stage, r.first);
 }
@@ -1504,7 +1545,12 @@ function frame(now: number) {
   const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000));
   previous = now;
   const active = !document.hidden && !paused && !modalCount && !saving;
-  controls.enabled = active && (screen === "battle" || screen === "collection");
+  const local = tutorialStage ? "training" : "solo";
+  controls.enabled =
+    active &&
+    (screen === "battle" ||
+      screen === "collection" ||
+      tutorialStage?.canControl === true);
   controls.setScopeAvailable(controls.enabled && !!world?.players[0]?.hp);
   buddySkill.update(
     screen === "battle" ? world : null,
@@ -1517,7 +1563,10 @@ function frame(now: number) {
     scoped: controls.scoped,
   });
   $("scope-overlay").hidden = !controls.scoped;
-  if (active && world && screen === "battle") {
+  if (tutorialStage) {
+    $("controls").hidden = hud.hidden = !tutorialStage.canControl;
+    tutorialStage.frame(dt, active);
+  } else if (active && world && screen === "battle") {
     accumulator += dt;
     while (
       accumulator >= 0.05 &&
@@ -1526,7 +1575,22 @@ function frame(now: number) {
     ) {
       const input = controls.read();
       if (input.revive) useMedkit(world);
+      const p = world.players[0];
+      const hp = p.hp,
+        kills = p.kills;
       step(world, { solo: input });
+      if (firstBattleVoice && firstBattleVoice.run === world.run) {
+        if (!firstBattleVoice.killed && p.kills > kills) {
+          firstBattleVoice.killed = true;
+          markSeen("ftue:tutorial-kill");
+          tutorialVoice.say("tut2-first-kill");
+        }
+        if (!firstBattleVoice.hurt && p.hp < hp) {
+          firstBattleVoice.hurt = true;
+          markSeen("ftue:tutorial-hurt");
+          tutorialVoice.say("tut2-first-hurt");
+        }
+      }
       accumulator -= 0.05;
     }
     if (world.defense) {
@@ -1610,20 +1674,23 @@ function frame(now: number) {
   }
   sound.update(
     world,
-    "solo",
+    local,
     controls.input.yaw,
-    active && screen === "battle",
+    active && (screen === "battle" || tutorialStage?.canControl === true),
   );
   const rendered =
     !encounterActive &&
     view.render(
       world,
-      "solo",
+      local,
       dt,
       controls.input.yaw,
       controls.input.pitch,
       undefined,
-      active && (screen === "battle" || screen === "collection"),
+      active &&
+        (screen === "battle" ||
+          screen === "collection" ||
+          tutorialStage?.canControl === true),
       controls.scoped,
       controls.aiming,
     );
@@ -1666,6 +1733,9 @@ const ui = $("ui"),
   minimap = new Minimap();
 const tutorialVoice = new TutorialVoice(sound);
 let firstTitleOpening = false;
+let tutorialStage: TutorialStage | undefined;
+let firstBattleVoice:
+  { run: string; killed: boolean; hurt: boolean } | undefined;
 const buddySkill = attachBuddySkill(controls, sound, () =>
   placeControls(layout),
 );
@@ -1771,6 +1841,11 @@ document.addEventListener("click", () => sound.unlock(), true);
 $("pause").innerHTML = pauseButtonMarkup;
 $("pause").onclick = () => pause();
 document.addEventListener("keydown", (e) => {
+  if (tutorialStage) {
+    if (e.code === "KeyH") tutorialStage.heal();
+    if (e.code === "Escape") tutorialStage.pause();
+    return;
+  }
   if (
     e.code === "KeyH" &&
     screen === "battle" &&
@@ -2010,6 +2085,12 @@ function backToMenu() {
   if (voiceSettings) settingsUI(voiceSettings);
 }
 function setScreen(next: string) {
+  if (tutorialStage && next !== "tutorial-stage") {
+    tutorialStage.dispose();
+    tutorialStage = undefined;
+    world = null;
+    sound.soldierVoiceEnabled = true;
+  }
   releaseRewardDetails?.();
   releaseRewardDetails = undefined;
   activeBuddyMenu?.destroy();
@@ -2040,10 +2121,11 @@ function setScreen(next: string) {
     cancelOperationCue();
     if (next === "battle") {
       showOperationCue("adv-sortie", { key: `${world?.run}:sortie` });
-      sound.announce(
-        world?.defense ? "daily-sortie" : "adv-sortie",
-        `${world?.run}:sortie`,
-      );
+      if (!firstBattleVoice || firstBattleVoice.run !== world?.run)
+        sound.announce(
+          world?.defense ? "daily-sortie" : "adv-sortie",
+          `${world?.run}:sortie`,
+        );
     } else if (next === "collection") {
       showOperationCue("adv-complete", { key: `${world?.run}:complete` });
       // 回収時間の案内（G4 の既存 stage-clear）。作戦達成の声と1本の枠を取り合うため、こちらを鳴らす。
@@ -2067,12 +2149,18 @@ function setScreen(next: string) {
     completeFirstGuide("buddy-menu");
   if (next !== "armory") armoryKind = null;
   screen = next;
+  document.body.classList.toggle(
+    "tutorial-stage-active",
+    next === "tutorial-stage",
+  );
   document.body.dataset.screen =
     next === "home" || next === "intro"
       ? "title"
       : next === "collection" || next === "daily-cinematic"
         ? "stage-clear"
-        : next;
+        : next === "tutorial-stage"
+          ? "battle"
+          : next;
   controls.reset();
   controls.enabled = false;
   hud.hidden = true;
@@ -2229,7 +2317,14 @@ function home() {
   showHome(true);
 }
 function beginProgress() {
+  const newTutorialCampaign =
+    mode === "normal" &&
+    !hasSeen("ftue:start") &&
+    !hasSeen("ftue:first-sortie") &&
+    !hasSeen("ftue:unlock:all") &&
+    (!hasSeen("training") || hasSeen("ftue:opening"));
   save = initializeProgress(mode);
+  if (newTutorialCampaign) markSeen("ftue:tutorial-campaign");
   if (mode === "normal") trackOnce("ftue_start", "ftue:start");
 }
 function enterMenu(after: () => void) {
@@ -2344,8 +2439,6 @@ function showHome(initialized: boolean) {
                 });
               })
           : undefined,
-      firstTraining: () =>
-        startTraining(() => (initialized ? home() : showHome(false)), "first"),
       training: () =>
         startTraining(() => (initialized ? home() : showHome(false))),
       replayGuides: () => {
@@ -2417,7 +2510,7 @@ function showHome(initialized: boolean) {
                   beginProgress();
                   if (train) {
                     tutorialVoice.replace("tut2-open-3");
-                    startTraining(gear);
+                    startTraining(gear, true);
                   } else {
                     tutorialVoice.replace("tut2-skip-brief");
                     gear();
@@ -2864,7 +2957,7 @@ function supply() {
   );
   void sound.prepareControlScene("supply");
   releaseSupplyVoice = watchSupplyVoice((id) => sound.announce(id));
-  guide("supply");
+  const supplyGuide = guide("supply");
   if (developerMode) {
     activeSupplyMenu = mountSupplyPreview(
       ui.querySelector(".pt-supply")!,
@@ -2874,6 +2967,18 @@ function supply() {
   }
   const firstTimeSupply = supplyFirstTime;
   supplyFirstTime = false;
+  if (
+    hasSeen("ftue:tutorial-campaign") &&
+    highestClearedStage(save) >= 1 &&
+    save.buddies?.starterChosen &&
+    !hasSeen("ftue:first-supply10") &&
+    !hasSeen("ftue:tutorial-supply") &&
+    !(save.receipts ?? []).some((receipt) => receipt.startsWith("supply:"))
+  ) {
+    markSeen("ftue:tutorial-supply");
+    if (!supplyGuide) tutorialVoice.say("tut-supply");
+    tutorialVoice.say("tut2-first-supply");
+  }
   activeSupplyMenu = mountSupplyMenu(
     ui.querySelector(".pt-supply")!,
     () => save,
@@ -2884,6 +2989,7 @@ function supply() {
     () => sound.effectsVolume,
     {
       firstTime: firstTimeSupply,
+      onDraw: () => tutorialVoice.stop(),
       onFirstTenAcknowledged: () => {
         if (!firstTimeSupply) return;
         firstSupplyGearNotice = true;
@@ -3329,8 +3435,7 @@ if (
     (save && save.result?.choice !== "pending" && screen === "home"))
 ) {
   const startedProgress = screen === "intro";
-  if (startedProgress) save = initializeProgress("normal");
-  if (startedProgress) trackOnce("ftue_start", "ftue:start");
+  if (startedProgress) beginProgress();
   gear();
 }
 if (!developerMode) {

@@ -8,6 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
   MAPS,
   TRAINING_MAP,
+  TUTORIAL_STAGE_MAP,
   DEFENSE_MAPS,
   ELEVATED_MAPS,
   CITY_TOWERS,
@@ -21,6 +22,7 @@ export const VIEW_MAPS = [
   TRAINING_MAP,
   ...DEFENSE_MAPS,
   ...ELEVATED_MAPS,
+  TUTORIAL_STAGE_MAP,
 ];
 function addElevatedStructures(scene: T.Object3D, map: ArenaMap) {
   const box = (
@@ -121,6 +123,7 @@ export class MapAssets {
   private fallback(index: number) {
     const map = VIEW_MAPS[index],
       g = this.groups[index];
+    if (map === TUTORIAL_STAGE_MAP) return;
     if (map === TRAINING_MAP) {
       g.add(trainingMapScene());
       return;
@@ -197,7 +200,10 @@ export class MapAssets {
         i === index && distantVisible && VIEW_MAPS[i].biome !== "cave";
     });
     if (!this.groups[index].children.length) this.fallback(index);
-    if (VIEW_MAPS[index] === TRAINING_MAP) {
+    if (
+      VIEW_MAPS[index] === TRAINING_MAP ||
+      VIEW_MAPS[index] === TUTORIAL_STAGE_MAP
+    ) {
       this.status[index].state = "ready";
       return;
     }
