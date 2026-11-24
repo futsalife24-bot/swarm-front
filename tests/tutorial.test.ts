@@ -31,16 +31,14 @@ import {
   TUTORIAL_FLAGS_KEY,
   clearTutorialSession,
   hasOperationFlag,
+  markOperationFlag,
 } from "../src/client/tutorial-flags";
-import { recordTrainingAchievement } from "../src/client/tutorial-launch";
 
 const idle = (): Input => ({ mx: 0, mz: 0, yaw: 0, pitch: 0, seq: 0 });
 const said = (actions: TutorialAction[]) =>
   actions.flatMap((a) => (a.type === "say" ? [a.id] : []));
 const achieved = (actions: TutorialAction[]) =>
-  actions.flatMap((a) =>
-    a.type === "achievement" ? [a.operation] : [],
-  );
+  actions.flatMap((a) => (a.type === "achievement" ? [a.operation] : []));
 
 describe("tutorial world (W2)", () => {
   it("starts on the training range with durable targets and no loot", () => {
@@ -415,9 +413,8 @@ describe("C-6 F2: training achievements", () => {
       setItem: (key: string, value: string) => void m.set(key, value),
     };
     vi.stubGlobal("localStorage", store);
-    expect(recordTrainingAchievement("dodge")).toBe(true);
-    expect(recordTrainingAchievement("swap")).toBe(true);
-    expect(recordTrainingAchievement("unknown")).toBe(false);
+    expect(markOperationFlag("op:dodge")).toBe(true);
+    expect(markOperationFlag("op:swap")).toBe(true);
     expect(hasOperationFlag("op:dodge", store)).toBe(true);
     expect(hasOperationFlag("op:swap", store)).toBe(true);
     expect(hasOperationFlag("op:move", store)).toBe(false);

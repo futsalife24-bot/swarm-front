@@ -2742,14 +2742,8 @@ body #ui .layout-preview button small {
   display: block;
   font-size: 9px;
 }
-.training-frame {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100dvh;
-  border: 0;
-  z-index: 100;
-  background: #102833;
+body.training-mode .layout-editor[hidden] {
+  display: none;
 }
 .training-toolbar {
   position: fixed;
