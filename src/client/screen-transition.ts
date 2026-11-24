@@ -8,6 +8,7 @@ import {
   restoreMenuCard,
 } from "./menu-card-transition";
 import { isMenuCardRoutePending } from "./menu-route";
+import { animateShutterStrip } from "./split-shutter-motion";
 
 const mounted = new WeakSet<HTMLElement>();
 let prepareDialogShutter: (() => (() => boolean) | undefined) | undefined;
@@ -284,39 +285,13 @@ export function mountScreenTransitions(root: HTMLElement) {
     } catch {
       /* Fixed stacking on older browsers. */
     }
-    const duration = 310;
     for (let i = 0; i < 6; i++) {
-      const direction = i % 2 ? 1 : -1;
       const strip = document.createElement("div");
       strip.className = "split-shutter-strip";
       strip.style.clipPath = `inset(${(i * 100) / 6}% 0 ${100 - ((i + 1) * 100) / 6}% 0)`;
       layer.append(strip);
       mountFrozenScene(strip, sheet, scene.cloneNode(true) as HTMLElement);
-      animations.push(
-        strip.animate(
-          [
-            {
-              offset: 0,
-              transform: "translateX(0)",
-              easing: "cubic-bezier(.65,0,.25,1)",
-            },
-            // 同じ帯の中で、移動の線に最初の33msだけ小さな横ずれを足す。
-            { offset: 0, translate: `${-direction * 8}px`, easing: "steps(1)" },
-            {
-              offset: 16 / duration,
-              translate: `${direction * 5}px`,
-              easing: "steps(1)",
-            },
-            { offset: 33 / duration, translate: "none" },
-            { offset: 1, transform: `translateX(${direction * 102}%)` },
-          ],
-          {
-            duration,
-            delay: 80 + i * 30,
-            fill: "forwards",
-          },
-        ),
-      );
+      animations.push(animateShutterStrip(strip, i));
     }
     active = new MutationObserver(() => {
       if (!root.querySelector(menuSelector)) clear();

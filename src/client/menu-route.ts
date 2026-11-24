@@ -7,6 +7,7 @@ import {
   restoreMenuCard,
   type MenuCardPicture,
 } from "./menu-card-transition";
+import { animateShutterStrip } from "./split-shutter-motion";
 
 const ROUTE_KEY = "swarm-front-menu-route-v1";
 const REDUCED_KEY = "swarm-front-menu-reduced-motion-v1";
@@ -197,20 +198,7 @@ function revealMenuRoute() {
         clear();
         return;
       }
-      animations.push(
-        strip.animate(
-          [
-            { transform: "translateX(0)" },
-            { transform: `translateX(${i % 2 ? 102 : -102}%)` },
-          ],
-          {
-            duration: 310,
-            delay: 80 + i * 30,
-            easing: "cubic-bezier(.65,0,.25,1)",
-            fill: "forwards",
-          },
-        ),
-      );
+      animations.push(animateShutterStrip(strip, i));
     }
     timer = setTimeout(clear, 550);
   };
