@@ -7,8 +7,14 @@ import { waitForFullscreenTransition } from "./landscape";
 
 let shown = false;
 
+export interface FirstTitleEntry {
+  start: () => void;
+  freeze: () => void;
+  ready: (reduced: boolean) => void;
+}
+
 /** A single entry per document; direct operation/invitation/base links keep their route. */
-export function mountTitleEntry(root: HTMLElement) {
+export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
   if (shown) return;
   shown = true;
   const query = new URL(location.href).searchParams;
@@ -46,6 +52,12 @@ export function mountTitleEntry(root: HTMLElement) {
   dotCover.className = "title-entry-dot-cover";
   dotCover.setAttribute("aria-hidden", "true");
   button.append(mark, prompt, dotCover, dot);
+  const noise = document.createElement("span");
+  if (first) {
+    noise.className = "title-entry-noise";
+    noise.setAttribute("aria-hidden", "true");
+    button.append(noise);
+  }
   entry.append(button);
   document.body.append(entry);
   const portrait = matchMedia("(orientation: portrait)");
@@ -56,6 +68,9 @@ export function mountTitleEntry(root: HTMLElement) {
   const animations = new Set<Animation>();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const wantsReduced = () =>
+    reduced.matches ||
+    document.documentElement.dataset.menuReducedMotion === "true";
   const input = titleEntryInputGate(window, () => {
     document.removeEventListener("visibilitychange", visibility);
     document.removeEventListener("fullscreenchange", promote);
@@ -63,6 +78,10 @@ export function mountTitleEntry(root: HTMLElement) {
     entry.close();
     entry.remove();
     entry.dispatchEvent(new Event("swarm-title-ready"));
+    if (first && starting) {
+      first.ready(wantsReduced());
+      return;
+    }
     root
       .querySelector<HTMLButtonElement>("#solo")
       ?.focus({ preventScroll: true });
@@ -119,9 +138,10 @@ export function mountTitleEntry(root: HTMLElement) {
   const start = async () => {
     if (starting || closed) return;
     starting = true;
+    first?.start();
     entry.classList.add("title-entry-starting");
     button.setAttribute("aria-disabled", "true");
-    timeout = setTimeout(finish, 1400);
+    timeout = setTimeout(finish, first ? 2800 : 1400);
     try {
       waitingFullscreen = true;
       await waitForFullscreenTransition();
@@ -136,15 +156,9 @@ export function mountTitleEntry(root: HTMLElement) {
       }
       promote();
       clearTimeout(timeout);
-      timeout = setTimeout(finish, 1400);
-      if (
-        reduced.matches ||
-        document.documentElement.dataset.menuReducedMotion === "true" ||
-        !entry.animate
-      ) {
-        finish();
-        return;
-      }
+      timeout = setTimeout(finish, first ? 2600 : 1400);
+      const reducedMotion = wantsReduced();
+      if (!entry.animate || (reducedMotion && !first)) return;
       const box = mark.getBoundingClientRect();
       // Artwork coordinates: dot centre (2704, 2431), crop (469,1580,2322,937).
       const x = box.left + box.width * (2235 / 2322);
@@ -173,6 +187,51 @@ export function mountTitleEntry(root: HTMLElement) {
         marginTop: `${-radius * 1.15}px`,
         opacity: "1",
       });
+      if (first) {
+        dot.classList.add("title-entry-link-dot");
+        if (reducedMotion) {
+          entry.dataset.opening = "fade";
+          await animate(noise, [{ opacity: 0 }, { opacity: 1 }], {
+            duration: 400,
+            fill: "forwards",
+          });
+          return;
+        }
+        const scale = (farthest * 0.72) / radius;
+        entry.dataset.opening = "iris";
+        await animate(
+          dot,
+          [
+            { offset: 0, transform: "scale(1)" },
+            { offset: 50 / 850, transform: "scale(1)", easing: "ease-in" },
+            { offset: 548 / 850, transform: `scale(${scale * 0.63})` },
+            { offset: 565 / 850, transform: `scale(${scale * 0.615})` },
+            { offset: 594 / 850, transform: `scale(${scale * 0.615})` },
+            { offset: 1, transform: `scale(${scale})` },
+          ],
+          { duration: 850, fill: "forwards" },
+        );
+        entry.dataset.opening = "freeze";
+        first.freeze();
+        await animate(entry, [{ opacity: 1 }, { opacity: 1 }], {
+          duration: 500,
+        });
+        entry.dataset.opening = "noise";
+        await animate(
+          noise,
+          [
+            { offset: 0, opacity: 0.8, transform: "translateX(-7px)" },
+            { offset: 0.08, opacity: 1, transform: "none" },
+            { offset: 0.32, opacity: 0.85, transform: "translateX(6px)" },
+            { offset: 0.42, opacity: 1, transform: "none" },
+            { offset: 0.7, opacity: 0.9, transform: "translateX(-4px)" },
+            { offset: 0.8, opacity: 1, transform: "none" },
+            { offset: 1, opacity: 1, transform: "none" },
+          ].map((frame) => ({ ...frame, easing: "steps(1, end)" })),
+          { duration: 600, fill: "forwards" },
+        );
+        return;
+      }
       await animate(
         dot,
         [{ transform: "scale(1)" }, { transform: "scale(.58)" }],

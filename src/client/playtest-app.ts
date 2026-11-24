@@ -78,6 +78,8 @@ import { openTutorialGuide } from "./tutorial-guide";
 import { watchSupplyVoice } from "./supply-voice";
 import { openBasicTraining } from "./tutorial-launch";
 import type { TutorialCourse } from "./tutorial-run";
+import { openTutorialConnection } from "./tutorial-connection";
+import { TutorialVoice } from "./tutorial-voice";
 import {
   ensureTutorialFlags,
   hasClearedNormalStage,
@@ -493,7 +495,7 @@ const battleCaption = new GuideCaption();
 /** 画面の初回ガイド（G1・G5・G6・G9・G10）。1行の案内は既存の状態欄に出す。 */
 function guide(key: Parameters<typeof showFirstGuide>[0]) {
   if (developerMode || sampleMenus) return false;
-  return showFirstGuide(key, sound, (text) => {
+  return showFirstGuide(key, { say: tutorialVoice.sayGuide }, (text) => {
     const node = ui.querySelector(".pt-status");
     if (node && !notice) node.textContent = text;
   });
@@ -565,7 +567,7 @@ function offerTraining(next: () => void) {
     confirmId: "pt-offer-training",
     cancelId: "pt-offer-later",
   });
-  void sound.say("tut-offer");
+  tutorialVoice.say("tut-offer");
   let chosen = false;
   d.querySelector<HTMLButtonElement>("#pt-offer-training")!.onclick = () => {
     chosen = true;
@@ -1662,6 +1664,8 @@ const ui = $("ui"),
   view = new Renderer($("world") as HTMLCanvasElement, 120),
   sound = new Sound(undefined, voiceStorage),
   minimap = new Minimap();
+const tutorialVoice = new TutorialVoice(sound);
+let firstTitleOpening = false;
 const buddySkill = attachBuddySkill(controls, sound, () =>
   placeControls(layout),
 );
@@ -2149,6 +2153,15 @@ function loadMode(next: SaveMode) {
         /* Storage failures use the same session-only record as F1. */
       }
       migrateC7Terminal(!!found, frontRuns > 0, highestClearedStage(found));
+      firstTitleOpening =
+        !developerRequested &&
+        !found &&
+        !hasSeen("ftue:unlock:all") &&
+        !hasSeen("ftue:opening") &&
+        !hasSeen("ftue:start") &&
+        !hasSeen("training") &&
+        !hasSeen("offer") &&
+        !new URLSearchParams(location.search).has("menu");
     }
     if (!found) {
       onboard();
@@ -2215,6 +2228,10 @@ function home() {
   }
   showHome(true);
 }
+function beginProgress() {
+  save = initializeProgress(mode);
+  if (mode === "normal") trackOnce("ftue_start", "ftue:start");
+}
 function enterMenu(after: () => void) {
   return screen !== "intro"
     ? after()
@@ -2222,8 +2239,7 @@ function enterMenu(after: () => void) {
         "新しい進行を開始",
         "<p>所持武器は1人プレイと協力プレイで共通です。以前の武器は性能を保って引き継ぎ、元の保存データも控えとして残します。</p>",
         () => {
-          save = initializeProgress(mode);
-          if (mode === "normal") trackOnce("ftue_start", "ftue:start");
+          beginProgress();
           after();
         },
         "開始する",
@@ -2375,7 +2391,47 @@ function showHome(initialized: boolean) {
     );
     bind("pt-developer-exit", () => exitDeveloperMode());
   }
-  mountTitleMotion(ui);
+  let resumeMusic: (() => void) | undefined;
+  mountTitleMotion(
+    ui,
+    firstTitleOpening && !initialized
+      ? {
+          start: () => {
+            markSeen("ftue:opening");
+            firstTitleOpening = false;
+          },
+          freeze: () => {
+            sound.stop();
+            resumeMusic = backgroundMusic().suspend();
+          },
+          ready: (reduced) => {
+            backgroundMusic().setScreen("tutorial-connection");
+            resumeMusic?.();
+            openTutorialConnection(
+              ui.querySelector(".title-logo svg"),
+              tutorialVoice,
+              reduced,
+              (train) => {
+                markSeen("offer");
+                try {
+                  beginProgress();
+                  if (train) {
+                    tutorialVoice.replace("tut2-open-3");
+                    startTraining(gear);
+                  } else {
+                    tutorialVoice.replace("tut2-skip-brief");
+                    gear();
+                  }
+                } catch (error) {
+                  showHome(false);
+                  message((error as Error).message);
+                }
+              },
+            );
+          },
+        }
+      : undefined,
+  );
   // 本人決定: タイトル画面では読み上げない。home の明示試聴は別経路で維持。
 }
 

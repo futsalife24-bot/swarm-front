@@ -191,3 +191,22 @@ body dialog.title-entry .title-entry-start:disabled {
 .title-entry-dot-cover {
   background: #000;
 }
+.title-entry-link-dot {
+  background: #29a86e;
+  box-shadow: 0 0 12px #4ce29d;
+}
+.title-entry-noise {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: #063027;
+}
+[data-opening="noise"] .title-entry-noise {
+  inset: -8px;
+  background: repeating-linear-gradient(
+    #08271e 0 3px,
+    #1e4d3e 3px 4px,
+    #10372b 4px 9px
+  );
+}

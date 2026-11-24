@@ -130,6 +130,8 @@ export class Sound {
   private activeVoiceEnemies = 0;
   private active = false;
   private controlSources = new Map<HTMLAudioElement, () => void>();
+  private tutorialAudio?: () => void;
+  private deferredControl?: string;
   private announcer = new ControlAnnouncer();
   /** 基礎訓練の間は兵士の掛け声を止める（tutorial-proposal §8-1 の3）。 */
   soldierVoiceEnabled = true;
@@ -195,7 +197,10 @@ export class Sound {
         0.015,
       );
     if (this.effectsVolume === 0) this.stop(true);
-    if (this.controlOutputVolume === 0) this.controlVoice.stop();
+    if (this.controlOutputVolume === 0) {
+      this.controlVoice.stop();
+      this.stopTutorialVoice();
+    }
   }
   constructor(
     private readonly packs: ControlVoicePacks = controlVoicePacks,
@@ -377,6 +382,7 @@ export class Sound {
     this.stopControlPreview();
     this.controlVoice.stop();
     this.controlVoice.enabled = enabled;
+    if (!enabled) this.stopTutorialVoice();
   }
   stopControlPreview() {
     this.previewGeneration++;
@@ -616,7 +622,7 @@ export class Sound {
       this.announced.push(key);
       if (this.announced.length > 64) this.announced.shift();
     }
-    return this.controlVoice.request(id);
+    return this.requestControl(id);
   }
   /** 場面の採用分をまとめて準備する（戦闘の読み込み画面など）。 */
   prepareControlScene(scene: ControlVoiceScene) {
@@ -624,7 +630,45 @@ export class Sound {
   }
   /** 準備待ちを含め要求時の順序で扱い、SE読込や前の台詞の終了を待たない。 */
   async say(id: string, _waitMs = 1500) {
-    return this.controlVoice.request(id);
+    return this.requestControl(id);
+  }
+  private requestControl(id: string) {
+    if (!this.tutorialAudio) return this.controlVoice.request(id);
+    this.deferredControl = id;
+    return "queued" as const;
+  }
+  /** 同梱の訓練音声は選択中のパックに関係なく、管制AIと同じ音量で流す。 */
+  playTutorialVoice(
+    clip: { id: string; url: string; from?: number; until?: number },
+    onEnded: () => void,
+  ) {
+    if (
+      !this.controlVoice.enabled ||
+      !this.controlMaster ||
+      this.controlOutputVolume <= 0 ||
+      document.hidden
+    )
+      return false;
+    this.controlVoice.stop();
+    this.stopControlPreview();
+    this.tutorialAudio = this.startControlMedia(
+      clip.url,
+      () => this.controlVoice.enabled,
+      () => {
+        this.tutorialAudio = undefined;
+        onEnded();
+        if (this.tutorialAudio) return;
+        const cue = this.deferredControl;
+        this.deferredControl = undefined;
+        if (cue) this.controlVoice.request(cue);
+      },
+      clip,
+    );
+    return true;
+  }
+  stopTutorialVoice() {
+    this.deferredControl = undefined;
+    this.tutorialAudio?.();
   }
   private startControl(
     path: string,
@@ -635,19 +679,37 @@ export class Sound {
       bytes = this.bytes.get(`control:${path}`);
     if (!c || !bytes || !this.controlMaster)
       throw Error("control voice not ready");
+    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+    return this.startControlMedia(
+      url,
+      () => shouldPlayVoice("control", line),
+      () => {
+        URL.revokeObjectURL(url);
+        onEnded();
+      },
+    );
+  }
+  private startControlMedia(
+    url: string,
+    allowed: () => boolean,
+    onEnded: () => void,
+    clip?: { id: string; from?: number; until?: number },
+  ) {
+    const c = this.context!;
     // 発話は同時に1本: 管制AIが話し始めたら兵士の掛け声を止める。
     this.soldierRequest++;
     this.speech?.stop();
     this.speech = undefined;
     // MediaElement のタイムストレッチでピッチを保持。SE/兵士の再生系は変更しない。
-    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" })),
-      audio = new Audio(url),
+    const audio = new Audio(),
       source = c.createMediaElementSource(audio),
       gain = c.createGain();
+    audio.src = clip?.until ? `${url}#t=${clip.from ?? 0},${clip.until}` : url;
+    if (clip) audio.dataset.tutorialVoice = clip.id;
     audio.preservesPitch = true;
     audio.playbackRate = this.controlRate;
     gain.gain.value = 0.95;
-    source.connect(gain).connect(this.controlMaster);
+    source.connect(gain).connect(this.controlMaster!);
     const finish = () => {
       if (!this.controlSources.delete(audio)) return;
       audio.onended = audio.onerror = null;
@@ -656,13 +718,12 @@ export class Sound {
       audio.load();
       source.disconnect();
       gain.disconnect();
-      URL.revokeObjectURL(url);
       onEnded();
     };
     audio.onended = audio.onerror = finish;
     const play = () => {
       if (audio.paused === false || audio.ended) return;
-      if (!shouldPlayVoice("control", line)) {
+      if (!allowed()) {
         finish();
         return;
       }
@@ -683,6 +744,7 @@ export class Sound {
     this.resetSpeech();
     if (!combatOnly) {
       this.controlVoice.stop();
+      this.stopTutorialVoice();
       this.stopControlPreview();
     }
     for (const voice of this.voices) {
@@ -754,7 +816,7 @@ export class Sound {
     );
     if (line) this.speak(line);
     for (const cue of this.announcer.collect(w, id, active))
-      this.controlVoice.request(cue);
+      this.requestControl(cue);
     this.controlVoice.tick();
     const calls = this.anomaly.collect(
       w,
@@ -820,7 +882,7 @@ export class Sound {
     if (!c || !buffer || !master || c.state !== "running" || document.hidden)
       return false;
     // 管制AIの発話中は兵士の掛け声を重ねない。
-    if (this.controlVoice.current) return false;
+    if (this.controlVoice.current || this.tutorialAudio) return false;
     if (this.speech && clip !== "warning") return false;
     const line = SOLDIER_VOICES.find((voice) => voice.id === clip);
     if (!line || !shouldPlayVoice("soldier", line)) return false;
