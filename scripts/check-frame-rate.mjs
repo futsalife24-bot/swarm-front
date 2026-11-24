@@ -73,13 +73,10 @@ try {
     if (width === 844) {
       await page.locator('#pt-layout').click();
       await page.locator('#layout-training').click();
-      const frame = page.frameLocator('.training-frame');
-      await frame.locator('#training-start:not(:disabled)').waitFor();
-      const training = page.frames().find(f => f.url().includes('training=1'));
-      await probe(training);
-      assert.equal(await training.evaluate(() => window.__fpsView.frameRate), 30);
-      await frame.locator('#training-start').click();
-      await frame.locator('#training-exit').click();
+      await page.locator('#training-start:not(:disabled)').waitFor();
+      assert.equal(await page.evaluate(() => window.__fpsView.frameRate), 30);
+      await page.locator('#training-start').click();
+      await page.locator('#training-exit').click();
     }
     results.push({ width, height, layout, samples, persisted: true, storageFailureProtected: true });
     fs.writeFileSync(`${out}/ui-checks.json`, JSON.stringify(results, null, 2));

@@ -102,6 +102,7 @@ import {
   LAYOUT_KEY,
 } from "./client/layout";
 import { openLayoutEditor } from "./client/layout-editor";
+import { renderLayoutTraining } from "./client/layout-training";
 import { hudMarkup, updateCooldowns } from "./client/hud";
 import { Minimap } from "./client/minimap";
 import { weaponDetails } from "./client/reward-choice";
@@ -987,12 +988,14 @@ function openSettings(back: () => void) {
       },
       back,
       {
-        config: () => ({
-          preferences: save,
+        config: {
+          controls,
+          view,
+          sound,
           weapons: save.equipped.map((id) =>
             save.inventory.find((w) => w.id === id)!,
           ),
-        }),
+        },
       },
     );
   };
@@ -1958,10 +1961,12 @@ function openPause(confirming = false) {
       },
       {
         enabled: mode !== "coop",
-        config: () => ({
-          preferences: save,
+        config: {
+          controls,
+          view,
+          sound,
           weapons: world?.players.find((p) => p.id === myId)?.weapons,
-        }),
+        },
       },
     );
     if (mode === "coop")
@@ -2070,6 +2075,7 @@ function frame(now: number) {
 function updateFrame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (renderLayoutTraining(dt)) return;
   acc += dt;
   const scopePlayer = world?.players.find((p) => p.id === myId);
   controls.setScopeAvailable(

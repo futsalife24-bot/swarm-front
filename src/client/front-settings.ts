@@ -286,7 +286,6 @@ export class FrontSettings {
           },
           () => this.open(root, onExit, backLabel, allowDownloads),
           {
-            config: () => ({}),
             enabled: false,
             disabledReason: "配置を保存して、戦闘に戻って確認できます。",
           },

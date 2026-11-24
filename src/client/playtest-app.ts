@@ -104,6 +104,7 @@ import { hudMarkup, updateCooldowns } from "./hud";
 import { createPlaytestPreferences } from "./playtest-preferences";
 import { FramePacer } from "./frame-pacer";
 import { openLayoutEditor } from "./layout-editor";
+import { renderLayoutTraining } from "./layout-training";
 import * as T from "three";
 import { Renderer } from "./render";
 import {
@@ -1312,13 +1313,7 @@ function editControlLayout(returnTo: () => void) {
       placeControls(layout);
     },
     returnTo,
-    {
-      config: () => ({
-        preferences: preferences.snapshot(),
-        weapons,
-        solo: true,
-      }),
-    },
+    { config: { controls, view, sound, weapons } },
   );
   ui.querySelector('[data-layout-button="revive"]')!.innerHTML =
     "<span>救急箱</span><small>1 / H</small>";
@@ -1549,6 +1544,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000));
   previous = now;
+  if (renderLayoutTraining(dt)) return;
   const active = !document.hidden && !paused && !modalCount && !saving;
   const local = tutorialStage ? "training" : "solo";
   controls.enabled =
