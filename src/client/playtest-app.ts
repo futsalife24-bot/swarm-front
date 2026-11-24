@@ -628,6 +628,7 @@ function pause() {
       ? advancePauseMarkup(getAdvanceBuddyView(world, "solo"))
       : '<button id="pt-resume">タップで再開</button><button id="pt-pause-layout">設定・操作</button><button id="pt-retire">リタイア</button>',
     "riser",
+    "BATTLE / PAUSE",
   );
   view.drone?.mount(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   d.querySelector<HTMLButtonElement>("#pt-pause-layout")!.onclick = () => {
@@ -1281,6 +1282,7 @@ function settingsUI(resume?: VoiceSettingsReturn) {
     destinationLabel("settings"),
     `<label>音量 <input id="pt-volume" type="range" min="0" max="1" step=".05" value="${sound.volume}"></label><label>描画 <select id="pt-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><button id="pt-save-export">現在の保存を書き出す</button>`,
     "shutter",
+    "SETTINGS",
   );
   addPlayerNameSetting(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   const developerEntry = currentUnlock().entries.settingsDeveloper.open
@@ -1796,12 +1798,14 @@ function dialog(
   title: string,
   content: string,
   motion: "screen" | "riser" | "shutter" = "screen",
+  /** 見出しの上の分類（R3-2）。指定が無い補助ダイアログは SYSTEM。 */
+  eyebrow = "SYSTEM",
 ) {
   modalCount++;
   controls.enabled = false;
   // Native dialogs need a free pointer, including first encounters while firing.
   if (document.pointerLockElement) document.exitPointerLock();
-  const d = menuDialog(esc(title), content, "SYSTEM", motion);
+  const d = menuDialog(esc(title), content, eyebrow, motion);
   d.addEventListener("close", () => {
     modalCount--;
     controls.reset();
