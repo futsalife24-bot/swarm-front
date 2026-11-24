@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { FrontLocalMotion } from "../src/client/front-local-motion";
-import { addPlayer, createWorld, neutral } from "../src/shared/game";
+import { addPlayer, createWorld, neutral, spawn } from "../src/shared/game";
 import { createFrontBattleState } from "../src/shared/front-combat";
 import type { Block } from "../src/shared/defs";
 import * as stages from "../src/shared/stages";
@@ -90,6 +90,45 @@ it("入力が遅れても先行は3.15m以内、snapshotが500ms途絶えれば�
   for (let at = 1050; at <= 1500; at += 50)
     motion.update(moving, 0.05, true, at);
   expect(motion.update(moving, 0.05, true, 1550)).toBeUndefined();
+});
+
+it.each(["ant", "spider"] as const)(
+  "%sの近接攻撃をためている間と被弾直後は、表示の先読みを短くする",
+  (kind) => {
+    const { motion, world, p } = setup();
+    const enemy = spawn(world, kind, -1, 0)!;
+    Object.assign(enemy, { wind: 0.3, targetId: p.id, tx: 0, tz: 0 });
+    motion.receive(world, p.id, 0);
+    motion.sample({ ...neutral(), seq: 1, mx: 1 });
+    expect(motion.update(moving, 0.05, true, 50)?.x).toBeCloseTo(0.35);
+    for (let at = 100; at <= 200; at += 50)
+      expect(motion.update(moving, 0.05, true, at)?.x).toBeCloseTo(0.7);
+
+    enemy.wind = 0;
+    p.hurt = 0.2;
+    motion.receive(world, p.id, 200);
+    expect(motion.update(moving, 0.05, true, 250)?.x).toBeCloseTo(0.7);
+
+    p.hurt = 0;
+    motion.receive(world, p.id, 250);
+    expect(motion.update(moving, 0.05, true, 300)!.x).toBeGreaterThan(0.7);
+    expect(p.x).toBe(0);
+  },
+);
+
+it.each([
+  ["遠距離攻撃", -1, 5, "p"],
+  ["遠くにいる敵", -4, -3, "p"],
+  ["仲間への攻撃", -1, 0, "other"],
+] as const)("%sでは通常どおり先読みする", (_label, x, tx, targetId) => {
+  const { motion, world, p } = setup();
+  const enemy = spawn(world, "ant", x, 0)!;
+  Object.assign(enemy, { wind: 0.3, targetId, tx, tz: 0 });
+  motion.receive(world, p.id, 0);
+  motion.sample({ ...neutral(), seq: 1, mx: 1 });
+  motion.update(moving, 0.05, true, 50);
+  motion.update(moving, 0.05, true, 100);
+  expect(motion.update(moving, 0.05, true, 150)?.x).toBeCloseTo(1.05);
 });
 
 it("壁では止まり、壁を挟んだ権威補正を横断表示しない", () => {
