@@ -36,7 +36,8 @@
   font-weight: 650;
 }
 @media (orientation: portrait) {
-  body > :not(#portrait) {
+  body > :not(#portrait, dialog[data-portrait-menu], .menu-navigation-drawer),
+  body:not(:has(> dialog[data-portrait-menu][open])) > .menu-navigation-drawer {
     visibility: hidden !important;
     pointer-events: none !important;
   }

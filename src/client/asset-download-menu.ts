@@ -10,10 +10,24 @@ import "./asset-download-menu.css";
 export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
   const d = menuDialog(
     "データを事前ダウンロード",
-    '<p class="download-intro">Wi-Fiで保存して、出撃時の読み込みを短く。協力プレイには通信が必要です。</p><div class="download-packs" aria-label="保存するデータ"></div><div class="download-controls"><div class="download-summary"></div><progress max="1" value="0" aria-label="保存の進み具合"></progress><div class="download-actions"><button type="button" data-download disabled>選んだデータを保存</button><button type="button" data-pause hidden>一時停止</button></div><p class="download-status" role="status" aria-live="polite">保存対象を確認しています…</p><small class="download-storage"></small><small>閉じると停止します。完了したファイルは再利用します。端末の空き容量によっては、保存データが自動で消去されることがあります。</small></div>',
+    `<p class="download-intro">Wi-Fiで保存して、出撃時の読み込みを短く。協力プレイには通信が必要です。</p>
+    <div class="download-packs" aria-label="保存するデータ"></div>
+    <div class="download-controls field-footer">
+      <div class="download-summary"></div>
+      <progress max="1" value="0" aria-label="保存の進み具合"></progress>
+      <p class="download-selection" tabindex="0" hidden></p>
+      <div class="download-actions">
+        <button type="button" class="primary" data-download disabled>選んだデータを保存</button>
+        <button type="button" data-pause hidden>一時停止</button>
+      </div>
+      <p class="download-status" role="status" aria-live="polite">保存対象を確認しています…</p>
+      <small class="download-storage"></small>
+      <small>閉じると停止します。完了したファイルは再利用します。端末の空き容量によっては、保存データが自動で消去されることがあります。</small>
+    </div>`,
     "SETTINGS / DOWNLOAD",
   );
   d.classList.add("download-dialog", "is-screen-dialog");
+  d.setAttribute("data-portrait-menu", "");
   d.querySelector(".menu-dialog-body")!.after(
     d.querySelector(".download-controls")!,
   );
@@ -22,6 +36,7 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
   const status = d.querySelector<HTMLElement>(".download-status")!;
   const list = d.querySelector<HTMLElement>(".download-packs")!;
   const summary = d.querySelector<HTMLElement>(".download-summary")!;
+  const selection = d.querySelector<HTMLElement>(".download-selection")!;
   const storage = d.querySelector<HTMLElement>(".download-storage")!;
   const start = d.querySelector<HTMLButtonElement>("[data-download]")!;
   const pause = d.querySelector<HTMLButtonElement>("[data-pause]")!;
@@ -58,7 +73,7 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
     list.replaceChildren();
     for (const pack of manifest.packs) {
       const label = document.createElement("label");
-      label.className = "download-pack";
+      label.className = "download-pack field-row";
       const input = document.createElement("input");
       input.type = "checkbox";
       input.checked = selected.has(pack.id);
@@ -91,6 +106,11 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
     const assets = selectedAssets(manifest, selected),
       remaining = assets.filter((a) => !saved.has(a.url));
     summary.textContent = `選択 ${formatDownloadBytes(assets.reduce((sum, a) => sum + a.bytes, 0))} ／ 追加保存 最大 ${formatDownloadBytes(remaining.reduce((sum, a) => sum + a.bytes, 0))}`;
+    selection.textContent = `チェック済み ${manifest.packs
+      .filter((pack) => selected.has(pack.id))
+      .map((pack) => pack.label)
+      .join("、")}`;
+    selection.hidden = false;
     start.disabled = !!transfer || !remaining.length;
     start.textContent = remaining.length
       ? "選んだデータを保存・再開"
