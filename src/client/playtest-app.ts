@@ -28,6 +28,7 @@ import {
   markBattleLoadingReady,
   updateBattleLoadingStatus,
 } from "./loading-screen";
+import { playBattleEntry } from "./battle-entry";
 import { backgroundMusic } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
 import { mountShop } from "./shop-ui";
@@ -349,6 +350,8 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
             return;
           }
         }
+        // 戦闘の開始処理を先に確定し、入場の円形ワイプの終了は待たない（R7-1）。
+        const entrySource = document.querySelector<HTMLElement>(".pt-loading");
         if (!resume) start(world!);
         controls.input.yaw = world!.players[0].yaw;
         controls.input.pitch = world!.players[0].pitch;
@@ -356,12 +359,15 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
         previous = performance.now();
         battleUI();
         checkpointNow();
-        if (!resume && !daily)
-          tutorial(
-            "combat",
-            "戦闘の基本",
-            "全WAVEの敵を倒せばクリア。タッチ：左スティックで移動、右側ドラッグで照準、射撃を長押し。PC：WASDで移動、右ドラッグで照準、左クリック長押しで射撃。時間・救急箱なしは追加目標です。",
-          );
+        // 「戦闘の基本」は戦場が見えてからせり上がりで出す。
+        playBattleEntry(entrySource, () => {
+          if (!resume && !daily && screen === "battle")
+            tutorial(
+              "combat",
+              "戦闘の基本",
+              "全WAVEの敵を倒せばクリア。タッチ：左スティックで移動、右側ドラッグで照準、射撃を長押し。PC：WASDで移動、右ドラッグで照準、左クリック長押しで射撃。時間・救急箱なしは追加目標です。",
+            );
+        });
       })();
     });
   } catch (error) {
@@ -420,12 +426,14 @@ async function launchAnomalyTest() {
     $("pt-enter").hidden = false;
     bind("pt-enter", () => {
       if (!loadReady || generation !== loadingGeneration) return;
+      const entrySource = document.querySelector<HTMLElement>(".pt-loading");
       start(world!);
       controls.input.yaw = world!.players[0].yaw;
       controls.input.pitch = world!.players[0].pitch;
       accumulator = 0;
       previous = performance.now();
       battleUI();
+      playBattleEntry(entrySource);
     });
   } catch (error) {
     if (generation !== loadingGeneration) return;
