@@ -1079,6 +1079,17 @@ body dialog.is-screen-dialog {
   width: calc(100vw - 32px);
   max-width: none;
 }
+body .menu-dialog.is-full-height-dialog {
+  height: 100dvh;
+}
+.is-full-height-dialog > .menu-dialog-body {
+  flex: 1;
+}
+@media (max-height: 430px) {
+  body .menu-dialog.is-full-height-dialog > header {
+    padding-block: 6px;
+  }
+}
 .menu-dialog::backdrop {
   background: #030d17ce;
   backdrop-filter: blur(5px);
@@ -2592,7 +2603,7 @@ body .pause-card > :not(.pause-settings) {
   margin: 0;
 }
 /* Settings keep both sections visible in landscape; each column scrolls independently. */
-body .menu-dialog:has(.settings-columns) {
+body .menu-dialog:has(.settings-columns):not(.is-full-height-dialog) {
   width: calc(100vw - 32px); /* 画面型（R4-5） */
   height: min(
     610px,
@@ -2605,12 +2616,27 @@ body .menu-dialog:has(.settings-columns) .menu-dialog-body {
   overflow: hidden;
   padding: 10px 16px;
 }
+body .is-full-height-dialog:has(.settings-columns) .menu-dialog-body {
+  padding-block: 8px;
+}
 body .settings-columns {
   display: grid;
   grid-template-columns: minmax(0, 2.4fr) minmax(190px, 1fr);
   gap: 18px;
   min-height: 0;
   flex: 1;
+}
+/* 左の一覧は右下の管理者ボタンと同じ高さまで使う。 */
+body .is-full-height-dialog .settings-columns {
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: 0;
+}
+body .is-full-height-dialog .settings-columns > #settings-preferences {
+  grid-row: 1 / span 2;
+}
+body .settings-columns > .settings-developer-entry {
+  grid-column: 2;
+  justify-self: end;
 }
 body .settings-columns > section {
   min-width: 0;
@@ -2667,6 +2693,26 @@ body .menu-dialog .settings-status {
 }
 body .menu-dialog:has(.settings-columns) .reading-guide {
   display: none;
+}
+@media (orientation: portrait), (max-width: 520px) {
+  body .is-full-height-dialog:has(.settings-columns) .menu-dialog-body {
+    overflow-y: auto;
+  }
+  body .is-full-height-dialog .settings-columns {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  body .is-full-height-dialog .settings-columns > section {
+    overflow: visible;
+    padding-right: 0;
+  }
+  body .is-full-height-dialog .settings-columns #settings-save {
+    border-top: 1px solid var(--field-line);
+    border-left: 0;
+    padding: 8px 0 0;
+  }
 }
 body[data-screen="layout"] .layout-toolbar {
   display: grid;

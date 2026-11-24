@@ -33,6 +33,9 @@ export function menuDialog(
   const trigger = document.activeElement as HTMLElement | null;
   const dialog = document.createElement("dialog");
   dialog.className = "menu-dialog field-panel";
+  // 設定から続けて開く補助画面も、開いたまま縦向きに回せるようにする。
+  if (document.body.querySelector(":scope > dialog[data-portrait-menu]"))
+    dialog.setAttribute("data-portrait-menu", "");
   if (motion !== "screen") dialog.dataset.motion = motion;
   // R7 B: 開く前の画面を撮っておき、開いた時点で明示的に1回だけ再生する。
   const playShutter =
@@ -121,6 +124,12 @@ export function menuDialog(
 export function markScreenDialog<T extends HTMLElement>(dialog: T): T {
   dialog.classList.add("is-screen-dialog");
   return dialog;
+}
+
+export function markFullHeightDialog(dialog: HTMLDialogElement) {
+  markScreenDialog(dialog);
+  dialog.classList.add("is-full-height-dialog");
+  dialog.setAttribute("data-portrait-menu", "");
 }
 
 export interface ConfirmActionsOptions {
