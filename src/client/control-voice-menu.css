@@ -52,7 +52,7 @@ body .cv-dialog .cv-options select {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-@media (orientation: portrait), (max-width: 520px) {
+@media (orientation: portrait), (max-width: 460px) {
   .cv-options {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -163,15 +163,12 @@ body .cv-dialog > .cv-status {
     grid-column: auto;
   }
 }
-@media (max-width: 520px) {
+@media (max-width: 460px) {
   .cv-row {
     grid-template-columns: minmax(0, 1fr) 52px 96px;
   }
-  body .cv-dialog .cv-pick {
+  body .cv-dialog .cv-row:not(.cv-none) .cv-pick {
     grid-column: 1 / -1;
-  }
-  .cv-none .cv-state {
-    grid-column: 1;
   }
 }
 
