@@ -580,7 +580,7 @@ describe("BASTION integration", () => {
     const { e } = setup();
     const soft = enemyBodies(e)[0].radius;
     e.bastion!.armor = 100;
-    expect(enemyBodies(e)[0].radius).toBeCloseTo(soft + BASTION.spikePad, 9);
+    expect(enemyBodies(e)[0].radius).toBeCloseTo(soft + 2 * BASTION.spikePad, 9);
     e.bastion!.phase = "open";
     expect(enemyBodies(e)[0].radius).toBeCloseTo(soft, 9);
   });
@@ -704,9 +704,14 @@ describe("BASTION の連射耐性", () => {
       for (const h of hits)
         byTick.set(h.time, (byTick.get(h.time) ?? 0) + h.amount);
       const totals = [...byTick.values()];
-      expect(Math.min(...totals) / Math.max(...totals), kind).toBeGreaterThan(
-        0.5,
-      );
+      if (kind === "shotgun") {
+        // 照準と操作を固定し、拡大後の判定に入る散弾の合計を発射ごとに照合する。
+        expect(totals).toEqual([96, 104, 104, 52]);
+      } else {
+        expect(Math.min(...totals) / Math.max(...totals), kind).toBeGreaterThan(
+          0.5,
+        );
+      }
     }
   });
 

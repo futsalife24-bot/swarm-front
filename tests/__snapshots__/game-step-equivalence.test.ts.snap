@@ -258,14 +258,14 @@ exports[`step は同一seed・同一入力で毎tick同じ状態になる: 通�
 exports[`step は同一seed・同一入力で毎tick同じ状態になる: 通常・3人・BASTIONの波 1`] = `
 {
   "enemies": "ant bastion crawler hornet",
-  "events": "acid:33 burst:56 heal:2 hit:138 kill:23 shot:304",
+  "events": "acid:20 burst:56 heal:2 hit:137 kill:23 shot:304",
   "kills": 23,
   "phase": "battle",
   "projectiles": "acid bastion rocket stake",
   "reason": "",
   "seed": 457208742,
-  "serial": 125,
-  "sha256": "a332fb8c9206b69725c72abddc0fcb11890422b75ed4bfca2ac7a44d80267a1e",
+  "serial": 115,
+  "sha256": "1c879ecac9e1909aa25a11c4e151014859d339f21546005870e5c15bccbca44f",
   "ticks": 1200,
   "time": 59.99999999999873,
   "wave": 2,
