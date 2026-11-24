@@ -40,8 +40,8 @@
   flex-basis: 100%;
   font-size: 0.85rem;
 }
-.anomaly-test-preparation > footer.anomaly-test-actions,
 .anomaly-test-result > footer.anomaly-test-actions,
+.anomaly-test-preparation > footer.anomaly-test-actions,
 .anomaly-test-setting-grid > footer.anomaly-test-setting-actions {
   display: flex;
   position: static;
