@@ -30,6 +30,10 @@ export const TROOPER_SWITCH = {
 } as const;
 // Matches the v6 support-foot trajectory, in world metres per complete cycle.
 export const TROOPER_RUN_STRIDE = 2.6;
+/** Combat walk/run choice from the drawn speed, with a 2.6-3.0 m/s band. */
+export function trooperWalking(walking: boolean, speed: number) {
+  return walking ? speed < 3.0 : speed < 2.6;
+}
 // Provisional B adoption: the exact reviewed UAL Sprint lower-body clip.
 export const TROOPER_SPRINT_STRIDE = 5.21351158618927;
 // Retargeted soldier: measured midstance ankle travel (stride-fit.json).
@@ -897,7 +901,7 @@ export class StandardTrooper {
     const turning = !moving && this.turn.stepping;
     if (this.combat && moving) {
       const speed = distance / dt;
-      this.walking = this.walking ? speed < 3.0 : speed < 2.6;
+      this.walking = trooperWalking(this.walking, speed);
     }
     const runClip = backward
       ? "Run_Backward"
