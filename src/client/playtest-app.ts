@@ -555,7 +555,7 @@ function offerTraining(next: () => void) {
   markSeen("offer");
   const d = dialog(
     "初陣訓練",
-    '<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p>',
+    "<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p>",
     "riser",
   );
   // R5-1 共通の確認部品（本文 → 下部アクション。右から 受ける／あとで）。
@@ -1683,6 +1683,8 @@ let mode: SaveMode = "normal",
 const voiceShopHost: VoiceShopHost = {
   voiceStorage: voiceStorage ?? localVoiceStorage(),
   getVoiceCoins: () => save?.coins ?? 0,
+  auditionVoice: (role, voice, onProgress) =>
+    sound.auditionVoice(role, voice, onProgress),
   purchaseVoice: (voice) =>
     purchaseVoice(
       voice,
@@ -2888,7 +2890,9 @@ function armory() {
     ),
   );
   header(
-    armoryKind === "all" ? destinationLabel("armory") : weaponGenres[armoryKind],
+    armoryKind === "all"
+      ? destinationLabel("armory")
+      : weaponGenres[armoryKind],
     `<p class="pt-armory-summary">通常 ${save.inventory.length}丁 / 超過 ${save.pending.length}丁 · 系統ごと16丁、全体160丁</p>${weaponList(allWeapons(save), "armory")}`,
   );
   const toolbar = ui.querySelector(".pt-list-tools")!;

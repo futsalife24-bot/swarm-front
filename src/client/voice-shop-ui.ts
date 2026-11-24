@@ -6,7 +6,9 @@ import {
   type LmfSoldierVoiceId,
 } from "./lmf-voices";
 import { menuMotion, menuTrace } from "./menu-effects";
+import { formatDownloadBytes } from "./asset-download";
 import { resourceFrame, shortageNote } from "./resource-frame";
+import { VOICE_PREVIEW_OMITTED } from "./voice-frequency-setting";
 import { readVoicePurchases, type VoiceStorage } from "./voice-purchases";
 import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
 import type { VoiceTarget } from "./return-context";
@@ -123,10 +125,55 @@ export function voiceShopOwnedSummary(storage: VoiceStorage | undefined) {
   return `購入済み ${rows.filter((entry) => entry.owned).length}/${rows.length}`;
 }
 
+/** 購入前の試聴ボタン。再生は共通の音声系（設定の試聴と同じ代表台詞）で、標準の再生部品は出さない（R1-4）。 */
+function previewButton(
+  row: VoiceShopRow,
+  shop: VoiceShopHost,
+  report: (message: string) => void,
+) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.voiceShopAction = "preview";
+  button.textContent = "試聴";
+  button.setAttribute("aria-label", `${row.name}を試聴`);
+  button.title = "購入前に代表台詞を聞けます";
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const played = await shop.auditionVoice!(
+        row.role,
+        row.voice,
+        (got, total) =>
+          report(
+            `${row.name}の試聴用に音声を保存しています（${formatDownloadBytes(total)}）… ${Math.floor((got / total) * 100)}%`,
+          ),
+      );
+      report(
+        played === "filtered"
+          ? VOICE_PREVIEW_OMITTED
+          : played
+            ? `${row.name}のサンプルを再生しています。`
+            : "試聴できません。音量・保存状態を確認してください。",
+      );
+    } catch (error) {
+      report(
+        error instanceof DOMException && error.name === "QuotaExceededError"
+          ? "保存容量が足りません。端末の空き容量を確保して再試行してください。"
+          : error instanceof TypeError
+            ? "通信できませんでした。接続を確認して再試行してください。"
+            : (error as Error).message,
+      );
+    }
+    button.disabled = false;
+  };
+  return button;
+}
+
 function shopRow(
   row: VoiceShopRow,
   shop: VoiceShopHost,
   canRecord: boolean,
+  report: (message: string) => void,
   confirmPurchase: (
     target: VoiceShopRow,
     confirmation: VoicePurchaseConfirmation,
@@ -140,7 +187,8 @@ function shopRow(
 
   const identity = document.createElement("div");
   identity.className = "voice-shop-identity";
-  identity.innerHTML = `<strong>${row.name}</strong><small>${row.roleLabel}</small>`;
+  // 役割（管制AI／兵士）は節の見出しに出ているので、行では重ねて書かない。
+  identity.innerHTML = `<strong>${row.name}</strong>`;
   const price = document.createElement("span");
   price.className = "voice-shop-price";
   price.innerHTML = resourceFrame("coins", row.price, "cost");
@@ -151,6 +199,7 @@ function shopRow(
   // 色を消しても読めるよう、購入済みは「✓」、残高不足は「残高不足」を文字で出す（R1-2）。
   state.textContent = row.owned ? "✓ 購入済み" : short ? "残高不足" : "未購入";
   el.append(identity, price, state);
+  if (shop.auditionVoice) el.append(previewButton(row, shop, report));
   if (short) {
     // 残高不足の理由は title ではなく見える文字で示す（R5 無効ボタン）。
     const note = document.createElement("span");
@@ -242,17 +291,23 @@ export function mountVoiceTab(
     menuTrace(state.closest<HTMLElement>(".voice-shop-row"), true);
   }
 
+  /** 試聴の進み具合・結果を、同じ状態表示に出す（購入結果の表示と共用）。 */
+  function say(message: string) {
+    status.textContent = message;
+    guidance.hidden = true;
+  }
+
   function render(message?: string) {
     const canRecord = !!shop.voiceStorage;
     const view = buildVoiceShopView(purchases(shop), shop.getVoiceCoins());
     controlList.replaceChildren(
       ...view.controlRows.map((entry) =>
-        shopRow(entry, shop, canRecord, confirmPurchase),
+        shopRow(entry, shop, canRecord, say, confirmPurchase),
       ),
     );
     soldierList.replaceChildren(
       ...view.soldierRows.map((entry) =>
-        shopRow(entry, shop, canRecord, confirmPurchase),
+        shopRow(entry, shop, canRecord, say, confirmPurchase),
       ),
     );
     status.textContent =

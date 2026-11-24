@@ -417,10 +417,29 @@
 .resource-wallet .resource-help .resource-frame {
   margin: 0;
 }
-.resource-help-mark {
+/* R2-3: 「i」は札の中の右端。押せる範囲（このボックス）は32×32px。札の高さは変えない。 */
+.resource-frame .resource-help-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin: -5px -7px -5px -3px;
   color: #afc2b9;
   font-size: 11px;
-  padding-right: 3px;
+  font-weight: 700;
+  line-height: 1;
+}
+.resource-frame .resource-help-mark::before {
+  content: "i";
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
 }
 .resource-help:hover .resource-frame,
 .resource-help:focus-visible .resource-frame {
