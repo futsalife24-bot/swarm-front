@@ -30,6 +30,7 @@ import {
 import {
   ControlVoiceQueue,
   controlVoicePath,
+  lineMatchesMode,
   loadControlVoice,
   saveControlVoice,
   type ControlVoiceId,
@@ -634,14 +635,20 @@ export class Sound {
   }
   private requestControl(id: string) {
     if (!this.tutorialAudio) return this.controlVoice.request(id);
+    const line = controlVoiceLine(id);
+    if (
+      !line?.adopted ||
+      line.blocked ||
+      !this.controlVoice.enabled ||
+      !lineMatchesMode(line, this.controlVoice.mode) ||
+      !shouldPlayVoice("control", line)
+    )
+      return this.controlVoice.request(id);
     this.deferredControl = id;
     return "queued" as const;
   }
   /** 同梱の訓練音声は選択中のパックに関係なく、管制AIと同じ音量で流す。 */
-  playTutorialVoice(
-    clip: { id: string; url: string; from?: number; until?: number },
-    onEnded: () => void,
-  ) {
+  playTutorialVoice(clip: { id: string; url: string }, onEnded: () => void) {
     if (
       !this.controlVoice.enabled ||
       !this.controlMaster ||
@@ -651,20 +658,24 @@ export class Sound {
       return false;
     this.controlVoice.stop();
     this.stopControlPreview();
-    this.tutorialAudio = this.startControlMedia(
-      clip.url,
-      () => this.controlVoice.enabled,
-      () => {
-        this.tutorialAudio = undefined;
-        onEnded();
-        if (this.tutorialAudio) return;
-        const cue = this.deferredControl;
-        this.deferredControl = undefined;
-        if (cue) this.controlVoice.request(cue);
-      },
-      clip,
-    );
-    return true;
+    try {
+      this.tutorialAudio = this.startControlMedia(
+        clip.url,
+        () => this.controlVoice.enabled,
+        () => {
+          this.tutorialAudio = undefined;
+          onEnded();
+          if (this.tutorialAudio) return;
+          const cue = this.deferredControl;
+          this.deferredControl = undefined;
+          if (cue) this.controlVoice.request(cue);
+        },
+        clip.id,
+      );
+      return true;
+    } catch {
+      return false;
+    }
   }
   stopTutorialVoice() {
     this.deferredControl = undefined;
@@ -693,7 +704,7 @@ export class Sound {
     url: string,
     allowed: () => boolean,
     onEnded: () => void,
-    clip?: { id: string; from?: number; until?: number },
+    tutorialId?: string,
   ) {
     const c = this.context!;
     // 発話は同時に1本: 管制AIが話し始めたら兵士の掛け声を止める。
@@ -704,8 +715,8 @@ export class Sound {
     const audio = new Audio(),
       source = c.createMediaElementSource(audio),
       gain = c.createGain();
-    audio.src = clip?.until ? `${url}#t=${clip.from ?? 0},${clip.until}` : url;
-    if (clip) audio.dataset.tutorialVoice = clip.id;
+    audio.src = url;
+    if (tutorialId) audio.dataset.tutorialVoice = tutorialId;
     audio.preservesPitch = true;
     audio.playbackRate = this.controlRate;
     gain.gain.value = 0.95;

@@ -554,12 +554,18 @@ function battleReminder(w: World, warn: number) {
 function startTraining(after: () => void, toSortie = false) {
   if (tutorialStage) return;
   sound.controlVoice.stop();
+  const weapons =
+    save &&
+    soldier(save)
+      .equipped.map((id) => save.inventory.find((weapon) => weapon.id === id))
+      .filter((weapon) => weapon !== undefined);
   setScreen("tutorial-stage");
   tutorialStage = new TutorialStage(
     ui,
     view,
     controls,
     tutorialVoice,
+    weapons?.length === 2 ? weapons : undefined,
     toSortie,
     (completed) => {
       if (completed && !developerMode) markSeen("training");
@@ -645,7 +651,6 @@ function battleUI(next: "battle" | "collection" = "battle") {
   }
 }
 function pause() {
-  if (tutorialStage) return tutorialStage.pause();
   if (world?.anomalyTest) {
     pauseAnomalyTest();
     return;
@@ -1121,7 +1126,7 @@ function result() {
   if (r.win && hasSeen(`ftue:tutorial-run:${r.run}`)) {
     if (!hasSeen("ftue:tutorial-result")) {
       markSeen("ftue:tutorial-result");
-      tutorialVoice.replace("tut2-first-clear");
+      tutorialVoice.replace("tut2-first-clear", "tut-enemy-info");
     }
   } else if (r.win) sound.announce("result-win", `${r.run}:result`);
   if (r.win) guide("result");
@@ -1821,7 +1826,11 @@ const adSession = new RewardedAdSession();
 const names = ENEMY_REPORT_NAMES;
 const preferences = createPlaytestPreferences(controls, sound, view, minimap);
 installZoomGuard();
-installLandscapeGuard(() => pause());
+function pauseCurrentScreen() {
+  if (tutorialStage) tutorialStage.pause();
+  else pause();
+}
+installLandscapeGuard(pauseCurrentScreen);
 let layout = defaultLayout();
 try {
   layout = parseLayout(localStorage.getItem(LAYOUT_KEY));
@@ -1833,13 +1842,20 @@ window.addEventListener("resize", () => {
   view.resize();
   placeControls(layout);
 });
-window.addEventListener("blur", () => pause());
+window.addEventListener("blur", pauseCurrentScreen);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pause();
+  if (document.hidden) pauseCurrentScreen();
 });
-document.addEventListener("click", () => sound.unlock(), true);
+document.addEventListener(
+  "click",
+  () => {
+    sound.unlock();
+    tutorialVoice.resume();
+  },
+  true,
+);
 $("pause").innerHTML = pauseButtonMarkup;
-$("pause").onclick = () => pause();
+$("pause").onclick = pauseCurrentScreen;
 document.addEventListener("keydown", (e) => {
   if (tutorialStage) {
     if (e.code === "KeyH") tutorialStage.heal();
@@ -2971,7 +2987,6 @@ function supply() {
     hasSeen("ftue:tutorial-campaign") &&
     highestClearedStage(save) >= 1 &&
     save.buddies?.starterChosen &&
-    !hasSeen("ftue:first-supply10") &&
     !hasSeen("ftue:tutorial-supply") &&
     !(save.receipts ?? []).some((receipt) => receipt.startsWith("supply:"))
   ) {

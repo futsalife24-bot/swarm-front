@@ -1,4 +1,5 @@
 import "./tutorial-stage.css";
+import type { Weapon } from "../shared/defs";
 import { maxHp, useMedkit } from "../shared/solo-progression";
 import { createTrainingWorld, resetTargets } from "../shared/training";
 import {
@@ -95,10 +96,11 @@ export class TutorialStage {
     view: Renderer,
     private readonly controls: Controls,
     private readonly voice: TutorialVoice,
+    weapons: Weapon[] | undefined,
     private readonly toSortie: boolean,
     onExit: (completed: boolean) => void,
   ) {
-    this.world = createTrainingWorld(undefined, true);
+    this.world = createTrainingWorld(weapons, true);
     this.scenery = new TutorialStageScenery(view);
     root.innerHTML = `<section class="tutorial-stage-bar" data-zone="dock">
       <div class="tutorial-stage-location"><span id="tutorial-zone"></span><small id="tutorial-count"></small></div>

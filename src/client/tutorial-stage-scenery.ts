@@ -210,7 +210,7 @@ export class TutorialStageScenery {
       this.box(this.root, [x, 0.039, 0], [0.07, 0.02, 27], 0x839897, true);
     this.sign(0, 4.55, 26.6, "A　接続ドック", "#70e5ad");
     this.sign(0, 4.5, 5, "B　射撃レーン", "#ecfff9");
-    this.sign(0, 4.3, -19.7, "C　機動エリア", "#98b8f1");
+    this.sign(-7.5, 4.3, -18, "C　機動エリア", "#98b8f1");
     this.sign(0, 5.4, GATE_Z + 0.7, "D　仕掛けゲート", "#c0e6df");
     this.sign(0, 4, -51.9, "E　最終区画", "#c8efec");
     this.returnSign = this.sign(0, 2.75, 30, "訓練ドックへ帰投", "#ffc999");
@@ -330,6 +330,8 @@ export class TutorialStageScenery {
       .get(player.id)
       ?.position.set(player.x, player.y ?? 0, player.z);
     this.dodgeOrigin.set(player.x, player.y ?? 0, player.z);
+    this.dodge = 1;
+    this.wasDodging = false;
   }
 
   update(world: World, dt: number, gate: number, reduced: boolean) {

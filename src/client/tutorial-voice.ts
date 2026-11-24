@@ -10,12 +10,7 @@ const clips = import.meta.glob<string>("./assets/tutorial-voice/*.mp3", {
 const clipUrl = (id: string) => clips[`./assets/tutorial-voice/${id}.mp3`];
 
 export class TutorialVoice {
-  private pending: {
-    id: string;
-    url: string;
-    from?: number;
-    until?: number;
-  }[] = [];
+  private pending: { id: string; url: string }[] = [];
   private playing = false;
 
   constructor(private readonly sound: Sound) {}
@@ -25,7 +20,7 @@ export class TutorialVoice {
       const url = clipUrl(id);
       if (url) this.pending.push({ id, url });
     }
-    this.advance();
+    this.resume();
   }
 
   sayGuide = (id: string) => (clipUrl(id) ? this.say(id) : this.sound.say(id));
@@ -40,12 +35,12 @@ export class TutorialVoice {
     this.sound.stopTutorialVoice();
   }
 
-  private advance() {
-    if (this.playing) return;
+  resume() {
+    if (this.playing || !this.sound.context) return;
     for (let clip = this.pending.shift(); clip; clip = this.pending.shift()) {
       this.playing = this.sound.playTutorialVoice(clip, () => {
         this.playing = false;
-        this.advance();
+        this.resume();
       });
       if (this.playing) return;
     }
