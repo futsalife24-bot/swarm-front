@@ -305,19 +305,6 @@
   overscroll-behavior-y: contain;
   touch-action: pan-y;
 }
-.playtest #ui .pt-armory-genres button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 22px;
-  min-height: 140px;
-  text-align: left;
-}
-.pt-armory-genres strong {
-  font-size: clamp(18px, 2.5vw, 28px);
-}
-.pt-armory-genres small,
 .pt-armory-summary {
   color: var(--menu-muted);
   font-size: 11px;

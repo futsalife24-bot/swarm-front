@@ -1,4 +1,9 @@
 import { navigateMenu } from "./menu-route";
+import {
+  captureMenuCard,
+  menuCardForDestination,
+  type MenuCardPicture,
+} from "./menu-card-transition";
 import "./menu-navigation.css";
 
 const destinations = {
@@ -26,12 +31,19 @@ export function readMenuDestination(
     return value as MenuDestination;
 }
 
-export function visitCampaignMenu(destination: MenuDestination) {
-  navigateMenu(import.meta.env.BASE_URL + "?base=1&menu=" + destination);
+export function visitCampaignMenu(
+  destination: MenuDestination,
+  picture?: MenuCardPicture,
+) {
+  const id = menuCardForDestination(destination);
+  navigateMenu(
+    import.meta.env.BASE_URL + "?base=1&menu=" + destination,
+    id ? { id, picture } : undefined,
+  );
 }
 
 type MenuNavigation = {
-  go: (destination: MenuDestination) => void;
+  go: (destination: MenuDestination, source?: MenuCardPicture) => void;
   back: () => void;
   enabled?: (destination: MenuDestination) => boolean;
 };
@@ -66,13 +78,16 @@ function openDrawer(
     if (options.enabled && !options.enabled(destination))
       button.disabled = true;
     button.onclick = () => {
+      const source = menuCardForDestination(destination)
+        ? captureMenuCard(button)
+        : undefined;
       close();
       if (destination === current) return;
       // Release native modal focus and run each menu's existing cleanup.
       document
         .querySelectorAll<HTMLDialogElement>("dialog[open]")
         .forEach((d) => d.close());
-      const proceed = () => options.go(destination);
+      const proceed = () => options.go(destination, source);
       const panel = trigger.closest("section");
       const guard = panel && exitGuards.get(panel);
       if (guard) guard(proceed);

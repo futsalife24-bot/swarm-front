@@ -74,7 +74,7 @@ import { frontUpgradeCardMarkup } from "./front-upgrade-ui";
 import { homeMarkup } from "./home-screen";
 import { mountTitleMotion } from "./title-motion";
 import { openOperationPicker } from "./operation-picker";
-import { navigateMenu } from "./menu-route";
+import { navigateMenu, returnToMenuCard } from "./menu-route";
 import { showOperationCue, cancelOperationCue } from "./operation-cue";
 import {
   ensureTutorialFlags,
@@ -185,7 +185,7 @@ const view = new Renderer(
 );
 const battleFps = new BattleFps();
 const settings = new FrontSettings(controls, sound, view, voiceShop, () =>
-  navigateMenu(import.meta.env.BASE_URL + "?base=1&menu=voiceShop"),
+  visitCampaignMenu("voiceShop"),
 );
 const minimap = new Minimap();
 let soldierLiveReview: import("./soldier-live-review").LiveReview | undefined;
@@ -1799,7 +1799,7 @@ installLandscapeGuard(() => {
 });
 installMenuNavigation($("ui"), {
   back: home,
-  go: (destination) => {
+  go: (destination, source) => {
     if (destination === "report")
       return openFrontBestiary(progressStorage, sound.effectsVolume, sound);
     if (destination === "settings") {
@@ -1820,7 +1820,7 @@ installMenuNavigation($("ui"), {
     }
     if (network && !window.confirm("部屋を退出して移動しますか？")) return;
     network?.close();
-    visitCampaignMenu(destination);
+    visitCampaignMenu(destination, source);
   },
 });
 startWithSaveWriter(async () => {
@@ -1838,9 +1838,14 @@ startWithSaveWriter(async () => {
   placeControls(settings.layout);
   home();
   const navigation = new URL(location.href).searchParams;
-  if (navigation.get("cards") === "1")
-    base(() => navigateMenu(import.meta.env.BASE_URL + "?base=1"));
-  else if (navigation.get("solo") === "1") prep();
+  if (navigation.get("cards") === "1") {
+    base(() =>
+      returnToMenuCard(import.meta.env.BASE_URL + "?base=1", "menu-survival"),
+    );
+    const panel = $("ui").firstElementChild;
+    if (panel?.matches(".front-base"))
+      panel.setAttribute("data-menu-card-destination", "menu-survival");
+  } else if (navigation.get("solo") === "1") prep();
   else if (navigation.get("coop") === "1") rooms();
   const invitation = new URL(location.href).searchParams.get("frontRoom");
   if (invitation && validRoomId(normalizeRoomId(invitation))) {

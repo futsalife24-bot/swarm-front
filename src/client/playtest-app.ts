@@ -70,6 +70,11 @@ import { menuSamples } from "./menu-samples";
 import { homeChallengesMarkup, homeMarkup } from "./home-screen";
 import { openOperationPicker } from "./operation-picker";
 import { navigateMenu } from "./menu-route";
+import {
+  captureMenuCard,
+  findMenuCard,
+  menuCardForDestination,
+} from "./menu-card-transition";
 import { openWeaponWorkshop } from "./weapon-workshop-ui";
 import { showOperationCue, cancelOperationCue } from "./operation-cue";
 import { mountTitleMotion, trackTitleAction } from "./title-motion";
@@ -2208,7 +2213,8 @@ function header(title: string, body: string, nav = true) {
                     : "OPERATION / RESULTS";
   const panel =
     screen === "gear" ? "gear" : screen === "result" ? "result" : "armory";
-  ui.innerHTML = `<section class="panel ${panel} field-panel menu-screen pt-screen"><header class="menu-header"><div><div class="eyebrow">${eyebrow}${developerMode ? " · 管理者モード" : mode === "test" ? " · TEST DATA" : ""}</div><h1>${esc(title)}</h1></div><nav>${sampleMenus && nav ? '<button id="pt-home">サンプル終了</button>' : ""}</nav></header><p class="pt-status" role="status">${esc(notice)}</p>${["base", "armory", "growth", "accessories"].includes(screen) ? resourceWallet(save) : ""}${body}</section>`;
+  const cardDestination = menuCardForDestination(screen, armoryKind);
+  ui.innerHTML = `<section class="panel ${panel} field-panel menu-screen pt-screen"${cardDestination ? ` data-menu-card-destination="${cardDestination}"` : ""}><header class="menu-header"><div><div class="eyebrow">${eyebrow}${developerMode ? " · 管理者モード" : mode === "test" ? " · TEST DATA" : ""}</div><h1>${esc(title)}</h1></div><nav>${sampleMenus && nav ? '<button id="pt-home">サンプル終了</button>' : ""}</nav></header><p class="pt-status" role="status">${esc(notice)}</p>${["base", "armory", "growth", "accessories"].includes(screen) ? resourceWallet(save) : ""}${body}</section>`;
   bindResourceHelp(ui, dialog);
   if (sampleMenus && nav)
     bind("pt-home", () => {
@@ -2910,7 +2916,10 @@ function base() {
     modeDisabled = false,
   ) => {
     const view = baseCardView(unlock, entry, status, modeDisabled);
-    return `<button id="${id}"${view.disabled ? " disabled" : ""}${view.ariaDisabled ? ' aria-disabled="true"' : ""}><strong>${label}</strong><span>${subtitle}</span><small>${esc(view.status)}</small></button>`;
+    const cardId = menuCardForDestination(
+      entry === "weapons" ? "armory" : entry,
+    );
+    return `<button id="${id}" class="field-card" data-menu-card="${cardId}"${view.disabled ? " disabled" : ""}${view.ariaDisabled ? ' aria-disabled="true"' : ""}><strong>${label}</strong><span>${subtitle}</span><small class="field-card-status">${esc(view.status)}</small></button>`;
   };
   const bindCard = (
     id: string,
@@ -2952,7 +2961,10 @@ function base() {
     !developerMode && mode !== "normal",
   );
   bindCard("pt-base-survival", "survivalCards", () =>
-    navigateMenu(import.meta.env.BASE_URL + "front?cards=1"),
+    navigateMenu(import.meta.env.BASE_URL + "front?cards=1", {
+      id: "menu-survival",
+      picture: captureMenuCard(findMenuCard(ui, "menu-survival")),
+    }),
   );
   guide("base");
 }
@@ -3047,7 +3059,7 @@ function armory() {
     checked.clear();
     header(
       destinationLabel("armory"),
-      `<div class="pt-armory-genres">${(Object.keys(weaponGenres) as Family[]).map((family) => `<button data-genre="${family}"><strong>${weaponGenres[family]}</strong><span>${allWeapons(save).filter((w) => familyOf(w.kind) === family).length}丁</span><small>武器一覧へ ›</small></button>`).join("")}</div>`,
+      `<div class="pt-armory-genres">${(Object.keys(weaponGenres) as Family[]).map((family) => `<button class="field-card" data-menu-card="${menuCardForDestination("armory", family)}" data-genre="${family}"><strong>${weaponGenres[family]}</strong><span class="field-card-status">${allWeapons(save).filter((w) => familyOf(w.kind) === family).length}丁</span><small>武器一覧へ ›</small></button>`).join("")}</div>`,
     );
     ui.querySelectorAll<HTMLButtonElement>("[data-genre]").forEach(
       (b) =>
@@ -3176,6 +3188,7 @@ function detail(
   ) {
     const workshop = document.createElement("button");
     workshop.type = "button";
+    workshop.dataset.menuCardOpener = "menu-koubou";
     workshop.textContent = "レベル強化・変換・改造";
     workshop.onclick = () => {
       d.close();

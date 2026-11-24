@@ -933,35 +933,9 @@ body .pt-view-options button {
   min-height: 0;
   overflow-y: auto;
 }
-.playtest #ui .pt-base-menu button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px;
-  min-height: 100px;
-  text-align: left;
-}
-.pt-base-menu strong {
-  font-size: clamp(18px, 2.5vw, 28px);
-}
-.pt-base-menu small {
-  color: var(--menu-muted);
-  font-size: 11px;
-}
-.playtest #ui .pt-base-menu button:disabled {
-  opacity: 0.6;
-  filter: grayscale(1);
-  cursor: not-allowed;
-}
 @media (max-height: 450px) {
   .pt-base-menu {
     gap: 8px;
-  }
-  .playtest #ui .pt-base-menu button {
-    padding: 10px 14px;
-    gap: 5px;
   }
 }
 .continuity-actions {
