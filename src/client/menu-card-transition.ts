@@ -1,4 +1,5 @@
 import type { Family } from "../shared/defs";
+import { waitForFullscreenTransition } from "./landscape";
 import { guardMenuTransitionInput } from "./menu-transition-input";
 import "./menu-card.css";
 
@@ -88,16 +89,9 @@ type CardTransition = {
   done?: () => void;
 };
 
-/** Pictures and input blocking belong to the effect. The menu renderer runs independently. */
-export function playMenuCardTransition(options: CardTransition) {
-  const { id, title, picture, landing, reduced, done } = options;
-  if (document.hidden || typeof Element.prototype.animate !== "function")
-    return;
-  const layer = document.createElement("div");
-  layer.className = "menu-card-transition";
-  layer.inert = true;
-  layer.setAttribute("aria-hidden", "true");
-  layer.setAttribute("popover", "manual");
+function drawMenuCardMotion(layer: HTMLElement, options: CardTransition) {
+  const { id, title, landing, reduced } = options;
+  const picture = landing ? captureMenuCard(landing) : options.picture;
   const backdrop = document.createElement("div");
   backdrop.classList.add("menu-card-transition-backdrop");
   layer.append(backdrop);
@@ -177,37 +171,68 @@ export function playMenuCardTransition(options: CardTransition) {
         : [{ opacity: 1 }, { opacity: 1, offset: 0.68 }, { opacity: 0 }],
     );
   }
+  return animationList;
+}
 
+/** Pictures and input blocking belong to the effect. The menu renderer runs independently. */
+export function playMenuCardTransition(options: CardTransition) {
+  const { landing, reduced, done } = options;
+  if (document.hidden || typeof Element.prototype.animate !== "function")
+    return;
+  const layer = document.createElement("div");
+  layer.className = "menu-card-transition";
+  layer.inert = true;
+  layer.setAttribute("aria-hidden", "true");
+  layer.setAttribute("popover", "manual");
   const restoreVisibility = landing?.style.visibility;
   const landingScroll = landing?.parentElement?.scrollTop;
-  if (landing && !reduced) landing.style.visibility = "hidden";
-  const releaseInput = guardMenuTransitionInput(() => layer.isConnected);
+  let active = true;
+  let frame = 0;
+  let animations: Animation[] = [];
+  const releaseInput = guardMenuTransitionInput(() => active);
   releaseInput.captureHeld();
   const listeners = new AbortController();
   const cancel = () => {
-    if (!layer.isConnected) return;
+    if (!active) return;
+    active = false;
     listeners.abort();
+    cancelAnimationFrame(frame);
     clearTimeout(timeout);
-    animationList.forEach((animation) => animation.cancel());
+    animations.forEach((animation) => animation.cancel());
     layer.remove();
     if (landing && !reduced) landing.style.visibility = restoreVisibility ?? "";
     if (landing?.isConnected) restoreMenuCard(landing, landingScroll);
     releaseInput();
     done?.();
   };
-  const timeout = setTimeout(cancel, 1200);
-  animationList[0]!.finished.then(cancel, cancel);
+  let timeout = setTimeout(cancel, 1200);
   const { signal } = listeners;
-  window.addEventListener("resize", cancel, { signal });
   window.addEventListener("blur", cancel, { signal });
   window.addEventListener("pagehide", cancel, { signal });
   document.addEventListener("visibilitychange", cancel, { signal });
-  document.addEventListener("fullscreenchange", cancel, { signal });
   document.addEventListener("swarm-motion-preference", cancel, { signal });
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
     "change",
     cancel,
     { signal },
   );
+  const start = () => {
+    if (!active) return;
+    clearTimeout(timeout);
+    timeout = setTimeout(cancel, 1200);
+    if (landing) {
+      restoreMenuCard(landing, landingScroll);
+      if (!reduced) landing.style.visibility = "hidden";
+    }
+    animations = drawMenuCardMotion(layer, options);
+    animations[0]!.finished.then(cancel, cancel);
+    window.addEventListener("resize", cancel, { signal });
+    document.addEventListener("fullscreenchange", cancel, { signal });
+  };
+  // Fullscreen can resolve before its viewport event is delivered. Start on
+  // the next paint so this event settles before the effect measures the screen.
+  void waitForFullscreenTransition().then(() => {
+    if (active) frame = requestAnimationFrame(start);
+  });
   return cancel;
 }

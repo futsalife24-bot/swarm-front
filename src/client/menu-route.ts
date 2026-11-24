@@ -1,7 +1,6 @@
 import { guardMenuTransitionInput } from "./menu-transition-input";
 import { navigateGameMenu } from "./exit-confirmation";
 import {
-  captureMenuCard,
   findMenuCard,
   playMenuCardTransition,
   prefersLessMenuMotion,
@@ -92,7 +91,7 @@ function revealRouteCard(card: MenuRouteCard, expires: number) {
     playMenuCardTransition({
       id: card.id,
       title: ui.querySelector("h1")?.textContent ?? "",
-      picture: landing ? captureMenuCard(landing) : card.picture,
+      picture: card.picture,
       landing: landing ?? undefined,
       reduced: prefersLessMenuMotion(),
     });
