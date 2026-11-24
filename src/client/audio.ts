@@ -1,9 +1,9 @@
 import {
-  loadControlVoiceRate,
-  isControlVoiceRate,
-  saveControlVoiceRate,
-  type ControlVoiceRate,
-} from "./control-voice-rate";
+  isVoiceRate,
+  loadVoiceRate,
+  saveVoiceRate,
+  type VoiceRate,
+} from "./voice-rate";
 import {
   CONTROL_VOICE_ENABLED_KEY,
   loadVoiceEnabled,
@@ -139,8 +139,10 @@ export class Sound {
   private announcer = new ControlAnnouncer();
   /** 基礎訓練の間は兵士の掛け声を止める（tutorial-proposal §8-1 の3）。 */
   soldierVoiceEnabled = true;
-  /** 管制AI音声。全体音量と専用の倍率を通り、SE音量から独立する。 */
-  private controlRate = loadControlVoiceRate();
+  private voiceRates = {
+    control: loadVoiceRate("control"),
+    soldier: loadVoiceRate("soldier"),
+  };
   private voicePreparing = new Map<string, Promise<void>>();
   private voiceClips = new VoiceClipResolver();
   private previewGeneration = 0;
@@ -160,14 +162,25 @@ export class Sound {
     return this.level * this.effectsLevel;
   }
   get controlVoiceRate() {
-    return this.controlRate;
+    return this.voiceRates.control;
   }
-  setControlVoiceRate(rate: ControlVoiceRate) {
-    if (!isControlVoiceRate(rate)) return;
-    this.controlRate = rate;
-    saveControlVoiceRate(rate);
-    for (const [source, { role }] of this.voiceSources)
-      if (role === "control") source.playbackRate = rate;
+  setControlVoiceRate(rate: VoiceRate) {
+    this.setVoiceRate("control", rate);
+  }
+  get soldierVoiceRate() {
+    return this.voiceRates.soldier;
+  }
+  setSoldierVoiceRate(rate: VoiceRate) {
+    this.setVoiceRate("soldier", rate);
+  }
+  private setVoiceRate(role: VoicePackRole, rate: VoiceRate) {
+    if (!isVoiceRate(rate)) return;
+    this.voiceRates[role] = rate;
+    saveVoiceRate(role, rate);
+    for (const [source, { role: playingRole }] of this.voiceSources)
+      if (playingRole === role) source.playbackRate = rate;
+    if (role === "soldier" && this.speech)
+      this.speech.playbackRate.value = rate;
   }
   get controlVoiceVolume() {
     return this.controlLevel ?? 1;
@@ -488,8 +501,6 @@ export class Sound {
       this.effectsVolume <= 0
     )
       return false;
-    if (!packed)
-      return this.startSoldier(clip, this.buffers.get(`voice:${clip}`));
     if (
       document.hidden ||
       this.controlVoice.current ||
@@ -498,22 +509,27 @@ export class Sound {
     )
       return false;
     if (!shouldPlayVoice("soldier", line)) return "filtered" as const;
-    const { key, variant } = packed;
-    const path = this.resolveVoicePath("soldier", key, variant, 0);
-    if (!path) return false;
-    // 基地の毎フレームの戦闘用リセットから試聴を切り離す。
+    const path =
+      packed && this.resolveVoicePath("soldier", packed.key, packed.variant, 0);
+    if (packed && !path) return false;
+    const allowed = () =>
+      this.effectsVolume > 0 && shouldPlayVoice("soldier", line);
+    const done = () => {
+      this.preview = undefined;
+    };
+    // 同梱音声の試聴も、戦闘中の発話とは別のプレーヤーで鳴らす。
     this.preview = {
       role: "soldier",
-      stop: this.startVoicePackMedia(
-        "soldier",
-        path,
-        () => this.effectsVolume > 0 && shouldPlayVoice("soldier", line),
-        () => {
-          this.preview = undefined;
-        },
-      ),
+      stop: path
+        ? this.startVoicePackMedia("soldier", path, allowed, done)
+        : this.startVoiceMedia(
+            "soldier",
+            `${import.meta.env.BASE_URL}${SOLDIER_PATH}${clip}.wav`,
+            allowed,
+            done,
+          ),
     };
-    this.voiceClips.played(key, path);
+    if (packed && path) this.voiceClips.played(packed.key, path);
     return true;
   }
   setControlVoice(voice: ControlVoiceId) {
@@ -755,14 +771,13 @@ export class Sound {
     this.soldierRequest++;
     this.speech?.stop();
     this.speech = undefined;
-    // 管制AIはピッチを保持して再生速度を変えられる。兵士は通常速度で試聴する。
     const audio = new Audio(),
       source = c.createMediaElementSource(audio),
       gain = c.createGain();
     audio.src = url;
     if (tutorialId) audio.dataset.tutorialVoice = tutorialId;
     audio.preservesPitch = true;
-    if (role === "control") audio.playbackRate = this.controlRate;
+    audio.playbackRate = this.voiceRates[role];
     gain.gain.value = 0.95;
     source.connect(gain).connect(output);
     const finish = () => {
@@ -945,6 +960,7 @@ export class Sound {
     const source = c.createBufferSource(),
       gain = c.createGain();
     source.buffer = buffer;
+    source.playbackRate.value = this.voiceRates.soldier;
     gain.gain.value = 0.95;
     source.connect(gain).connect(master);
     this.speech = source;
