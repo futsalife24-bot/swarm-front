@@ -1,8 +1,23 @@
 import "./screen-transition.css";
 import { guardMenuTransitionInput } from "./menu-transition-input";
+import {
+  captureMenuCard,
+  findMenuCard,
+  menuCardForDestination,
+  playMenuCardTransition,
+  restoreMenuCard,
+} from "./menu-card-transition";
+import { isMenuCardRoutePending } from "./menu-route";
 
 const mounted = new WeakSet<HTMLElement>();
 let prepareDialogShutter: (() => (() => boolean) | undefined) | undefined;
+let queueCardRiser: ((reveal: () => void) => void) | undefined;
+
+export function afterMenuCardTransition(reveal: () => void) {
+  if (!queueCardRiser) return false;
+  queueCardRiser(reveal);
+  return true;
+}
 
 /**
  * R7 B: 画面型ダイアログ（設定・音声設定・サウンドテスト・作戦選択）の遷移。
@@ -131,6 +146,25 @@ function freeze(source: HTMLElement): HTMLElement {
   return copy;
 }
 
+function mountFrozenScene(
+  host: HTMLElement,
+  sheet: CSSStyleSheet,
+  scene: HTMLElement,
+) {
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.adoptedStyleSheets = [sheet];
+  const staticStyle = document.createElement("style");
+  staticStyle.textContent =
+    "html,body{width:100vw!important;height:100dvh!important;overflow:hidden!important}html{background:#080e13}*,*::before,*::after{animation:none!important;transition:none!important;pointer-events:none!important}dialog{z-index:10000}";
+  shadow.append(staticStyle, scene);
+  for (const scroll of shadow.querySelectorAll<HTMLElement>(
+    "[data-shutter-top]",
+  )) {
+    scroll.scrollTop = Number(scroll.dataset.shutterTop);
+    scroll.scrollLeft = Number(scroll.dataset.shutterLeft);
+  }
+}
+
 /** Observe navigation without replaying clicks or delaying save/network actions. */
 export function mountScreenTransitions(root: HTMLElement) {
   if (mounted.has(root)) return;
@@ -155,17 +189,30 @@ export function mountScreenTransitions(root: HTMLElement) {
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let pendingExpiry: ReturnType<typeof setTimeout> | undefined;
   let animations: Animation[] = [];
-  const clear = () => {
+  let stopCard: (() => void) | undefined;
+  let genreOrigin: string | undefined;
+  const cardScroll = new Map<string, number>();
+  const queuedRisers: (() => void)[] = [];
+  const revealRisers = () => {
+    queueCardRiser = undefined;
+    queuedRisers.splice(0).forEach((reveal) => reveal());
+  };
+  const stopWatching = () => {
     pending?.disconnect();
     pending = undefined;
+    clearTimeout(pendingExpiry);
+  };
+  const clear = () => {
+    stopWatching();
     active?.disconnect();
     active = undefined;
     clearTimeout(expiry);
-    clearTimeout(pendingExpiry);
     animations.forEach((animation) => animation.cancel());
     animations = [];
     overlay?.remove();
     overlay = undefined;
+    stopCard?.();
+    revealRisers();
   };
   const currentDialog = () =>
     Array.from(
@@ -241,19 +288,8 @@ export function mountScreenTransitions(root: HTMLElement) {
       const strip = document.createElement("div");
       strip.className = "split-shutter-strip";
       strip.style.clipPath = `inset(${(i * 100) / 6}% 0 ${100 - ((i + 1) * 100) / 6}% 0)`;
-      const shadow = strip.attachShadow({ mode: "open" });
-      shadow.adoptedStyleSheets = [sheet];
-      const staticStyle = document.createElement("style");
-      staticStyle.textContent =
-        "html,body{width:100vw!important;height:100dvh!important;overflow:hidden!important}html{background:#080e13}*,*::before,*::after{animation:none!important;transition:none!important;pointer-events:none!important}dialog{z-index:10000}";
-      shadow.append(staticStyle, scene.cloneNode(true));
       layer.append(strip);
-      for (const scroll of shadow.querySelectorAll<HTMLElement>(
-        "[data-shutter-top]",
-      )) {
-        scroll.scrollTop = Number(scroll.dataset.shutterTop);
-        scroll.scrollLeft = Number(scroll.dataset.shutterLeft);
-      }
+      mountFrozenScene(strip, sheet, scene.cloneNode(true) as HTMLElement);
       animations.push(
         strip.animate(
           [
@@ -278,15 +314,15 @@ export function mountScreenTransitions(root: HTMLElement) {
   const capture = (event: Event) => {
     // The outgoing picture still covers the destination: never let another
     // activation hit a button the player cannot yet see.
-    if (overlay) {
+    if (overlay || stopCard) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
     }
     clear();
     if (
-      reduced() ||
       document.hidden ||
+      isMenuCardRoutePending() ||
       document.querySelector(".title-entry") ||
       !root.querySelector(menuSelector)
     )
@@ -295,21 +331,27 @@ export function mountScreenTransitions(root: HTMLElement) {
     const dialog = currentDialog();
     // These views own their transitions. A second shutter would duplicate the
     // outgoing modal and swallow the first tap on the newly visible controls.
-    if (
+    const skipShutter =
       target?.closest(
         "[data-menu-toggle],.menu-navigation-drawer,.weapon-detail-dialog,.weapon-workshop,.gear-weapon-list [data-row]",
       ) ||
       dialog?.matches(
         ".menu-navigation-drawer,.weapon-detail-dialog,.workshop-confirm",
-      )
-    )
-      return;
+      );
     if (!target || (!root.contains(target) && !dialog?.contains(target)))
       return;
     if (event instanceof KeyboardEvent && event.key !== "Escape") return;
     if (!(event instanceof KeyboardEvent) && !target.closest("button,a"))
       return;
-    const button = target.closest("button");
+    const button = target.closest<HTMLButtonElement>("button");
+    const goBack =
+      event instanceof KeyboardEvent ||
+      !!button?.matches(
+        "[data-menu-back],#pt-genres,#workshop-back,#buddy-back",
+      );
+    const drawerDestination = button?.dataset.menuDestination;
+    const opener = button?.dataset.menuCardOpener;
+    if (skipShutter && !drawerDestination && !opener && !goBack) return;
     if (
       button?.matches(
         "[data-front-slot],[data-equip],[data-lock],[data-accessory-equip],[data-accessory-lock],#base-upgrades,#base-fusions,#front-save-pool,[data-growth-plus],[data-growth-minus]",
@@ -318,10 +360,21 @@ export function mountScreenTransitions(root: HTMLElement) {
       return;
     const before = identity();
     const oldFirst = root.firstElementChild;
+    const oldCard = oldFirst?.getAttribute("data-menu-card-destination");
+    const pressedCard = button?.dataset.menuCard;
+    const picture = captureMenuCard(button);
+    const drawerCard = drawerDestination
+      ? menuCardForDestination(drawerDestination)
+      : undefined;
+    const lessMotion = reduced();
+    // A first-visit guide can open synchronously with the destination. Commit
+    // and open it normally, but let its own entrance follow the screen motion.
+    if (pressedCard || drawerCard || opener)
+      queueCardRiser = (reveal) => queuedRisers.push(reveal);
     const shutterOwned = new Set(
       document.querySelectorAll('dialog[data-motion="shutter"]'),
     );
-    const { sheet, scene } = buildScene(dialog);
+    const frozen = lessMotion ? undefined : buildScene(dialog);
     const start = () => {
       const nextDialog = currentDialog();
       // R7 B: 画面型ダイアログは開く側が明示的にシャッターを1回だけ再生する（R7-3）。
@@ -331,12 +384,63 @@ export function mountScreenTransitions(root: HTMLElement) {
           document.querySelectorAll('dialog[data-motion="shutter"]'),
         ).some((node) => !shutterOwned.has(node))
       ) {
-        pending?.disconnect();
-        pending = undefined;
-        clearTimeout(pendingExpiry);
+        stopWatching();
+        revealRisers();
         return;
       }
       if (identity() === before && nextDialog === dialog) return;
+      const nextFirst = root.firstElementChild;
+      const nextCard = nextFirst?.getAttribute("data-menu-card-destination");
+      const returningToGenres = !!root.querySelector(".pt-armory-genres");
+      const returningToBase = !!root.querySelector(".pt-base-menu");
+      const previousId =
+        goBack && oldCard
+          ? returningToGenres
+            ? (genreOrigin ?? oldCard)
+            : returningToBase && oldCard.startsWith("genre-")
+              ? menuCardForDestination("armory")
+              : oldCard
+          : undefined;
+      const landing = previousId && findMenuCard(root, previousId);
+      const listFilter =
+        !drawerCard &&
+        oldCard &&
+        oldFirst?.querySelector(".gear-weapon-list") &&
+        nextFirst?.querySelector(".gear-weapon-list");
+      const entering =
+        !goBack && !listFilter && nextCard !== oldCard && nextCard;
+      const cardId = landing ? previousId : entering;
+      if (cardId && oldFirst !== nextFirst) {
+        stopWatching();
+        if (landing) {
+          restoreMenuCard(landing, cardScroll.get(cardId));
+          if (returningToGenres) genreOrigin = undefined;
+        } else if (pressedCard === cardId && picture?.scrollTop !== undefined) {
+          cardScroll.set(cardId, picture.scrollTop);
+          if (cardId.startsWith("genre-")) genreOrigin = cardId;
+        } else cardScroll.delete(cardId);
+        if (frozen && !landing && pressedCard === cardId) {
+          const original = findMenuCard(frozen.scene, cardId);
+          if (original) original.style.visibility = "hidden";
+        }
+        stopCard = playMenuCardTransition({
+          id: cardId,
+          title: root.querySelector("h1")?.textContent ?? "",
+          picture: landing ? captureMenuCard(landing) : picture,
+          landing: landing || undefined,
+          drawBackdrop: frozen
+            ? (backdrop) =>
+                mountFrozenScene(backdrop, frozen.sheet, frozen.scene)
+            : undefined,
+          reduced: lessMotion,
+          done: () => {
+            stopCard = undefined;
+            revealRisers();
+          },
+        });
+        if (!stopCard) revealRisers();
+        return;
+      }
       // R7 C: 確認・一時停止の開閉は、そのパネルのせり上がりだけで表す。
       // 同じ画面の上での開閉に、画面全体のシャッターを重ねない（R7-1）。
       if (
@@ -352,10 +456,9 @@ export function mountScreenTransitions(root: HTMLElement) {
         clear();
         return;
       }
-      pending?.disconnect();
-      pending = undefined;
-      clearTimeout(pendingExpiry);
-      playShutter(sheet, scene);
+      stopWatching();
+      revealRisers();
+      if (!skipShutter && frozen) playShutter(frozen.sheet, frozen.scene);
     };
     pending = new MutationObserver(() => {
       start();

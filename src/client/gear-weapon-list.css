@@ -293,31 +293,13 @@
   margin: 0;
 }
 .pt-armory-genres {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: max-content;
   gap: 14px;
   align-content: start;
   align-content: safe center;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   overscroll-behavior-y: contain;
   touch-action: pan-y;
 }
-.playtest #ui .pt-armory-genres button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 22px;
-  min-height: 140px;
-  text-align: left;
-}
-.pt-armory-genres strong {
-  font-size: clamp(18px, 2.5vw, 28px);
-}
-.pt-armory-genres small,
 .pt-armory-summary {
   color: var(--menu-muted);
   font-size: 11px;

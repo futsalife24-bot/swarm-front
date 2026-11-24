@@ -5,6 +5,10 @@
   --field-metal: #1c2d33;
   --field-light: #bcf3d8;
   --field-amber: #e8bc78;
+  --field-button-text: #d5e1db;
+  --field-button-edge: #68807c80;
+  --field-button-top: #2a3c41;
+  --field-button-bottom: #1a2a31;
   /* 「選択中」の唯一の表し方（R1-2）。新しい16進色は使わず既存トークンから作る。所持・購入済みには使わない。 */
   --state-selected-surface: color-mix(in srgb, var(--field-light) 24%, var(--field-metal));
   --state-selected-edge: var(--field-light);
@@ -36,7 +40,7 @@ body:not([data-screen="battle"]):not([data-screen="layout"]):not(
 }
 /* 共通部品（R0-2）: 画面の一覧ではなく、共通クラスを付ければテーマが当たる。
    .field-panel=パネル / .field-header=見出し / .field-row=行 / .field-detail=詳細箱 /
-   .field-footer=下部操作帯 / .field-danger=危険操作 / .field-tabs=札(土台) /
+   .field-footer=下部操作帯 / .field-danger=危険操作 / .field-tabs=札(土台) / .field-card=入口カード /
    .field-resource=リソース札 / .field-confirm=確認ダイアログ。
    #ui 内のパネルは従来と同じ詳細度(1,2,1)を保つ。 */
 body .field-panel,
@@ -96,12 +100,12 @@ body dialog button,
 body .pause-card button {
   border-radius: 0;
   clip-path: var(--field-cut);
-  border-color: #68807c80;
+  border-color: var(--field-button-edge);
   background:
     linear-gradient(135deg, #b2c7b22b, transparent 22%) top left / 30px 100%
       no-repeat,
-    linear-gradient(180deg, #2a3c41, #1a2a31);
-  color: #d5e1db;
+    linear-gradient(180deg, var(--field-button-top), var(--field-button-bottom));
+  color: var(--field-button-text);
   box-shadow:
     inset 0 1px #cce3d521,
     inset 0 -2px #070e1366;

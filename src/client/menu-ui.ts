@@ -5,7 +5,10 @@ import {
   menuRise,
   menuScreenEntrance,
 } from "./menu-effects";
-import { prepareScreenDialogShutter } from "./screen-transition";
+import {
+  afterMenuCardTransition,
+  prepareScreenDialogShutter,
+} from "./screen-transition";
 
 /** A dialog awaiting fullscreen has no native close event until it is open. */
 export function closeMenuDialog(dialog: HTMLDialogElement) {
@@ -47,6 +50,16 @@ export function menuDialog(
   const enter = () => {
     if (!dialog.open) return;
     reveal.disconnect();
+    if (
+      motion === "riser" &&
+      afterMenuCardTransition(() => {
+        dialog.removeAttribute("data-waiting-card-motion");
+        if (dialog.open) stopEntrance = menuRise(dialog);
+      })
+    ) {
+      dialog.setAttribute("data-waiting-card-motion", "");
+      return;
+    }
     stopEntrance =
       motion === "shutter"
         ? menuScreenEntrance(dialog, playShutter?.() ?? false)
