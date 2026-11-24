@@ -8,6 +8,7 @@ import {
   restoreMenuCard,
 } from "./menu-card-transition";
 import { isMenuCardRoutePending } from "./menu-route";
+import { animateShutterStrip } from "./split-shutter-motion";
 
 const mounted = new WeakSet<HTMLElement>();
 let prepareDialogShutter: (() => (() => boolean) | undefined) | undefined;
@@ -290,20 +291,7 @@ export function mountScreenTransitions(root: HTMLElement) {
       strip.style.clipPath = `inset(${(i * 100) / 6}% 0 ${100 - ((i + 1) * 100) / 6}% 0)`;
       layer.append(strip);
       mountFrozenScene(strip, sheet, scene.cloneNode(true) as HTMLElement);
-      animations.push(
-        strip.animate(
-          [
-            { transform: "translateX(0)" },
-            { transform: `translateX(${i % 2 ? 102 : -102}%)` },
-          ],
-          {
-            duration: 310,
-            delay: 80 + i * 30,
-            easing: "cubic-bezier(.65,0,.25,1)",
-            fill: "forwards",
-          },
-        ),
-      );
+      animations.push(animateShutterStrip(strip, i));
     }
     active = new MutationObserver(() => {
       if (!root.querySelector(menuSelector)) clear();
