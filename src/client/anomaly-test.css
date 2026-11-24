@@ -1,6 +1,11 @@
-.anomaly-test-preparation {
+.anomaly-test-content {
   display: grid;
-  gap: 18px;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
 }
 .anomaly-test-summary {
   display: grid;
@@ -21,6 +26,8 @@
   margin-top: 4px;
 }
 .anomaly-test-actions {
+  flex: none;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }

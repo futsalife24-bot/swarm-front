@@ -2301,10 +2301,9 @@ function showHome(initialized: boolean) {
       void (async () => {
         try {
           anomalyTestUi ??= await import("./anomaly-test");
-          ui.addEventListener("anomaly-test-home", () => home(), {
-            once: true,
-          });
-          anomalyTestUi.openAnomalyTestPreparation(ui, launchAnomalyTest);
+          if (screen !== "home") return;
+          setScreen("anomaly-test");
+          anomalyTestUi.openAnomalyTestPreparation(ui, launchAnomalyTest, home);
         } catch (error) {
           message((error as Error).message);
         }
