@@ -63,6 +63,7 @@ beforeEach(() => {
       resume = async () => {};
       decodeAudioData = vi.fn(async () => ({ duration: 3 }));
       createMediaElementSource = node;
+      createBufferSource = () => ({ ...node(), start: vi.fn(), stop: vi.fn() });
     },
   );
 });
@@ -70,13 +71,51 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function sound(clip = async () => new ArrayBuffer(4)) {
-  return new Sound({
+function sound(
+  clip = async () => new ArrayBuffer(4),
+  soldierPacks?: ControlVoicePacks,
+) {
+  return new Sound(
+    {
+      subscribe: () => () => {},
+      clip,
+      state: async () => "ready",
+    } as unknown as ControlVoicePacks,
+    undefined,
+    soldierPacks,
+  );
+}
+it("未購入の兵士パックの試聴は基地の戦闘用リセット後も再生する", async () => {
+  const clip = vi.fn(async () => new ArrayBuffer(4));
+  const download = vi.fn(async () => {});
+  const state = vi
+    .fn()
+    .mockResolvedValueOnce("missing")
+    .mockResolvedValue("ready");
+  const revoke = vi.spyOn(URL, "revokeObjectURL");
+  const s = sound(undefined, {
     subscribe: () => () => {},
     clip,
-    state: async () => "ready",
+    download,
+    state,
   } as unknown as ControlVoicePacks);
-}
+  s.unlock();
+  const progress = vi.fn();
+  expect(await s.auditionVoice("soldier", "safil", progress)).toBe(true);
+  expect(download).toHaveBeenCalledWith("safil", progress);
+  expect(clip).toHaveBeenCalledWith("voice-soldier-safil-v1/reload-a");
+  expect(sources).toHaveLength(1);
+  const sample = sources[0];
+  expect(sample.start).toHaveBeenCalledTimes(1);
+  s.update(null, "", 0, false);
+  s.update(null, "", 0, false);
+  expect(sample.pause).not.toHaveBeenCalled();
+  s.setControlVoiceRate(1.3);
+  expect(sample.playbackRate).toBe(1);
+  s.setVolumes(0.35, 1, 0);
+  expect(sample.pause).toHaveBeenCalledTimes(1);
+  expect(revoke).toHaveBeenCalledTimes(1);
+});
 describe("管制AIの準備と再生", () => {
   it("少ない設定ではホームの試聴を開始しない", async () => {
     vi.stubGlobal("localStorage", {
