@@ -35,6 +35,7 @@ export function mountSupplyMenu(
   options: {
     firstTime?: boolean;
     prefetch?: () => void;
+    onDraw?: () => void;
     onFirstTenAcknowledged?: () => void;
   } = {},
 ) {
@@ -217,6 +218,7 @@ export function mountSupplyMenu(
   };
   const draw = async (count: 1 | 10) => {
     if (busy || closed) return;
+    options.onDraw?.();
     busy = true;
     feedback("補給を要請しています…");
     update();

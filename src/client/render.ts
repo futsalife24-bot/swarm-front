@@ -225,6 +225,12 @@ export function poseSoldier(
   gun.rotation.x = -0.65 * tuck;
 }
 export class Renderer {
+  tutorialLighting?: {
+    sky: T.Color;
+    fill: T.Color;
+    ambient: number;
+    sun: number;
+  };
   private buddies?: BuddyVisuals;
   private buddyPreparationRun = "";
   async prepareBuddies(world: World) {
@@ -1024,13 +1030,17 @@ export class Renderer {
         !this.enemyMotion.enabled,
     );
     const underground = activeMap.biome === "cave";
+    const training = w?.tutorialStage ? this.tutorialLighting : undefined;
     this.caveLamp.visible = underground;
     this.caveLamp.position.set(this.cameraAnchor.x, 4, this.cameraAnchor.z);
     for (const light of this.scene.children) {
-      if (light instanceof T.HemisphereLight)
-        light.intensity = underground ? 1.1 : 1.8;
+      if (light instanceof T.HemisphereLight) {
+        light.intensity = training?.ambient ?? (underground ? 1.1 : 1.8);
+        if (training) light.color.copy(training.fill);
+        else light.color.setHex(0xd8f4fa);
+      }
       if (light instanceof T.DirectionalLight) {
-        light.intensity = underground ? 0.3 : 3;
+        light.intensity = training?.sun ?? (underground ? 0.3 : 3);
         light.castShadow = !underground;
         if (this.mapAssets.shadowDirty) light.shadow.needsUpdate = true;
       }
@@ -1038,8 +1048,9 @@ export class Renderer {
     this.mapAssets.shadowDirty = false;
     (this.scene.fog as T.Fog).near = underground ? 12 : 70;
     (this.scene.fog as T.Fog).far = underground ? 48 : 950;
-    this.renderer.setClearColor(activeMap.sky);
-    (this.scene.fog as T.Fog).color.setHex(activeMap.sky);
+    const sky = training?.sky ?? activeMap.sky;
+    this.renderer.setClearColor(sky);
+    (this.scene.fog as T.Fog).color.set(sky);
     this.fps = this.fps * 0.95 + Math.min(120, 1 / Math.max(dt, 0.001)) * 0.05;
     this.frames.push(dt * 1000);
     if (this.frames.length > 600) this.frames.shift();
@@ -1238,10 +1249,11 @@ export class Renderer {
       let hi = 0;
       let ri = 0,
         bodyCount = 0;
+      const visibleEnemies = w.tutorialStage ? [] : w.enemies;
       this.gait.beginFrame();
       for (const [kind, mesh] of this.enemies) {
         let n = 0;
-        for (const authority of w.enemies.filter((e) => e.kind === kind)) {
+        for (const authority of visibleEnemies.filter((e) => e.kind === kind)) {
           const e = this.enemyMotion.sample(authority);
           const key = String(e.id),
             v = this.visual.get(key) ?? new T.Vector3(e.x, e.y, e.z);

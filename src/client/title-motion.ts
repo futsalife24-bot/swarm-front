@@ -1,5 +1,5 @@
 import { mountScreenTransitions } from "./screen-transition";
-import { mountTitleEntry } from "./title-entry";
+import { mountTitleEntry, type FirstTitleEntry } from "./title-entry";
 import { consumeTitleEntryClick } from "./title-entry-input";
 
 /** Title entry only: presentation observes the existing actions, never delays them. */
@@ -22,8 +22,8 @@ export function trackTitleAction<T>(root: HTMLElement, action: () => T): T {
   }
 }
 
-export function mountTitleMotion(root: HTMLElement) {
-  mountTitleEntry(root);
+export function mountTitleMotion(root: HTMLElement, first?: FirstTitleEntry) {
+  mountTitleEntry(root, first);
   mountScreenTransitions(root);
   const existing = mounted.get(root);
   if (existing) return existing();
