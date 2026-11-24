@@ -10,6 +10,10 @@
 
 型と書式の確認、本番用ファイルの作成を通過。単体テストは2,245件中2,240件が合格し、残る5件は変更前の会敵映像1件と戦闘の再現性4件と項目名まで一致した。
 
+本流 `26c926fd32b5da848e9cd49a13b8832198dac802` から公開用ファイルを作り、試し確認を通過して公開した。Cloudflareの版は `b80f88eb-bd69-4d2c-9b30-897b54db4f6a` から `3b35ef54-4b7b-439d-8c99-fe93667d41e8` に更新され、新しい版を100%配信。配信中の28ファイルは本流から作ったものと一致し、通信の応答は正常だった。[変更のPR #437](https://github.com/futsalife24-bot/swarm-front/pull/437)・[別ページのPR #438](https://github.com/futsalife24-bot/swarm-front/pull/438)・[公開先](https://swarm-front.melosalife-24.workers.dev/)
+
+本番のChromeでも14経路を確認し、設定への切り替えと設定画面の前・途中・後、横ずれが収まるまでの連続画像を保存した。カードの往復、確認画面、戦場への入場、動きを抑えた表示など11経路は公開前と動き方と長さが一致した。画面の例外は0件。
+
 作業場所は `C:/Users/futsa/bibi-bridge/work/20261124-coop-motion/swarm-front`。経過は `status-signature-motion.md`、画像と確認結果は `test-results/signature-motion` に保存した。
 
 ## 2026-11-24 基地カードの案5と開閉の動き
