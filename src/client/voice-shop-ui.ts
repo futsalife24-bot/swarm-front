@@ -7,7 +7,7 @@ import {
 } from "./lmf-voices";
 import { menuMotion, menuTrace } from "./menu-effects";
 import { resourceFrame, shortageNote } from "./resource-frame";
-import { readVoicePurchases } from "./voice-purchases";
+import { readVoicePurchases, type VoiceStorage } from "./voice-purchases";
 import { VOICE_PRICE_COINS, type VoiceShopHost } from "./voice-shop";
 import type { VoiceTarget } from "./return-context";
 import "./voice-shop-ui.css";
@@ -108,6 +108,19 @@ function purchases(shop: VoiceShopHost) {
   } catch {
     return [];
   }
+}
+
+/** 基地のショップ札の3段目に出す状態（購入済み数／全ボイス数。行は管制AIと兵士を合わせた数）。 */
+export function voiceShopOwnedSummary(storage: VoiceStorage | undefined) {
+  let list: readonly (LmfControlVoiceId | LmfSoldierVoiceId)[] = [];
+  try {
+    if (storage) list = readVoicePurchases(storage);
+  } catch {
+    /* 読めないときはショップ画面と同じく0件として数える */
+  }
+  const view = buildVoiceShopView(list, 0);
+  const rows = [...view.controlRows, ...view.soldierRows];
+  return `購入済み ${rows.filter((entry) => entry.owned).length}/${rows.length}`;
 }
 
 function shopRow(
