@@ -130,7 +130,10 @@ export class Sound {
   private soldierRequest = 0;
   private activeVoiceEnemies = 0;
   private active = false;
-  private controlSources = new Map<HTMLAudioElement, () => void>();
+  private voiceSources = new Map<
+    HTMLAudioElement,
+    { role: VoicePackRole; play: () => void }
+  >();
   private tutorialAudio?: () => void;
   private deferredControl?: string;
   private announcer = new ControlAnnouncer();
@@ -141,7 +144,7 @@ export class Sound {
   private voicePreparing = new Map<string, Promise<void>>();
   private voiceClips = new VoiceClipResolver();
   private previewGeneration = 0;
-  private previewStop?: () => void;
+  private preview?: { role: VoicePackRole; stop: () => void };
   readonly controlVoice: ControlVoiceQueue;
   get volume() {
     return this.level;
@@ -163,7 +166,8 @@ export class Sound {
     if (!isControlVoiceRate(rate)) return;
     this.controlRate = rate;
     saveControlVoiceRate(rate);
-    for (const source of this.controlSources.keys()) source.playbackRate = rate;
+    for (const [source, { role }] of this.voiceSources)
+      if (role === "control") source.playbackRate = rate;
   }
   get controlVoiceVolume() {
     return this.controlLevel ?? 1;
@@ -197,7 +201,10 @@ export class Sound {
         this.context.currentTime,
         0.015,
       );
-    if (this.effectsVolume === 0) this.stop(true);
+    if (this.effectsVolume === 0) {
+      this.stop(true);
+      if (this.preview?.role === "soldier") this.stopControlPreview();
+    }
     if (this.controlOutputVolume === 0) {
       this.controlVoice.stop();
       this.stopTutorialVoice();
@@ -257,7 +264,7 @@ export class Sound {
     if (!context || context.state === "closed" || document.hidden) return;
     const retry = () => {
       if (document.hidden || context.state !== "running") return;
-      for (const play of this.controlSources.values()) play();
+      for (const { play } of this.voiceSources.values()) play();
     };
     if (context.state === "running") retry();
     else
@@ -310,6 +317,7 @@ export class Sound {
           if (this.context?.state !== "running") {
             this.resetSpeech();
             this.controlVoice.stop();
+            if (this.preview?.role === "soldier") this.stopControlPreview();
           }
         };
         this.master = this.context.createGain();
@@ -387,8 +395,8 @@ export class Sound {
   }
   stopControlPreview() {
     this.previewGeneration++;
-    this.previewStop?.();
-    this.previewStop = undefined;
+    this.preview?.stop();
+    this.preview = undefined;
   }
   /**
    * ショップの購入前試聴。購入していなくても、保存済みの声パックの代表台詞を1回だけ鳴らす
@@ -439,9 +447,12 @@ export class Sound {
     );
     if (!path) return false;
     if (!shouldPlayVoice("control", line)) return "filtered" as const;
-    this.previewStop = this.startControl(path, line, () => {
-      this.previewStop = undefined;
-    });
+    this.preview = {
+      role: "control",
+      stop: this.startControl(path, line, () => {
+        this.preview = undefined;
+      }),
+    };
     this.voiceClips.played(key, path);
     return true;
   }
@@ -460,33 +471,50 @@ export class Sound {
     this.speech?.stop();
     this.speech = undefined;
     this.unlock();
-    let key: string;
-    let variant: VoiceVariations | undefined;
+    let packed: ReturnType<typeof soldierVoiceClip> | undefined;
     if (voice === "young-soldier") {
       await this.load();
     } else {
       if ((await this.soldierPacks.state(voice)) !== "ready") return false;
       if (generation !== this.previewGeneration) return false;
-      ({ key, variant } = soldierVoiceClip(voice, clip));
-      await this.prepareVoiceClips("soldier", key, variant);
+      packed = soldierVoiceClip(voice, clip);
+      await this.prepareVoiceClips("soldier", packed.key, packed.variant);
     }
     if (
       generation !== this.previewGeneration ||
       !this.context ||
+      !this.master ||
       this.context.state !== "running" ||
       this.effectsVolume <= 0
     )
       return false;
-    let buffer: AudioBuffer | undefined;
-    if (voice === "young-soldier") {
-      buffer = this.buffers.get(`voice:${clip}`);
-    } else {
-      const path = this.resolveVoicePath("soldier", key!, variant, 0);
-      if (!path) return false;
-      buffer = this.buffers.get(`soldier:${path}`);
-      if (buffer) this.voiceClips.played(key!, path);
-    }
-    return this.startSoldier(clip, buffer);
+    if (!packed)
+      return this.startSoldier(clip, this.buffers.get(`voice:${clip}`));
+    if (
+      document.hidden ||
+      this.controlVoice.current ||
+      this.tutorialAudio ||
+      this.speech
+    )
+      return false;
+    if (!shouldPlayVoice("soldier", line)) return "filtered" as const;
+    const { key, variant } = packed;
+    const path = this.resolveVoicePath("soldier", key, variant, 0);
+    if (!path) return false;
+    // 基地の毎フレームの戦闘用リセットから試聴を切り離す。
+    this.preview = {
+      role: "soldier",
+      stop: this.startVoicePackMedia(
+        "soldier",
+        path,
+        () => this.effectsVolume > 0 && shouldPlayVoice("soldier", line),
+        () => {
+          this.preview = undefined;
+        },
+      ),
+    };
+    this.voiceClips.played(key, path);
+    return true;
   }
   setControlVoice(voice: ControlVoiceId) {
     if (!this.canUseControlVoice(voice)) return;
@@ -659,7 +687,8 @@ export class Sound {
     this.controlVoice.stop();
     this.stopControlPreview();
     try {
-      this.tutorialAudio = this.startControlMedia(
+      this.tutorialAudio = this.startVoiceMedia(
+        "control",
         clip.url,
         () => this.controlVoice.enabled,
         () => {
@@ -686,43 +715,58 @@ export class Sound {
     line: ControlVoiceLine,
     onEnded: () => void,
   ) {
-    const c = this.context,
-      bytes = this.bytes.get(`control:${path}`);
-    if (!c || !bytes || !this.controlMaster)
-      throw Error("control voice not ready");
-    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
-    return this.startControlMedia(
-      url,
+    return this.startVoicePackMedia(
+      "control",
+      path,
       () => shouldPlayVoice("control", line),
-      () => {
-        URL.revokeObjectURL(url);
-        onEnded();
-      },
+      onEnded,
     );
   }
-  private startControlMedia(
+  private startVoicePackMedia(
+    role: VoicePackRole,
+    path: string,
+    allowed: () => boolean,
+    onEnded: () => void,
+  ) {
+    const bytes = this.bytes.get(`${role}:${path}`);
+    if (!bytes) throw Error(`${role} voice not ready`);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+    try {
+      return this.startVoiceMedia(role, url, allowed, () => {
+        URL.revokeObjectURL(url);
+        onEnded();
+      });
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+  private startVoiceMedia(
+    role: VoicePackRole,
     url: string,
     allowed: () => boolean,
     onEnded: () => void,
     tutorialId?: string,
   ) {
-    const c = this.context!;
-    // 発話は同時に1本: 管制AIが話し始めたら兵士の掛け声を止める。
+    const c = this.context;
+    const output = role === "control" ? this.controlMaster : this.master;
+    if (!c || !output) throw Error(`${role} voice not ready`);
+    // 発話は同時に1本。プレーヤーを開始するときは戦闘中の掛け声を止める。
     this.soldierRequest++;
     this.speech?.stop();
     this.speech = undefined;
-    // MediaElement のタイムストレッチでピッチを保持。SE/兵士の再生系は変更しない。
+    // 管制AIはピッチを保持して再生速度を変えられる。兵士は通常速度で試聴する。
     const audio = new Audio(),
       source = c.createMediaElementSource(audio),
       gain = c.createGain();
     audio.src = url;
     if (tutorialId) audio.dataset.tutorialVoice = tutorialId;
     audio.preservesPitch = true;
-    audio.playbackRate = this.controlRate;
+    if (role === "control") audio.playbackRate = this.controlRate;
     gain.gain.value = 0.95;
-    source.connect(gain).connect(this.controlMaster!);
+    source.connect(gain).connect(output);
     const finish = () => {
-      if (!this.controlSources.delete(audio)) return;
+      if (!this.voiceSources.delete(audio)) return;
       audio.onended = audio.onerror = null;
       audio.pause();
       audio.removeAttribute("src");
@@ -747,7 +791,7 @@ export class Sound {
           finish();
       });
     };
-    this.controlSources.set(audio, play);
+    this.voiceSources.set(audio, { role, play });
     play();
     return finish;
   }
