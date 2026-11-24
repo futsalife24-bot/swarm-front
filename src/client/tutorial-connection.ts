@@ -33,7 +33,8 @@ export function openTutorialConnection(
   dialog.addEventListener("cancel", (event) => event.preventDefault());
   document.body.append(dialog);
   dialog.showModal();
-  voice.replace("tut2-open-1", "tut2-open-2", "tut-offer");
+  const firstVoice = reduced ? "tut2-open-1-plain" : "tut2-open-1";
+  voice.replace(firstVoice, "tut2-open-2", "tut-offer");
   setTimeout(
     () => {
       dialog.querySelector(".tutorial-link-status")!.textContent =
