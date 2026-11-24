@@ -8,6 +8,10 @@
 
 チェックアウトは `C:/Users/futsa/bibi-bridge/work/20261123-voice-shop/swarm-front`。作業記録・旧音声の退避・再生成時にボルスの既存案内を保つ手順は `C:/Users/futsa/bibi-bridge/work/20261124-idname-rerecord/status.md` に記載。
 
+本流 `8e7bdba3d543ffdd07e4a39bde270627a24016bb` から既存のWorkerへ公開した。Cloudflare Version ID `d0b5ea33-0cf7-4c56-97d2-12ef1c67223e` を100%配信。マージ後も単体は本流基準と同じ2,262件中2,257件合格で、型チェック・本番ビルド・公開前確認も成功した。[PR #442](https://github.com/futsalife24-bot/swarm-front/pull/442)
+
+本番の実ChromeでHTMLとカタログ入りのJSが公開用ビルドと一致した。8パック全てのSHA-256、各624クリップと対象40キーを照合し、各声のカリクスをWeb Audioで展開できた。ヘルスチェックは200で正常。[公開先](https://swarm-front.melosalife-24.workers.dev/)
+
 ## 2026-11-25 ANOMALYテストの出撃準備から項目を選択
 
 [PR #397](https://github.com/futsalife24-bot/swarm-front/pull/397) の元の枝に最新の本流を取り込み、仕事1.5で整えた独立の準備画面、左右上の戻る・メニュー、下段の出撃ボタンを引き継いだ。観察か実戦、進撃ST1〜25と3-A・15-Aの通常かハード、基準装備か開発者兵舎の装備、現行10種の体数と6種類の行動を選べる。地形は武器庫防衛拠点。初期値の観察・ST1通常・基準装備・PLEAT 1体・自由のまま出撃できる。
