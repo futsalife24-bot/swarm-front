@@ -4,7 +4,7 @@ import { groundHeight } from "./terrain";
 import { ENEMIES, LIMITS } from "./defs";
 import { CAVE_BLOCKS } from "./cave";
 import { ANOMALY_MAX_TOTAL } from "./anomaly-test";
-import { mapFor, stageFor, type TroopKind } from "./stages";
+import { MAPS, mapFor, stageFor, type TroopKind } from "./stages";
 import {
   blocked,
   enemyBodies,
@@ -97,7 +97,10 @@ export function pendingFoundryCount(w: World) {
 // No live boss object is required: the queue survives its final body being
 // destroyed, snapshots, the 40-enemy cap, and an temporarily empty map roster.
 export function flushFoundrySpawns(w: World) {
-  const allowed = [...new Set(mapFor(w).foundryAllowed ?? [])].filter(
+  const roster = w.anomalyTest
+    ? MAPS[0].foundryAllowed
+    : mapFor(w).foundryAllowed;
+  const allowed = [...new Set(roster ?? [])].filter(
     (kind) => kind !== "calyx" || (!w.anomalyTest && stageFor(w).id >= 7),
   );
   for (const batch of w.foundrySpawns ?? []) {

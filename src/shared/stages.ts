@@ -497,7 +497,7 @@ export function mapFor(w: {
   front?: unknown;
   anomalyTest?: unknown;
 }) {
-  if (w.anomalyTest) return ANOMALY_TEST_MAP;
+  if (w.anomalyTest) return DEFENSE_MAPS[0];
   return w.defense || w.front
     ? DEFENSE_MAPS[stageFor(w).map]
     : w.training
@@ -555,8 +555,3 @@ export const DEFENSE_MAPS: ArenaMap[] = MAPS.map((source) => ({
     { x: 0, z: 48, w: 94, d: 2, h: 4 },
   ],
 }));
-
-const ANOMALY_TEST_MAP: ArenaMap = {
-  ...DEFENSE_MAPS[0],
-  foundryAllowed: MAPS[0].foundryAllowed,
-};

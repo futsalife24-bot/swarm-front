@@ -251,7 +251,7 @@ describe("ANOMALYテスト フェーズ2", () => {
     expect(stageFor(main21).name).toBe(STAGES[20].name);
     expect(mapFor(branch3)).toBe(mapFor(branch15));
     expect(mapFor(branch15)).toBe(mapFor(main21));
-    expect(mapFor(main21).blocks).toBe(DEFENSE_MAPS[0].blocks);
+    expect(mapFor(main21)).toBe(DEFENSE_MAPS[0]);
   });
 
   it("同じステージ・難易度・装備なら敵HPと攻撃1回の被ダメージが本編ソロと一致する", () => {
