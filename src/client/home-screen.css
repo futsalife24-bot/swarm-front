@@ -208,6 +208,15 @@ body[data-screen="title"] #ui button:focus-visible {
     white-space: nowrap;
   }
 }
+/* P17: 横持ちで右の操作列が行の高さを超えても、見出し（COMMAND MENU）を画面の上へはみ出させない。
+   中央寄せをやめて上から詰め、下の「更新履歴」の行へまたがらせて高さを分け合う。 */
+@media (orientation: landscape) and (max-height: 420px) {
+  body[data-screen="title"] #ui .home-command {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+}
 @media (orientation: landscape) and (max-height: 360px) {
   body[data-screen="title"] #ui .title-actions {
     margin-top: 0;
