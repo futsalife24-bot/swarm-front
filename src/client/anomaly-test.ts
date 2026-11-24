@@ -28,12 +28,26 @@ export { createAnomalyTestWorld };
 export function openAnomalyTestPreparation(
   container: HTMLElement,
   start: () => Promise<void>,
+  back: () => void,
 ) {
-  container.innerHTML = `<section class="panel menu-screen pt-screen anomaly-test-preparation"><header class="menu-header"><div><div class="eyebrow">DEVELOPER TEST</div><h1>ANOMALYテスト</h1></div></header><p class="pt-status" role="status">初期設定のまま出撃できます。</p><div class="anomaly-test-summary"><article><small>モード</small><b>観察</b></article><article><small>強さ</small><b>ST1 · 通常</b></article><article><small>装備</small><b>基準装備</b></article><article><small>地形</small><b>武器庫防衛拠点</b></article><article><small>ANOMALY</small><b>${esc(ENEMY_REPORT_NAMES.crawler)} 1体</b></article><article><small>行動</small><b>自由</b></article></div><p>本編AIで移動と攻撃を確認します。観察モードでは自機が倒れず、指定個体を倒すと補充されます。テスト結果・ドロップ・報酬・遭遇・任務進行は保存されません。</p><footer class="anomaly-test-actions"><button id="pt-anomaly-back">開発者ホームへ戻る</button><button id="pt-anomaly-start" class="primary">ANOMALYテスト出撃 ↗</button></footer></section>`;
+  container.innerHTML = `<section class="panel menu-screen pt-screen anomaly-test-preparation">
+    <header class="menu-header"><div><div class="eyebrow">DEVELOPER TEST</div><h1>ANOMALYテスト</h1></div></header>
+    <div class="anomaly-test-content" role="region" aria-label="設定と説明" tabindex="0">
+      <p class="pt-status" role="status">初期設定のまま出撃できます。</p>
+      <div class="anomaly-test-summary">
+        <article><small>モード</small><b>観察</b></article>
+        <article><small>強さ</small><b>ST1 · 通常</b></article>
+        <article><small>装備</small><b>基準装備</b></article>
+        <article><small>地形</small><b>武器庫防衛拠点</b></article>
+        <article><small>ANOMALY</small><b>${esc(ENEMY_REPORT_NAMES.crawler)} 1体</b></article>
+        <article><small>行動</small><b>自由</b></article>
+      </div>
+      <p>本編AIで移動と攻撃を確認します。観察モードでは自機が倒れず、指定個体を倒すと補充されます。テスト結果・ドロップ・報酬・遭遇・任務進行は保存されません。</p>
+    </div>
+    <footer class="anomaly-test-actions"><button id="pt-anomaly-back">開発者ホームへ戻る</button><button id="pt-anomaly-start" class="primary">ANOMALYテスト出撃 ↗</button></footer>
+  </section>`;
   container.querySelector<HTMLButtonElement>("#pt-anomaly-back")!.onclick =
-    () => {
-      container.dispatchEvent(new CustomEvent("anomaly-test-home"));
-    };
+    back;
   container.querySelector<HTMLButtonElement>("#pt-anomaly-start")!.onclick =
     () => {
       void start();

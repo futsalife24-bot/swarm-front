@@ -164,6 +164,7 @@ const menus = new Set([
   "result",
   "daily-result",
   "settings",
+  "anomaly-test",
 ]);
 
 /** Attach to the actual header after a menu renderer replaces its content. */

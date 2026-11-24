@@ -1,11 +1,19 @@
-.anomaly-test-preparation {
+.anomaly-test-content {
   display: grid;
-  gap: 18px;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
 }
 .anomaly-test-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
+}
+.anomaly-test-content .anomaly-test-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
 }
 .anomaly-test-summary article {
   padding: 12px;
@@ -21,6 +29,8 @@
   margin-top: 4px;
 }
 .anomaly-test-actions {
+  flex: none;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }
