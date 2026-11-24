@@ -12,7 +12,7 @@ import {
   createBuddyBattleState,
   equipBattleBuddy,
 } from "../shared/buddy-combat";
-import { buddyLevel } from "../shared/buddy-progression";
+import { BUDDY_IDS, buddyLevel } from "../shared/buddy-progression";
 import { getAdvanceBuddyView } from "./buddy-presentation";
 import {
   advancePauseMarkup,
@@ -32,6 +32,7 @@ import { playBattleEntry } from "./battle-entry";
 import { backgroundMusic } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
 import { mountShop } from "./shop-ui";
+import { voiceShopOwnedSummary } from "./voice-shop-ui";
 import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
 import { localVoiceStorage } from "./voice-purchases";
 import {
@@ -554,7 +555,7 @@ function offerTraining(next: () => void) {
   markSeen("offer");
   const d = dialog(
     "初陣訓練",
-    '<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p>',
+    "<p>4つの操作を確認します（報酬なし）。あとからタイトルの「チュートリアル」でも受けられます。</p>",
     "riser",
   );
   // R5-1 共通の確認部品（本文 → 下部アクション。右から 受ける／あとで）。
@@ -627,6 +628,7 @@ function pause() {
       ? advancePauseMarkup(getAdvanceBuddyView(world, "solo"))
       : '<button id="pt-resume">タップで再開</button><button id="pt-pause-layout">設定・操作</button><button id="pt-retire">リタイア</button>',
     "riser",
+    "BATTLE / PAUSE",
   );
   view.drone?.mount(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   d.querySelector<HTMLButtonElement>("#pt-pause-layout")!.onclick = () => {
@@ -1280,6 +1282,7 @@ function settingsUI(resume?: VoiceSettingsReturn) {
     destinationLabel("settings"),
     `<label>音量 <input id="pt-volume" type="range" min="0" max="1" step=".05" value="${sound.volume}"></label><label>描画 <select id="pt-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><button id="pt-save-export">現在の保存を書き出す</button>`,
     "shutter",
+    "SETTINGS",
   );
   addPlayerNameSetting(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   const developerEntry = currentUnlock().entries.settingsDeveloper.open
@@ -1682,6 +1685,8 @@ let mode: SaveMode = "normal",
 const voiceShopHost: VoiceShopHost = {
   voiceStorage: voiceStorage ?? localVoiceStorage(),
   getVoiceCoins: () => save?.coins ?? 0,
+  auditionVoice: (role, voice, onProgress) =>
+    sound.auditionVoice(role, voice, onProgress),
   purchaseVoice: (voice) =>
     purchaseVoice(
       voice,
@@ -1793,12 +1798,14 @@ function dialog(
   title: string,
   content: string,
   motion: "screen" | "riser" | "shutter" = "screen",
+  /** 見出しの上の分類（R3-2）。指定が無い補助ダイアログは SYSTEM。 */
+  eyebrow = "SYSTEM",
 ) {
   modalCount++;
   controls.enabled = false;
   // Native dialogs need a free pointer, including first encounters while firing.
   if (document.pointerLockElement) document.exitPointerLock();
-  const d = menuDialog(esc(title), content, "SWARM FRONT", motion);
+  const d = menuDialog(esc(title), content, eyebrow, motion);
   d.addEventListener("close", () => {
     modalCount--;
     controls.reset();
@@ -2083,16 +2090,18 @@ function header(title: string, body: string, nav = true) {
       : screen === "base"
         ? "BASE"
         : screen === "buddy"
-          ? "BUDDY"
+          ? "BASE / BUDDY"
           : screen === "armory"
-            ? "ARSENAL"
+            ? "BASE / ARSENAL"
             : screen === "growth"
-              ? "PERSONNEL"
+              ? "BASE / PERSONNEL"
               : screen === "accessories"
-                ? "EQUIPMENT"
-                : screen === "voiceShop"
-                  ? "SHOP"
-                  : "OPERATION RESULTS";
+                ? "BASE / EQUIPMENT"
+                : screen === "supply"
+                  ? "BASE / SUPPLY"
+                  : screen === "voiceShop"
+                    ? "SHOP / VOICE"
+                    : "OPERATION / RESULTS";
   const panel =
     screen === "gear" ? "gear" : screen === "result" ? "result" : "armory";
   ui.innerHTML = `<section class="panel ${panel} field-panel menu-screen pt-screen"><header class="menu-header"><div><div class="eyebrow">${eyebrow}${developerMode ? " · 管理者モード" : mode === "test" ? " · TEST DATA" : ""}</div><h1>${esc(title)}</h1></div><nav>${sampleMenus && nav ? '<button id="pt-home">サンプル終了</button>' : ""}</nav></header><p class="pt-status" role="status">${esc(notice)}</p>${["base", "armory", "growth", "accessories"].includes(screen) ? resourceWallet(save) : ""}${body}</section>`;
@@ -2757,12 +2766,12 @@ function base() {
     `<div class="pt-base-menu">
       ${card("pt-base-weapons", "weapons", destinationLabel("armory"), "一覧・比較・整理", ftueStatus && pendingCount ? `整理待ち ${pendingCount}丁` : `${allWeapons(save).length}丁を所持`)}
       ${card("pt-base-accessories", "accessories", "アクセサリ", "作成・装備・合成", `${save.accessories.length}個を所持`)}
-      ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", "兵士ごとの成長を管理")}
-      ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", ftueStatus && buddyUnchosen ? "最初の1体を選べます" : "進撃に同行する相棒")}
-      ${card("pt-base-supply", "supply", destinationLabel("supply"), developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "演出選択・ランダム（取得なし）" : mode === "normal" ? (ftueStatus && !firstSupplyDone ? "初回10連 未実施" : "武器・バディ・武装片を補給") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
-      ${card("pt-base-voice-shop", "voiceShop", destinationLabel("voiceShop"), "管制AI・兵士の声を購入", mode === "normal" || developerMode ? "攻略コインで永続解放" : "通常プレイで利用できます", !developerMode && mode !== "normal")}
-      ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", "カードの効果・融合条件を確認")}
-      ${card("pt-base-workshop", "workshop", destinationLabel("workshop"), "武器のレベル強化・変換・改造", mode === "normal" ? "武装片を使って性能を強化" : "通常プレイで利用できます", mode !== "normal")}
+      ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", `育成ポイント ${save.points.toLocaleString("ja-JP")}`)}
+      ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", buddyUnchosen ? "最初の1体 未選択" : `所持 ${Object.keys(save.buddies?.owned ?? {}).length}/${BUDDY_IDS.length}体`)}
+      ${card("pt-base-supply", "supply", destinationLabel("supply"), developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "確認用・取得なし" : mode === "normal" ? (firstSupplyDone ? "初回10連 実施済み" : "初回10連 未実施") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
+      ${card("pt-base-voice-shop", "voiceShop", destinationLabel("voiceShop"), "管制AI・兵士の声を購入", mode === "normal" || developerMode ? voiceShopOwnedSummary(voiceShopHost.voiceStorage) : "通常プレイで利用できます", !developerMode && mode !== "normal")}
+      ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", (save.survival?.runs ?? 0) > 0 ? `${save.survival!.runs}回挑戦` : "未挑戦")}
+      ${card("pt-base-workshop", "workshop", destinationLabel("workshop"), "武器のレベル強化・変換・改造", mode === "normal" ? `武装片 ${save.powder.toLocaleString("ja-JP")}` : "通常プレイで利用できます", mode !== "normal")}
     </div>`,
   );
   bindCard("pt-base-workshop", "workshop", openBaseWorkshop, mode !== "normal");
@@ -2885,7 +2894,9 @@ function armory() {
     ),
   );
   header(
-    armoryKind === "all" ? destinationLabel("armory") : weaponGenres[armoryKind],
+    armoryKind === "all"
+      ? destinationLabel("armory")
+      : weaponGenres[armoryKind],
     `<p class="pt-armory-summary">通常 ${save.inventory.length}丁 / 超過 ${save.pending.length}丁 · 系統ごと16丁、全体160丁</p>${weaponList(allWeapons(save), "armory")}`,
   );
   const toolbar = ui.querySelector(".pt-list-tools")!;

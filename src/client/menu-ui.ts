@@ -20,7 +20,7 @@ export function closeMenuDialog(dialog: HTMLDialogElement) {
 export function menuDialog(
   title: string,
   content: string,
-  eyebrow = "FIELD MANUAL",
+  eyebrow = "SYSTEM",
   /**
    * "riser"＝確認・一時停止（R7 C：せり上がりだけ。画面全体のシャッターは出さない）。
    * "shutter"＝画面型ダイアログ（R7 B：スプリットシャッターだけ。せり上がりは重ねない）。

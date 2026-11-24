@@ -34,7 +34,7 @@ export function openSupplyResult(r: Result) {
     const dialog = menuDialog(
       "バディ詳細",
       '<div class="supply-buddy-detail"></div>',
-      "SUPPLY DROP",
+      "SUPPLY / BUDDY",
     );
     dialog.classList.add("supply-buddy-dialog");
     const unavailable = () => {

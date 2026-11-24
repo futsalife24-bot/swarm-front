@@ -32,7 +32,7 @@ export function openDeveloperLogin(
   const d = menuDialog(
     "管理者モード",
     '<p>固定パスワードを入力してください。通常の進行はそのまま残ります。</p><form id="developer-login-form"><label>パスワード<input id="developer-password" type="password" autocomplete="current-password" required maxlength="256"></label><p id="developer-login-note" role="status"></p><button id="developer-login-submit" type="submit">管理者モードへ</button></form>',
-    "DEVELOPER ACCESS",
+    "SETTINGS / DEVELOPER",
   );
   d.id = "developer-login";
   const input = d.querySelector<HTMLInputElement>("#developer-password")!;

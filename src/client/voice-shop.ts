@@ -14,6 +14,12 @@ export interface VoiceShopHost {
   readonly voiceStorage?: VoiceStorage;
   getVoiceCoins(): number;
   purchaseVoice(voice: LmfVoiceId): void;
+  /** 購入前の試聴（購入状態は変えない）。未保存の声は先に保存する。無ければ試聴ボタンは出さない。 */
+  auditionVoice?(
+    role: "control" | "soldier",
+    voice: LmfVoiceId,
+    onProgress?: (received: number, total: number) => void,
+  ): Promise<boolean | "filtered">;
 }
 
 export function purchaseVoice(

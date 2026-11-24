@@ -96,7 +96,7 @@ export function openWeaponWorkshop(
         d = stats(item);
       return `火力 ${d.damage.toFixed(1)} · 装填 ${d.mag}${"speed" in d ? ` · 弾速 ${Number(d.speed).toFixed(1)}m/s` : ""}`;
     };
-    root.innerHTML = `<section class="panel field-panel menu-screen pt-screen weapon-workshop" aria-label="工房"><header class="menu-header field-header"><h1>工房</h1><nav><button id="workshop-back">戻る</button></nav></header><div class="resource-wallet field-resource" aria-label="所持アイテム">${resourceFrame("powder", save.powder)}</div><label>対象武器<select id="workshop-weapon">${save.inventory.map((item) => `<option value="${esc(item.id)}" ${item.id === id ? "selected" : ""}>Lv${weaponLevel(item)}/${armoryLevelLimit(item)} ${esc(WEAPONS[item.kind].name)} / ${weaponGrade(item)}</option>`).join("")}</select></label><p>Lv${weaponLevel(w)}/${armoryLevelLimit(w)} · ${weaponGrade(w)} · ${metrics()} · 改造：${Object.entries(
+    root.innerHTML = `<section class="panel field-panel menu-screen pt-screen weapon-workshop" aria-label="工房"><header class="menu-header field-header"><div><div class="eyebrow">BASE / WORKSHOP</div><h1>工房</h1></div><nav><button id="workshop-back">戻る</button></nav></header><div class="resource-wallet field-resource" aria-label="所持アイテム">${resourceFrame("powder", save.powder)}</div><label>対象武器<select id="workshop-weapon">${save.inventory.map((item) => `<option value="${esc(item.id)}" ${item.id === id ? "selected" : ""}>Lv${weaponLevel(item)}/${armoryLevelLimit(item)} ${esc(WEAPONS[item.kind].name)} / ${weaponGrade(item)}</option>`).join("")}</select></label><p>Lv${weaponLevel(w)}/${armoryLevelLimit(w)} · ${weaponGrade(w)} · ${metrics()} · 改造：${Object.entries(
       WEAPON_MOD_NAMES,
     )
       .map(

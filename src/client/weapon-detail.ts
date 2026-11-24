@@ -60,7 +60,7 @@ export function openWeaponDetail(
   options: WeaponDetailOptions,
 ) {
   const makeDialog =
-    options.dialog ?? ((title, body) => menuDialog(title, body, "SWARM FRONT"));
+    options.dialog ?? ((title, body) => menuDialog(title, body, "ARSENAL / DETAIL"));
   const level = weaponLevel(w);
   const cap = armoryLevelLimit(w);
   const growth =

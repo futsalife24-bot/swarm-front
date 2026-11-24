@@ -50,7 +50,12 @@ import {
   type ControlVoicePacks,
 } from "./control-voice-packs";
 import type { VoicePackRole } from "./control-voice-pack-catalog";
-import { isLmfControlVoice, isLmfSoldierVoice } from "./lmf-voices";
+import {
+  isLmfControlVoice,
+  isLmfSoldierVoice,
+  type LmfControlVoiceId,
+  type LmfSoldierVoiceId,
+} from "./lmf-voices";
 import { hasVoicePurchase, type VoiceStorage } from "./voice-purchases";
 import {
   VOICE_SHORT_ENEMY_THRESHOLD,
@@ -378,7 +383,23 @@ export class Sound {
     this.previewStop?.();
     this.previewStop = undefined;
   }
-  async previewControlVoice(voice: ControlVoiceId) {
+  /**
+   * ショップの購入前試聴。購入していなくても、保存済みの声パックの代表台詞を1回だけ鳴らす
+   * （購入・解放の状態は変えない）。未保存なら先にパックを保存する。
+   */
+  async auditionVoice(
+    role: VoicePackRole,
+    voice: LmfControlVoiceId | LmfSoldierVoiceId,
+    onProgress?: (received: number, total: number) => void,
+  ) {
+    const packs = role === "control" ? this.packs : this.soldierPacks;
+    if ((await packs.state(voice)) !== "ready")
+      await packs.download(voice, onProgress);
+    return role === "control"
+      ? this.previewControlVoice(voice as LmfControlVoiceId, true)
+      : this.previewSoldierVoice(voice as LmfSoldierVoiceId, true);
+  }
+  async previewControlVoice(voice: ControlVoiceId, audition = false) {
     const line = controlVoiceLine(
       isLmfControlVoice(voice) ? "adv-sortie" : "home",
     )!;
@@ -387,14 +408,14 @@ export class Sound {
     const generation = this.previewGeneration;
     if (
       voice === "yoko" ||
-      !isControlVoiceUnlocked(voice, this.voiceStorage) ||
+      (!audition && !isControlVoiceUnlocked(voice, this.voiceStorage)) ||
       (await this.packs.state(voice)) !== "ready"
     )
       return false;
     if (generation !== this.previewGeneration) return false;
     this.controlVoice.stop();
     this.unlock();
-    await this.prepareControlVoice([line.id], voice);
+    await this.prepareControlVoice([line.id], voice, audition);
     if (generation !== this.previewGeneration) return false;
     if (
       !this.context ||
@@ -417,14 +438,16 @@ export class Sound {
     this.voiceClips.played(key, path);
     return true;
   }
-  async previewSoldierVoice(voice: SoldierVoiceId) {
+  async previewSoldierVoice(voice: SoldierVoiceId, audition = false) {
     const clip: SoldierClip = "reload";
     const line = SOLDIER_VOICES.find(({ id }) => id === clip)!;
     if (!shouldPlayVoice("soldier", line)) return "filtered" as const;
     this.stopControlPreview();
     const generation = this.previewGeneration;
     const owned =
-      voice === "young-soldier" || hasVoicePurchase(voice, this.voiceStorage);
+      audition ||
+      voice === "young-soldier" ||
+      hasVoicePurchase(voice, this.voiceStorage);
     if (!owned) return false;
     this.soldierRequest++;
     this.speech?.stop();
@@ -475,8 +498,10 @@ export class Sound {
   async prepareControlVoice(
     ids: readonly string[],
     voice = this.controlVoice.voice,
+    /** ショップの購入前試聴だけ true（購入済みの確認を飛ばす）。 */
+    audition = false,
   ) {
-    if (!this.canUseControlVoice(voice)) return;
+    if (!audition && !this.canUseControlVoice(voice)) return;
     await Promise.all(
       ids.map((id) => {
         const line = controlVoiceLine(id);

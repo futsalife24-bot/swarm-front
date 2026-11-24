@@ -144,7 +144,7 @@ function paintOverlay() {
     $("rebuild-reload").onclick = () => location.reload();
   } else if (!ready) {
     ui.innerHTML =
-      '<section class="pause-card field-panel rebuild-panel"><div class="eyebrow">SWARM FRONT · P1a</div><h1>戦場を準備中</h1><p>既存の兵士・武器・地形を読み込んでいます。戦闘は始まりません。</p><output id="rebuild-loading">0%</output></section>';
+      '<section class="pause-card field-panel rebuild-panel"><div class="eyebrow">REBUILD / LOADING</div><h1>戦場を準備中</h1><p>既存の兵士・武器・地形を読み込んでいます。戦闘は始まりません。</p><output id="rebuild-loading">0%</output></section>';
   } else if (gate.paused) {
     ui.innerHTML = `<section class="pause-card field-panel rebuild-panel"><header><h1>一時停止</h1><button id="rebuild-resume" class="primary">再開</button></header><p>${esc(gate.pauseReason)} · 敵・弾・時計・クールダウンは停止中</p><p>構成: ${buildSummary()}</p><p class="rebuild-help">WASD: 移動 / 左クリック: 射撃 / 右ドラッグ: 照準 / R: 装填 / Q: 切替 / Space: 回避 / F: ジャンプ / Z: スコープ</p>${measurements()}<footer><span>この試作は保存・報酬なし</span><button id="rebuild-retry">最初から試す</button></footer></section>`;
     $("rebuild-resume").onclick = resume;
@@ -198,7 +198,7 @@ function paintOverlay() {
         } else notice("新しい候補組がありません · 回数は消費しません", 3);
       };
   } else if (run.phase === "victory" || run.phase === "defeat") {
-    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel"><header><div><div class="eyebrow">SWARM FRONT · P1a</div><h1>${run.phase === "victory" ? "大型撃破" : "任務終了"}</h1></div><button id="rebuild-retry" class="primary">もう一度試す</button></header><p>${run.status}</p><div class="rebuild-result"><b>戦闘 ${formatRebuildTime(run.world.time)}</b><b>最大 ${run.world.rebuild!.maxChain}連鎖</b><b>${run.upgrades.evolved ? "連鎖崩落に進化" : "未進化"}</b></div><p>構成: ${buildSummary()}</p><p>報酬なし · 既存武器・セーブへの変更なし</p>${measurements()}<p class="rebuild-help">狙う最初の敵を変える理由があったか、1分で強化の違いが分かったかを試してください</p></section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel"><header><div><div class="eyebrow">REBUILD / RESULT</div><h1>${run.phase === "victory" ? "大型撃破" : "任務終了"}</h1></div><button id="rebuild-retry" class="primary">もう一度試す</button></header><p>${run.status}</p><div class="rebuild-result"><b>戦闘 ${formatRebuildTime(run.world.time)}</b><b>最大 ${run.world.rebuild!.maxChain}連鎖</b><b>${run.upgrades.evolved ? "連鎖崩落に進化" : "未進化"}</b></div><p>構成: ${buildSummary()}</p><p>報酬なし · 既存武器・セーブへの変更なし</p>${measurements()}<p class="rebuild-help">狙う最初の敵を変える理由があったか、1分で強化の違いが分かったかを試してください</p></section>`;
     $("rebuild-retry").onclick = retry;
   } else ui.replaceChildren();
 }
