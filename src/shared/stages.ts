@@ -497,7 +497,8 @@ export function mapFor(w: {
   front?: unknown;
   anomalyTest?: unknown;
 }) {
-  return w.defense || w.front || w.anomalyTest
+  if (w.anomalyTest) return DEFENSE_MAPS[0];
+  return w.defense || w.front
     ? DEFENSE_MAPS[stageFor(w).map]
     : w.training
       ? w.tutorialStage

@@ -3,7 +3,8 @@ import { settings } from "./progression";
 import { groundHeight } from "./terrain";
 import { ENEMIES, LIMITS } from "./defs";
 import { CAVE_BLOCKS } from "./cave";
-import { mapFor, stageFor, type TroopKind } from "./stages";
+import { ANOMALY_MAX_TOTAL } from "./anomaly-test";
+import { MAPS, mapFor, stageFor, type TroopKind } from "./stages";
 import {
   blocked,
   enemyBodies,
@@ -26,7 +27,7 @@ export interface FoundrySpawnBatch {
 
 // Called before subtracting head HP. The one-time latch also covers zero bodies.
 export function queueFoundrySpawn(w: World, e: Enemy) {
-  if (e.foundryTriggered) return;
+  if (e.foundryTriggered || w.anomalyTest?.mode === "observe") return;
   e.foundryTriggered = true;
   // 追加節を増援へ直結させない。2節を従来の1生成枠として最大7体。
   const parts = attachedWormBodyParts(e).filter(
@@ -96,8 +97,11 @@ export function pendingFoundryCount(w: World) {
 // No live boss object is required: the queue survives its final body being
 // destroyed, snapshots, the 40-enemy cap, and an temporarily empty map roster.
 export function flushFoundrySpawns(w: World) {
-  const allowed = [...new Set(mapFor(w).foundryAllowed ?? [])].filter(
-    (kind) => kind !== "calyx" || stageFor(w).id >= 7,
+  const roster = w.anomalyTest
+    ? MAPS[0].foundryAllowed
+    : mapFor(w).foundryAllowed;
+  const allowed = [...new Set(roster ?? [])].filter(
+    (kind) => kind !== "calyx" || (!w.anomalyTest && stageFor(w).id >= 7),
   );
   for (const batch of w.foundrySpawns ?? []) {
     if (!batch.kinds) {
@@ -109,9 +113,11 @@ export function flushFoundrySpawns(w: World) {
     while (
       batch.kinds.length &&
       w.enemies.length <
-        (w.solo
-          ? settings(w.solo.stage, w.solo.difficulty).enemyCap
-          : LIMITS.enemies)
+        (w.anomalyTest
+          ? ANOMALY_MAX_TOTAL
+          : w.solo
+            ? settings(w.solo.stage, w.solo.difficulty).enemyCap
+            : LIMITS.enemies)
     ) {
       const kind = batch.kinds[0];
       const position = spawnPoint(w, batch, kind);

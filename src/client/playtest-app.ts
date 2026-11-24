@@ -174,13 +174,17 @@ import {
   start,
   step,
   finish,
-  anomalyTestCurrentCount,
+  anomalyTestConfig,
+  anomalyTestRecordFrame,
+  anomalyTestResultReady,
+  createAnomalyTestWorld,
   random,
   eye,
   rayVisible,
   retireEvents,
   type World,
   type Enemy,
+  type AnomalyTestConfig,
 } from "../shared/game";
 import {
   initSolo,
@@ -425,7 +429,17 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
     });
   }
 }
-async function launchAnomalyTest() {
+function anomalyRetryWorld(previous: World, config: AnomalyTestConfig): World {
+  const seed = config.seed ?? previous.anomalyTest?.baseSeed ?? previous.seed;
+  const next = createAnomalyTestWorld(seed, config);
+  const lastResult = previous.anomalyTest?.lastResult;
+  if (lastResult) next.anomalyTest!.lastResult = structuredClone(lastResult);
+  return next;
+}
+async function launchAnomalyTest(
+  config: AnomalyTestConfig = {},
+  retryOf?: World,
+) {
   if (!developerMode || !anomalyTestUi) return;
   const generation = ++loadingGeneration;
   loadReady = false;
@@ -433,9 +447,12 @@ async function launchAnomalyTest() {
   setScreen("loading");
   void sound.say("loading");
   void sound.prepareControlScene("battle");
-  world = anomalyTestUi.createAnomalyTestWorld(
-    crypto.getRandomValues(new Uint32Array(1))[0],
-  );
+  world = retryOf?.anomalyTest
+    ? anomalyRetryWorld(retryOf, config)
+    : createAnomalyTestWorld(
+        crypto.getRandomValues(new Uint32Array(1))[0],
+        config,
+      );
   ui.innerHTML = battleLoadingMarkup(true);
   ui.querySelector(".pt-loading p")!.textContent =
     "ANOMALYテストは保存に影響しません。";
@@ -473,7 +490,7 @@ async function launchAnomalyTest() {
     loadReady = false;
     $("pt-load-error").innerHTML =
       `<p>${esc((error as Error).message)}</p><button id="pt-load-retry">再試行</button><button id="pt-load-home">開発者ホームへ戻る</button>`;
-    bind("pt-load-retry", () => void launchAnomalyTest());
+    bind("pt-load-retry", () => void launchAnomalyTest(config, retryOf));
     bind("pt-load-home", () => {
       loadingGeneration++;
       home();
@@ -484,10 +501,18 @@ function openAnomalyTestSettings() {
   if (!anomalyTestUi || !world?.anomalyTest || screen !== "battle") return;
   paused = true;
   controls.reset();
-  anomalyTestUi.openAnomalyTestSettings(world, dialog, () => {
-    paused = false;
-    controls.reset();
-  });
+  const current = world;
+  anomalyTestUi.openAnomalyTestSettings(
+    current,
+    dialog,
+    () => {
+      paused = false;
+      controls.reset();
+    },
+    (config) => {
+      void launchAnomalyTest(config, current);
+    },
+  );
 }
 function exitAnomalyTest() {
   paused = false;
@@ -495,6 +520,56 @@ function exitAnomalyTest() {
   world = null;
   notice = "";
   home();
+}
+function finishAnomalyTestRound() {
+  const w = world;
+  if (!w?.anomalyTest || screen !== "battle") return;
+  if (w.phase === "battle") finish(w, false, "テストを終了しました");
+  showAnomalyTestResult();
+}
+function showAnomalyTestResult() {
+  const w = world;
+  if (!w?.anomalyTest || !anomalyTestUi) return;
+  setScreen("anomaly-result");
+  header(
+    w.phase === "victory" ? "ANOMALYテスト完了" : "ANOMALYテスト結果",
+    anomalyTestUi.anomalyTestResultMarkup(w),
+    false,
+  );
+  bind(
+    "pt-anomaly-retry",
+    () => void launchAnomalyTest(anomalyTestConfig(w), w),
+  );
+  bind("pt-anomaly-edit", () => {
+    const config = anomalyTestConfig(w);
+    world = null;
+    void openAnomalyTestPreparationScreen(config);
+  });
+  bind("pt-anomaly-home", exitAnomalyTest);
+}
+async function openAnomalyTestPreparationScreen(initial?: AnomalyTestConfig) {
+  const from = screen;
+  if (!developerMode || (from !== "home" && from !== "anomaly-result")) return;
+  anomalyTestUi ??= await import("./anomaly-test");
+  if (!developerMode || screen !== from) return;
+  setScreen("anomaly-test");
+  const unit = soldier(save);
+  const armory = {
+    weapons: unit.equipped.flatMap((id) => {
+      const weapon = save.inventory.find((item) => item.id === id);
+      return weapon ? [structuredClone(weapon)] : [];
+    }),
+    levels: { ...unit.levels },
+    accessory: structuredClone(
+      save.accessories.find((item) => item.id === unit.accessory),
+    ),
+  };
+  anomalyTestUi.openAnomalyTestPreparation(ui, {
+    start: (config) => launchAnomalyTest(config),
+    back: home,
+    armory,
+    initial,
+  });
 }
 function pauseAnomalyTest() {
   paused = true;
@@ -512,7 +587,7 @@ function pauseAnomalyTest() {
   };
   d.querySelector<HTMLButtonElement>("#pt-anomaly-exit")!.onclick = () => {
     d.close();
-    exitAnomalyTest();
+    finishAnomalyTestRound();
   };
   d.addEventListener("close", () => {
     if (openingSettings) return;
@@ -1544,13 +1619,25 @@ async function shareWeapon(w: StoredWeapon) {
   }
 }
 let previous = performance.now(),
-  accumulator = 0;
+  accumulator = 0,
+  anomalyFps = 60,
+  anomalyFrameWasActive = false;
+document.addEventListener("visibilitychange", () => {
+  anomalyFrameWasActive = false;
+});
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000));
+  const frameMs = Math.max(0, now - previous);
   previous = now;
+  const dt = Math.min(0.1, frameMs / 1000);
   if (renderLayoutTraining(dt)) return;
   const active = !document.hidden && !paused && !modalCount && !saving;
+  const anomalyBattle = active && screen === "battle" && world?.anomalyTest;
+  if (anomalyBattle && anomalyFrameWasActive && frameMs > 0) {
+    anomalyFps = anomalyFps * 0.9 + Math.min(240, 1000 / frameMs) * 0.1;
+    anomalyTestRecordFrame(world!, frameMs);
+  }
+  anomalyFrameWasActive = Boolean(anomalyBattle);
   const local = tutorialStage ? "training" : "solo";
   controls.enabled =
     active &&
@@ -1608,7 +1695,7 @@ function frame(now: number) {
         return;
       if (world.phase === "victory" || world.phase === "defeat") finishDaily();
     } else if (world.anomalyTest) {
-      /* テストは保存・結果処理を通さず、明示終了まで観察を続ける。 */
+      if (anomalyTestResultReady(world)) showAnomalyTestResult();
     } else if (world.phase === "victory") victory();
     else if (world.players[0].hp <= 0) defeatChoice();
   } else if (active && world && screen === "collection") {
@@ -1634,7 +1721,19 @@ function frame(now: number) {
         s.waveCompleteAt !== null && world.wave < stageFor(world).waves.length
           ? cfg.waveWait[world.wave - 1] - (world.time - s.waveCompleteAt)
           : Infinity;
-    const anomalySetting = world.anomalyTest?.enemies.crawler;
+    const anomalyLabels = world.anomalyTest
+      ? {
+          mission: "ANOMALYテスト",
+          detail:
+            anomalyTestUi?.anomalyTestHudDetail(
+              world,
+              Math.round(anomalyFps),
+            ) ?? "",
+          weapon:
+            world.anomalyTest.loadout === "armory" ? "兵舎装備" : "基準装備",
+          help: "WASD 移動 · マウス 照準/射撃 · R 装填 · Q 切替 · SPACE 回避 · ESC 一時停止",
+        }
+      : undefined;
     buddyGuide(world);
     if (screen === "battle") battleReminder(world, warn);
     hud.innerHTML = hudMarkup(
@@ -1655,14 +1754,7 @@ function frame(now: number) {
         : s.waveCompleteAt !== null && Number.isFinite(warn)
           ? `次波まで ${Math.max(0, Math.ceil(warn))}秒`
           : undefined,
-      anomalySetting
-        ? {
-            mission: "ANOMALYテスト",
-            detail: `PLEAT ${anomalyTestCurrentCount(world, "crawler")}体 · 設定 ${anomalySetting.count}体 · ${anomalySetting.action === "wait" ? "待機" : "自由"}`,
-            weapon: "基準装備",
-            help: "WASD 移動 · マウス 照準/射撃 · R 装填 · Q 切替 · SPACE 回避 · ESC 一時停止",
-          }
-        : undefined,
+      anomalyLabels,
     );
     if (screen === "battle" && !world.defense && warn > 0 && warn <= 10)
       sound.announce("wave-incoming", `${world.run}:incoming:${world.wave}`);
@@ -2429,10 +2521,7 @@ function showHome(initialized: boolean) {
     bind("pt-anomaly-test", () => {
       void (async () => {
         try {
-          anomalyTestUi ??= await import("./anomaly-test");
-          if (screen !== "home") return;
-          setScreen("anomaly-test");
-          anomalyTestUi.openAnomalyTestPreparation(ui, launchAnomalyTest, home);
+          await openAnomalyTestPreparationScreen();
         } catch (error) {
           message((error as Error).message);
         }

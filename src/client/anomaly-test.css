@@ -1,7 +1,7 @@
 .anomaly-test-content {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: 8px;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -11,9 +11,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
-}
-.anomaly-test-content .anomaly-test-summary {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
 }
 .anomaly-test-summary article {
   padding: 12px;
@@ -31,9 +28,19 @@
 .anomaly-test-actions {
   flex: none;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
 }
+.anomaly-test-actions #pt-anomaly-summary {
+  margin-right: auto;
+  font-size: 0.85rem;
+}
+.anomaly-test-actions .pt-status {
+  flex-basis: 100%;
+  font-size: 0.85rem;
+}
+.anomaly-test-result > footer.anomaly-test-actions,
 .anomaly-test-preparation > footer.anomaly-test-actions,
 .anomaly-test-setting-grid > footer.anomaly-test-setting-actions {
   display: flex;
@@ -47,9 +54,9 @@
 }
 .anomaly-test-count-row {
   display: grid;
-  grid-template-columns: auto minmax(72px, 96px) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 .anomaly-test-count-row input {
   width: 100%;
@@ -60,14 +67,133 @@
   display: grid;
   gap: 14px;
 }
-.anomaly-test-setting-grid label {
+.anomaly-test-setting-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.anomaly-test-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(148px, 1.3fr);
+  gap: 8px;
+}
+.anomaly-test-controls label,
+.anomaly-test-enemy label:not([hidden]) {
+  display: grid;
+  gap: 4px;
+}
+.anomaly-test-controls select,
+.anomaly-test-enemy select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+}
+.anomaly-test-enemy-list {
   display: grid;
   gap: 6px;
 }
-.anomaly-test-setting-grid select {
+.anomaly-test-setting-grid .anomaly-test-enemy-list {
+  max-height: min(52vh, 560px);
+  overflow: auto;
+  padding-right: 4px;
+}
+.anomaly-test-roster-heading,
+.anomaly-test-enemy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 146px) minmax(
+      130px,
+      180px
+    );
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+}
+.anomaly-test-roster-heading {
+  padding-block: 0;
+  color: var(--field-button-text);
+  font-size: 0.8rem;
+}
+.anomaly-test-enemy {
+  border: 1px solid var(--field-button-edge);
+  background: var(--field-metal);
+}
+.anomaly-test-enemy header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.anomaly-test-enemy header small {
+  color: var(--field-button-text);
+}
+.anomaly-test-enemy [data-stance-row] {
+  grid-column: 2;
+}
+.anomaly-test-enemy [data-skill-row] {
+  grid-column: 3;
+}
+.anomaly-test-count-row button {
+  min-width: 44px;
   min-height: 42px;
 }
-.anomaly-test-setting-actions {
-  justify-content: flex-end;
-  gap: 10px;
+.anomaly-test-sequence {
+  grid-column: 2 / -1;
+  margin: 0;
+  color: var(--field-button-text);
+  font-size: 0.9rem;
+}
+.anomaly-test-error {
+  grid-column: 1 / -1;
+  color: var(--field-amber);
+}
+.anomaly-test-error:empty {
+  display: none;
+}
+.anomaly-test-result {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+.anomaly-test-result h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.anomaly-test-result .anomaly-test-summary article {
+  padding: 8px;
+}
+.anomaly-test-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.anomaly-test-compare th,
+.anomaly-test-compare td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--field-line);
+  text-align: left;
+}
+@media (max-height: 430px) {
+  .anomaly-test-controls select,
+  .anomaly-test-enemy select,
+  .anomaly-test-count-row input,
+  .anomaly-test-count-row button,
+  .anomaly-test-actions button,
+  .anomaly-test-setting-actions button {
+    min-height: 36px;
+  }
+}
+@media (max-width: 520px) {
+  .anomaly-test-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .anomaly-test-roster-heading,
+  .anomaly-test-enemy {
+    grid-template-columns: minmax(0, 1fr) minmax(108px, 1fr) minmax(110px, 1fr);
+    gap: 6px;
+    padding-inline: 6px;
+  }
+  .anomaly-test-count-row button {
+    min-width: 34px;
+  }
 }

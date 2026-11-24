@@ -59,6 +59,8 @@ export default defineConfig({
       "tests/unlock-stage.test.ts",
       "tests/anomaly-voice.test.ts",
       "tests/anomaly-test-phase1.test.ts",
+      "tests/anomaly-test-phase2.test.ts",
+      "tests/anomaly-test-ai.test.ts",
       "tests/anomaly-audio-lifecycle.test.ts",
       "tests/anomaly-arrival-audio.test.ts",
       "tests/foundry-laser-warning.test.ts",
