@@ -1,7 +1,4 @@
-import {
-  CONTROL_VOICE_RATES,
-  type ControlVoiceRate,
-} from "./control-voice-rate";
+import { isVoiceRate, VOICE_RATES, type VoiceRate } from "./voice-rate";
 /** 設定 → 音声設定: 管制AI・兵士の声の選択・ダウンロード・試聴。 */
 import { loadVoiceEnabled } from "./control-voice-enabled";
 import { formatDownloadBytes } from "./asset-download";
@@ -17,7 +14,7 @@ import {
   type ControlVoicePackState,
   type ControlVoicePacks,
 } from "./control-voice-packs";
-import { closeMenuDialog, menuDialog } from "./menu-ui";
+import { closeMenuDialog, markFullHeightDialog, menuDialog } from "./menu-ui";
 import {
   mountVoiceFrequency,
   VOICE_PREVIEW_OMITTED,
@@ -40,8 +37,10 @@ import type {
 import "./control-voice-menu.css";
 
 export interface ControlVoiceHost {
-  readonly controlVoiceRate: ControlVoiceRate;
-  setControlVoiceRate(rate: ControlVoiceRate): void;
+  readonly controlVoiceRate: VoiceRate;
+  readonly soldierVoiceRate: VoiceRate;
+  setControlVoiceRate(rate: VoiceRate): void;
+  setSoldierVoiceRate(rate: VoiceRate): void;
   setControlVoice(voice: ControlVoiceId): void;
   setControlVoiceEnabled(enabled: boolean): void;
   previewControlVoice(voice: ControlVoiceId): Promise<boolean | "filtered">;
@@ -82,6 +81,22 @@ const STATE_LABEL: Record<ControlVoicePackState, string> = {
   outdated: "更新あり",
 };
 
+function mountVoiceRate(
+  select: HTMLSelectElement,
+  rate: VoiceRate,
+  onChange: (rate: VoiceRate) => void,
+) {
+  for (const value of VOICE_RATES)
+    select.add(
+      new Option(value === 1 ? "通常（1.0倍）" : value + "倍速", String(value)),
+    );
+  select.value = String(rate);
+  select.onchange = () => {
+    const value = Number(select.value);
+    if (isVoiceRate(value)) onChange(value);
+  };
+}
+
 export function openControlVoiceMenu(
   owner: HTMLDialogElement | undefined,
   host: ControlVoiceHost,
@@ -92,32 +107,56 @@ export function openControlVoiceMenu(
 ) {
   const d = menuDialog(
     "音声設定",
-    '<div class="cv-options"><p class="cv-intro">未ダウンロードの声は再生されません。</p><label class="cv-rate">管制AIの再生速度 <select aria-label="管制AIの再生速度"></select></label></div><section class="cv-section" aria-label="管制AIボイス"><h3>管制AI</h3><div class="cv-list" role="radiogroup" aria-label="使う管制AIの声"></div></section><section class="cv-section" aria-label="兵士ボイス"><div class="cv-options"><h3>兵士</h3></div><div class="cv-list" data-cv-soldier-list role="radiogroup" aria-label="使う兵士の声"></div></section><p class="cv-status" role="status" aria-live="polite"></p><small class="cv-note">音声はこのブラウザに保存します。基礎訓練と初回ガイドはヒロミの声です。武器強化案内も、LMFの管制AI声を選択中はヒロミの声で再生します。</small>',
+    `<div class="cv-notice"><p>未ダウンロードの声は再生されません。</p></div>
+    <section class="cv-section" aria-label="管制AIボイス">
+      <h3>管制AI</h3>
+      <div class="cv-options"><label>管制AIの再生速度 <select data-cv-rate="control" aria-label="管制AIの再生速度"></select></label></div>
+      <div class="cv-list" role="radiogroup" aria-label="使う管制AIの声"></div>
+    </section>
+    <section class="cv-section" aria-label="兵士ボイス">
+      <h3>兵士</h3>
+      <div class="cv-options"><label>兵士の再生速度 <select data-cv-rate="soldier" aria-label="兵士の再生速度"></select></label></div>
+      <div class="cv-list" data-cv-soldier-list role="radiogroup" aria-label="使う兵士の声"></div>
+    </section>
+    <small class="cv-note">音声はこのブラウザに保存します。基礎訓練と初回ガイドはヒロミの声です。武器強化案内も、LMFの管制AI声を選択中はヒロミの声で再生します。</small>
+    <p class="cv-status" role="status" aria-live="polite"></p>`,
     "SETTINGS / VOICE",
     "shutter",
   );
   d.classList.add("cv-dialog");
-  const rate = d.querySelector<HTMLSelectElement>(".cv-rate select")!;
-  for (const value of CONTROL_VOICE_RATES) {
-    const option = document.createElement("option");
-    option.value = String(value);
-    option.textContent = value === 1 ? "通常（1.0倍）" : value + "倍速";
-    rate.append(option);
-  }
-  rate.value = String(host.controlVoiceRate);
-  rate.onchange = () =>
-    host.setControlVoiceRate(Number(rate.value) as ControlVoiceRate);
+  markFullHeightDialog(d);
+  const body = d.querySelector<HTMLElement>(".menu-dialog-body")!;
+  const notice = d.querySelector<HTMLElement>(".cv-notice")!;
+  notice.append(d.querySelector(":scope > .reading-guide")!);
+  body.before(notice);
   const list = d.querySelector<HTMLElement>(".cv-list")!;
   const soldierList = d.querySelector<HTMLElement>("[data-cv-soldier-list]")!;
   const status = d.querySelector<HTMLElement>(".cv-status")!;
-  mountVoiceFrequency(rate.closest("label")!, "control", status, () =>
-    host.stopControlPreview(),
+  body.after(status);
+  const controlRate = body.querySelector<HTMLSelectElement>(
+    '[data-cv-rate="control"]',
+  )!;
+  const soldierRate = body.querySelector<HTMLSelectElement>(
+    '[data-cv-rate="soldier"]',
+  )!;
+  mountVoiceRate(controlRate, host.controlVoiceRate, (rate) =>
+    host.setControlVoiceRate(rate),
+  );
+  mountVoiceRate(soldierRate, host.soldierVoiceRate, (rate) =>
+    host.setSoldierVoiceRate(rate),
+  );
+  const stopPreview = () => host.stopControlPreview();
+  mountVoiceFrequency(
+    controlRate.closest("label")!,
+    "control",
+    status,
+    stopPreview,
   );
   mountVoiceFrequency(
-    d.querySelector('section[aria-label="兵士ボイス"] h3')!,
+    soldierRate.closest("label")!,
     "soldier",
     status,
-    () => host.stopControlPreview(),
+    stopPreview,
   );
   const progress = new Map<ControlVoiceId, number>();
   const storage = shop?.voiceStorage;
@@ -141,7 +180,6 @@ export function openControlVoiceMenu(
     },
     { once: true },
   );
-  const body = d.querySelector<HTMLElement>(".menu-dialog-body")!;
   function goShop(target: VoiceTarget) {
     if (!openVoiceShop) return;
     const back: VoiceSettingsReturn = {

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sound } from "../src/client/audio";
 import {
-  loadControlVoiceRate,
-  CONTROL_VOICE_RATES,
-  CONTROL_VOICE_RATE_KEY,
-} from "../src/client/control-voice-rate";
+  loadVoiceRate,
+  VOICE_RATES,
+  VOICE_RATE_KEYS,
+} from "../src/client/voice-rate";
 import type { ControlVoicePacks } from "../src/client/control-voice-packs";
 import { VOICE_FREQUENCY_KEYS } from "../src/client/voice-frequency";
 vi.mock("../src/client/bgm", () => ({
@@ -100,6 +100,7 @@ it("未購入の兵士パックの試聴は基地の戦闘用リセット後も�
     state,
   } as unknown as ControlVoicePacks);
   s.unlock();
+  s.setSoldierVoiceRate(1.5);
   const progress = vi.fn();
   expect(await s.auditionVoice("soldier", "safil", progress)).toBe(true);
   expect(download).toHaveBeenCalledWith("safil", progress);
@@ -107,14 +108,32 @@ it("未購入の兵士パックの試聴は基地の戦闘用リセット後も�
   expect(sources).toHaveLength(1);
   const sample = sources[0];
   expect(sample.start).toHaveBeenCalledTimes(1);
+  expect(sample.playbackRate).toBe(1.5);
+  expect(sample.preservesPitch).toBe(true);
   s.update(null, "", 0, false);
   s.update(null, "", 0, false);
   expect(sample.pause).not.toHaveBeenCalled();
   s.setControlVoiceRate(1.3);
-  expect(sample.playbackRate).toBe(1);
+  expect(sample.playbackRate).toBe(1.5);
+  s.setSoldierVoiceRate(1.1);
+  expect(sample.playbackRate).toBe(1.1);
   s.setVolumes(0.35, 1, 0);
   expect(sample.pause).toHaveBeenCalledTimes(1);
   expect(revoke).toHaveBeenCalledTimes(1);
+});
+it("同梱の兵士の試聴にも速度が適用され、戦闘用の停止と独立する", async () => {
+  vi.spyOn(Sound.prototype, "load").mockResolvedValue();
+  const s = sound();
+  s.setSoldierVoiceRate(1.4);
+  expect(await s.previewSoldierVoice("young-soldier")).toBe(true);
+  const sample = sources[0];
+  expect(sample.start).toHaveBeenCalledTimes(1);
+  expect(sample.playbackRate).toBe(1.4);
+  expect(sample.preservesPitch).toBe(true);
+  s.update(null, "", 0, false);
+  expect(sample.pause).not.toHaveBeenCalled();
+  s.stopControlPreview();
+  expect(sample.pause).toHaveBeenCalledTimes(1);
 });
 describe("管制AIの準備と再生", () => {
   it("少ない設定ではホームの試聴を開始しない", async () => {
@@ -175,7 +194,7 @@ describe("管制AIの準備と再生", () => {
     expect(sources).toHaveLength(1);
   });
   it("速度を復元し通常発話と試聴に適用、SE倍率は維持する", async () => {
-    const stored = new Map([[CONTROL_VOICE_RATE_KEY, "1.3"]]);
+    const stored = new Map([[VOICE_RATE_KEYS.control, "1.3"]]);
     vi.stubGlobal("localStorage", {
       getItem: (k: string) => stored.get(k) ?? null,
       setItem: (k: string, v: string) => stored.set(k, v),
@@ -198,7 +217,7 @@ describe("管制AIの準備と再生", () => {
     ).toBe(1.3);
     expect(s.effectsVolume).toBe(0.35);
   });
-  it.each(CONTROL_VOICE_RATES)(
+  it.each(VOICE_RATES)(
     "速度%sの保存復元・通常発話・試聴はピッチを保持する",
     async (rate) => {
       const stored = new Map<string, string>();
@@ -209,8 +228,8 @@ describe("管制AIの準備と再生", () => {
       const s = sound();
       s.unlock();
       s.setControlVoiceRate(rate);
-      expect(loadControlVoiceRate()).toBe(rate);
-      expect(stored.get(CONTROL_VOICE_RATE_KEY)).toBe(String(rate));
+      expect(loadVoiceRate("control")).toBe(rate);
+      expect(stored.get(VOICE_RATE_KEYS.control)).toBe(String(rate));
       await s.prepareControlVoice(["home"]);
       s.controlVoice.request("home");
       expect(sources.at(-1)?.playbackRate).toBe(rate);
@@ -224,7 +243,8 @@ describe("管制AIの準備と再生", () => {
   it("不正な速度・保存拒否は通常速度で安全に開始する", () => {
     for (const raw of [null, "0", "2", "false", "{", '"1.3"']) {
       vi.stubGlobal("localStorage", { getItem: () => raw });
-      expect(loadControlVoiceRate()).toBe(1);
+      expect(loadVoiceRate("control")).toBe(1);
+      expect(loadVoiceRate("soldier")).toBe(1);
     }
     vi.stubGlobal("localStorage", {
       getItem: () => {
@@ -234,7 +254,8 @@ describe("管制AIの準備と再生", () => {
         throw Error("denied");
       },
     });
-    expect(loadControlVoiceRate()).toBe(1);
+    expect(loadVoiceRate("control")).toBe(1);
+    expect(loadVoiceRate("soldier")).toBe(1);
     const s = sound();
     s.setControlVoiceRate(1.3);
     expect(s.controlVoiceRate).toBe(1.3);

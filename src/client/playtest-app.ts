@@ -133,7 +133,11 @@ import {
 } from "./layout";
 import { installLandscapeGuard } from "./landscape";
 import { installZoomGuard } from "./zoom-guard";
-import { menuDialog, mountConfirmActions } from "./menu-ui";
+import {
+  markFullHeightDialog,
+  menuDialog,
+  mountConfirmActions,
+} from "./menu-ui";
 import { RewardedAdSession, type AdOutcome } from "./rewarded-ad";
 
 import { openBestiary } from "./bestiary";
@@ -1407,6 +1411,7 @@ function settingsUI(resume?: VoiceSettingsReturn) {
     "shutter",
     "SETTINGS",
   );
+  markFullHeightDialog(d);
   addPlayerNameSetting(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   const developerEntry = currentUnlock().entries.settingsDeveloper.open
     ? document.createElement("button")
@@ -1436,7 +1441,7 @@ function settingsUI(resume?: VoiceSettingsReturn) {
     editControlLayout(returnTo);
   });
   if (developerEntry)
-    d.querySelector(".menu-dialog-body")!.append(developerEntry);
+    d.querySelector(".settings-columns")!.append(developerEntry);
   mountMediaMenu(
     d,
     () => sound.volume,

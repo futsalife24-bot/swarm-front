@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Sound } from "../src/client/audio";
 import { SOLDIER_VOICES } from "../src/client/soldier-voice";
 import { VOICE_FREQUENCY_KEYS } from "../src/client/voice-frequency";
+import { VOICE_RATE_KEYS } from "../src/client/voice-rate";
 import { createWorld, addPlayer, start, spawn } from "../src/shared/game";
 vi.mock("../src/client/bgm", () => ({
   backgroundMusic: () => ({ unlock() {}, volume: 1 }),
@@ -21,6 +22,7 @@ class Context {
   onstatechange?: () => void;
   sources: {
     buffer?: { voice?: boolean };
+    playbackRate: { value: number };
     stop: ReturnType<typeof vi.fn>;
     start: ReturnType<typeof vi.fn>;
   }[] = [];
@@ -90,6 +92,28 @@ function fixture() {
   const speech = () => context.sources.filter((s) => s.buffer?.voice);
   return { sound, w, p, update, context, speech };
 }
+it("保存した兵士の速度を通常発話に適用し、管制AIの速度を保つ", () => {
+  const stored = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+  });
+  const { sound, p, update, speech } = fixture();
+  expect(sound.soldierVoiceRate).toBe(1);
+  sound.setControlVoiceRate(1.2);
+  sound.setSoldierVoiceRate(1.5);
+  expect(stored.get(VOICE_RATE_KEYS.soldier)).toBe("1.5");
+  expect(stored.get(VOICE_RATE_KEYS.control)).toBe("1.2");
+  const restored = new Sound();
+  expect(restored.soldierVoiceRate).toBe(1.5);
+  expect(restored.controlVoiceRate).toBe(1.2);
+  p.reload = 1;
+  update();
+  expect(speech()).toHaveLength(1);
+  expect(speech()[0].playbackRate.value).toBe(1.5);
+  sound.setSoldierVoiceRate(1.1);
+  expect(speech()[0].playbackRate.value).toBe(1.1);
+});
 it("does not let a burst of 40 SE steal a new warning source", () => {
   const { w, p, update, sound, speech } = fixture();
   spawn(w, "boss", p.x, p.z + 5);
