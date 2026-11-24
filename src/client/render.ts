@@ -1,4 +1,5 @@
 import { FrontEnemyMotion } from "./front-enemy-motion";
+import { EnemyGait } from "./enemy-gait";
 import { BuddyVisuals } from "./buddy-visuals";
 import { CalyxEffects } from "./calyx-effects";
 import { BastionView } from "./bastion-view";
@@ -323,6 +324,7 @@ export class Renderer {
   houndDebug?: import("./hound-glb-debug").HoundGlbDebug;
   private houndVisualInputs: import("./hound-motion").HoundVisualInput[] = [];
   readonly enemyMotion = new FrontEnemyMotion();
+  private readonly gait = new EnemyGait();
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(NORMAL_FOV, 1, 0.1, 1200);
   readonly drone = DroneCamera.fromLocation();
@@ -1049,6 +1051,7 @@ export class Renderer {
       this.playerAccentSlots.clear();
       this.lastEvent = 0;
       this.visual.clear();
+      this.gait.clear();
       this.crawlerAim.clear();
       this.structures.get("crawler")?.controller.states.clear();
       this.combat.clear();
@@ -1111,9 +1114,20 @@ export class Renderer {
         });
         shotLines.set(e.owner, line);
       }
+      // One presentation clock per frame for soldiers and enemies alike.
+      this.enemyMotion.beginFrame(performance.now());
       for (const [playerIndex, p] of w.players.entries()) {
         let m = this.players.get(p.id);
-        const target = p.id === id && predict ? predict : p;
+        // Network play: others follow the delayed snapshot timeline like enemies;
+        // the local soldier, when its ground prediction is off, follows the
+        // undelayed continuation. Presentation only (hits use the authority).
+        const interpolated =
+          this.enemyMotion.enabled && !(p.id === id && predict)
+            ? p.id === id
+              ? this.enemyMotion.sampleSelf(p)
+              : this.enemyMotion.samplePlayer(p)
+            : undefined;
+        const target = p.id === id && predict ? predict : (interpolated ?? p);
         if (!m) {
           m = soldier(p.id === id ? 0xcaa25f : 0x5bbbb1);
           m.position.set(
@@ -1134,15 +1148,17 @@ export class Renderer {
         const authoredGround = (
           m.userData.trooper as StandardTrooper | undefined
         )?.model.userData.soldierReferenceVersion;
-        m.position.lerp(
-          new T.Vector3(
-            target.x,
-            // The new Down clip already places the body on the ground.
-            (target.y ?? 0) + (p.hp <= 0 && !authoredGround ? 0.2 : 0),
-            target.z,
-          ),
-          1 - Math.exp(-dt * 18),
+        const drawn = new T.Vector3(
+          target.x,
+          // The new Down clip already places the body on the ground.
+          (target.y ?? 0) + (p.hp <= 0 && !authoredGround ? 0.2 : 0),
+          target.z,
         );
+        // An interpolated soldier is already continuous: an extra chase would
+        // only add lag. The local soldier keeps the short ease so switching
+        // between ground prediction and the snapshot path never pops.
+        if (interpolated && p.id !== id) m.position.copy(drawn);
+        else m.position.lerp(drawn, 1 - Math.exp(-dt * 18));
         const cadence =
           p.id === id
             ? 0
@@ -1166,10 +1182,19 @@ export class Renderer {
         // Other soldiers arrive as 20 Hz yaw snapshots: ease the drawn facing
         // between them (presentation only). A new shot snaps it to the reported
         // aim so the muzzle matches the shot. The local soldier uses the camera aim.
+        // With interpolation the drawn facing follows the same delayed timeline
+        // as the body, except briefly after a shot so the muzzle stays on it.
+        m.userData.shotFacing = shot
+          ? 0.25
+          : Math.max(0, (m.userData.shotFacing ?? 0) - (animate ? dt : 0));
+        const yawTarget =
+          interpolated && p.id !== id && m.userData.shotFacing <= 0
+            ? interpolated.yaw
+            : p.yaw;
         if (m.userData.facingRun !== w.run || !animate || shot) {
           m.userData.facing = p.yaw;
           m.userData.facingRun = w.run;
-        } else m.userData.facing = easeYaw(m.userData.facing, p.yaw, dt);
+        } else m.userData.facing = easeYaw(m.userData.facing, yawTarget, dt);
         const facing: number =
           p.id === id && localAim ? localAim.yaw : m.userData.facing;
         const turned = facing - (m.userData.poseFacing ?? facing);
@@ -1213,23 +1238,25 @@ export class Renderer {
       let hi = 0;
       let ri = 0,
         bodyCount = 0;
-      this.enemyMotion.beginFrame(performance.now());
+      this.gait.beginFrame();
       for (const [kind, mesh] of this.enemies) {
         let n = 0;
         for (const authority of w.enemies.filter((e) => e.kind === kind)) {
           const e = this.enemyMotion.sample(authority);
           const key = String(e.id),
             v = this.visual.get(key) ?? new T.Vector3(e.x, e.y, e.z);
-          const displacement = Math.hypot(v.x - e.x, v.z - e.z);
-          const moving =
-            (e.kind === "harrow" || (e.kind === "boss" && !e.segments)) &&
-            this.enemyMotion.enabled
-              ? interpolatedBossWalking(e.kind, displacement, dt)
-              : displacement > 0.015;
           const previousHoundX = v.x,
             previousHoundZ = v.z;
           if (this.enemyMotion.enabled) v.set(e.x, e.y, e.z);
           else v.lerp(new T.Vector3(e.x, e.y, e.z), 1 - Math.exp(-dt * 12));
+          // Walk/idle from the drawn speed (not per-frame distance), with a
+          // short stop hold: solo lerp and network interpolation alike.
+          const moving = this.gait.update(
+            key,
+            e.kind,
+            Math.hypot(v.x - previousHoundX, v.z - previousHoundZ),
+            animate ? dt : 0,
+          );
           if (kind === "bastion" && this.bastion.ready) {
             v.y = e.y;
             this.visual.set(key, v);
@@ -1343,7 +1370,7 @@ export class Renderer {
                 : 0,
             );
             mesh.geometry.getAttribute("stride").needsUpdate = true;
-            mesh.userData.gaitClock.value = w.time;
+            mesh.userData.gaitClock.value = this.foundryTime;
             (
               mesh.geometry.getAttribute("charge") as T.InstancedBufferAttribute
             ).setX(n, e.wind > 0 ? 1 - e.wind / 0.45 : 0);
@@ -1354,7 +1381,7 @@ export class Renderer {
               mesh.geometry.getAttribute("flight") as T.InstancedBufferAttribute
             ).setX(n, (e.perch ?? 0) > 0 ? 0 : 1);
             mesh.geometry.getAttribute("flight").needsUpdate = true;
-            mesh.userData.wingClock.value = w.time;
+            mesh.userData.wingClock.value = this.foundryTime;
           }
           if (kind === "boss") {
             (
@@ -1429,7 +1456,7 @@ export class Renderer {
                 : 0),
             v.y +
               (e.kind === "hornet" && !(e.perch ?? 0) && e.y > 0
-                ? Math.sin(w.time * 2 + e.id) * 0.08
+                ? Math.sin(this.foundryTime * 2 + e.id) * 0.08
                 : 0),
             v.z -
               ((e.perch ?? 0) > 0
@@ -1855,6 +1882,7 @@ export class Renderer {
       this.run = "";
       this.lastEvent = 0;
       this.visual.clear();
+      this.gait.clear();
       this.crawlerAim.clear();
       this.structures.get("crawler")?.controller.states.clear();
       this.effects.length = 0;

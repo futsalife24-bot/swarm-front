@@ -53,7 +53,33 @@ type State = {
   blend: number;
   wind: number;
   cool: number;
+  /** Walk-cycle time when Locomotion was last left, and time since then. */
+  walkTime?: number;
+  sinceWalk: number;
 };
+/**
+ * A walk interrupted only briefly (a late snapshot, a short stop) resumes its
+ * cycle instead of restarting from the first contact; any other clip starts
+ * from its beginning as authored. The crossfade from the outgoing clip is kept.
+ */
+export const WALK_RESUME_WINDOW = 0.5;
+function switchClip(s: State, desired: HoundClip) {
+  if (desired === s.clip) return;
+  if (s.clip === "Locomotion") {
+    s.walkTime = s.time;
+    s.sinceWalk = 0;
+  }
+  s.from = s.clip;
+  s.fromTime = s.time;
+  s.clip = desired;
+  s.time =
+    desired === "Locomotion" &&
+    s.walkTime !== undefined &&
+    s.sinceWalk <= WALK_RESUME_WINDOW
+      ? s.walkTime
+      : 0;
+  s.blend = 0;
+}
 export class StructureMotionController {
   readonly states = new Map<number, State>();
   constructor(readonly kind: StructureVisualKind) {}
@@ -84,9 +110,11 @@ export class StructureMotionController {
           blend: 0.12,
           wind: 0,
           cool: e.cool,
+          sinceWalk: Infinity,
         };
         this.states.set(e.id, s);
       }
+      s.sinceWalk += dt;
       if (this.kind === "harrow") {
         const desired: HoundClip =
           (e.harrow?.kind === "Threat" && e.harrowAirborne
@@ -95,13 +123,8 @@ export class StructureMotionController {
               ? harrowTakeoffClip(e.harrow.flapSeed)
               : e.harrow?.kind) ??
           (e.harrowAirborne ? "Flight" : e.moving ? "Locomotion" : "Idle");
-        if (desired !== s.clip) {
-          s.from = s.clip;
-          s.fromTime = s.time;
-          s.clip = desired;
-          s.time = 0;
-          s.blend = 0;
-        }
+        switchClip(s, desired);
+
         const age = e.harrow
           ? Math.max(0, (e.worldTime ?? 0) - e.harrow.started)
           : 0;
@@ -137,13 +160,8 @@ export class StructureMotionController {
       if (this.kind === "calyx") {
         const desired: HoundClip =
           e.calyx?.kind ?? (e.moving ? "Locomotion" : "Idle");
-        if (desired !== s.clip) {
-          s.from = s.clip;
-          s.fromTime = s.time;
-          s.clip = desired;
-          s.time = 0;
-          s.blend = 0;
-        }
+        switchClip(s, desired);
+
         s.time = e.calyx
           ? Math.max(0, (e.worldTime ?? 0) - e.calyx.started)
           : s.time + (desired === "Locomotion" ? e.distance / 0.65 : dt);
@@ -169,13 +187,8 @@ export class StructureMotionController {
           : e.moving
             ? "Locomotion"
             : "Idle";
-      if (desired !== s.clip) {
-        s.from = s.clip;
-        s.fromTime = s.time;
-        s.clip = desired;
-        s.time = 0;
-        s.blend = 0;
-      }
+      switchClip(s, desired);
+
       if (leaping) {
         s.time = e.leap! * LEAP_SECONDS;
         s.blend += dt;
