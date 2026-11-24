@@ -48,7 +48,7 @@ function open(select: HTMLSelectElement, picker: Picker) {
   sync(select, picker);
   if (picker.button.disabled || picker.dialog?.isConnected) return;
   // Use textContent for all option text; saved/user-provided names stay plain text.
-  const dialog = menuDialog("選択", "", "SWARM FRONT");
+  const dialog = menuDialog("選択", "", "LOADOUT / SELECT");
   picker.dialog = dialog;
   dialog.classList.add("game-select-dialog", "is-screen-dialog");
   const title = dialog.querySelector("h2")!;

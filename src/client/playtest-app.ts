@@ -1799,7 +1799,7 @@ function dialog(
   controls.enabled = false;
   // Native dialogs need a free pointer, including first encounters while firing.
   if (document.pointerLockElement) document.exitPointerLock();
-  const d = menuDialog(esc(title), content, "SWARM FRONT", motion);
+  const d = menuDialog(esc(title), content, "SYSTEM", motion);
   d.addEventListener("close", () => {
     modalCount--;
     controls.reset();
@@ -2084,16 +2084,18 @@ function header(title: string, body: string, nav = true) {
       : screen === "base"
         ? "BASE"
         : screen === "buddy"
-          ? "BUDDY"
+          ? "BASE / BUDDY"
           : screen === "armory"
-            ? "ARSENAL"
+            ? "BASE / ARSENAL"
             : screen === "growth"
-              ? "PERSONNEL"
+              ? "BASE / PERSONNEL"
               : screen === "accessories"
-                ? "EQUIPMENT"
-                : screen === "voiceShop"
-                  ? "SHOP"
-                  : "OPERATION RESULTS";
+                ? "BASE / EQUIPMENT"
+                : screen === "supply"
+                  ? "BASE / SUPPLY"
+                  : screen === "voiceShop"
+                    ? "SHOP / VOICE"
+                    : "OPERATION / RESULTS";
   const panel =
     screen === "gear" ? "gear" : screen === "result" ? "result" : "armory";
   ui.innerHTML = `<section class="panel ${panel} field-panel menu-screen pt-screen"><header class="menu-header"><div><div class="eyebrow">${eyebrow}${developerMode ? " · 管理者モード" : mode === "test" ? " · TEST DATA" : ""}</div><h1>${esc(title)}</h1></div><nav>${sampleMenus && nav ? '<button id="pt-home">サンプル終了</button>' : ""}</nav></header><p class="pt-status" role="status">${esc(notice)}</p>${["base", "armory", "growth", "accessories"].includes(screen) ? resourceWallet(save) : ""}${body}</section>`;

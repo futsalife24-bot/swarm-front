@@ -44,7 +44,7 @@ export function openBestiary(
   const dialog = document.createElement("dialog");
   dialog.className = "bestiary field-panel is-screen-dialog";
   dialog.setAttribute("aria-labelledby", "bestiary-title");
-  dialog.innerHTML = `<header class="field-header"><div><div class="eyebrow">ANOMALOUS STRUCTURES</div><h2 id="bestiary-title">エネミーレポート</h2></div><button type="button" id="report-close" autofocus>タイトルへ戻る</button></header><div class="report-layout"><nav class="enemy-list" aria-label="敵の一覧"><p class="report-scroll-guide">${ENEMY_REPORT_ORDER.length}種の敵 · 一覧は上下にスクロール ↕</p>${ENEMY_REPORT_ORDER.map(
+  dialog.innerHTML = `<header class="field-header"><div><div class="eyebrow">ENEMY REPORT</div><h2 id="bestiary-title">エネミーレポート</h2></div><button type="button" id="report-close" autofocus>タイトルへ戻る</button></header><div class="report-layout"><nav class="enemy-list" aria-label="敵の一覧"><p class="report-scroll-guide">${ENEMY_REPORT_ORDER.length}種の敵 · 一覧は上下にスクロール ↕</p>${ENEMY_REPORT_ORDER.map(
     (key, index) => {
       const [knownRole] = entries[key];
       const knownName = ENEMY_REPORT_NAMES[key];
