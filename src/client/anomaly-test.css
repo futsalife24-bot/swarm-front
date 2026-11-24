@@ -12,6 +12,9 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
 }
+.anomaly-test-content .anomaly-test-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
 .anomaly-test-summary article {
   padding: 12px;
   border: 1px solid #355262;
