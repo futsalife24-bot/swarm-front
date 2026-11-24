@@ -510,7 +510,21 @@ export function anomalyTestResultMarkup(world: World): string {
   const result = test.lastResult;
   const title = world.phase === "victory" ? "試行完了" : "試行終了";
   const damage = damageMeasure(world);
-  return `<section class="anomaly-test-result"><p class="pt-status">${esc(result?.reason ?? title)}</p><div class="anomaly-test-summary"><article><small>${esc(damage.label)}</small><b>${test.metrics[damage.key].toFixed(1)}</b></article><article><small>撃破数</small><b>${test.metrics.kills}</b></article><article><small>経過時間</small><b>${test.metrics.elapsed.toFixed(1)}秒</b></article><article><small>描画負荷（95パーセンタイル）</small><b>${anomalyTestMetrics(world).p95.toFixed(1)}ms</b></article></div><h2>同条件比較</h2>${comparisonMarkup(world)}<footer class="anomaly-test-actions"><button id="pt-anomaly-edit">編成を変更</button><button id="pt-anomaly-home">開発者ホームへ</button><button id="pt-anomaly-retry" class="primary">同条件で再挑戦</button></footer></section>`;
+  return `<section class="anomaly-test-result">
+    <div class="anomaly-test-content" role="region" aria-label="試行結果と比較" tabindex="0">
+      <p class="pt-status">${esc(result?.reason ?? title)}</p>
+      <div class="anomaly-test-summary">
+        <article><small>${esc(damage.label)}</small><b>${test.metrics[damage.key].toFixed(1)}</b></article>
+        <article><small>撃破数</small><b>${test.metrics.kills}</b></article>
+        <article><small>経過時間</small><b>${test.metrics.elapsed.toFixed(1)}秒</b></article>
+        <article><small>描画負荷（95パーセンタイル）</small><b>${anomalyTestMetrics(world).p95.toFixed(1)}ms</b></article>
+      </div>
+      <h2>同条件比較</h2>${comparisonMarkup(world)}
+    </div>
+    <footer class="anomaly-test-actions">
+      <button id="pt-anomaly-edit">編成を変更</button><button id="pt-anomaly-home">開発者ホームへ</button><button id="pt-anomaly-retry" class="primary">同条件で再挑戦</button>
+    </footer>
+  </section>`;
 }
 
 export function anomalyTestHudDetail(world: World, fps: number): string {

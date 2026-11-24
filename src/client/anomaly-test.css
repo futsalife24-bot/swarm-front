@@ -41,6 +41,7 @@
   font-size: 0.85rem;
 }
 .anomaly-test-preparation > footer.anomaly-test-actions,
+.anomaly-test-result > footer.anomaly-test-actions,
 .anomaly-test-setting-grid > footer.anomaly-test-setting-actions {
   display: flex;
   position: static;
@@ -149,8 +150,17 @@
   display: none;
 }
 .anomaly-test-result {
-  display: grid;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+.anomaly-test-result h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.anomaly-test-result .anomaly-test-summary article {
+  padding: 8px;
 }
 .anomaly-test-compare {
   width: 100%;
