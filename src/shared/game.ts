@@ -33,6 +33,8 @@ import {
 } from "./hound-volley";
 import {
   BASTION,
+  BASTION_BODY_RADIUS,
+  BASTION_BODY_Y,
   bastionDamage,
   bastionGuard,
   bastionShot,
@@ -1756,7 +1758,11 @@ export function finish(w: World, win: boolean, reason = "") {
 }
 // Where a shot has to pass to hit: the unit's own centre, lifted by how high it floats.
 export const eye = (e: Enemy) =>
-  e.pleat?.body.y ?? e.y + ENEMIES[e.kind].aim * enemySize(e);
+  e.pleat?.body.y ??
+  e.y +
+    (e.kind === "bastion"
+      ? BASTION_BODY_Y
+      : ENEMIES[e.kind].aim * enemySize(e));
 export const enemyBodies = (e: Enemy) =>
   [
     {
@@ -1765,7 +1771,9 @@ export const enemyBodies = (e: Enemy) =>
       z: e.z,
       // BASTIONは展開したトゲの根元側まで当たる。
       radius:
-        ENEMIES[e.kind].radius * enemySize(e) +
+        (e.kind === "bastion"
+          ? BASTION_BODY_RADIUS
+          : ENEMIES[e.kind].radius * enemySize(e)) +
         (e.bastion ? BASTION.spikePad * bastionSpikes(e.bastion) : 0),
       part: 0,
       partHp: e.partHp,

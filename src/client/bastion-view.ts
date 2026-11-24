@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Enemy, World } from "../shared/game";
 import {
   BASTION,
+  BASTION_MODEL_SCALE,
+  BASTION_MODEL_Y,
   bastionAimLane,
   bastionLaneHalfWidth,
   bastionLanes,
@@ -14,6 +16,9 @@ import { supportHeight } from "../shared/terrain";
 
 /** assets/blender/candidates/bastion/model-v1/build_bastion.py の書出し（SHA-256 先頭12桁）。 */
 export const BASTION_ASSET = "assets/enemies/bastion_v1.glb?rev=8dedf5952722";
+
+// 開放時に下側の装甲板が地面を横切らないよう、開き具合に合わせて持ち上げる。
+const OPEN_LIFT = 2;
 
 /** GLBの extras.rig（build_bastion.py の P と各部品の軸）。 */
 interface Rig {
@@ -223,6 +228,7 @@ export class BastionView {
   private create(id: number): Unit | undefined {
     if (!this.template || !this.rig) return;
     const root = this.template.clone(true);
+    root.scale.setScalar(BASTION_MODEL_SCALE);
     const find = (name: string) => {
       const o = root.getObjectByName(name);
       if (!o) throw Error("BASTION node missing: " + name);
@@ -308,7 +314,9 @@ export class BastionView {
       : new T.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5);
     if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
     dir.normalize();
-    const point = center.clone().addScaledVector(dir, 1.03);
+    const point = center
+      .clone()
+      .addScaledVector(dir, 1.03 * BASTION_MODEL_SCALE);
     const color =
       hit.guardKind === "rapid"
         ? new T.Color(0.35, 0.7 + 0.08 * tier, 1)
@@ -532,7 +540,6 @@ export class BastionView {
     u.body.scale.setScalar(1 + 0.05 * u.pulse);
     const heading = e.heading ?? u.heading ?? 0;
     u.heading = heading;
-    u.root.position.set(position.x, position.y, position.z);
     u.root.rotation.set(0, heading + Math.PI, 0);
     // 装甲: 段階0では最初の数発から締まり始め、段階1で密着する。
     const looseTarget =
@@ -541,6 +548,11 @@ export class BastionView {
     // 段階が上がるたびに素早くせり出し、予備動作（0.8秒）の前半で全展開に達する。
     u.spikes01 = approach(u.spikes01, bastionSpikes(s), 2.5, 2, dt);
     u.open01 = approach(u.open01, s.phase === "open" ? 1 : 0, 2.4, 6, dt);
+    u.root.position.set(
+      position.x,
+      position.y + BASTION_MODEL_Y + OPEN_LIFT * u.open01,
+      position.z,
+    );
     const p = this.rig!.params;
     const q = new T.Quaternion();
     for (const plate of u.plates) {
@@ -689,6 +701,7 @@ export class BastionView {
     const u = this.units.get(e.id);
     if (!u) return;
     const position = u.root.position.clone();
+    position.y -= BASTION_MODEL_Y + OPEN_LIFT * u.open01;
     let last = 0;
     return {
       update: (time: number) => {

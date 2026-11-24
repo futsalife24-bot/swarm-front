@@ -9,6 +9,7 @@ import {
 import { mapFor } from "./stages";
 import { pursuitDirection } from "./enemy-motion";
 import { enemyStatSize } from "./enemy-size";
+import { ENEMIES } from "./defs";
 import type { Block } from "./map-blocks";
 
 /**
@@ -16,7 +17,7 @@ import type { Block } from "./map-blocks";
  * 仮調整値。根拠と一覧は docs/BASTION.md。
  */
 export const BASTION = {
-  /** 支持面からコア中心までの高さ（ENEMIES.bastion.aim と一致）。 */
+  /** 基準モデルのコア高。実弾と予告は支持面からこの高さを使う。 */
   hover: 1.7,
   speed: 2,
   preferred: 11,
@@ -65,6 +66,14 @@ export const BASTION = {
    */
   survival: { from: 60, every: 30, preload: 30, moreAt: [180, 420] },
 } as const;
+
+// 専用モデルと被弾判定の寸法。浮遊の揺れを含めて支持面との間隔を確保する。
+export const BASTION_MODEL_SCALE = 7.5;
+export const BASTION_BODY_RADIUS = ENEMIES.bastion.radius * BASTION_MODEL_SCALE;
+export const BASTION_BODY_Y =
+  BASTION.hover + BASTION_BODY_RADIUS - ENEMIES.bastion.radius + 0.2;
+export const BASTION_MODEL_Y =
+  BASTION_BODY_Y - BASTION.hover * BASTION_MODEL_SCALE;
 
 /** 連射耐性で n 発目（1始まり）に掛ける倍率。 */
 export function bastionRapidFactor(n: number) {

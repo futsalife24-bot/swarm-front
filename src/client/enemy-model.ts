@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Enemy } from "../shared/game";
+import { BASTION_MODEL_SCALE, BASTION_MODEL_Y } from "../shared/bastion";
 
 // Each species owns its anatomy. Body segments deliberately have no head or limbs.
 export function enemyGeometry(kind: Enemy["kind"], segment = false) {
@@ -252,6 +253,10 @@ export function enemyGeometry(kind: Enemy["kind"], segment = false) {
   }
   const result = mergeGeometries(pieces)!;
   pieces.forEach((g) => g.dispose());
+  if (kind === "bastion") {
+    result.scale(BASTION_MODEL_SCALE, BASTION_MODEL_SCALE, BASTION_MODEL_SCALE);
+    result.translate(0, BASTION_MODEL_Y, 0);
+  }
   return result;
 }
 

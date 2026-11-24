@@ -2,6 +2,8 @@ import * as T from "three";
 import type { Enemy, World } from "../shared/game";
 import {
   BASTION,
+  BASTION_BODY_Y,
+  BASTION_MODEL_SCALE,
   bastionLanes,
   bastionTier,
   type BastionState,
@@ -19,10 +21,15 @@ const HARDEN = 1.3,
   OPEN = WARN + BASTION.open,
   AIM = 6.3,
   AIM_FIRE = AIM + BASTION.aimWind;
-/** 標本の外形（トゲ展開を含む）。図鑑のカメラ合わせに使う。 */
+/** 標本の外形。移動、トゲの展開、装甲の開放をカメラに収める。 */
+const REPORT_HALF_WIDTH = 1.4 * BASTION_MODEL_SCALE;
 export const BASTION_REPORT_BOUNDS = new T.Box3(
-  new T.Vector3(-1.1, BASTION.hover - 1.1, -1.1),
-  new T.Vector3(1.1, BASTION.hover + 1.1, 1.1),
+  new T.Vector3(-REPORT_HALF_WIDTH, 0, -REPORT_HALF_WIDTH),
+  new T.Vector3(
+    REPORT_HALF_WIDTH,
+    BASTION_BODY_Y + 1.8 * BASTION_MODEL_SCALE,
+    REPORT_HALF_WIDTH,
+  ),
 );
 
 /** 図鑑の各モーションで標本に与える状態（戦闘と同じ BastionState）。 */
@@ -132,7 +139,7 @@ export class BastionSpecimen {
       this.view.spark(
         {
           x,
-          y: BASTION.hover,
+          y: BASTION_BODY_Y,
           z: 0,
           guard: Math.max(1, bastionTier(state.armor)),
         },
