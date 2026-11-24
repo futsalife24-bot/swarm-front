@@ -12,7 +12,6 @@ body button.game-select-trigger {
   width: 100%;
 }
 body .game-select-dialog {
-  width: min(680px, calc(100vw - 32px));
   max-height: calc(
     100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );

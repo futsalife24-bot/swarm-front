@@ -41,10 +41,7 @@ try {
     await check("intro");
     await page.locator("#pt-confirm").click();
     await check("gear");
-    await page.locator("#pt-mission-info").click();
-    await check("mission");
-    await page.locator(".dialog-close").click();
-    await page.evaluate(async () => {
+    const before = await page.evaluate(async () => {
       const m = await import("/src/client/progression-save.ts");
       let s = m.loadProgress("normal");
       s = m.grantResult(
@@ -64,15 +61,12 @@ try {
       );
       s = m.prepareChoice(s, () => 0.1);
       m.persistProgress(s);
+      return s;
     });
     await page.reload();
-    await page.waitForFunction(() => window.__playtest?.save);
-    await page.locator("#pt-normal-reward").waitFor();
-    await check("reward");
+    await page.locator("#pt-result-retry").waitFor();
+    assert.equal(await page.locator("#pt-normal-reward").count(), 0);
     assert.equal(await page.locator("#pt-ad-reward").count(), 0);
-    const before = await page.evaluate(() => window.__playtest.save);
-    await page.locator("#pt-normal-reward").click();
-    await page.locator("#pt-result-home").waitFor();
     await check("result");
     const after = await page.evaluate(() => window.__playtest.save);
     assert.equal(after.result.choice, "normal");
@@ -88,7 +82,7 @@ try {
     assert.equal(await page.locator("#pt-revive").count(), 0);
     await check("down");
     await page.locator("#pt-defeat").click();
-    await page.locator("#pt-result-home").waitFor();
+    await page.getByRole("heading", { name: "敗北", exact: true }).waitFor();
     await check("defeat");
     assert.deepEqual(errors, []);
     await page.close();

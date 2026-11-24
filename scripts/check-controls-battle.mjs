@@ -52,11 +52,11 @@ try {
     await page.mouse.up();
     assert.ok((await move.boundingBox()).x > box.x + 10);
     await page.locator("#layout-training").click();
-    const range = page.frameLocator(".training-frame");
+    const range = page;
     await range.locator("#training-start").click();
     await page.waitForTimeout(300);
     await range.locator("#training-exit").click();
-    await page.locator(".training-frame").waitFor({ state: "detached" });
+    await page.locator(".layout-training").waitFor({ state: "detached" });
     const after = await snapshot();
     if (before) assert.deepEqual(after, before);
     await page.locator("#layout-save").click();

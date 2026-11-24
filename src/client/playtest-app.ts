@@ -1,16 +1,18 @@
 import { retryGameDocument } from "./exit-confirmation";
 import {
+  destinationLabel,
   installMenuNavigation,
   readMenuDestination,
   type MenuDestination,
 } from "./menu-navigation";
 import { nextStageDropChange } from "../shared/drop-progression";
+import type { VoiceSettingsReturn, VoiceTarget } from "./return-context";
 import { SUPPLY_GRANTS } from "../shared/supply-grants";
 import {
   createBuddyBattleState,
   equipBattleBuddy,
 } from "../shared/buddy-combat";
-import { buddyLevel } from "../shared/buddy-progression";
+import { BUDDY_IDS, buddyLevel } from "../shared/buddy-progression";
 import { getAdvanceBuddyView } from "./buddy-presentation";
 import {
   advancePauseMarkup,
@@ -23,10 +25,16 @@ import { mountSupplyMenu } from "./supply-menu";
 import { mountSupplyPreview } from "./supply-preview";
 import {
   battleLoadingMarkup,
+  markBattleLoadingReady,
   updateBattleLoadingStatus,
 } from "./loading-screen";
+import { playBattleEntry } from "./battle-entry";
 import { backgroundMusic } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
+import { mountShop } from "./shop-ui";
+import { voiceShopOwnedSummary } from "./voice-shop-ui";
+import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
+import { localVoiceStorage } from "./voice-purchases";
 import {
   normalSaveId,
   campaignNumber,
@@ -47,6 +55,7 @@ import {
   survivalBreakthroughRewardMarkup,
 } from "./front-tactics-ui";
 import {
+  getMenuReducedMotion,
   menuAssemble,
   menuEquip,
   menuGrowthSaved,
@@ -58,35 +67,49 @@ import {
   bindResourceHelp,
 } from "./resource-frame";
 import { menuSamples } from "./menu-samples";
-import { homeMarkup } from "./home-screen";
+import { homeChallengesMarkup, homeMarkup } from "./home-screen";
 import { openOperationPicker } from "./operation-picker";
 import { navigateMenu } from "./menu-route";
+import {
+  captureMenuCard,
+  findMenuCard,
+  menuCardForDestination,
+} from "./menu-card-transition";
 import { openWeaponWorkshop } from "./weapon-workshop-ui";
 import { showOperationCue, cancelOperationCue } from "./operation-cue";
 import { mountTitleMotion, trackTitleAction } from "./title-motion";
 import { startArmoryTour } from "./armory-tour";
 import { openTutorialGuide } from "./tutorial-guide";
 import { watchSupplyVoice } from "./supply-voice";
-import { openBasicTraining } from "./tutorial-launch";
+import { openTutorialConnection } from "./tutorial-connection";
+import { TutorialStage } from "./tutorial-stage";
+import { TutorialVoice } from "./tutorial-voice";
 import {
   ensureTutorialFlags,
+  hasClearedNormalStage,
+  markFtueFlag,
+  migrateTutorialFlags,
+  migrateC7Terminal,
   hasSeen,
   markSeen,
   resetGuides,
 } from "./tutorial-flags";
 import {
+  BattleReminderWatch,
   BuddyGuideWatch,
   GuideCaption,
   completeFirstGuide,
   forgetShownGuides,
   showFirstGuide,
 } from "./first-guides";
+import { FIRST_SUPPLY_GEAR_NOTICE } from "./first-supply-route";
 import { canInstallApp, installApp } from "./app-install";
 import { CHANGELOG } from "./changelog";
 import { hudMarkup, updateCooldowns } from "./hud";
 import { createPlaytestPreferences } from "./playtest-preferences";
 import { FramePacer } from "./frame-pacer";
 import { openLayoutEditor } from "./layout-editor";
+import { renderLayoutTraining } from "./layout-training";
 import * as T from "three";
 import { Renderer } from "./render";
 import {
@@ -110,10 +133,21 @@ import {
 } from "./layout";
 import { installLandscapeGuard } from "./landscape";
 import { installZoomGuard } from "./zoom-guard";
-import { menuDialog } from "./menu-ui";
+import { menuDialog, mountConfirmActions } from "./menu-ui";
 import { RewardedAdSession, type AdOutcome } from "./rewarded-ad";
 
 import { openBestiary } from "./bestiary";
+import { highestClearedStage } from "./front-campaign";
+import { readFrontProgress } from "./front-progress";
+import { firstVictoryRoute, nextFtueStep } from "./ftue";
+import { unlockState } from "./unlock-stage";
+import {
+  baseCardView,
+  campaignMenuUnlocked,
+  type BaseCardEntry,
+} from "./unlock-wiring";
+import { createSupplyService } from "./supply-service";
+import { loadSupplyReveal } from "./supply-presentation";
 import { ENEMY_REPORT_NAMES, enemyReportId } from "../shared/enemy-identity";
 import { developerProgress } from "./developer-mode";
 import {
@@ -310,6 +344,7 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
     );
     if (generation !== loadingGeneration || screen !== "loading") return;
     loadReady = true;
+    markBattleLoadingReady();
     $("pt-enter").hidden = false;
     bind("pt-enter", () => {
       void (async () => {
@@ -327,19 +362,49 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
             return;
           }
         }
+        // 戦闘の開始処理を先に確定し、入場の円形ワイプの終了は待たない（R7-1）。
+        const entrySource = document.querySelector<HTMLElement>(".pt-loading");
         if (!resume) start(world!);
+        firstBattleVoice = undefined;
+        if (
+          !resume &&
+          !daily &&
+          !developerMode &&
+          mode === "normal" &&
+          stage === 1 &&
+          hasSeen("ftue:tutorial-campaign") &&
+          !hasSeen("ftue:tutorial-sortie")
+        ) {
+          markSeen("ftue:tutorial-sortie");
+          markSeen(`ftue:tutorial-run:${world!.run}`);
+          tutorialVoice.replace("tut2-first-sortie");
+        }
+        if (hasSeen(`ftue:tutorial-run:${world!.run}`)) {
+          firstBattleVoice = {
+            run: world!.run,
+            killed: hasSeen("ftue:tutorial-kill"),
+            hurt: hasSeen("ftue:tutorial-hurt"),
+          };
+        }
         controls.input.yaw = world!.players[0].yaw;
         controls.input.pitch = world!.players[0].pitch;
         accumulator = 0;
         previous = performance.now();
         battleUI();
         checkpointNow();
-        if (!resume && !daily)
-          tutorial(
-            "combat",
-            "戦闘の基本",
-            "全WAVEの敵を倒せばクリア。タッチ：左スティックで移動、右側ドラッグで照準、射撃を長押し。PC：WASDで移動、右ドラッグで照準、左クリック長押しで射撃。時間・救急箱なしは追加目標です。",
-          );
+        // 「戦闘の基本」は戦場が見えてからせり上がりで出す。
+        playBattleEntry(entrySource, () => {
+          if (resume || daily || screen !== "battle") return;
+          if (firstBattleVoice?.run === world?.run && firstBattleVoice) {
+            void sound.say("tutorial-combat");
+          } else if (!hasSeen("ftue:tutorial-sortie") || developerMode) {
+            tutorial(
+              "combat",
+              "戦闘の基本",
+              "全WAVEの敵を倒せばクリア。タッチ：左スティックで移動、右側ドラッグで照準、射撃を長押し。PC：WASDで移動、右ドラッグで照準、左クリック長押しで射撃。時間・救急箱なしは追加目標です。",
+            );
+          }
+        });
       })();
     });
   } catch (error) {
@@ -371,7 +436,10 @@ function anomalyRetryWorld(previous: World, config: AnomalyTestConfig): World {
   if (lastResult) next.anomalyTest!.lastResult = structuredClone(lastResult);
   return next;
 }
-async function launchAnomalyTest(config: AnomalyTestConfig = {}, retryOf?: World) {
+async function launchAnomalyTest(
+  config: AnomalyTestConfig = {},
+  retryOf?: World,
+) {
   if (!developerMode || !anomalyTestUi) return;
   const generation = ++loadingGeneration;
   loadReady = false;
@@ -404,22 +472,25 @@ async function launchAnomalyTest(config: AnomalyTestConfig = {}, retryOf?: World
     );
     if (generation !== loadingGeneration || screen !== "loading") return;
     loadReady = true;
+    markBattleLoadingReady();
     $("pt-enter").hidden = false;
     bind("pt-enter", () => {
       if (!loadReady || generation !== loadingGeneration) return;
+      const entrySource = document.querySelector<HTMLElement>(".pt-loading");
       start(world!);
       controls.input.yaw = world!.players[0].yaw;
       controls.input.pitch = world!.players[0].pitch;
       accumulator = 0;
       previous = performance.now();
       battleUI();
+      playBattleEntry(entrySource);
     });
   } catch (error) {
     if (generation !== loadingGeneration) return;
     loadReady = false;
     $("pt-load-error").innerHTML =
       `<p>${esc((error as Error).message)}</p><button id="pt-load-retry">再試行</button><button id="pt-load-home">開発者ホームへ戻る</button>`;
-    bind("pt-load-retry", () => void launchAnomalyTest());
+    bind("pt-load-retry", () => void launchAnomalyTest(config, retryOf));
     bind("pt-load-home", () => {
       loadingGeneration++;
       home();
@@ -465,7 +536,10 @@ function showAnomalyTestResult() {
     anomalyTestUi.anomalyTestResultMarkup(w),
     false,
   );
-  bind("pt-anomaly-retry", () => void launchAnomalyTest(anomalyTestConfig(w), w));
+  bind(
+    "pt-anomaly-retry",
+    () => void launchAnomalyTest(anomalyTestConfig(w), w),
+  );
   bind("pt-anomaly-edit", () => {
     const config = anomalyTestConfig(w);
     world = null;
@@ -474,8 +548,11 @@ function showAnomalyTestResult() {
   bind("pt-anomaly-home", exitAnomalyTest);
 }
 async function openAnomalyTestPreparationScreen(initial?: AnomalyTestConfig) {
+  const from = screen;
+  if (!developerMode || (from !== "home" && from !== "anomaly-result")) return;
   anomalyTestUi ??= await import("./anomaly-test");
-  setScreen("anomaly-preparation");
+  if (!developerMode || screen !== from) return;
+  setScreen("anomaly-test");
   const unit = soldier(save);
   const armory = {
     weapons: unit.equipped.flatMap((id) => {
@@ -483,10 +560,13 @@ async function openAnomalyTestPreparationScreen(initial?: AnomalyTestConfig) {
       return weapon ? [structuredClone(weapon)] : [];
     }),
     levels: { ...unit.levels },
-    accessory: save.accessories.find((item) => item.id === unit.accessory),
+    accessory: structuredClone(
+      save.accessories.find((item) => item.id === unit.accessory),
+    ),
   };
   anomalyTestUi.openAnomalyTestPreparation(ui, {
     start: (config) => launchAnomalyTest(config),
+    back: home,
     armory,
     initial,
   });
@@ -520,12 +600,13 @@ const battleCaption = new GuideCaption();
 /** 画面の初回ガイド（G1・G5・G6・G9・G10）。1行の案内は既存の状態欄に出す。 */
 function guide(key: Parameters<typeof showFirstGuide>[0]) {
   if (developerMode || sampleMenus) return false;
-  return showFirstGuide(key, sound, (text) => {
+  return showFirstGuide(key, { say: tutorialVoice.sayGuide }, (text) => {
     const node = ui.querySelector(".pt-status");
     if (node && !notice) node.textContent = text;
   });
 }
 const buddyWatch = new BuddyGuideWatch();
+const battleReminderWatch = new BattleReminderWatch();
 /** G3: バディを連れた最初の戦闘の開始10秒後。固有スキルの初発動か戦闘終了で既読。 */
 function buddyGuide(w: World) {
   if (developerMode) return;
@@ -533,26 +614,52 @@ function buddyGuide(w: World) {
     battleCaption.show(text),
   );
 }
+/** C-6 F4: 進撃ソロだけ。戦闘は止めず、条件が揃ったときだけ1行を出す。 */
+function battleReminder(w: World, warn: number) {
+  if (developerMode || screen !== "battle" || w.phase !== "battle") return;
+  const allowed =
+    !!w.solo &&
+    !w.defense &&
+    !w.anomalyTest &&
+    !w.training &&
+    !paused &&
+    !modalCount &&
+    !saving &&
+    !document.querySelector(".operation-cue") &&
+    !(warn <= 10) &&
+    battleCaption.current === "";
+  const text = battleReminderWatch.update(w, allowed);
+  if (text) battleCaption.show(text);
+}
 /** 基礎訓練を開く（タイトル・初回の誘いから）。訓練は報酬なし・保存なし。 */
-function startTraining(after: () => void) {
+function startTraining(after: () => void, toSortie = false) {
+  if (tutorialStage) return;
   sound.controlVoice.stop();
-  let weapons: unknown;
-  try {
-    weapons = soldier(save).equipped.map((id) =>
-      save.inventory.find((w) => w.id === id)!,
-    );
-  } catch {
-    weapons = undefined;
-  }
-  openBasicTraining({
-    layout,
-    config: () => ({
-      preferences: preferences.snapshot(),
-      weapons,
-      solo: true,
-    }),
-    onExit: () => after(),
-  });
+  const weapons =
+    save &&
+    soldier(save)
+      .equipped.map((id) => save.inventory.find((weapon) => weapon.id === id))
+      .filter((weapon) => weapon !== undefined);
+  setScreen("tutorial-stage");
+  tutorialStage = new TutorialStage(
+    ui,
+    view,
+    controls,
+    tutorialVoice,
+    weapons?.length === 2 ? weapons : undefined,
+    toSortie,
+    (completed) => {
+      if (completed && !developerMode) markSeen("training");
+      after();
+    },
+  );
+  world = tutorialStage.world;
+  sound.soldierVoiceEnabled = false;
+  hud.innerHTML = '<div class="crosshair" aria-hidden="true">+</div>';
+  hud.hidden = false;
+  $("controls").hidden = false;
+  $("pause").hidden = false;
+  placeControls(layout);
 }
 /** 新しい進行で初めて「ソロ → 進撃」に入るときの誘い（1回だけ・断れる）。 */
 function offerTraining(next: () => void) {
@@ -563,19 +670,31 @@ function offerTraining(next: () => void) {
   markSeen("offer");
   const d = dialog(
     "基礎訓練",
-    '<p>操作をひととおり確認できます（約3分・報酬なし）。あとからタイトルの「チュートリアル」で受けることもできます。</p><button id="pt-offer-training" class="primary">基礎訓練を受ける</button><button id="pt-offer-later">あとで</button>',
+    "<p>基本操作をひととおり確認できます。あとからタイトルの「チュートリアル」でも受けられます。</p>",
+    "riser",
   );
-  void sound.say("tut-offer");
+  // R5-1 共通の確認部品（本文 → 下部アクション。右から 受ける／あとで）。
+  mountConfirmActions(d, {
+    confirmLabel: "基礎訓練を受ける",
+    cancelLabel: "あとで",
+    confirmId: "pt-offer-training",
+    cancelId: "pt-offer-later",
+  });
+  tutorialVoice.say("tut-offer");
   let chosen = false;
   d.querySelector<HTMLButtonElement>("#pt-offer-training")!.onclick = () => {
     chosen = true;
     d.close();
-    startTraining(next);
+    tutorialVoice.say("tut2-open-3");
+    startTraining(next, true);
   };
   d.querySelector<HTMLButtonElement>("#pt-offer-later")!.onclick = () =>
     d.close();
   d.addEventListener("close", () => {
-    if (!chosen) next();
+    if (!chosen) {
+      tutorialVoice.replace("tut2-skip-brief");
+      next();
+    }
   });
 }
 function tutorial(id: string, title: string, body: string) {
@@ -586,6 +705,7 @@ function tutorial(id: string, title: string, body: string) {
     const d = dialog(
       title,
       `<p>${esc(body)}</p><button id="pt-tutorial-skip">スキップして続ける</button>`,
+      "riser",
     );
     // G2（ソロ）: 既存の「戦闘の基本」に管制AIの声を重ねる。
     if (id === "combat") void sound.say("tutorial-combat");
@@ -626,6 +746,8 @@ function pause() {
     world?.solo && !world.defense
       ? advancePauseMarkup(getAdvanceBuddyView(world, "solo"))
       : '<button id="pt-resume">タップで再開</button><button id="pt-pause-layout">設定・操作</button><button id="pt-retire">リタイア</button>',
+    "riser",
+    "BATTLE / PAUSE",
   );
   view.drone?.mount(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   d.querySelector<HTMLButtonElement>("#pt-pause-layout")!.onclick = () => {
@@ -662,6 +784,7 @@ function pause() {
         // 結果画面の敗北案内より後で要求し、最新の撤退確認を優先する。
         void sound.say("retire-ack");
       },
+      "リタイアする",
     );
   };
   d.addEventListener("close", () => {
@@ -844,7 +967,7 @@ async function openDailyDefense() {
     );
     d.querySelector<HTMLButtonElement>("#pt-defense-prepare")!.onclick = () => {
       if (save.pending.length || save.result?.choice === "pending") {
-        message("武器庫の整理と戦果の受取りを完了してください。");
+        message("武器一覧の整理と戦果の受取りを完了してください。");
         return;
       }
       stage = normalSaveId(defenseStage(save));
@@ -944,6 +1067,12 @@ function endCollection() {
   );
 }
 function choice() {
+  if (!SHOW_AD_UI) {
+    world = null;
+    // 通常報酬は保存済みなので、受領状態を確定して戦果を開く。
+    commit(chooseReward(save, false), result);
+    return;
+  }
   setScreen("choice");
   world = null;
   const r = save.result!;
@@ -954,6 +1083,49 @@ function choice() {
   );
   bind("pt-normal-reward", () => commit(chooseReward(save, false), result));
   bind("pt-ad-reward", () => void requestAd("reward"));
+}
+function announceUnlockStage(stage: number, first: boolean) {
+  if (developerMode || mode !== "normal" || !first) return;
+  if (stage !== 2 && stage !== 3) return;
+  if (stage === 2 && hasSeen("ftue:unlock:3")) return;
+  const flag = stage === 2 ? "ftue:unlock:2" : "ftue:unlock:3";
+  if (hasSeen(flag)) return;
+  markSeen(flag);
+  const status = ui.querySelector<HTMLElement>(".pt-status");
+  if (notice || !status || status.textContent?.trim()) return;
+  const text =
+    stage === 2
+      ? "育成・週間ミッションが開きました"
+      : "アクセサリ・工房・日替わり防衛・生存カードが開きました";
+  status.textContent = text;
+  const clear = () => {
+    if (status.textContent === text) status.textContent = "";
+  };
+  if (getMenuReducedMotion() || typeof status.animate !== "function") {
+    window.setTimeout(clear, 4000);
+    return;
+  }
+  const appear = status.animate(
+    [
+      { opacity: 0, transform: "translateY(6px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ],
+    { duration: 200, easing: "ease-out" },
+  );
+  void appear.finished
+    .then(() => {
+      window.setTimeout(() => {
+        const disappear = status.animate(
+          [
+            { opacity: 1, transform: "translateY(0)" },
+            { opacity: 0, transform: "translateY(-4px)" },
+          ],
+          { duration: 300, easing: "ease-in" },
+        );
+        void disappear.finished.then(clear, clear);
+      }, 4000);
+    })
+    .catch(clear);
 }
 function result() {
   setScreen("result");
@@ -977,17 +1149,69 @@ function result() {
     );
     ui.querySelector(".pt-result > section")!.insertAdjacentHTML(
       "afterbegin",
-      `<p class="pt-reward-notes">${estimate ? `初回 ${estimate.first}／星 ${estimate.stars}／最高到達 ${estimate.front}／` : ""}週${SUPPLY_GRANTS.weeklyClearCap}回までのクリア +${SUPPLY_GRANTS.weeklyClear}／当日の初クリア +${SUPPLY_GRANTS.dailyFirstClear}（週上限内・当日未受領時）<br>${transferCode() ? "クラウド同期後に補給へ反映" : "クラウド保存を作ると受け取れます"}${change ? `<br>${esc(change)}` : ""}</p>`,
+      `<p class="pt-reward-notes">${estimate ? `初回 ${estimate.first}／星 ${estimate.stars}／最高到達 ${estimate.front}／` : ""}週${SUPPLY_GRANTS.weeklyClearCap}回までのクリア +${SUPPLY_GRANTS.weeklyClear}／当日の初クリア +${SUPPLY_GRANTS.dailyFirstClear}（週上限内・当日未受領時）<br>${transferCode() ? "クラウド同期後に補給へ反映" : "クラウド保存を作ると受け取れます"}${change ? `<br>${esc(change)}` : ""}</p>${survivalBreakthroughRewardMarkup(save, r)}`,
     );
   }
-  $("pt-result-retry").insertAdjacentHTML(
-    "beforebegin",
-    survivalBreakthroughRewardMarkup(save, r),
-  );
   bind("pt-result-retry", gear);
+  if (
+    r.win &&
+    !developerMode &&
+    mode === "normal" &&
+    r.first &&
+    r.stage === 1
+  ) {
+    void createSupplyService()
+      .status()
+      .then((snapshot) => {
+        const route = firstVictoryRoute({
+          normalMode: mode === "normal",
+          developerMode,
+          firstVictory: r.first,
+          stage: r.stage,
+          firstBuddyChosen: save.buddies?.starterChosen === true,
+          firstSupplyDone: (save.receipts ?? []).some((receipt) =>
+            receipt.startsWith("supply:"),
+          ),
+          ticketsAvailable: snapshot.tickets,
+        });
+        if (
+          route === "none" ||
+          screen !== "result" ||
+          save.result?.run !== r.run
+        )
+          return;
+        ftueRouteToSupply = save.buddies?.starterChosen === true;
+        const primary = $("pt-result-retry");
+        primary.textContent =
+          route === "buddy" ? "最初のバディを選ぶ" : "初回補給を受け取る";
+        primary.onclick = () => {
+          if (route === "buddy") {
+            ftueRouteToSupply = true;
+            buddy();
+          } else {
+            supplyFirstTime = true;
+            supply();
+          }
+        };
+        primary.insertAdjacentHTML(
+          "afterend",
+          '<button id="pt-result-ftue-original">装備変更・再出撃</button>',
+        );
+        bind("pt-result-ftue-original", gear);
+      })
+      .catch(() => {
+        /* Connection/cloud-save failures leave the existing main button in place. */
+      });
+  }
   // 敗北は作戦キュー adv-failed の声が先に鳴るため、勝利の時だけ案内する。
-  if (r.win) sound.announce("result-win", `${r.run}:result`);
+  if (r.win && hasSeen(`ftue:tutorial-run:${r.run}`)) {
+    if (!hasSeen("ftue:tutorial-result")) {
+      markSeen("ftue:tutorial-result");
+      tutorialVoice.replace("tut2-first-clear", "tut-enemy-info");
+    }
+  } else if (r.win) sound.announce("result-win", `${r.run}:result`);
   if (r.win) guide("result");
+  if (r.win) announceUnlockStage(r.stage, r.first);
 }
 function report() {
   modalCount++;
@@ -996,6 +1220,7 @@ function report() {
     voiceVolume: sound.effectsVolume,
     controlVoice: sound,
     encounters: save.encounters,
+    clearedStages: highestClearedStage(save),
     onClose: () => {
       modalCount--;
       controls.reset();
@@ -1168,40 +1393,41 @@ function editControlLayout(returnTo: () => void) {
       placeControls(layout);
     },
     returnTo,
-    {
-      config: () => ({
-        preferences: preferences.snapshot(),
-        weapons,
-        solo: true,
-      }),
-    },
+    { config: { controls, view, sound, weapons } },
   );
   ui.querySelector('[data-layout-button="revive"]')!.innerHTML =
     "<span>救急箱</span><small>1 / H</small>";
   ui.querySelector('option[value="revive"]')!.textContent = "救急箱";
 }
-function settingsUI() {
+/** 設定を開く。resume があれば、ショップから戻った音声設定を元の状態で開き直す。 */
+function settingsUI(resume?: VoiceSettingsReturn) {
   const d = dialog(
-    "設定",
+    destinationLabel("settings"),
     `<label>音量 <input id="pt-volume" type="range" min="0" max="1" step=".05" value="${sound.volume}"></label><label>描画 <select id="pt-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><button id="pt-save-export">現在の保存を書き出す</button>`,
+    "shutter",
+    "SETTINGS",
   );
   addPlayerNameSetting(d.querySelector<HTMLElement>(".menu-dialog-body")!);
-  const developerEntry = document.createElement("button");
-  developerEntry.id = "pt-developer-entry";
-  developerEntry.textContent = developerMode
-    ? "通常モードへ戻る"
-    : "管理者モード";
-  developerEntry.className = "settings-developer-entry";
-  developerEntry.onclick = () => {
-    d.close();
-    openDeveloperEntry();
-  };
-  d.querySelector("#pt-save-export")!.after(developerEntry);
-  if (developerMode) {
-    const note = document.createElement("p");
-    note.textContent =
-      "全ステージ・全敵情報・全武器レア度・アクセサリを解放。変更は再読み込みでリセットされ、通常の進行は変更しません。";
-    developerEntry.after(note);
+  const developerEntry = currentUnlock().entries.settingsDeveloper.open
+    ? document.createElement("button")
+    : null;
+  if (developerEntry) {
+    developerEntry.id = "pt-developer-entry";
+    developerEntry.textContent = developerMode
+      ? "通常モードへ戻る"
+      : "管理者モード";
+    developerEntry.className = "settings-developer-entry";
+    developerEntry.onclick = () => {
+      d.close();
+      openDeveloperEntry();
+    };
+    d.querySelector("#pt-save-export")!.after(developerEntry);
+    if (developerMode) {
+      const note = document.createElement("p");
+      note.textContent =
+        "全ステージ・全敵情報・全武器レア度・アクセサリを解放。変更は再読み込みでリセットされ、通常の進行は変更しません。";
+      developerEntry.after(note);
+    }
   }
   preferences.mount(d, () => {
     const returnTo =
@@ -1209,12 +1435,16 @@ function settingsUI() {
     d.close();
     editControlLayout(returnTo);
   });
-  d.querySelector(".menu-dialog-body")!.append(developerEntry);
+  if (developerEntry)
+    d.querySelector(".menu-dialog-body")!.append(developerEntry);
   mountMediaMenu(
     d,
     () => sound.volume,
     () => sound.musicVolume,
     sound,
+    voiceShopHost,
+    openVoiceShopScreen,
+    resume,
   );
   d.querySelector("#pt-volume")!.addEventListener(
     "input",
@@ -1275,11 +1505,12 @@ function updateSupplyBadge() {
   if (!button) return;
   const count = supplyBoxCount();
   const badge = button.querySelector<HTMLElement>(".weekly-notification")!;
+  const marked = currentFtueStep(screen === "home")?.kind === "supplyBox";
   badge.textContent = String(count);
-  badge.hidden = count === 0;
+  badge.hidden = count === 0 || !marked;
   button.setAttribute(
     "aria-label",
-    count ? `支給ボックス、未受取${count}件` : "支給ボックス",
+    count && marked ? `支給ボックス、未受取${count}件` : "支給ボックス",
   );
 }
 function updateWeeklyBadge() {
@@ -1389,17 +1620,30 @@ async function shareWeapon(w: StoredWeapon) {
 }
 let previous = performance.now(),
   accumulator = 0,
-  anomalyFps = 60;
+  anomalyFps = 60,
+  anomalyFrameWasActive = false;
+document.addEventListener("visibilitychange", () => {
+  anomalyFrameWasActive = false;
+});
 function frame(now: number) {
   requestAnimationFrame(frame);
   const frameMs = Math.max(0, now - previous);
   previous = now;
   const dt = Math.min(0.1, frameMs / 1000);
+  if (renderLayoutTraining(dt)) return;
   const active = !document.hidden && !paused && !modalCount && !saving;
-  if (active && frameMs > 0)
+  const anomalyBattle = active && screen === "battle" && world?.anomalyTest;
+  if (anomalyBattle && anomalyFrameWasActive && frameMs > 0) {
     anomalyFps = anomalyFps * 0.9 + Math.min(240, 1000 / frameMs) * 0.1;
-  if (active && world?.anomalyTest) anomalyTestRecordFrame(world, frameMs);
-  controls.enabled = active && (screen === "battle" || screen === "collection");
+    anomalyTestRecordFrame(world!, frameMs);
+  }
+  anomalyFrameWasActive = Boolean(anomalyBattle);
+  const local = tutorialStage ? "training" : "solo";
+  controls.enabled =
+    active &&
+    (screen === "battle" ||
+      screen === "collection" ||
+      tutorialStage?.canControl === true);
   controls.setScopeAvailable(controls.enabled && !!world?.players[0]?.hp);
   buddySkill.update(
     screen === "battle" ? world : null,
@@ -1412,7 +1656,10 @@ function frame(now: number) {
     scoped: controls.scoped,
   });
   $("scope-overlay").hidden = !controls.scoped;
-  if (active && world && screen === "battle") {
+  if (tutorialStage) {
+    $("controls").hidden = hud.hidden = !tutorialStage.canControl;
+    tutorialStage.frame(dt, active);
+  } else if (active && world && screen === "battle") {
     accumulator += dt;
     while (
       accumulator >= 0.05 &&
@@ -1421,7 +1668,22 @@ function frame(now: number) {
     ) {
       const input = controls.read();
       if (input.revive) useMedkit(world);
+      const p = world.players[0];
+      const hp = p.hp,
+        kills = p.kills;
       step(world, { solo: input });
+      if (firstBattleVoice && firstBattleVoice.run === world.run) {
+        if (!firstBattleVoice.killed && p.kills > kills) {
+          firstBattleVoice.killed = true;
+          markSeen("ftue:tutorial-kill");
+          tutorialVoice.say("tut2-first-kill");
+        }
+        if (!firstBattleVoice.hurt && p.hp < hp) {
+          firstBattleVoice.hurt = true;
+          markSeen("ftue:tutorial-hurt");
+          tutorialVoice.say("tut2-first-hurt");
+        }
+      }
       accumulator -= 0.05;
     }
     if (world.defense) {
@@ -1463,13 +1725,17 @@ function frame(now: number) {
       ? {
           mission: "ANOMALYテスト",
           detail:
-            anomalyTestUi?.anomalyTestHudDetail(world, Math.round(anomalyFps)) ??
-            "",
+            anomalyTestUi?.anomalyTestHudDetail(
+              world,
+              Math.round(anomalyFps),
+            ) ?? "",
           weapon:
             world.anomalyTest.loadout === "armory" ? "兵舎装備" : "基準装備",
           help: "WASD 移動 · マウス 照準/射撃 · R 装填 · Q 切替 · SPACE 回避 · ESC 一時停止",
         }
       : undefined;
+    buddyGuide(world);
+    if (screen === "battle") battleReminder(world, warn);
     hud.innerHTML = hudMarkup(
       world,
       "solo",
@@ -1492,7 +1758,6 @@ function frame(now: number) {
     );
     if (screen === "battle" && !world.defense && warn > 0 && warn <= 10)
       sound.announce("wave-incoming", `${world.run}:incoming:${world.wave}`);
-    buddyGuide(world);
     updateCooldowns(world, "solo", true);
     const med = $("revive") as HTMLButtonElement;
     med.disabled = !s.medkit || p.hp <= 0 || p.hp >= maxHp(world);
@@ -1507,20 +1772,23 @@ function frame(now: number) {
   }
   sound.update(
     world,
-    "solo",
+    local,
     controls.input.yaw,
-    active && screen === "battle",
+    active && (screen === "battle" || tutorialStage?.canControl === true),
   );
   const rendered =
     !encounterActive &&
     view.render(
       world,
-      "solo",
+      local,
       dt,
       controls.input.yaw,
       controls.input.pitch,
       undefined,
-      active && (screen === "battle" || screen === "collection"),
+      active &&
+        (screen === "battle" ||
+          screen === "collection" ||
+          tutorialStage?.canControl === true),
       controls.scoped,
       controls.aiming,
     );
@@ -1545,17 +1813,33 @@ const esc = (v: unknown) =>
         c
       ]!,
   );
+const developerMode = developerAuthorized && developerRequested;
+const developerVoiceData = developerMode
+  ? new Map<string, string>()
+  : undefined;
+const voiceStorage = developerVoiceData && {
+  getItem: (key: string) =>
+    developerVoiceData.get(key) ?? localStorage.getItem(key),
+  setItem: (key: string, value: string) =>
+    void developerVoiceData.set(key, value),
+};
 const ui = $("ui"),
   hud = $("hud"),
   controls = new Controls(),
   view = new Renderer($("world") as HTMLCanvasElement, 120),
-  sound = new Sound(),
+  sound = new Sound(undefined, voiceStorage),
   minimap = new Minimap();
+const tutorialVoice = new TutorialVoice(sound);
+let firstTitleOpening = false;
+let tutorialStage: TutorialStage | undefined;
+let firstBattleVoice:
+  { run: string; killed: boolean; hurt: boolean } | undefined;
 const buddySkill = attachBuddySkill(controls, sound, () =>
   placeControls(layout),
 );
 let activeBuddyMenu: ReturnType<typeof mountGameBuddyMenu> | undefined;
 let activeSupplyMenu: ReturnType<typeof mountSupplyMenu> | undefined;
+let ftueRouteToSupply = false;
 document.body.classList.add("playtest");
 void document.fonts.load('700 32px "Rajdhani"').catch(() => {});
 let mode: SaveMode = "normal",
@@ -1570,13 +1854,53 @@ let mode: SaveMode = "normal",
   notice = "",
   saving: ProgressSave | undefined,
   retryAfter: (() => void) | undefined;
-const developerMode = developerAuthorized && developerRequested;
+const voiceShopHost: VoiceShopHost = {
+  voiceStorage: voiceStorage ?? localVoiceStorage(),
+  getVoiceCoins: () => save?.coins ?? 0,
+  auditionVoice: (role, voice, onProgress) =>
+    sound.auditionVoice(role, voice, onProgress),
+  purchaseVoice: (voice) =>
+    purchaseVoice(
+      voice,
+      () => {
+        if (!save || saving) throw Error("攻略の保存を確認してください。");
+        return save;
+      },
+      (next) => {
+        persistCampaignProgress(next);
+        save = next;
+      },
+      voiceStorage,
+    ),
+};
 const retryKey = developerMode
   ? "swarm-front-developer-retry"
   : "swarm-front-playtest-retry";
 const sampleMenus =
   developerMode &&
   new URLSearchParams(location.search).get("menuSample") === "1";
+
+const UNLOCK_TERMINAL_FLAGS = [
+  "ftue:unlock:all",
+  "ftue:unlock:1",
+  "ftue:unlock:2",
+  "ftue:unlock:3",
+] as const;
+
+function currentUnlock() {
+  return unlockState(
+    save,
+    { seen: UNLOCK_TERMINAL_FLAGS.filter((flag) => hasSeen(flag)) },
+    { developerMode, mode },
+  );
+}
+
+function currentFtueStep(initialized: boolean) {
+  if (developerMode || mode !== "normal") return undefined;
+  return nextFtueStep(initialized ? save : null, {
+    supplyBoxClaimable: initialized && supplyBoxCount() > 0,
+  });
+}
 let gearOrganizing = false;
 let selectedGearSlot = 0;
 let armoryKind: Family | "all" | null = null;
@@ -1591,12 +1915,15 @@ let filter = "all",
   encounterActive = false,
   loadReady = false;
 let anomalyTestUi: typeof import("./anomaly-test") | undefined;
-ui.addEventListener("anomaly-test-home", () => home());
 const adSession = new RewardedAdSession();
 const names = ENEMY_REPORT_NAMES;
 const preferences = createPlaytestPreferences(controls, sound, view, minimap);
 installZoomGuard();
-installLandscapeGuard(() => pause());
+function pauseCurrentScreen() {
+  if (tutorialStage) tutorialStage.pause();
+  else pause();
+}
+installLandscapeGuard(pauseCurrentScreen);
 let layout = defaultLayout();
 try {
   layout = parseLayout(localStorage.getItem(LAYOUT_KEY));
@@ -1608,14 +1935,26 @@ window.addEventListener("resize", () => {
   view.resize();
   placeControls(layout);
 });
-window.addEventListener("blur", () => pause());
+window.addEventListener("blur", pauseCurrentScreen);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pause();
+  if (document.hidden) pauseCurrentScreen();
 });
-document.addEventListener("click", () => sound.unlock(), true);
+document.addEventListener(
+  "click",
+  () => {
+    sound.unlock();
+    tutorialVoice.resume();
+  },
+  true,
+);
 $("pause").innerHTML = pauseButtonMarkup;
-$("pause").onclick = () => pause();
+$("pause").onclick = pauseCurrentScreen;
 document.addEventListener("keydown", (e) => {
+  if (tutorialStage) {
+    if (e.code === "KeyH") tutorialStage.heal();
+    if (e.code === "Escape") tutorialStage.pause();
+    return;
+  }
   if (
     e.code === "KeyH" &&
     screen === "battle" &&
@@ -1643,35 +1982,42 @@ function message(text: string) {
   if (node) node.textContent = text;
   else dialog("お知らせ", `<p>${esc(text)}</p>`);
 }
-function dialog(title: string, content: string) {
+function dialog(
+  title: string,
+  content: string,
+  motion: "screen" | "riser" | "shutter" = "screen",
+  /** 見出しの上の分類（R3-2）。指定が無い補助ダイアログは SYSTEM。 */
+  eyebrow = "SYSTEM",
+) {
   modalCount++;
   controls.enabled = false;
   // Native dialogs need a free pointer, including first encounters while firing.
   if (document.pointerLockElement) document.exitPointerLock();
-  const d = menuDialog(esc(title), content, "SWARM FRONT");
+  const d = menuDialog(esc(title), content, eyebrow, motion);
   d.addEventListener("close", () => {
     modalCount--;
     controls.reset();
   });
   return d;
 }
-function confirmAction(title: string, content: string, action: () => void) {
-  const d = dialog(title, content);
-  // 長い素材・報酬一覧の外に置き、短い横画面でも確認と取消を見失わない。
-  const cancel = d.querySelector<HTMLButtonElement>(".dialog-close")!;
-  cancel.id = "pt-cancel";
-  cancel.textContent = "キャンセル";
-  cancel.setAttribute("aria-label", "キャンセル");
-  const confirm = document.createElement("button");
-  confirm.id = "pt-confirm";
-  confirm.className = "primary";
-  confirm.textContent = "確定";
-  const actions = document.createElement("nav");
-  actions.className = "pt-confirm-actions";
-  cancel.before(actions);
-  actions.append(confirm, cancel);
-  d.querySelector<HTMLButtonElement>("#pt-cancel")!.onclick = () => d.close();
-  d.querySelector<HTMLButtonElement>("#pt-confirm")!.onclick = () => {
+function confirmAction(
+  title: string,
+  content: string,
+  action: () => void,
+  /** 結果が分かる名前（R5-1）。「確定」だけにしない。 */
+  confirmLabel: string,
+  danger = false,
+) {
+  const d = dialog(title, content, "riser");
+  // R5-1 共通の確認部品：本文 → 下部アクション（右から 確定／キャンセル）。
+  // 長い素材・報酬一覧の外（本文の下）に置き、短い横画面でも見失わない。
+  const { confirm } = mountConfirmActions(d, {
+    confirmLabel,
+    confirmId: "pt-confirm",
+    cancelId: "pt-cancel",
+    danger,
+  });
+  confirm.onclick = () => {
     d.close();
     try {
       action();
@@ -1754,11 +2100,14 @@ function showSaveConflict(base: ProgressSave, pending: ProgressSave) {
       if (!completed) resume();
     });
 }
+function persistCampaignProgress(next: ProgressSave) {
+  if (developerMode) validateProgress(next);
+  else persistProgress(next);
+}
 function commit(next: ProgressSave, after: () => void = () => {}) {
   if (saving) return false;
   try {
-    if (sampleMenus || developerMode) validateProgress(next);
-    else persistProgress(next);
+    persistCampaignProgress(next);
   } catch (e) {
     if (e instanceof SaveConflictError) {
       showSaveConflict(save, next);
@@ -1793,11 +2142,15 @@ let releaseRewardDetails: (() => void) | undefined;
 let releaseSupplyVoice: (() => void) | undefined;
 const previousMenus: { screen: string; family: Family | "all" | null }[] = [];
 let returningToMenu = false;
+/** ショップへ入った入口が音声設定のときだけ持つ戻り文脈。 */
+let shopReturn: VoiceSettingsReturn | undefined;
 function navigateCampaignMenu(destination: MenuDestination) {
   // The workshop reads and saves directly. Refresh its owner before a drawer exit.
   if (mode === "normal" && ui.querySelector(".weapon-workshop")) {
     save = loadProgress("normal") ?? save;
   }
+  if (!campaignMenuUnlocked(destination, currentUnlock()))
+    return save ? home() : onboard();
   if (destination === "settings") return settingsUI();
   if (destination === "title") return save ? home() : onboard();
   enterMenu(() => {
@@ -1808,12 +2161,16 @@ function navigateCampaignMenu(destination: MenuDestination) {
       armory,
       workshop: openBaseWorkshop,
       supply,
+      voiceShop: () => openVoiceShopScreen(),
       report,
     };
     routes[destination]();
   });
 }
 function backToMenu() {
+  // 設定の音声設定から入ったショップは、入口の画面へ戻したうえで音声設定を開き直す。
+  const voiceSettings = screen === "voiceShop" ? shopReturn : undefined;
+  shopReturn = undefined;
   const previous = previousMenus.pop();
   const routes: Record<string, () => void> = {
     home,
@@ -1825,6 +2182,7 @@ function backToMenu() {
     growth,
     accessories,
     supply,
+    voiceShop: () => openVoiceShopScreen(),
   };
   if (previous?.screen === "armory") armoryKind = previous.family;
   returningToMenu = true;
@@ -1833,8 +2191,15 @@ function backToMenu() {
   } finally {
     returningToMenu = false;
   }
+  if (voiceSettings) settingsUI(voiceSettings);
 }
 function setScreen(next: string) {
+  if (tutorialStage && next !== "tutorial-stage") {
+    tutorialStage.dispose();
+    tutorialStage = undefined;
+    world = null;
+    sound.soldierVoiceEnabled = true;
+  }
   releaseRewardDetails?.();
   releaseRewardDetails = undefined;
   activeBuddyMenu?.destroy();
@@ -1856,6 +2221,7 @@ function setScreen(next: string) {
         "workshop",
         "buddy",
         "supply",
+        "voiceShop",
         "growth",
         "accessories",
       ].includes(screen)
@@ -1864,10 +2230,11 @@ function setScreen(next: string) {
     cancelOperationCue();
     if (next === "battle") {
       showOperationCue("adv-sortie", { key: `${world?.run}:sortie` });
-      sound.announce(
-        world?.defense ? "daily-sortie" : "adv-sortie",
-        `${world?.run}:sortie`,
-      );
+      if (!firstBattleVoice || firstBattleVoice.run !== world?.run)
+        sound.announce(
+          world?.defense ? "daily-sortie" : "adv-sortie",
+          `${world?.run}:sortie`,
+        );
     } else if (next === "collection") {
       showOperationCue("adv-complete", { key: `${world?.run}:complete` });
       // 回収時間の案内（G4 の既存 stage-clear）。作戦達成の声と1本の枠を取り合うため、こちらを鳴らす。
@@ -1891,12 +2258,18 @@ function setScreen(next: string) {
     completeFirstGuide("buddy-menu");
   if (next !== "armory") armoryKind = null;
   screen = next;
+  document.body.classList.toggle(
+    "tutorial-stage-active",
+    next === "tutorial-stage",
+  );
   document.body.dataset.screen =
     next === "home" || next === "intro"
       ? "title"
       : next === "collection" || next === "daily-cinematic"
         ? "stage-clear"
-        : next;
+        : next === "tutorial-stage"
+          ? "battle"
+          : next;
   controls.reset();
   controls.enabled = false;
   hud.hidden = true;
@@ -1918,17 +2291,22 @@ function header(title: string, body: string, nav = true) {
       : screen === "base"
         ? "BASE"
         : screen === "buddy"
-          ? "BUDDY"
+          ? "BASE / BUDDY"
           : screen === "armory"
-            ? "ARSENAL"
+            ? "BASE / ARSENAL"
             : screen === "growth"
-              ? "PERSONNEL"
+              ? "BASE / PERSONNEL"
               : screen === "accessories"
-                ? "EQUIPMENT"
-                : "OPERATION RESULTS";
+                ? "BASE / EQUIPMENT"
+                : screen === "supply"
+                  ? "BASE / SUPPLY"
+                  : screen === "voiceShop"
+                    ? "SHOP / VOICE"
+                    : "OPERATION / RESULTS";
   const panel =
     screen === "gear" ? "gear" : screen === "result" ? "result" : "armory";
-  ui.innerHTML = `<section class="panel ${panel} menu-screen pt-screen"><header class="menu-header"><div><div class="eyebrow">${eyebrow}${developerMode ? " · 管理者モード" : mode === "test" ? " · TEST DATA" : ""}</div><h1>${esc(title)}</h1></div><nav>${sampleMenus && nav ? '<button id="pt-home">サンプル終了</button>' : ""}</nav></header><p class="pt-status" role="status">${esc(notice)}</p>${["base", "armory", "growth", "accessories"].includes(screen) ? resourceWallet(save) : ""}${body}</section>`;
+  const cardDestination = menuCardForDestination(screen, armoryKind);
+  ui.innerHTML = `<section class="panel ${panel} field-panel menu-screen pt-screen"${cardDestination ? ` data-menu-card-destination="${cardDestination}"` : ""}><header class="menu-header"><div><div class="eyebrow">${eyebrow}${developerMode ? " · 管理者モード" : mode === "test" ? " · TEST DATA" : ""}</div><h1>${esc(title)}</h1></div><nav>${sampleMenus && nav ? '<button id="pt-home">サンプル終了</button>' : ""}</nav></header><p class="pt-status" role="status">${esc(notice)}</p>${["base", "armory", "growth", "accessories"].includes(screen) ? resourceWallet(save) : ""}${body}</section>`;
   bindResourceHelp(ui, dialog);
   if (sampleMenus && nav)
     bind("pt-home", () => {
@@ -1963,7 +2341,26 @@ function loadMode(next: SaveMode) {
       notice = "未保存だった戦果を復元しました。";
     }
     // 既存のプレイヤーには訓練の誘いと初回ガイドを自動で出さない（判断点5）。
-    if (mode === "normal") ensureTutorialFlags(!!found);
+    if (mode === "normal") {
+      ensureTutorialFlags(!!found);
+      migrateTutorialFlags(hasClearedNormalStage(found));
+      let frontRuns = 0;
+      try {
+        frontRuns = readFrontProgress(localStorage).progress.runs;
+      } catch {
+        /* Storage failures use the same session-only record as F1. */
+      }
+      migrateC7Terminal(!!found, frontRuns > 0, highestClearedStage(found));
+      firstTitleOpening =
+        !developerRequested &&
+        !found &&
+        !hasSeen("ftue:unlock:all") &&
+        !hasSeen("ftue:opening") &&
+        !hasSeen("ftue:start") &&
+        !hasSeen("training") &&
+        !hasSeen("offer") &&
+        !new URLSearchParams(location.search).has("menu");
+    }
     if (!found) {
       onboard();
       return;
@@ -2029,6 +2426,17 @@ function home() {
   }
   showHome(true);
 }
+function beginProgress() {
+  const newTutorialCampaign =
+    mode === "normal" &&
+    !hasSeen("ftue:start") &&
+    !hasSeen("ftue:first-sortie") &&
+    !hasSeen("ftue:unlock:all") &&
+    (!hasSeen("training") || hasSeen("ftue:opening"));
+  save = initializeProgress(mode);
+  if (newTutorialCampaign) markSeen("ftue:tutorial-campaign");
+  if (mode === "normal") trackOnce("ftue_start", "ftue:start");
+}
 function enterMenu(after: () => void) {
   return screen !== "intro"
     ? after()
@@ -2036,16 +2444,25 @@ function enterMenu(after: () => void) {
         "新しい進行を開始",
         "<p>所持武器は1人プレイと協力プレイで共通です。以前の武器は性能を保って引き継ぎ、元の保存データも控えとして残します。</p>",
         () => {
-          save = initializeProgress(mode);
-          if (mode === "normal") trackOnce("ftue_start", "ftue:start");
+          beginProgress();
           after();
         },
+        "開始する",
       );
 }
 
 function showHome(initialized: boolean) {
   world = null;
   setScreen(initialized ? "home" : "intro");
+  if (!developerMode && mode === "normal") {
+    try {
+      refreshSupplyBox();
+    } catch {
+      /* 読めない保存は上書きしない。箱を開いたときに理由を出す。 */
+    }
+  }
+  const ftueStep = currentFtueStep(initialized);
+  const unlock = currentUnlock();
   ui.innerHTML = homeMarkup({
     stage: stageFor({
       stage: campaignNumber(stage),
@@ -2054,6 +2471,8 @@ function showHome(initialized: boolean) {
     inventoryCount: initialized ? save.inventory.length : 0,
     pendingCount: initialized ? save.pending.length : 0,
     install: canInstallApp(),
+    nextStep: ftueStep,
+    unlock,
   });
   if (canInstallApp()) bind("install", () => installApp());
   const enter = enterMenu;
@@ -2069,31 +2488,24 @@ function showHome(initialized: boolean) {
   if (!developerMode) {
     ui.querySelector(".home-challenges")!.insertAdjacentHTML(
       "beforeend",
-      '<button id="pt-daily-defense">日替わり防衛</button><button id="pt-weekly-missions" class="weekly-title-button">週間ミッション<span class="weekly-notification" aria-hidden="true" hidden></span></button>',
+      homeChallengesMarkup({ unlock, mode, developerMode }),
     );
-    bind("pt-daily-defense", () =>
-      enter(() => {
-        return trackTitleAction(ui, openDailyDefense);
-      }),
-    );
-    bind("pt-weekly-missions", weeklyMissionsUI);
-    updateWeeklyBadge();
-    if (mode === "normal") {
-      // 初起動のヒヨリ解放とその日のログインボーナスを箱へ入れる（受け取りで初めて付与）。
-      try {
-        refreshSupplyBox();
-      } catch {
-        /* 読めない保存は上書きしない。箱を開いたときに理由を出す。 */
-      }
-      ui.querySelector(".home-challenges")!.insertAdjacentHTML(
-        "beforeend",
-        '<button id="pt-supply-box" class="weekly-title-button">支給ボックス<span class="weekly-notification" aria-hidden="true" hidden></span></button>',
+    if (unlock.entries.dailyDefense.open)
+      bind("pt-daily-defense", () =>
+        enter(() => {
+          return trackTitleAction(ui, openDailyDefense);
+        }),
       );
+    if (unlock.entries.weekly.open) {
+      bind("pt-weekly-missions", weeklyMissionsUI);
+      updateWeeklyBadge();
+    }
+    if (mode === "normal") {
       bind("pt-supply-box", () => supplyBoxUI(initialized));
       updateSupplyBadge();
     }
   }
-  bind("open-armory", () => enter(base));
+  if (unlock.entries.base.open) bind("open-armory", () => enter(base));
   if (developerMode)
     ui.querySelector(".home-utilities")!.insertAdjacentHTML(
       "beforeend",
@@ -2115,12 +2527,13 @@ function showHome(initialized: boolean) {
         }
       })();
     });
-  bind("open-bestiary", () => enter(report));
+  if (unlock.entries.enemyReport.open)
+    bind("open-bestiary", () => enter(report));
   bind("home-settings", settingsUI);
   bind("home-tutorial", () =>
     openTutorialGuide(dialog, {
       armoryTour:
-        mode === "normal"
+        mode === "normal" && unlock.entries.tutorialWeaponUpgradeGuide.open
           ? () =>
               enterMenu(() => {
                 base();
@@ -2178,7 +2591,47 @@ function showHome(initialized: boolean) {
     );
     bind("pt-developer-exit", () => exitDeveloperMode());
   }
-  mountTitleMotion(ui);
+  let resumeMusic: (() => void) | undefined;
+  mountTitleMotion(
+    ui,
+    firstTitleOpening && !initialized
+      ? {
+          start: () => {
+            markSeen("ftue:opening");
+            firstTitleOpening = false;
+          },
+          freeze: () => {
+            sound.stop();
+            resumeMusic = backgroundMusic().suspend();
+          },
+          ready: (reduced) => {
+            backgroundMusic().setScreen("tutorial-connection");
+            resumeMusic?.();
+            openTutorialConnection(
+              ui.querySelector(".title-logo svg"),
+              tutorialVoice,
+              reduced,
+              (train) => {
+                markSeen("offer");
+                try {
+                  beginProgress();
+                  if (train) {
+                    tutorialVoice.replace("tut2-open-3");
+                    startTraining(gear, true);
+                  } else {
+                    tutorialVoice.replace("tut2-skip-brief");
+                    gear();
+                  }
+                } catch (error) {
+                  showHome(false);
+                  message((error as Error).message);
+                }
+              },
+            );
+          },
+        }
+      : undefined,
+  );
   // 本人決定: タイトル画面では読み上げない。home の明示試聴は別経路で維持。
 }
 
@@ -2195,15 +2648,20 @@ function gear() {
     p = soldier(save);
   header(
     "出撃準備",
-    `<div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 出撃先</span><button id="pt-mission-info">作戦詳細</button></div><select id="pt-stage" aria-label="ステージ">${SOLO_STAGE_IDS.map((id) => `<option value="${id}" ${id === stage ? "selected" : ""}>${esc(stagePickerLabel(save, id))}</option>`).join("")}</select><div class="pt-difficulty"><select id="pt-difficulty" aria-label="難易度"><option value="normal">通常</option><option value="medium">ハード</option><option value="expert" disabled>EXPERT（未解放）</option></select><small title="クリア報酬">${resourceFrame("coins", victoryCoins(stage, difficulty), "gain")}</small></div></section><section class="equipment-select"><div class="section-label"><span>02 入替先</span><small>一覧タップで変更</small></div><div class="loadout-slots">${p.equipped
+    `<div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 出撃先</span></div><select id="pt-stage" aria-label="ステージ">${SOLO_STAGE_IDS.map((id) => `<option value="${id}" ${id === stage ? "selected" : ""}>${esc(stagePickerLabel(save, id))}</option>`).join("")}</select><div class="pt-difficulty"><select id="pt-difficulty" aria-label="難易度"><option value="normal">通常</option><option value="medium">ハード</option><option value="expert" disabled>EXPERT（未解放）</option></select><small title="クリア報酬">${resourceFrame("coins", victoryCoins(stage, difficulty), "gain")}</small></div></section><section class="equipment-select"><div class="section-label"><span>02 入替先</span><small>一覧タップで変更</small></div><div class="loadout-slots">${p.equipped
       .map((id, i) => {
         const w = save.inventory.find((w) => w.id === id)!;
         return `<button data-gear-slot="${i}" aria-pressed="${selectedGearSlot === i}"><span class="slot-number">0${i + 1}</span><span class="slot-info"><small class="pt-grade-${weaponTier(w)}">装備${i + 1} ${selectedGearSlot === i ? "選択中 · " : ""}${weaponGrade(w)}</small><b>${esc(WEAPONS[w.kind].name)}</b><strong>${esc(effectLabel(w))}</strong></span><i>入替先 ›</i></button>`;
       })
       .join(
         "",
-      )}</div></section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer"><p class="status">${!ready ? (save.pending.length ? "所持上限を超えています。武器庫で整理してください。" : "通常ステージのクリアで解放されます。") : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
+      )}</div></section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? (save.pending.length ? "所持上限を超えています。武器一覧で整理してください。" : "通常ステージのクリアで解放されます。") : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
   );
+  if (firstSupplyGearNotice) {
+    firstSupplyGearNotice = false;
+    const status = ui.querySelector(".gear-footer .status")!;
+    status.firstChild!.textContent = FIRST_SUPPLY_GEAR_NOTICE;
+  }
   // Use the existing header toolbar slot; keep the arsenal available for rows.
   const toolbar = ui.querySelector(".pt-list-tools")!;
   const headerNode = ui.querySelector(".menu-header")!;
@@ -2226,12 +2684,6 @@ function gear() {
     ui.querySelector(".gear-footer .status small")!.innerHTML =
       `<span class="pt-var-low"><sup>${varianceMark(-10)}</sup> 0%未満</span> · <span class="pt-var-good"><sup>${varianceMark(10)}</sup> 0%超〜+10%</span> · <span class="pt-var-great"><sup>${varianceMark(19)}</sup> +10%超（+20%除く）</span> · <span class="pt-var-max"><sup>${varianceMark(20)}</sup> +20%</span>`;
   }
-  bind("pt-mission-info", () =>
-    dialog(
-      "作戦詳細",
-      `<p>${esc(stageFor({ stage: campaignNumber(stage), solo: { stage, difficulty } }).brief)}</p>${stage === 3 ? `<p>${BRANCH_HINT}</p>` : ""}<ol>${["クリア", cfg.timeLimit + "秒以内にクリア", "救急箱・復活なしでクリア"].map((t, i) => `<li>${m[i] ? "達成済み" : "未達成"} · ${t}</li>`).join("")}</ol>`,
-    ),
-  );
   ui.querySelectorAll<HTMLButtonElement>("[data-gear-slot]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -2502,6 +2954,7 @@ function toggleLock(id: string, after: () => void) {
       "ロックを解除",
       `<p>${esc(WEAPONS[allWeapons(save).find((w) => w.id === id)!.kind].name)} のロックを解除します。</p>`,
       apply,
+      "ロックを解除する",
     );
   else apply();
 }
@@ -2513,47 +2966,130 @@ function openBaseWorkshop() {
     backToMenu();
   });
 }
+function openVoiceShopScreen(target?: VoiceTarget, back?: VoiceSettingsReturn) {
+  if (!developerMode && mode !== "normal") return;
+  shopReturn = back;
+  setScreen("voiceShop");
+  header(destinationLabel("voiceShop"), '<div class="pt-shop"></div>');
+  mountShop(
+    ui.querySelector(".pt-shop")!,
+    voiceShopHost,
+    (title, content, action, confirmLabel) => {
+      const confirmDialog = confirmAction(
+        title,
+        content,
+        action,
+        confirmLabel ?? "購入する",
+      );
+      confirmDialog.dataset.voiceShopConfirm = "true";
+      return confirmDialog;
+    },
+    target,
+  );
+}
 function base() {
   setScreen("base");
+  const unlock = currentUnlock();
+  const ftueStatus = !developerMode && mode === "normal";
+  const buddyUnchosen = save.buddies?.starterChosen !== true;
+  const firstSupplyDone = (save.receipts ?? []).some((receipt) =>
+    receipt.startsWith("supply:"),
+  );
+  const pendingCount = save.pending.length;
+  const card = (
+    id: string,
+    entry: BaseCardEntry,
+    label: string,
+    subtitle: string,
+    status: string,
+    modeDisabled = false,
+  ) => {
+    const view = baseCardView(unlock, entry, status, modeDisabled);
+    const cardId = menuCardForDestination(
+      entry === "weapons" ? "armory" : entry,
+    );
+    return `<button id="${id}" class="field-card" data-menu-card="${cardId}"${view.disabled ? " disabled" : ""}${view.ariaDisabled ? ' aria-disabled="true"' : ""}><strong>${label}</strong><span>${subtitle}</span><small class="field-card-status">${esc(view.status)}</small></button>`;
+  };
+  const bindCard = (
+    id: string,
+    entry: BaseCardEntry,
+    onClick: () => void,
+    modeDisabled = false,
+  ) => {
+    if (!baseCardView(unlock, entry, "", modeDisabled).disabled)
+      bind(id, onClick);
+  };
   header(
     "基地",
-    `<div class="pt-base-menu">
-      <button id="pt-base-weapons"><strong>武器</strong><span>一覧・比較・整理</span><small>${allWeapons(save).length}丁を所持</small></button>
-      <button id="pt-base-accessories"><strong>アクセサリ</strong><span>作成・装備・合成</span><small>${save.accessories.length}個を所持</small></button>
-      <button id="pt-base-growth"><strong>育成</strong><span>兵士の能力を強化</span><small>兵士ごとの成長を管理</small></button>
-      <button id="pt-base-buddy"><strong>バディ</strong><span>編成・育成・招集</span><small>進撃に同行する相棒</small></button>
-      <button id="pt-base-supply" ${developerMode || mode === "normal" ? "" : "disabled"}><strong>補給ポッド</strong><span>${developerMode ? "10連の演出確認" : "補給券で1回・10連"}</span><small>${developerMode ? "演出選択・ランダム（取得なし）" : mode === "normal" ? "武器・バディ・武装片を補給" : "通常プレイで利用できます"}</small></button>
-      <button id="pt-base-survival"><strong>生存カード</strong><span>強化候補・デッキ設定</span><small>カードの効果・融合条件を確認</small></button>
-      <button id="pt-base-workshop" ${mode !== "normal" ? "disabled" : ""}><strong>工房</strong><span>武器のレベル強化・変換・改造</span><small>${mode === "normal" ? "武装片を使って性能を強化" : "通常プレイで利用できます"}</small></button>
+    `<div class="pt-base-menu field-card-grid">
+      ${card("pt-base-weapons", "weapons", destinationLabel("armory"), "一覧・比較・整理", ftueStatus && pendingCount ? `整理待ち ${pendingCount}丁` : `${allWeapons(save).length}丁を所持`)}
+      ${card("pt-base-accessories", "accessories", "アクセサリ", "作成・装備・合成", `${save.accessories.length}個を所持`)}
+      ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", `育成ポイント ${save.points.toLocaleString("ja-JP")}`)}
+      ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", buddyUnchosen ? "最初の1体 未選択" : `所持 ${Object.keys(save.buddies?.owned ?? {}).length}/${BUDDY_IDS.length}体`)}
+      ${card("pt-base-supply", "supply", destinationLabel("supply"), developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "確認用・取得なし" : mode === "normal" ? (firstSupplyDone ? "初回10連 実施済み" : "初回10連 未実施") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
+      ${card("pt-base-voice-shop", "voiceShop", destinationLabel("voiceShop"), "管制AI・兵士の声を購入", mode === "normal" || developerMode ? voiceShopOwnedSummary(voiceShopHost.voiceStorage) : "通常プレイで利用できます", !developerMode && mode !== "normal")}
+      ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", (save.survival?.runs ?? 0) > 0 ? `${save.survival!.runs}回挑戦` : "未挑戦")}
+      ${card("pt-base-workshop", "workshop", destinationLabel("workshop"), "武器のレベル強化・変換・改造", mode === "normal" ? `武装片 ${save.powder.toLocaleString("ja-JP")}` : "通常プレイで利用できます", mode !== "normal")}
     </div>`,
   );
-  bind("pt-base-workshop", openBaseWorkshop);
-  bind("pt-base-weapons", armory);
-  bind("pt-base-accessories", accessories);
-  bind("pt-base-growth", growth);
-  bind("pt-base-buddy", buddy);
-  bind("pt-base-supply", supply);
-  bind("pt-base-survival", () =>
-    navigateMenu(import.meta.env.BASE_URL + "front?cards=1"),
+  bindCard("pt-base-workshop", "workshop", openBaseWorkshop, mode !== "normal");
+  bindCard("pt-base-weapons", "weapons", armory);
+  bindCard("pt-base-accessories", "accessories", accessories);
+  bindCard("pt-base-growth", "growth", growth);
+  bindCard("pt-base-buddy", "buddy", buddy);
+  bindCard(
+    "pt-base-supply",
+    "supply",
+    supply,
+    !(developerMode || mode === "normal"),
+  );
+  bindCard(
+    "pt-base-voice-shop",
+    "voiceShop",
+    () => openVoiceShopScreen(),
+    !developerMode && mode !== "normal",
+  );
+  bindCard("pt-base-survival", "survivalCards", () =>
+    navigateMenu(import.meta.env.BASE_URL + "front?cards=1", {
+      id: "menu-survival",
+      picture: captureMenuCard(findMenuCard(ui, "menu-survival")),
+    }),
   );
   guide("base");
 }
+let supplyFirstTime = false;
+let firstSupplyGearNotice = false;
 function supply() {
   if (!developerMode && mode !== "normal") return;
   setScreen("supply");
   header(
-    developerMode ? "補給ポッド・演出確認" : "補給ポッド",
+    developerMode
+      ? `${destinationLabel("supply")}・演出確認`
+      : destinationLabel("supply"),
     '<div class="pt-supply"></div>',
   );
   void sound.prepareControlScene("supply");
   releaseSupplyVoice = watchSupplyVoice((id) => sound.announce(id));
-  guide("supply");
+  const supplyGuide = guide("supply");
   if (developerMode) {
     activeSupplyMenu = mountSupplyPreview(
       ui.querySelector(".pt-supply")!,
       () => sound.effectsVolume,
     );
     return;
+  }
+  const firstTimeSupply = supplyFirstTime;
+  supplyFirstTime = false;
+  if (
+    hasSeen("ftue:tutorial-campaign") &&
+    highestClearedStage(save) >= 1 &&
+    save.buddies?.starterChosen &&
+    !hasSeen("ftue:tutorial-supply") &&
+    !(save.receipts ?? []).some((receipt) => receipt.startsWith("supply:"))
+  ) {
+    markSeen("ftue:tutorial-supply");
+    if (!supplyGuide) tutorialVoice.say("tut-supply");
+    tutorialVoice.say("tut2-first-supply");
   }
   activeSupplyMenu = mountSupplyMenu(
     ui.querySelector(".pt-supply")!,
@@ -2563,6 +3099,21 @@ function supply() {
     },
     buddy,
     () => sound.effectsVolume,
+    {
+      firstTime: firstTimeSupply,
+      onDraw: () => tutorialVoice.stop(),
+      onFirstTenAcknowledged: () => {
+        if (!firstTimeSupply) return;
+        firstSupplyGearNotice = true;
+        queueMicrotask(() => gear());
+      },
+      prefetch: () => {
+        void createSupplyService()
+          .status()
+          .then(() => void loadSupplyReveal())
+          .catch(() => undefined);
+      },
+    },
   );
 }
 function buddy() {
@@ -2573,7 +3124,15 @@ function buddy() {
     ui.querySelector(".pt-buddy")!,
     () => save,
     (next) => {
+      const firstStarter =
+        save.buddies?.starterChosen !== true &&
+        next.buddies?.starterChosen === true;
       save = next;
+      if (firstStarter && ftueRouteToSupply) {
+        supplyFirstTime = true;
+        ftueRouteToSupply = false;
+        queueMicrotask(() => supply());
+      }
     },
     () => screen === "battle",
     sound,
@@ -2588,8 +3147,8 @@ function armory() {
   if (!armoryKind) {
     checked.clear();
     header(
-      "武器",
-      `<div class="pt-armory-genres">${(Object.keys(weaponGenres) as Family[]).map((family) => `<button data-genre="${family}"><strong>${weaponGenres[family]}</strong><span>${allWeapons(save).filter((w) => familyOf(w.kind) === family).length}丁</span><small>武器一覧へ ›</small></button>`).join("")}</div>`,
+      destinationLabel("armory"),
+      `<div class="pt-armory-genres field-card-grid">${(Object.keys(weaponGenres) as Family[]).map((family) => `<button class="field-card" data-menu-card="${menuCardForDestination("armory", family)}" data-genre="${family}"><strong>${weaponGenres[family]}</strong><span class="field-card-status">${allWeapons(save).filter((w) => familyOf(w.kind) === family).length}丁</span><small>武器一覧へ ›</small></button>`).join("")}</div>`,
     );
     ui.querySelectorAll<HTMLButtonElement>("[data-genre]").forEach(
       (b) =>
@@ -2608,7 +3167,9 @@ function armory() {
     ),
   );
   header(
-    armoryKind === "all" ? "武器一覧" : weaponGenres[armoryKind],
+    armoryKind === "all"
+      ? destinationLabel("armory")
+      : weaponGenres[armoryKind],
     `<p class="pt-armory-summary">通常 ${save.inventory.length}丁 / 超過 ${save.pending.length}丁 · 系統ごと16丁、全体160丁</p>${weaponList(allWeapons(save), "armory")}`,
   );
   const toolbar = ui.querySelector(".pt-list-tools")!;
@@ -2636,6 +3197,7 @@ function dismantleUI(ids: string[], redraw: () => void = armory) {
         checked.clear();
         redraw();
       }),
+    "解体する",
   );
 }
 function equipWeapon(id: string, slot: number, after: () => void) {
@@ -2658,6 +3220,7 @@ function equipWeapon(id: string, slot: number, after: () => void) {
     ];
   else p.equipped[slot] = id;
   commit(n, () => {
+    markFtueFlag("ftue:equip");
     // Reuse the combat switch clip, including first-gesture decoding.
     void sound.load().then(() => sound.play("switch"));
     after();
@@ -2708,11 +3271,13 @@ function detail(
   }
   if (
     mode === "normal" &&
+    currentUnlock().entries.weaponWorkshopButton.open &&
     !isResult &&
     save.inventory.some((item) => item.id === w.id)
   ) {
     const workshop = document.createElement("button");
     workshop.type = "button";
+    workshop.dataset.menuCardOpener = "menu-koubou";
     workshop.textContent = "レベル強化・変換・改造";
     workshop.onclick = () => {
       d.close();
@@ -2776,19 +3341,17 @@ function growth() {
             SKILLS.filter((k) => v[k] !== p.levels[k]),
           );
         }),
+      "育成を確定する",
     );
-    const actions = document.createElement("footer");
-    actions.className = "growth-confirm-actions";
-    actions.append(
-      d.querySelector("#pt-cancel")!,
-      d.querySelector("#pt-confirm")!,
+    // 共通の確認部品の下部アクションに、育成確認だけの見た目を足す（構造は共通）。
+    d.querySelector(".confirm-actions")!.classList.add(
+      "growth-confirm-actions",
     );
-    d.append(actions);
   });
   bindGrowthUI(ui, p.levels, save.points, save.coins);
   bind("pt-growth-cancel", growth);
   const growthFooter = document.createElement("footer");
-  growthFooter.className = "gear-footer pt-growth-footer";
+  growthFooter.className = "gear-footer field-footer pt-growth-footer";
   for (const id of ["pt-point-preview", "pt-growth-cancel", "pt-allocate"])
     growthFooter.append($(id));
   ui.querySelector(".pt-screen")!.append(growthFooter);
@@ -2892,6 +3455,7 @@ function accessories() {
       "一括合成の確認",
       `<p>消費 ${preview.consumed.length}個 / 完成 ${preview.created.length}個</p>${preview.consumed.map((a) => `<p>消費 ${ACCESSORY_NAMES[a.kind]} R${a.rarity}</p>`).join("")}${preview.created.map((a) => `<p>完成 ${ACCESSORY_NAMES[a.kind]} R${a.rarity}</p>`).join("")}`,
       () => crafted(preview.save, "pt-synthesis"),
+      "合成する",
     );
   });
   bind("pt-accessory-off", () => {
@@ -2923,6 +3487,7 @@ function accessories() {
               "ロック解除",
               `<p>${ACCESSORY_NAMES[a.kind]} R${a.rarity}</p>`,
               change,
+              "ロックを解除する",
             )
           : change();
       }),
@@ -2943,6 +3508,7 @@ function accessories() {
             n.powder += a.rarity;
             commit(n, accessories);
           },
+          "解体する",
         );
       }),
   );
@@ -2955,9 +3521,10 @@ installMenuNavigation(ui, {
   go: navigateCampaignMenu,
   back: backToMenu,
   enabled: (destination) =>
-    destination === "workshop"
-      ? mode === "normal"
-      : destination !== "supply" || developerMode || mode === "normal",
+    campaignMenuUnlocked(destination, currentUnlock()) &&
+    (destination !== "workshop" || mode === "normal") &&
+    (destination !== "supply" || developerMode || mode === "normal") &&
+    (destination !== "voiceShop" || developerMode || mode === "normal"),
 });
 loadMode("normal");
 const requestedMenu = readMenuDestination(
@@ -2971,7 +3538,9 @@ if (requestedMenu && (screen === "intro" || screen === "home")) {
 ) {
   // Use the ordinary entry so new saves still require confirmation, while
   // blocked saves and pending rewards retain their recovery screen.
-  $("open-armory").click();
+  if (!campaignMenuUnlocked("base", currentUnlock()))
+    navigateCampaignMenu("title");
+  else $("open-armory").click();
 }
 if (
   new URLSearchParams(location.search).get("solo") === "1" &&
@@ -2979,8 +3548,7 @@ if (
     (save && save.result?.choice !== "pending" && screen === "home"))
 ) {
   const startedProgress = screen === "intro";
-  if (startedProgress) save = initializeProgress("normal");
-  if (startedProgress) trackOnce("ftue_start", "ftue:start");
+  if (startedProgress) beginProgress();
   gear();
 }
 if (!developerMode) {

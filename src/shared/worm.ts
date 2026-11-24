@@ -2,7 +2,7 @@ import { enemySize, enemyStatSize, enemySpeedFactor } from "./enemy-size";
 import { supportHeight } from "./terrain";
 import type { Enemy, Player, World } from "./game";
 import { mapFor } from "./stages";
-import { OMEGA, cancelOmega, stepOmega } from "./catena-omega";
+import { cancelOmega, stepOmega } from "./catena-omega";
 import {
   anomalyTestActiveSkill,
   anomalyTestBeginSkill,
@@ -282,7 +282,8 @@ function moveLeader(
     patrol = foundryPatrol(map),
     direction = (e.id + part) % 2 ? 1 : -1;
   const player =
-    targetOverride ?? (e.fractured ? nearestPlayer(w.players, node) : undefined);
+    targetOverride ??
+    (e.fractured ? nearestPlayer(w.players, node) : undefined);
   if (node.route === undefined) {
     // The authored body already lies behind this heading. Starting toward the
     // nearest patrol index can reverse into that history and fold all eight
@@ -447,7 +448,8 @@ export function moveWorm(
 ) {
   initWorm(e);
   if (!e.segments || e.hp <= 0) return;
-  const forced = movementOnly ? undefined : anomalyTestDesiredSkill(w, e);
+  const forced =
+    w.anomalyTest && !movementOnly ? anomalyTestDesiredSkill(w, e) : undefined;
   if (forced === "omega" && !e.omega) {
     e.omegaReadyAt = w.time;
     anomalyTestBeginSkill(w, e, "omega");
@@ -461,14 +463,8 @@ export function moveWorm(
     chains = wormChains(e);
   const omegaWasActive = !!e.omega;
   if (!movementOnly && stepOmega(w, e)) {
-    if (
-      omegaWasActive &&
-      !e.omega &&
-      (anomalyTestActiveSkill(w, e) === "omega" ||
-        anomalyTestActiveSkill(w, e) === undefined)
-    ) {
+    if (forced === "omega" && omegaWasActive && !e.omega) {
       anomalyTestCompleteSkill(w, e, "omega");
-      e.omegaReadyAt = w.time + OMEGA.cooldown;
     }
     return;
   }
@@ -528,16 +524,15 @@ export function moveWorm(
       node.trailOffset = offset * FOUNDRY_UNIT_PITCH * enemySize(e);
       // 胴14節でも稼働砲口は従来どおり頭1＋胴7。旧7節は全砲口を維持。
       const optic = foundryOptic(part, e.segments.length);
-      if (optic !== undefined) {
+      if (optic !== undefined && !movementOnly) {
         const fired = fireLaser(w, node, optic, enemySize(e), enemyStatSize(e));
         if (
           fired &&
-          !movementOnly &&
+          forced === "worm-laser" &&
           anomalyTestActiveSkill(w, e) === "worm-laser"
         )
           anomalyTestCompleteSkill(w, e, "worm-laser");
-      }
-      else node.pulseAim = undefined;
+      } else node.pulseAim = undefined;
     }
   }
 }

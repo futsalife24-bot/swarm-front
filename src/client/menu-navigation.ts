@@ -1,4 +1,9 @@
 import { navigateMenu } from "./menu-route";
+import {
+  captureMenuCard,
+  menuCardForDestination,
+  type MenuCardPicture,
+} from "./menu-card-transition";
 import "./menu-navigation.css";
 
 const destinations = {
@@ -7,11 +12,17 @@ const destinations = {
   armory: "武器一覧",
   workshop: "工房",
   supply: "補給",
+  voiceShop: "ショップ",
   report: "エネミーレポート",
   settings: "設定・操作",
   title: "タイトル",
 } as const;
 export type MenuDestination = keyof typeof destinations;
+
+/** 場所の表示名の唯一の正（基地カード・見出し・案内文はここから読む）。 */
+export function destinationLabel(destination: MenuDestination) {
+  return destinations[destination];
+}
 
 export function readMenuDestination(
   value: string | null,
@@ -20,12 +31,19 @@ export function readMenuDestination(
     return value as MenuDestination;
 }
 
-export function visitCampaignMenu(destination: MenuDestination) {
-  navigateMenu(import.meta.env.BASE_URL + "?base=1&menu=" + destination);
+export function visitCampaignMenu(
+  destination: MenuDestination,
+  picture?: MenuCardPicture,
+) {
+  const id = menuCardForDestination(destination);
+  navigateMenu(
+    import.meta.env.BASE_URL + "?base=1&menu=" + destination,
+    id ? { id, picture } : undefined,
+  );
 }
 
 type MenuNavigation = {
-  go: (destination: MenuDestination) => void;
+  go: (destination: MenuDestination, source?: MenuCardPicture) => void;
   back: () => void;
   enabled?: (destination: MenuDestination) => boolean;
 };
@@ -60,13 +78,16 @@ function openDrawer(
     if (options.enabled && !options.enabled(destination))
       button.disabled = true;
     button.onclick = () => {
+      const source = menuCardForDestination(destination)
+        ? captureMenuCard(button)
+        : undefined;
       close();
       if (destination === current) return;
       // Release native modal focus and run each menu's existing cleanup.
       document
         .querySelectorAll<HTMLDialogElement>("dialog[open]")
         .forEach((d) => d.close());
-      const proceed = () => options.go(destination);
+      const proceed = () => options.go(destination, source);
       const panel = trigger.closest("section");
       const guard = panel && exitGuards.get(panel);
       if (guard) guard(proceed);
@@ -148,6 +169,7 @@ const menus = new Set([
   "base",
   "buddy",
   "supply",
+  "voiceShop",
   "workshop",
   "accessories",
   "growth",
@@ -157,6 +179,7 @@ const menus = new Set([
   "result",
   "daily-result",
   "settings",
+  "anomaly-test",
 ]);
 
 /** Attach to the actual header after a menu renderer replaces its content. */
@@ -179,7 +202,7 @@ export function installMenuNavigation(
     if (
       modal &&
       (modal.querySelector(
-        "#pt-save-conflict, #pt-save-retry, #pt-export-unsaved",
+        "#pt-save-conflict, #pt-save-retry, #pt-export-unsaved, [data-voice-shop-confirm]",
       ) ||
         !modal.matches(".menu-dialog,.bestiary") ||
         !modal.querySelector(

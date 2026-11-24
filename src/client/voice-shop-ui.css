@@ -1,0 +1,122 @@
+.pt-shop,
+.shop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+.shop-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.voice-shop-catalog {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.voice-shop-section,
+.voice-shop-status,
+.voice-shop-guidance {
+  margin: 0;
+}
+.voice-shop-section h3 {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.voice-shop-list {
+  display: grid;
+  gap: 4px;
+}
+.voice-shop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 72px 56px 62px;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 2px 6px;
+  border: 1px solid #63777b;
+  border-radius: 4px;
+}
+.voice-shop-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.voice-shop-identity strong {
+  grid-column: 1 / -1;
+}
+.voice-shop-identity strong {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.voice-shop-identity small {
+  color: #c3d1d2;
+  font-size: 11px;
+}
+.voice-shop-price,
+.voice-shop-state {
+  display: flex;
+  justify-content: flex-end;
+  color: #c3d1d2;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.voice-shop-row[data-owned="true"] .voice-shop-state {
+  color: inherit;
+  font-weight: 700;
+}
+.voice-shop-row[data-short="true"] .voice-shop-state {
+  color: var(--field-amber);
+}
+.voice-shop-row button {
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.voice-shop-status,
+.voice-shop-guidance {
+  color: #f2d48a;
+  font-size: 12px;
+}
+.voice-shop-status:empty {
+  display: none;
+}
+.voice-shop-guidance {
+  color: #c3d1d2;
+}
+.voice-shop-confirmation {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.voice-shop-confirmation div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.voice-shop-confirmation dd .resource-frame {
+  margin: 0;
+}
+.voice-shop-confirmation dt,
+.voice-shop-confirmation dd {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .voice-shop-row {
+    grid-template-columns: minmax(0, 1fr) 90px 54px 52px 58px;
+  }
+}
+.voice-shop-row[data-target="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

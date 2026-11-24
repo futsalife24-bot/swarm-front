@@ -62,7 +62,7 @@ export const HIYORI_RELEASE: Omit<SupplyBoxItem, "at"> = {
   source: "distribution",
   title: "管制AI「ヒヨリ」解放",
   detail:
-    "受け取ると、設定の「管制AIボイス」でヒヨリを選べます。音声は設定からダウンロードします。",
+    "受け取ると、設定の「音声設定」でヒヨリを選べます。音声は設定からダウンロードします。",
   reward: { kind: "control-voice", voice: "hiyori" },
 };
 
@@ -196,7 +196,7 @@ export function grantLoginBonus(
 export function rewardLabel(reward: SupplyBoxReward) {
   return reward.kind === "coins"
     ? `${reward.amount}コイン`
-    : `管制AIボイス解放`;
+    : `音声設定でヒヨリを解放`;
 }
 
 export interface SupplyBoxReceiver {

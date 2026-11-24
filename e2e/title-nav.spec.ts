@@ -62,7 +62,7 @@ async function checkNavigation(page: Page, frame: Locator, heading: Locator) {
 
   await click(page, page.locator(toggle));
   const drawer = page.getByRole("dialog", { name: "サイドメニュー" });
-  await expect(drawer.locator("[data-menu-destination]")).toHaveCount(8);
+  await expect(drawer.locator("[data-menu-destination]")).toHaveCount(9);
   await drawer.getByRole("button", { name: "メニューを閉じる" }).click();
   await expect(drawer).toBeHidden();
   await click(page, page.locator(back));
@@ -78,9 +78,20 @@ for (const [width, height] of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width, height });
-    await page.addInitScript(() =>
-      localStorage.setItem("swarm-front-player-name-v1", "確認用"),
-    );
+    await page.addInitScript(() => {
+      localStorage.setItem("swarm-front-player-name-v1", "確認用");
+      const key = "swarm-front-tutorial-v1";
+      const current = JSON.parse(
+        localStorage.getItem(key) ?? '{"version":1,"seen":[]}',
+      );
+      const seen = new Set<string>(current.seen ?? []);
+      seen.add("ftue:c7");
+      seen.add("ftue:unlock:all");
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...current, version: 1, seen: [...seen] }),
+      );
+    });
     await openTitle(page, "/");
     const ui = menu(page);
     for (const selector of [
@@ -113,6 +124,7 @@ for (const [width, height] of [
       ["#pt-base-weapons", "armory"],
       ["#pt-base-workshop", "workshop"],
       ["#pt-base-supply", "supply"],
+      ["#pt-base-voice-shop", "voiceShop"],
     ]) {
       await click(page, ui.locator(entry));
       await expect(page.locator("xpath=/html/body")).toHaveAttribute(

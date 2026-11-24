@@ -19,7 +19,7 @@ export function editPlayerName(): Promise<boolean> {
     const d = menuDialog(
       "プレイヤー名",
       '<form id="player-name-form"><label for="player-name">部隊で表示する名前</label><input id="player-name" autocomplete="nickname" maxlength="40" required><p>20文字まで。設定からいつでも変更できます。</p><p id="player-name-status" role="status"></p><button class="primary" type="submit">この名前で登録</button></form>',
-      "PLAYER PROFILE",
+      "SETTINGS / PROFILE",
     );
     const input = d.querySelector<HTMLInputElement>("#player-name")!;
     input.value = playerName();

@@ -5,6 +5,7 @@ import {
 } from "./client/menu-navigation";
 import { mountControlVoiceVolume } from "./client/control-voice-volume";
 import { loadProgress } from "./client/progression-save";
+import { highestClearedStage } from "./client/front-campaign";
 import { bindResultWeaponActions } from "./client/result-weapon-actions";
 import { lockMarkup } from "./client/gear-weapon-list";
 import type { StoredWeapon } from "./shared/progression";
@@ -61,7 +62,11 @@ import { homeMarkup } from "./client/home-screen";
 import { navigateMenu } from "./client/menu-route";
 import { mountScreenTransitions } from "./client/screen-transition";
 import { showOperationCue, cancelOperationCue } from "./client/operation-cue";
-import { ensureTutorialFlags } from "./client/tutorial-flags";
+import {
+  ensureTutorialFlags,
+  hasClearedNormalStage,
+  migrateTutorialFlags,
+} from "./client/tutorial-flags";
 import {
   BuddyGuideWatch,
   CoopGuideWatch,
@@ -83,7 +88,13 @@ import "./mobile-ui.css";
 import "./menu-ui.css";
 import "./menu-theme.css";
 import "./client/stage-clear.css";
-import { menuDialog, menuIcon, restoreMenuPosition } from "./client/menu-ui";
+import {
+  markScreenDialog,
+  menuDialog,
+  menuIcon,
+  mountConfirmActions,
+  restoreMenuPosition,
+} from "./client/menu-ui";
 import {
   defaultLayout,
   parseLayout,
@@ -91,6 +102,7 @@ import {
   LAYOUT_KEY,
 } from "./client/layout";
 import { openLayoutEditor } from "./client/layout-editor";
+import { renderLayoutTraining } from "./client/layout-training";
 import { hudMarkup, updateCooldowns } from "./client/hud";
 import { Minimap } from "./client/minimap";
 import { weaponDetails } from "./client/reward-choice";
@@ -592,12 +604,15 @@ installMenuNavigation(ui, {
     if (destination === "armory") return armory();
     if (destination === "settings")
       return openSettings(screen === "lobby" ? lobby : gear);
-    if (destination === "report")
+    if (destination === "report") {
+      const reportSave = loadProgress("normal");
       return openBestiary({
-        encounters: loadProgress("normal")?.encounters,
+        encounters: reportSave?.encounters,
+        clearedStages: highestClearedStage(reportSave),
         voiceVolume: sound.effectsVolume,
         controlVoice: sound,
       });
+    }
     if (network && !window.confirm("部屋を退出して移動しますか？")) return;
     network?.close();
     visitCampaignMenu(destination);
@@ -619,7 +634,7 @@ function showChangelog() {
       (release) =>
         `<section class="release-entry"><h3>${esc(release.date)}</h3><ul>${release.items.map((line) => `<li>${esc(line)}</li>`).join("")}</ul></section>`,
     ).join(""),
-    "LATEST UPDATES",
+    "SYSTEM / UPDATES",
   );
 }
 
@@ -672,7 +687,7 @@ function card(w: Weapon, lootOnly = false) {
   const rollClass = grade("power");
   const slot = lootOnly ? -1 : save.equipped.indexOf(w.id);
   return (
-    '<article class="weapon-row rarity' +
+    '<article class="weapon-row field-row rarity' +
     w.rarity +
     (slot < 0 ? "" : " equipped-" + slot) +
     (lootOnly
@@ -795,7 +810,7 @@ function gear() {
       }
       return;
     }
-    ui.innerHTML = `<section class="panel room-entry"><header><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力プレイ</h1></div><button id="home">タイトルへ</button></header>${coopEntry}<p>武器の変更とステージ選択は、入室後のロビーで行えます。</p><p class="status" role="status">${esc(saveError || status)}</p><button class="primary" id="launch" ${saveError ? "disabled" : ""}>${launchLabel}</button></section>`;
+    ui.innerHTML = `<section class="panel room-entry field-panel"><header class="field-header"><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力プレイ</h1></div><button id="home">タイトルへ</button></header>${coopEntry}<p>武器の変更とステージ選択は、入室後のロビーで行えます。</p><p class="status" role="status">${esc(saveError || status)}</p><button class="primary" id="launch" ${saveError ? "disabled" : ""}>${launchLabel}</button></section>`;
     $("home").onclick = () => {
       network?.close();
       network = undefined;
@@ -812,26 +827,14 @@ function gear() {
     return;
   }
 
-  ui.innerHTML = `<section class="panel gear menu-screen"><header class="menu-header"><div><div class="eyebrow">LOADOUT / ${mode.toUpperCase()}</div><h1>出撃準備</h1></div><div class="weapon-filters"><label><span class="sr-only">武器系統</span><select id="weapon-filter" aria-label="武器系統"><option value="all">全系統</option>${familyOptions()}</select></label><label><span class="sr-only">並び順</span><select id="weapon-sort" aria-label="武器の並び順"><option value="default">入手順</option><option value="rarity">レア度順</option><option value="power">1発の威力順</option></select></label><button id="kind-info" aria-label="武器系統の説明">系統ガイド ⓘ</button></div><nav><button id="home">ホームへ</button></nav></header><div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 / 出撃先</span><button id="mission-info" aria-label="作戦詳細">作戦詳細 ⓘ</button></div><label class="sr-only" for="stage-select">ステージ</label><select id="stage-select">${stageOptions()}</select><p id="stage-brief" class="sr-only">${esc(STAGES[selectedStage - 1].brief)}</p></section><section class="equipment-select"><div class="section-label"><span>02 / 装備を選択</span><small>2 SLOTS</small></div><div class="loadout-slots">${equipped()
+  ui.innerHTML = `<section class="panel gear field-panel menu-screen"><header class="menu-header"><div><div class="eyebrow">LOADOUT / ${mode.toUpperCase()}</div><h1>出撃準備</h1></div><div class="weapon-filters"><label><span class="sr-only">武器系統</span><select id="weapon-filter" aria-label="武器系統"><option value="all">全系統</option>${familyOptions()}</select></label><label><span class="sr-only">並び順</span><select id="weapon-sort" aria-label="武器の並び順"><option value="default">入手順</option><option value="rarity">レア度順</option><option value="power">1発の威力順</option></select></label><button id="kind-info" aria-label="武器系統の説明">系統ガイド ⓘ</button></div><nav><button id="home">ホームへ</button></nav></header><div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 / 出撃先</span></div><label class="sr-only" for="stage-select">ステージ</label><select id="stage-select">${stageOptions()}</select></section><section class="equipment-select"><div class="section-label"><span>02 / 装備を選択</span><small>2 SLOTS</small></div><div class="loadout-slots">${equipped()
     .map(
       (w, i) =>
         `<button type="button" data-pick="${i}" class="rarity${w.rarity} ${activeSlot === i ? "selected" : ""}" aria-pressed="${activeSlot === i}"><span class="slot-number">0${i + 1}</span><span><small>装備 ${i + 1} <em>${weaponGrade(w)}</em></small><b>${weaponName(w)}</b><strong>${effectText(w.effect, w.kind)}</strong></span><i aria-hidden="true">${activeSlot === i ? "選択中" : "変更"}</i></button>`,
     )
     .join(
       "",
-    )}</div></section></aside><section class="gear-arsenal"><p class="slot-hint">装備 <b>${activeSlot + 1}</b> を選択中 <span>→ 武器を押すと装備を変更</span><small class="gear-scroll-hint">${shown.length}丁 · 上下にスクロール ↕</small></p><div class="weapon-list" tabindex="0" aria-label="所持武器リスト"><div class="weapon-head" aria-hidden="true"><span>武器</span><span>特殊効果</span><span>威力</span><span>装弾</span><span>装填</span><span>射程</span><span>連射</span><span></span></div>${shown.map((w) => card(w)).join("") || '<p class="armory-empty">この系統の武器はありません。<br>「全系統」で所持武器を確認できます。</p>'}</div></section></div><div class="gear-footer"><p class="status" role="status">${esc(saveError || status || "装備を確認したら、出撃しましょう。")}</p><button class="primary" id="launch" ${saveError ? "disabled" : ""}>${launchLabel}</button></div></section>`;
-  const currentStage = () =>
-    STAGES[
-      (mode === "coop" && network?.id ? network.stage : selectedStage) - 1
-    ];
-  $("mission-info").onclick = () => {
-    const st = currentStage();
-    menuDialog(
-      st.name,
-      `<div class="mission-facts"><span>${esc(MAPS[st.map].name)}</span><span>${st.waves.length} WAVES</span></div><p>${esc(st.brief)}</p>${mode === "coop" ? "<p>ステージはロビーでホストが選択します。</p>" : ""}`,
-      "OPERATION BRIEF",
-    );
-  };
+    )}</div></section></aside><section class="gear-arsenal"><p class="slot-hint">装備 <b>${activeSlot + 1}</b> を選択中 <span>→ 武器を押すと装備を変更</span><small class="gear-scroll-hint">${shown.length}丁 · 上下にスクロール ↕</small></p><div class="weapon-list" tabindex="0" aria-label="所持武器リスト"><div class="weapon-head" aria-hidden="true"><span>武器</span><span>特殊効果</span><span>威力</span><span>装弾</span><span>装填</span><span>射程</span><span>連射</span><span></span></div>${shown.map((w) => card(w)).join("") || '<p class="armory-empty">この系統の武器はありません。<br>「全系統」で所持武器を確認できます。</p>'}</div></section></div><div class="gear-footer field-footer"><p class="status" role="status">${esc(saveError || status || "装備を確認したら、出撃しましょう。")}</p><button class="primary" id="launch" ${saveError ? "disabled" : ""}>${launchLabel}</button></div></section>`;
   $("kind-info").onclick = () =>
     menuDialog(
       "武器系統ガイド",
@@ -862,7 +865,6 @@ function gear() {
   };
   $("stage-select").onchange = (e) => {
     selectedStage = Number((e.target as HTMLSelectElement).value);
-    $("stage-brief").textContent = STAGES[selectedStage - 1].brief;
   };
   $("home").onclick = () => {
     network?.close();
@@ -933,8 +935,9 @@ function openSettings(back: () => void) {
   const dialog = menuDialog(
     "設定・操作",
     `<p class="settings-status" role="status">${esc(saveError || "変更はこの端末に自動保存されます。")}</p><div class="settings-content settings-columns"><p>PC: WASD移動 / クリック射撃・マウス照準 / R装填 / Q切替 / Space回避 / E長押し蘇生 / Escマウス解放</p><p>スマホ: 左スティック移動 / 右側ドラッグ照準 / 射撃ボタン長押し。味方3.5m以内で蘇生を2.5秒長押し。</p><label>視点感度 <input id="sense" type="range" min="0.1" max="6" step="0.1" value="${save.sensitivity}"></label><label>射撃ボタンの視点感度 <input id="fire-sense" type="range" min="0.1" max="6" step="0.1" value="${save.fireSensitivity ?? save.sensitivity}"></label><label>ジャイロ <button id="gyro" type="button" role="switch" aria-label="ジャイロ" aria-checked="${save.gyroEnabled === true}">${save.gyroEnabled ? "オン" : "オフ"}</button><span id="gyro-status" role="status">端末を動かして照準。反応しない場合はオフ→オンで許可を確認。</span></label><label>ジャイロ感度 <input id="gyro-sense" type="range" min="0.1" max="6" step="0.1" value="${save.gyroSensitivity ?? 1}"></label><label>全体音量 <input id="volume" type="range" min="0" max="1" step="0.05" value="${save.volume}"></label><label>BGM音量 <input id="bgm-volume" type="range" min="0" max="1" step="0.05" value="${save.bgmVolume ?? 1}"></label><label>SE音量 <input id="se-volume" type="range" min="0" max="1" step="0.05" value="${save.seVolume ?? 1}"></label><label>描画品質 <select id="quality"><option value="1" ${save.quality === 1 ? "selected" : ""}>標準（精細な地形・質感）</option><option value="0.65" ${save.quality === 0.65 ? "selected" : ""}>軽量（従来の描画）</option></select></label><label>描画上限 <select id="frame-rate"><option value="60" ${(save.frameRate ?? 60) === 60 ? "selected" : ""}>60fps（なめらか）</option><option value="30" ${save.frameRate === 30 ? "selected" : ""}>30fps（省電力）</option></select></label><label>ミニマップ <select id="map-rotate"><option value="fixed" ${save.mapRotates ? "" : "selected"}>北を上に固定</option><option value="follow" ${save.mapRotates ? "selected" : ""}>視点に合わせて回す</option></select></label><label>ダメージ表示 <select id="damage-numbers"><option value="self" ${(save.damageNumbers ?? "self") === "self" ? "selected" : ""}>自分のみ</option><option value="all" ${save.damageNumbers === "all" ? "selected" : ""}>味方も表示</option><option value="off" ${save.damageNumbers === "off" ? "selected" : ""}>表示しない</option></select></label><p>道中の緑の戦利品は接近して回収。勝利時に確定、敗北・復帰できない切断では未確定品を失います。保存済みの武器は失いません。端末変更・ブラウザデータ削除で引き継げません。クラウド保存や完全な改ざん防止はありません。</p><button id="export">保存データを書き出す</button></div>`,
-    "SYSTEM CONFIGURATION",
+    "SETTINGS",
   );
+  markScreenDialog(dialog);
   const content = dialog.querySelector<HTMLElement>(".settings-content")!;
   const original = [...content.children];
   for (const key of ["preferences", "save"]) {
@@ -985,12 +988,14 @@ function openSettings(back: () => void) {
       },
       back,
       {
-        config: () => ({
-          preferences: save,
+        config: {
+          controls,
+          view,
+          sound,
           weapons: save.equipped.map((id) =>
             save.inventory.find((w) => w.id === id)!,
           ),
-        }),
+        },
       },
     );
   };
@@ -1164,7 +1169,7 @@ function buddy() {
   if (!progress) return;
   setScreen("buddy");
   ui.innerHTML =
-    '<section class="panel armory menu-screen pt-buddy-screen"><header class="menu-header"><div><div class="eyebrow">BUDDY</div><h1>バディ</h1></div><nav><button id="buddy-back">出撃準備へ</button></nav></header><div class="pt-buddy"></div></section>';
+    '<section class="panel armory field-panel menu-screen pt-buddy-screen"><header class="menu-header"><div><div class="eyebrow">BASE / BUDDY</div><h1>バディ</h1></div><nav><button id="buddy-back">出撃準備へ</button></nav></header><div class="pt-buddy"></div></section>';
   $("buddy-back").onclick = gear;
   activeBuddyMenu = mountGameBuddyMenu(
     ui.querySelector(".pt-buddy")!,
@@ -1269,8 +1274,7 @@ async function connect(create: boolean, restore = false, joinCode?: string) {
       selectedStage = network!.stage;
       if (screen === "gear") {
         ($("stage-select") as HTMLSelectElement).value = String(selectedStage);
-        $("stage-brief").textContent =
-          `${STAGES[selectedStage - 1].brief}（${STAGES[selectedStage - 1].waves.length}波）`;
+        void selectedStage;
       }
       if (screen === "lobby") lobby();
       else void prepareLobby();
@@ -1403,13 +1407,13 @@ function lobby() {
   if (members.find((m) => m.id === network?.id)?.ready)
     completeFirstGuide("lobby");
   const guideText = lobbyCaption.current;
-  ui.innerHTML = `<section class="panel lobby"><header class="lobby-header"><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力ロビー <span class="room-access-label" data-access="${access.state}">${access.label}</span></h1></div><div class="lobby-share"><button id="share">招待リンクを共有</button><span id="invite-feedback" role="status"></span></div><span>${present.length} / 4 人</span><button id="leave-lobby">退出</button></header><div class="lobby-workspace"><section class="lobby-mission" aria-label="出撃ステージ"><div class="eyebrow">OPERATION ${String(stage.id).padStart(2, "0")}</div><h2>${esc(MAPS[stage.map].name)}</h2><strong>${esc(stage.name)}</strong><label>ホストが選択<select id="lobby-stage" ${!online || !isHost ? "disabled" : ""}>${stageOptions()}</select></label><div class="mission-facts"><span>${stage.waves.length} WAVES</span><span>道中ドロップ ${Math.round(stage.dropRate * 100)}%</span></div><p>${esc(stage.brief)}</p><div class="lobby-actions"><p class="status" role="status">${!online ? esc(status) : canStart ? "全員の準備が整いました" : isHost ? "隊員の準備完了を待っています" : "ホストの出撃を待っています"}${guideText ? `<small>${esc(guideText)}</small>` : ""}</p><button id="back">出撃準備・装備変更</button><button class="primary" id="begin" ${canStart ? "" : "disabled"}>全員で出撃 ↗</button></div></section><section class="lobby-squad" aria-label="参加メンバー"><div class="squad-heading"><h2>参加メンバー</h2><small>装備 / 状況</small></div><div class="squad-cards">${Array.from(
+  ui.innerHTML = `<section class="panel lobby field-panel"><header class="lobby-header field-header"><div><div class="eyebrow">CO-OP / SQUAD</div><h1>協力ロビー <span class="room-access-label" data-access="${access.state}">${access.label}</span></h1></div><div class="lobby-share"><button id="share">招待リンクを共有</button><span id="invite-feedback" role="status"></span></div><span>${present.length} / 4 人</span><button id="leave-lobby">退出</button></header><div class="lobby-workspace"><section class="lobby-mission field-detail" aria-label="出撃ステージ"><div class="eyebrow">OPERATION ${String(stage.id).padStart(2, "0")}</div><h2>${esc(MAPS[stage.map].name)}</h2><strong>${esc(stage.name)}</strong><label>ホストが選択<select id="lobby-stage" ${!online || !isHost ? "disabled" : ""}>${stageOptions()}</select></label><div class="mission-facts"><span>${stage.waves.length} WAVES</span><span>道中ドロップ ${Math.round(stage.dropRate * 100)}%</span></div><div class="lobby-actions"><p class="status" role="status">${!online ? esc(status) : canStart ? "全員の準備が整いました" : isHost ? "隊員の準備完了を待っています" : "ホストの出撃を待っています"}${guideText ? `<small>${esc(guideText)}</small>` : ""}</p><button id="back">出撃準備・装備変更</button><button class="primary" id="begin" ${canStart ? "" : "disabled"}>全員で出撃 ↗</button></div></section><section class="lobby-squad" aria-label="参加メンバー"><div class="squad-heading"><h2>参加メンバー</h2><small>装備 / 状況</small></div><div class="squad-cards">${Array.from(
     { length: 4 },
     (_, i) => {
       const m = members[i];
       if (!m)
-        return `<article class="squad-member empty"><span class="member-number">0${i + 1}</span><div><b>参加待ち</b><small>${network?.roomListed === true ? "部屋一覧から参加できます" : "招待リンクから参加できます"}</small></div></article>`;
-      return `<article data-fx-member="${esc(m.id)}" class="squad-member ${m.id === network?.id ? "self" : ""}"><div class="member-heading"><b><span class="member-number">0${i + 1}</span> ${esc(m.name || `隊員 ${String(i + 1).padStart(2, "0")}`)}${m.id === network?.id ? "（あなた）" : ""}</b><small>${m.id === host ? "HOST" : "MEMBER"}</small><span class="member-status ${m.connected && m.ready ? "is-ready" : "is-preparing"}">${!m.connected ? "切断中" : m.ready ? "準備完了" : "準備中…"}</span></div><div class="member-weapons">${[
+        return `<article class="squad-member field-detail empty"><span class="member-number">0${i + 1}</span><div><b>参加待ち</b><small>${network?.roomListed === true ? "部屋一覧から参加できます" : "招待リンクから参加できます"}</small></div></article>`;
+      return `<article data-fx-member="${esc(m.id)}" class="squad-member field-detail ${m.id === network?.id ? "self" : ""}"><div class="member-heading"><b><span class="member-number">0${i + 1}</span> ${esc(m.name || `隊員 ${String(i + 1).padStart(2, "0")}`)}${m.id === network?.id ? "（あなた）" : ""}</b><small>${m.id === host ? "HOST" : "MEMBER"}</small><span class="member-status ${m.connected && m.ready ? "is-ready" : "is-preparing"}">${!m.connected ? "切断中" : m.ready ? "準備完了" : "準備中…"}</span></div><div class="member-weapons">${[
         0, 1,
       ]
         .map((slot) => {
@@ -1640,15 +1644,15 @@ function armory() {
         "",
       )}</tbody></table><p class="armory-help">${protectedWeapon ? "登録装備・お気に入りは分解から保護されます。" : `分解で${resourceFrame("powder", weaponYield(w), "gain")}。実行前に確認できます。`}${pending ? " 整理待ちは保存済み。空きができると入手順に収納します。" : ""}</p></div><div class="armory-detail-actions">${favoriteButton(w)}<button data-discard="${esc(w.id)}" ${protectedWeapon ? "disabled" : ""}>${protectedWeapon ? "保護中" : `分解 ${resourceFrame("powder", weaponYield(w), "gain")}`}</button></div>`;
   };
-  ui.innerHTML = `<section class="panel armory ${armoryOrganizing ? "organizing" : ""}"><header><div class="armory-title"><h1>武器庫 <small>${save.inventory.length}丁${waiting.length ? ` · 整理待ち ${waiting.length}` : ""}</small></h1><button id="armory-organize" aria-pressed="${armoryOrganizing}">${armoryOrganizing ? "整理を終了" : "整理モード"}</button><select id="armory-filter" aria-label="武器庫の絞り込み"><option value="all">全武器</option><option value="favorites">お気に入り</option><option value="pending">整理待ち</option>${familyOptions()}</select></div><nav aria-label="武器庫の移動"><button id="armory-home">ホームへ</button></nav></header><div class="armory-toolbar"><span>${shown.length}丁を表示</span><small>${kindTally()}</small></div><div class="armory-powder">${resourceFrame("powder", save.powder ?? 0)}${armoryOrganizing ? `<button id="armory-dismantle" ${checked.length ? "" : "disabled"}>選択 ${checked.length}丁を分解 ${resourceFrame("powder", yieldTotal, "gain")}</button><small>装備中・お気に入りは保護</small>` : ""}</div><p class="status" role="status">${esc(saveError || status)}</p><div class="armory-workspace"><section class="armory-catalog" aria-label="武器一覧"><div class="armory-list" tabindex="0" aria-label="武器一覧。上下にスクロールできます"><div class="armory-list-head" aria-hidden="true"><span>武器 / 状態</span><span>特殊効果</span><span>威力</span><span>装弾</span><span title="装填時間（秒）">装填</span><span title="射程（m）">射程</span><span title="連射速度（発/秒）">連射</span></div>${
+  ui.innerHTML = `<section class="panel armory field-panel ${armoryOrganizing ? "organizing" : ""}"><header class="field-header"><div class="armory-title"><h1>武器一覧 <small>${save.inventory.length}丁${waiting.length ? ` · 整理待ち ${waiting.length}` : ""}</small></h1><button id="armory-organize" aria-pressed="${armoryOrganizing}">${armoryOrganizing ? "整理を終了" : "整理モード"}</button><select id="armory-filter" aria-label="武器一覧の絞り込み"><option value="all">全武器</option><option value="favorites">お気に入り</option><option value="pending">整理待ち</option>${familyOptions()}</select></div><nav aria-label="武器庫の移動"><button id="armory-home">ホームへ</button></nav></header><div class="armory-toolbar"><span>${shown.length}丁を表示</span><small>${kindTally()}</small></div><div class="armory-powder">${resourceFrame("powder", save.powder ?? 0)}${armoryOrganizing ? `<button id="armory-dismantle" class="field-danger" ${checked.length ? "" : "disabled"}>選択 ${checked.length}丁を分解 ${resourceFrame("powder", yieldTotal, "gain")}</button><small>装備中・お気に入りは保護</small>` : ""}</div><p class="status" role="status">${esc(saveError || status)}</p><div class="armory-workspace"><section class="armory-catalog" aria-label="武器一覧"><div class="armory-list" tabindex="0" aria-label="武器一覧。上下にスクロールできます"><div class="armory-list-head" aria-hidden="true"><span>武器 / 状態</span><span>特殊効果</span><span>威力</span><span>装弾</span><span title="装填時間（秒）">装填</span><span title="射程（m）">射程</span><span title="連射速度（発/秒）">連射</span></div>${
     shown
       .map((w) => {
         const d = stats(w);
-        return `<article>${armoryOrganizing ? `<label class="armory-check"><input type="checkbox" data-dismantle-check="${esc(w.id)}" aria-label="${esc(WEAPONS[w.kind].name)} ${weaponGrade(w)}を分解対象にする" ${isProtected(w) ? "disabled" : ""} ${armoryChecked.has(w.id) ? "checked" : ""}></label>` : ""}<button class="armory-row rarity${w.rarity}" data-armory-select="${esc(w.id)}" aria-pressed="${w.id === armorySelected}"><span class="armory-identity"><strong>${esc(WEAPONS[w.kind].name)}</strong><span><em class="rarity-tag rarity${w.rarity}">${weaponGrade(w)}</em>${state(w)}</span></span><span class="armory-row-effect ${w.effect === "none" ? "standard-effect" : ""}">${effectText(w.effect, w.kind)}</span><span data-label="威力">${Math.round(d.damage)}${d.pellets > 1 ? `<small> ×${d.pellets}</small>` : ""}</span><span data-label="装弾">${d.mag}</span><span data-label="装填 / 秒">${d.reload.toFixed(2)}</span><span data-label="射程 / m">${Math.round(d.range)}</span><span data-label="連射 / 秒">${(1 / d.interval).toFixed(1)}</span></button></article>`;
+        return `<article>${armoryOrganizing ? `<label class="armory-check"><input type="checkbox" data-dismantle-check="${esc(w.id)}" aria-label="${esc(WEAPONS[w.kind].name)} ${weaponGrade(w)}を分解対象にする" ${isProtected(w) ? "disabled" : ""} ${armoryChecked.has(w.id) ? "checked" : ""}></label>` : ""}<button class="armory-row field-row rarity${w.rarity}" data-armory-select="${esc(w.id)}" aria-pressed="${w.id === armorySelected}"><span class="armory-identity"><strong>${esc(WEAPONS[w.kind].name)}</strong><span><em class="rarity-tag rarity${w.rarity}">${weaponGrade(w)}</em>${state(w)}</span></span><span class="armory-row-effect ${w.effect === "none" ? "standard-effect" : ""}">${effectText(w.effect, w.kind)}</span><span data-label="威力">${Math.round(d.damage)}${d.pellets > 1 ? `<small> ×${d.pellets}</small>` : ""}</span><span data-label="装弾">${d.mag}</span><span data-label="装填 / 秒">${d.reload.toFixed(2)}</span><span data-label="射程 / m">${Math.round(d.range)}</span><span data-label="連射 / 秒">${(1 / d.interval).toFixed(1)}</span></button></article>`;
       })
       .join("") ||
     '<p class="armory-empty">該当する武器はありません。<br>絞り込みを変更してください。</p>'
-  }</div><div class="list-guide">${shown.length}丁を表示 <span>上下にスクロール ↕</span></div></section><section class="armory-detail ${selected ? `rarity${selected.rarity}` : ""}" aria-label="選択した武器の詳細">${
+  }</div><div class="list-guide">${shown.length}丁を表示 <span>上下にスクロール ↕</span></div></section><section class="armory-detail field-detail ${selected ? `rarity${selected.rarity}` : ""}" aria-label="選択した武器の詳細">${
     selected
       ? row(
           selected,
@@ -1666,7 +1670,7 @@ function armory() {
       menuDialog(
         weaponName(selected),
         ui.querySelector(".armory-detail-scroll")!.innerHTML,
-        "WEAPON COMPARISON",
+        "ARSENAL / COMPARE",
       );
   $("armory-home").onclick = () => leave(title);
   $("armory-organize").onclick = () => {
@@ -1700,10 +1704,14 @@ function armory() {
       `<p>選択した <b>${weapons.length}丁</b>を分解し、${resourceFrame("powder", amount, "gain")}を獲得します。元には戻せません。</p><p>${breakdown}</p><ul class="dismantle-review">${weapons.map((w) => `<li><b>${weaponGrade(w)} · ${weaponName(w)}</b><span>${esc(weaponDetails(w))}</span></li>`).join("")}</ul>`,
       "ARSENAL / DISMANTLE",
     );
-    const actions = document.createElement("div");
-    actions.className = "dialog-actions";
-    actions.innerHTML = `<button id="dismantle-cancel">やめる</button><button id="dismantle-confirm" class="danger">${weapons.length}丁を分解（+${amount}）</button>`;
-    review.append(actions);
+    // R5-1 共通の確認部品（本文 → 下部アクション。右から 確定／キャンセル）。
+    mountConfirmActions(review, {
+      confirmLabel: `${weapons.length}丁を分解（+${amount}）`,
+      cancelLabel: "キャンセル",
+      confirmId: "dismantle-confirm",
+      cancelId: "dismantle-cancel",
+      danger: true,
+    });
     const approved = await new Promise<boolean>((resolve) => {
       review.addEventListener(
         "close",
@@ -1823,7 +1831,7 @@ function storeMissionRewards(w: World) {
     const stored = true;
     if (stored)
       status = save.pendingWeapons?.length
-        ? "獲得武器は端末に保存済みです。上限を超えた武器はホームの武器庫で整理できます。"
+        ? "獲得武器は端末に保存済みです。上限を超えた武器はホームの武器一覧で整理できます。"
         : "戦利品を端末に保存しました";
     return stored;
   } catch (e) {
@@ -1843,7 +1851,7 @@ function result() {
   if (w.phase === "victory") {
     stored = storeMissionRewards(w);
   }
-  ui.innerHTML = `<section class="panel result"><div class="result-summary"><header><div><div class="eyebrow">OPERATION ${String(stageFor(w).id).padStart(2, "0")} / ${mapFor(w).name}</div><h1>${w.phase === "victory" ? "MISSION CLEAR" : "MISSION FAILED"}</h1></div></header><p>${w.phase === "victory" ? "作戦を達成しました。戦利品を確認して、次の戦場へ。" : esc(w.reason || "部隊が全員ダウンしました")}</p><div class="stats"><div><span>作戦時間</span><b>${Math.floor(w.time / 60)}:${String(Math.floor(w.time % 60)).padStart(2, "0")}</b></div><div><span>撃破数</span><b>${w.totalKills}</b></div><div><span>回収武器</span><b>${items.length}</b></div></div><div class="result-actions"><button class="primary" id="regear">${returnToSquad ? "同じ部隊のロビーへ戻る ↗" : "ホームへ戻る ↗"}</button><button id="retry-save" ${stored ? "hidden" : ""}>保存を再試行</button></div></div><section class="result-loot"><h2>${w.phase === "victory" ? "獲得武器" : "未確定戦利品は失われました"}</h2><p class="status" role="status">${esc(saveError || (w.phase === "victory" ? status : "保存済みの武器は保持されています。"))}</p><div class="loot-list loot-table" aria-label="獲得武器リスト"><div class="weapon-head"><span>武器</span><span>特殊効果</span><span>威力</span><span>装弾</span><span>装填</span><span>射程</span><span>連射</span><span title="ロック">ロック</span></div>${items.map((item) => card(item, true)).join("")}</div></section></section>`;
+  ui.innerHTML = `<section class="panel result field-panel"><div class="result-summary"><header><div><div class="eyebrow">OPERATION ${String(stageFor(w).id).padStart(2, "0")} / ${mapFor(w).name}</div><h1>${w.phase === "victory" ? "MISSION CLEAR" : "MISSION FAILED"}</h1></div></header><p>${w.phase === "victory" ? "作戦を達成しました。戦利品を確認して、次の戦場へ。" : esc(w.reason || "部隊が全員ダウンしました")}</p><div class="stats"><div><span>作戦時間</span><b>${Math.floor(w.time / 60)}:${String(Math.floor(w.time % 60)).padStart(2, "0")}</b></div><div><span>撃破数</span><b>${w.totalKills}</b></div><div><span>回収武器</span><b>${items.length}</b></div></div><div class="result-actions"><button class="primary" id="regear">${returnToSquad ? "同じ部隊のロビーへ戻る ↗" : "ホームへ戻る ↗"}</button><button id="retry-save" ${stored ? "hidden" : ""}>保存を再試行</button></div></div><section class="result-loot"><h2>${w.phase === "victory" ? "獲得武器" : "未確定戦利品は失われました"}</h2><p class="status" role="status">${esc(saveError || (w.phase === "victory" ? status : "保存済みの武器は保持されています。"))}</p><div class="loot-list loot-table" aria-label="獲得武器リスト"><div class="weapon-head"><span>武器</span><span>特殊効果</span><span>威力</span><span>装弾</span><span>装填</span><span>射程</span><span>連射</span><span title="ロック">ロック</span></div>${items.map((item) => card(item, true)).join("")}</div></section></section>`;
   $("regear").onclick = () => {
     if (!stored) {
       ui.querySelector(".status")!.textContent =
@@ -1926,8 +1934,8 @@ function openPause(confirming = false) {
   const menu = $("pause-menu");
   menu.hidden = false;
   menu.innerHTML = confirming
-    ? `<div class="pause-card"><h2>作戦を離脱しますか</h2><p>${pending ? `未確定の戦利品 <b>${pending} 件</b>を失います。` : "未確定の戦利品はありません。"}確定済みの武器は残ります。</p>${mode === "coop" ? '<p class="warn">部隊は作戦を続けます。あなたは戻れません。</p>' : ""}<div class="pause-actions"><button id="pause-back">やめる</button><button class="danger" id="pause-quit">離脱する</button></div></div>`
-    : `<div class="pause-card"><h2>一時停止</h2>${mode === "coop" ? '<p class="warn">協力プレイは止まりません。この間も戦闘は進み、被弾します。</p>' : "<p>ソロなので戦闘は止まっています。</p>"}<label>視点感度 <input id="pause-sense" type="range" min="0.1" max="6" step="0.1" value="${save.sensitivity}"></label><label>射撃ボタンの視点感度 <input id="pause-fire-sense" type="range" min="0.1" max="6" step="0.1" value="${save.fireSensitivity ?? save.sensitivity}"></label><label>ジャイロ <button id="pause-gyro" type="button" role="switch" aria-label="ジャイロ" aria-checked="${save.gyroEnabled === true}">${save.gyroEnabled ? "オン" : "オフ"}</button><span id="pause-gyro-status" role="status">端末を動かして照準。反応しない場合はオフ→オンで許可を確認。</span></label><label>ジャイロ感度 <input id="pause-gyro-sense" type="range" min="0.1" max="6" step="0.1" value="${save.gyroSensitivity ?? 1}"></label><label>全体音量 <input id="pause-volume" type="range" min="0" max="1" step="0.05" value="${save.volume}"></label><label>BGM音量 <input id="pause-bgm-volume" type="range" min="0" max="1" step="0.05" value="${save.bgmVolume ?? 1}"></label><label>SE音量 <input id="pause-se-volume" type="range" min="0" max="1" step="0.05" value="${save.seVolume ?? 1}"></label><label>描画品質 <select id="pause-quality"><option value="1" ${save.quality === 1 ? "selected" : ""}>標準（精細な地形・質感）</option><option value="0.65" ${save.quality === 0.65 ? "selected" : ""}>軽量（従来の描画）</option></select></label><label>描画上限 <select id="pause-frame-rate"><option value="60" ${(save.frameRate ?? 60) === 60 ? "selected" : ""}>60fps（なめらか）</option><option value="30" ${save.frameRate === 30 ? "selected" : ""}>30fps（省電力）</option></select></label><label>ミニマップ <select id="pause-map"><option value="fixed" ${save.mapRotates ? "" : "selected"}>北を上に固定</option><option value="follow" ${save.mapRotates ? "selected" : ""}>視点に合わせて回す</option></select></label><label>ダメージ表示 <select id="pause-damage"><option value="self" ${(save.damageNumbers ?? "self") === "self" ? "selected" : ""}>自分のみ</option><option value="all" ${save.damageNumbers === "all" ? "selected" : ""}>味方も表示</option><option value="off" ${save.damageNumbers === "off" ? "selected" : ""}>表示しない</option></select></label><div class="pause-actions"><button class="primary" id="pause-resume">戦闘に戻る</button><button id="pause-layout">操作ボタンの配置</button><button id="pause-leave">作戦離脱…</button></div></div>`;
+    ? `<div class="pause-card field-panel"><h2>作戦を離脱しますか</h2><p>${pending ? `未確定の戦利品 <b>${pending} 件</b>を失います。` : "未確定の戦利品はありません。"}確定済みの武器は残ります。</p>${mode === "coop" ? '<p class="warn">部隊は作戦を続けます。あなたは戻れません。</p>' : ""}<div class="pause-actions"><button id="pause-back">やめる</button><button class="danger" id="pause-quit">離脱する</button></div></div>`
+    : `<div class="pause-card field-panel"><h2>一時停止</h2>${mode === "coop" ? '<p class="warn">協力プレイは止まりません。この間も戦闘は進み、被弾します。</p>' : "<p>ソロなので戦闘は止まっています。</p>"}<label>視点感度 <input id="pause-sense" type="range" min="0.1" max="6" step="0.1" value="${save.sensitivity}"></label><label>射撃ボタンの視点感度 <input id="pause-fire-sense" type="range" min="0.1" max="6" step="0.1" value="${save.fireSensitivity ?? save.sensitivity}"></label><label>ジャイロ <button id="pause-gyro" type="button" role="switch" aria-label="ジャイロ" aria-checked="${save.gyroEnabled === true}">${save.gyroEnabled ? "オン" : "オフ"}</button><span id="pause-gyro-status" role="status">端末を動かして照準。反応しない場合はオフ→オンで許可を確認。</span></label><label>ジャイロ感度 <input id="pause-gyro-sense" type="range" min="0.1" max="6" step="0.1" value="${save.gyroSensitivity ?? 1}"></label><label>全体音量 <input id="pause-volume" type="range" min="0" max="1" step="0.05" value="${save.volume}"></label><label>BGM音量 <input id="pause-bgm-volume" type="range" min="0" max="1" step="0.05" value="${save.bgmVolume ?? 1}"></label><label>SE音量 <input id="pause-se-volume" type="range" min="0" max="1" step="0.05" value="${save.seVolume ?? 1}"></label><label>描画品質 <select id="pause-quality"><option value="1" ${save.quality === 1 ? "selected" : ""}>標準（精細な地形・質感）</option><option value="0.65" ${save.quality === 0.65 ? "selected" : ""}>軽量（従来の描画）</option></select></label><label>描画上限 <select id="pause-frame-rate"><option value="60" ${(save.frameRate ?? 60) === 60 ? "selected" : ""}>60fps（なめらか）</option><option value="30" ${save.frameRate === 30 ? "selected" : ""}>30fps（省電力）</option></select></label><label>ミニマップ <select id="pause-map"><option value="fixed" ${save.mapRotates ? "" : "selected"}>北を上に固定</option><option value="follow" ${save.mapRotates ? "selected" : ""}>視点に合わせて回す</option></select></label><label>ダメージ表示 <select id="pause-damage"><option value="self" ${(save.damageNumbers ?? "self") === "self" ? "selected" : ""}>自分のみ</option><option value="all" ${save.damageNumbers === "all" ? "selected" : ""}>味方も表示</option><option value="off" ${save.damageNumbers === "off" ? "selected" : ""}>表示しない</option></select></label><div class="pause-actions"><button class="primary" id="pause-resume">戦闘に戻る</button><button id="pause-layout">操作ボタンの配置</button><button id="pause-leave">作戦離脱…</button></div></div>`;
   if (confirming) {
     $("pause-back").onclick = () => openPause(false);
     $("pause-quit").onclick = retreat;
@@ -1953,10 +1961,12 @@ function openPause(confirming = false) {
       },
       {
         enabled: mode !== "coop",
-        config: () => ({
-          preferences: save,
+        config: {
+          controls,
+          view,
+          sound,
           weapons: world?.players.find((p) => p.id === myId)?.weapons,
-        }),
+        },
       },
     );
     if (mode === "coop")
@@ -2065,6 +2075,7 @@ function frame(now: number) {
 function updateFrame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (renderLayoutTraining(dt)) return;
   acc += dt;
   const scopePlayer = world?.players.find((p) => p.id === myId);
   controls.setScopeAvailable(
@@ -2202,7 +2213,9 @@ if ("serviceWorker" in navigator)
     .catch(() => {});
 try {
   // 既存のプレイヤーには初回ガイドを自動で出さない（判断点5）。
-  ensureTutorialFlags(!!loadProgress("normal"));
+  const tutorialSave = loadProgress("normal");
+  ensureTutorialFlags(!!tutorialSave);
+  migrateTutorialFlags(hasClearedNormalStage(tutorialSave));
 } catch {
   /* 保存を読めない端末でも、案内は起動中だけの記録で動く。 */
 }

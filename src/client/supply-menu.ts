@@ -14,6 +14,7 @@ import { createSupplyService, type SupplyError } from "./supply-service";
 import { createCloudSave } from "./cloud-save";
 import { applySupplyReceipt } from "./supply-rewards";
 import { getMenuReducedMotion } from "./menu-effects";
+import { resourceFrame, shortageNote } from "./resource-frame";
 import {
   loadSupplyReveal,
   supplyResults,
@@ -22,6 +23,7 @@ import {
 import "./supply-menu.css";
 import { trackOnce } from "./analytics";
 import { openSupplyResult, shareSupplyResults } from "./supply-result-actions";
+import { shouldAdvanceAfterFirstSupply } from "./first-supply-route";
 
 /** 基地の新補給。保存成功済みの結果だけを表示レイヤーへ渡す。 */
 export function mountSupplyMenu(
@@ -30,6 +32,12 @@ export function mountSupplyMenu(
   saved: (save: ProgressSave) => void,
   chooseStarter: () => void,
   getVolume: () => number = () => 1,
+  options: {
+    firstTime?: boolean;
+    prefetch?: () => void;
+    onDraw?: () => void;
+    onFirstTenAcknowledged?: () => void;
+  } = {},
 ) {
   const service = createSupplyService();
   let snapshot: SupplySnapshot | null = null;
@@ -38,9 +46,10 @@ export function mountSupplyMenu(
     needsCloud = false,
     reveal: Reveal | null = null;
   host.innerHTML = `<div class="supply-menu">
-    <section><p>補給券 <strong class="supply-count" data-supply-count>確認中…</strong></p>
-      <div class="supply-actions"><button type="button" data-supply-draw="1" disabled>1回 · 1枚</button><button type="button" data-supply-draw="10" disabled>10連 · 10枚</button><button type="button" data-supply-recover hidden>前回の補給を再開</button><button type="button" data-supply-cloud hidden>クラウド保存を作成</button><button type="button" data-supply-refresh>再確認</button></div>
+    <section><p class="supply-wallet">${resourceFrame("tickets", 0).replace('class="resource-amount"', 'class="resource-amount supply-count" data-supply-count')}<span class="supply-short" data-supply-short role="status"></span></p>
+      <div class="supply-actions"><button type="button" data-supply-draw="1" disabled>1回 · 1枚</button><button type="button" data-supply-draw="10"${options.firstTime ? ' class="primary"' : ""} disabled>10連 · 10枚</button><button type="button" data-supply-recover hidden>前回の補給を再開</button><button type="button" data-supply-cloud hidden>クラウド保存を作成</button><button type="button" data-supply-refresh>再確認</button></div>
       <p class="supply-guarantee">10連は最後の1個がSR以上確定</p>
+      ${options.firstTime ? `<p data-supply-ftue-note>ST1 初回クリアの補給です。10連は最後の1個がSR以上確定</p>` : ""}
       <p data-supply-credit role="status" hidden></p>
       <p class="supply-feedback" data-supply-feedback role="status" aria-live="polite"></p>
       <button type="button" data-supply-starter hidden>初回バディを選ぶ</button>
@@ -68,6 +77,7 @@ export function mountSupplyMenu(
     </section></div>`;
   const $ = <T extends HTMLElement>(selector: string) =>
     host.querySelector<T>(selector)!;
+  $("[data-supply-count]").textContent = "確認中…";
   const feedback = (message: string) => {
     if (!closed) $("[data-supply-feedback]").textContent = message;
   };
@@ -92,10 +102,15 @@ export function mountSupplyMenu(
     }
     const hasStarter = !!getSave().buddies?.starterChosen;
     $("[data-supply-count]").textContent = snapshot
-      ? `${snapshot.tickets}枚`
+      ? snapshot.tickets.toLocaleString("ja-JP")
       : needsCloud
         ? "未作成"
         : "確認中…";
+    // 券が足りない理由は見える文字で示す（10連に必要な枚数まで）。
+    $("[data-supply-short]").innerHTML =
+      snapshot && snapshot.tickets < 10
+        ? `10連まで${shortageNote("tickets", snapshot.tickets, 10)}`
+        : "";
     host
       .querySelectorAll<HTMLButtonElement>("[data-supply-draw]")
       .forEach((button) => {
@@ -137,6 +152,14 @@ export function mountSupplyMenu(
       finished = true;
       try {
         snapshot = await service.acknowledge(receipt.requestId);
+        if (
+          shouldAdvanceAfterFirstSupply(
+            options.firstTime === true,
+            receipt.count,
+            true,
+          )
+        )
+          options.onFirstTenAcknowledged?.();
         feedback("補給を受領しました。");
       } catch (error) {
         feedback(
@@ -195,6 +218,7 @@ export function mountSupplyMenu(
   };
   const draw = async (count: 1 | 10) => {
     if (busy || closed) return;
+    options.onDraw?.();
     busy = true;
     feedback("補給を要請しています…");
     update();
@@ -257,6 +281,7 @@ export function mountSupplyMenu(
     }
   };
   $("[data-supply-starter]").onclick = chooseStarter;
+  options.prefetch?.();
   void refresh();
   return {
     destroy() {

@@ -102,19 +102,10 @@ body.front-game #ui .base-deck-bar :is(input, select, button) {
   margin: 4px 0;
   flex: none;
 }
-.base-catalog-heading [role="tablist"] {
-  display: flex;
-  gap: 4px;
-}
 body.front-game #ui .base-catalog-heading button {
   padding: 5px 10px;
   min-height: 32px;
   font-size: 12px;
-}
-.base-catalog-heading [aria-selected="true"] {
-  border-color: var(--gold);
-  color: #ffe5a7;
-  background: #493e29;
 }
 #base-fusion-count {
   color: #f5d992;
@@ -161,9 +152,8 @@ body.front-game #ui .base-catalog-heading button {
   background: linear-gradient(120deg, #443b2d, #142c34);
 }
 .base-tile[data-selected="true"] {
-  border-color: #b3efd0;
-  box-shadow: inset 0 0 0 1px #b3efd045;
-  background: linear-gradient(120deg, #3b6753, #1d3f40);
+  border-color: var(--state-selected-edge);
+  background: var(--state-selected-surface);
 }
 .base-tile[data-locked="true"] {
   background: #182730;
@@ -248,8 +238,8 @@ body.front-game #ui .base-tile .base-check-toggle {
   line-height: 1;
 }
 .base-tile[data-selected="true"] .base-checkbox {
-  border-color: #c6f6d9;
-  background: #c6f6d9;
+  border-color: var(--state-selected-edge);
+  background: var(--state-selected-edge);
 }
 body.front-game
   #ui
@@ -387,24 +377,13 @@ body.front-game #ui .front-base #front-pool-status {
   min-height: 16px;
 }
 .base-confirm {
-  max-width: min(440px, 90vw);
+  width: min(440px, calc(100vw - 32px)); /* 確認＝最大760px以内（R4-5） */
   background: #102832;
   color: #e4f2ef;
   border: 1px solid #a9c8bc;
 }
 .base-confirm h2 {
   font-size: 17px;
-}
-.base-confirm > div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-body.front-game #ui .base-confirm button {
-  min-height: 40px;
-  padding: 8px 12px;
-  font-size: 14px;
 }
 .base-confirm::backdrop {
   background: #040e16bd;

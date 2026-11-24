@@ -114,7 +114,7 @@ test("旧版：戦闘中の設定と配置編集から戻り、描画上限も�
     .getByRole("textbox", { name: "部隊で表示する名前" })
     .fill("検証隊員");
   await page.getByRole("button", { name: "この名前で登録" }).click();
-  await page.getByRole("button", { name: "確定", exact: true }).click();
+  await page.getByRole("button", { name: "開始する", exact: true }).click();
   await page.locator("#pt-start").click();
   await page.locator("#pt-enter").click({ timeout: 65000 });
   await page.locator("#pt-tutorial-skip").click();

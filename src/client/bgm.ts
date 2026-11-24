@@ -36,7 +36,7 @@ export function musicForScreen(
   if (screen === "battle") return musicForBattle(world);
   if (["loading", "layout"].includes(screen)) return undefined;
   if (["title", "home", "intro"].includes(screen)) return "title";
-  if (["base", "armory", "growth", "accessories"].includes(screen))
+  if (["base", "armory", "growth", "accessories", "voiceShop"].includes(screen))
     return "base";
   if (screen === "gear") return "prepare";
   if (screen === "lobby") return "lobby";

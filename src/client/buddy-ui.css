@@ -291,19 +291,10 @@
   gap: 8px;
   flex: none;
 }
-.bd-tabs {
-  display: flex;
-  gap: 4px;
-}
 .bd-tabs button {
   position: relative;
   min-height: 36px;
   padding: 4px 14px;
-}
-.bd-tabs button[aria-selected="true"] {
-  border-color: var(--bd-amber);
-  color: #ffe3ad;
-  box-shadow: inset 0 -2px var(--bd-amber);
 }
 .bd-dot {
   position: absolute;
@@ -351,8 +342,8 @@
   text-align: left;
 }
 .bd-row[aria-pressed="true"] {
-  border-color: var(--bd-amber);
-  box-shadow: inset 3px 0 var(--bd-amber);
+  border-color: var(--state-selected-edge);
+  background: var(--state-selected-surface);
 }
 .bd-row.is-unowned .bd-portrait img {
   filter: grayscale(1) brightness(0.55);
@@ -573,10 +564,8 @@
   text-align: left;
 }
 .bd-starter-card[aria-checked="true"] {
-  border-color: var(--el);
-  box-shadow:
-    inset 0 0 0 1px var(--el),
-    0 0 0 2px color-mix(in srgb, var(--el) 35%, transparent);
+  border-color: var(--state-selected-edge);
+  background: var(--state-selected-surface);
 }
 .bd-starter-card[aria-checked="true"]::after {
   content: "選択中";
@@ -584,7 +573,7 @@
   top: 6px;
   right: 6px;
   padding: 1px 6px;
-  background: var(--el);
+  background: var(--state-selected-edge);
   color: #111;
   font-size: 10.5px;
   font-weight: 800;

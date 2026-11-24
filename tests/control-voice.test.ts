@@ -10,6 +10,7 @@ import {
 } from "../src/client/control-voice-lines";
 import {
   CONTROL_VOICES,
+  ORIGINAL_CONTROL_VOICES,
   CONTROL_VOICE_STORAGE_KEY,
   CONTROL_VOICE_UNLOCK_KEY,
   isControlVoiceUnlocked,
@@ -317,7 +318,7 @@ describe("control voice selection and paths", () => {
     );
   });
   it("uses the selected voice for each armory tour step and preserves the fallback for older tutorials", () => {
-    for (const voice of CONTROL_VOICES) {
+    for (const voice of ORIGINAL_CONTROL_VOICES) {
       expect(voiceForSet("tutorial", voice)).toBe(voice);
       expect(voiceForSet("control", voice)).toBe(voice);
       expect(controlVoicePath(controlVoiceLine("tut-intro")!, voice)).toBe(
@@ -339,6 +340,16 @@ describe("control voice selection and paths", () => {
     const limited = { tutorial: ["hiromi"] as const, control: [] };
     expect(voiceForSet("tutorial", "hiyori", limited)).toBe("hiromi");
     expect(voiceForSet("tutorial", "hiyori", limited, null)).toBeUndefined();
+  });
+  it("uses Hiromi for every tutorial line when an LMF voice is selected", () => {
+    expect(CONTROL_VOICES).toHaveLength(11);
+    for (const voice of CONTROL_VOICES.slice(3)) {
+      expect(voiceForSet("control", voice)).toBe(voice);
+      for (const line of TUTORIAL_VOICE_LINES)
+        expect(controlVoicePath(line, voice)).toBe(
+          `voice-tutorial-hiromi-v1/${line.id}`,
+        );
+    }
   });
   it("filters solo and multi lines by entry route", () => {
     const medkit = controlVoiceLine("tut-medkit")!,

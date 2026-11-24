@@ -1,0 +1,229 @@
+.field-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+.field-card {
+  --card-tint: var(--field-light);
+  --card-shadow: color-mix(in srgb, var(--field-metal) 18%, black);
+  --card-glint: color-mix(in srgb, var(--field-light) 16%, transparent);
+}
+
+.playtest #ui button.field-card,
+.menu-card-transition .field-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  min-height: 100px;
+  padding: 12px 16px;
+  overflow: hidden;
+  text-align: left;
+  color: var(--field-button-text);
+  border: 1px solid var(--field-button-edge);
+  border-radius: 2px;
+  clip-path: none;
+  background:
+    linear-gradient(90deg, var(--card-tint), transparent) 0 0 / 46% 2px
+      no-repeat,
+    linear-gradient(135deg, var(--card-glint), transparent 36%),
+    linear-gradient(
+      180deg,
+      var(--field-button-top),
+      var(--field-button-bottom)
+    );
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--card-shadow) 34%, transparent),
+    inset 0 0 0 4px var(--card-glint),
+    inset 0 -4px color-mix(in srgb, var(--card-shadow) 55%, transparent),
+    0 3px 5px color-mix(in srgb, var(--card-shadow) 50%, transparent);
+}
+
+.playtest #ui button.field-card:hover:not(:disabled) {
+  border-color: var(--card-tint);
+}
+
+.playtest #ui button.field-card:active:not(:disabled) {
+  box-shadow: inset 0 3px 5px
+    color-mix(in srgb, var(--card-shadow) 50%, transparent);
+}
+
+.playtest #ui button.field-card:disabled {
+  opacity: 0.6;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+.field-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 4px 5% 4px auto;
+  width: 52%;
+  background: linear-gradient(90deg, transparent, var(--card-tint) 70%);
+  mask: var(--card-art, none) center / contain no-repeat;
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+.field-card > strong {
+  max-width: 100%;
+  padding: 2px 6px;
+  border-left: 2px solid var(--card-tint);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--field-button-top), var(--menu-surface) 10%),
+    var(--field-button-top)
+  );
+  box-shadow:
+    inset 0 1px var(--card-glint),
+    0 2px 4px color-mix(in srgb, var(--card-shadow) 70%, transparent);
+  font-size: clamp(18px, 2.5vw, 28px);
+  line-height: 1.15;
+}
+
+.field-card > span {
+  font-size: 14px;
+  line-height: 1.3;
+  text-shadow:
+    0 1px 3px var(--card-shadow),
+    0 0 6px var(--card-shadow);
+}
+
+.field-card > small {
+  color: var(--menu-muted);
+  font-size: 11px;
+}
+
+.field-card > .field-card-status {
+  max-width: 100%;
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--menu-surface) 75%, var(--card-shadow));
+  box-shadow:
+    inset 0 2px 3px color-mix(in srgb, var(--card-shadow) 65%, transparent),
+    0 1px var(--card-glint);
+}
+
+.playtest #ui button.field-card[data-menu-card^="genre-"],
+.menu-card-transition .field-card[data-menu-card^="genre-"] {
+  min-height: 140px;
+  padding: 16px 22px;
+  gap: 9px;
+}
+
+@media (max-height: 450px) {
+  .playtest #ui button.field-card,
+  .menu-card-transition .field-card {
+    padding-inline: 14px;
+    gap: 4px;
+  }
+  .playtest #ui button.field-card[data-menu-card^="genre-"],
+  .menu-card-transition .field-card[data-menu-card^="genre-"] {
+    padding-inline: 14px;
+  }
+}
+
+.field-card[data-menu-card="menu-bukiichiran"] {
+  --card-tint: color-mix(in srgb, var(--field-light) 67%, var(--field-line));
+  --card-art: url("./assets/base-cards/menu-bukiichiran.svg");
+}
+.field-card[data-menu-card="menu-accessory"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.15) c 236);
+  --card-art: url("./assets/base-cards/menu-accessory.svg");
+}
+.field-card[data-menu-card="menu-ikusei"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.13) calc(c * 1.3) 126);
+  --card-art: url("./assets/base-cards/menu-ikusei.svg");
+}
+.field-card[data-menu-card="menu-buddy"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.16) c 291);
+  --card-art: url("./assets/base-cards/menu-buddy.svg");
+}
+.field-card[data-menu-card="menu-hokyu"] {
+  --card-tint: color-mix(in srgb, var(--field-amber) 85%, var(--field-line));
+  --card-art: url("./assets/base-cards/menu-hokyu.svg");
+}
+.field-card[data-menu-card="menu-shop"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.13) calc(c * 1.15) 196);
+  --card-art: url("./assets/base-cards/menu-shop.svg");
+}
+.field-card[data-menu-card="menu-survival"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.18) c 350);
+  --card-art: url("./assets/base-cards/menu-survival.svg");
+}
+.field-card[data-menu-card="menu-koubou"] {
+  --card-tint: oklch(from var(--field-amber) calc(l - 0.07) c 56);
+  --card-art: url("./assets/base-cards/menu-koubou.svg");
+}
+.field-card[data-menu-card="genre-rifle"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.13) c 151);
+  --card-art: url("./assets/base-cards/genre-rifle.svg");
+}
+.field-card[data-menu-card="genre-shotgun"] {
+  --card-tint: oklch(from var(--field-amber) calc(l - 0.04) c 69);
+  --card-art: url("./assets/base-cards/genre-shotgun.svg");
+}
+.field-card[data-menu-card="genre-rocket"] {
+  --card-tint: oklch(from var(--field-amber) calc(l - 0.11) calc(c * 0.8) 37);
+  --card-art: url("./assets/base-cards/genre-rocket.svg");
+}
+.field-card[data-menu-card="genre-sniper"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.17) c 240);
+  --card-art: url("./assets/base-cards/genre-sniper.svg");
+}
+.field-card[data-menu-card="genre-grenade"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.13) calc(c * 1.3) 108);
+  --card-art: url("./assets/base-cards/genre-grenade.svg");
+}
+.field-card[data-menu-card="genre-special"] {
+  --card-tint: oklch(from var(--field-light) calc(l - 0.18) calc(c * 1.3) 313);
+  --card-art: url("./assets/base-cards/genre-special.svg");
+}
+
+.menu-card-transition {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+.menu-card-transition::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.menu-card-transition > .field-card[data-menu-card] {
+  position: absolute;
+  min-height: 0;
+  transform-origin: top left;
+  will-change: transform;
+  font:
+    650 16px "Segoe UI",
+    "Yu Gothic UI",
+    "Meiryo",
+    sans-serif;
+}
+.menu-card-transition-backdrop {
+  position: absolute;
+  inset: 0;
+  contain: paint;
+  background: color-mix(in srgb, var(--menu-surface) 56%, black);
+}
+[data-waiting-card-motion],
+[data-waiting-card-motion]::backdrop {
+  opacity: 0;
+}

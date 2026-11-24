@@ -10,6 +10,7 @@ export interface LocalMotionPoint {
 }
 type Movement = Pick<Input, "mx" | "mz" | "yaw">;
 const LEAD = MOVE_SPEED.walk * 0.45;
+const NEAR_MELEE_LEAD = MOVE_SPEED.walk * 0.1; // 位置の配信1回分まで先読みする。
 const FLOOR_EPSILON = 0.025; // wireの高さ丸めを許容し、段差は予測しない。
 const distance = (a: LocalMotionPoint, b: LocalMotionPoint) =>
   Math.hypot(a.x - b.x, a.z - b.z);
@@ -26,6 +27,7 @@ export class FrontLocalMotion {
   private ack = 0;
   private alive = false;
   private safe = false;
+  private nearbyMelee = false;
   private fallback = false;
   private kick = false;
   private special = false;
@@ -44,6 +46,7 @@ export class FrontLocalMotion {
     this.updatedAt = undefined;
     this.ack = 0;
     this.alive = this.safe = this.fallback = this.kick = this.special = false;
+    this.nearbyMelee = false;
     this.blockedSeq = this.stopSeq = this.stoppedAt = undefined;
     this.latestSeq = -1;
     this.sampledMoving = this.moving = false;
@@ -73,6 +76,19 @@ export class FrontLocalMotion {
     this.ack = p.ack;
     this.alive = p.hp > 0;
     this.kick = p.weapons[p.slot]?.kind === "kick";
+    // 近接攻撃で体力が減る瞬間に、自分だけが離れて見える差を抑える。
+    // 攻撃が解放された後も、被弾の表示中は先読みを短く保つ。
+    this.nearbyMelee =
+      (this.nearbyMelee && p.hurt > 0) ||
+      world.enemies.some(
+        (e) =>
+          e.wind > 0 &&
+          e.targetId === id &&
+          (e.kind === "spider" ||
+            (e.kind === "ant" && Math.hypot(e.tx - e.x, e.tz - e.z) <= 2.5)) &&
+          Math.abs(e.y - point.y) < 2 &&
+          distance(e, point) < 2.5,
+      );
     this.safe =
       this.alive &&
       p.evade <= 0 &&
@@ -246,6 +262,18 @@ export class FrontLocalMotion {
             return this.invalidateDisplay();
           this.position = next;
         } else this.position = { ...this.authority };
+      }
+    }
+    if (this.nearbyMelee) {
+      const lead = distance(this.authority, this.position);
+      if (lead > NEAR_MELEE_LEAD) {
+        const rate = NEAR_MELEE_LEAD / lead;
+        const limited = this.advance(
+          this.authority,
+          (this.position.x - this.authority.x) * rate,
+          (this.position.z - this.authority.z) * rate,
+        );
+        return limited ?? { ...this.authority };
       }
     }
     return { ...this.position };

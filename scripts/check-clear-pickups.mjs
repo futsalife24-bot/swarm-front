@@ -41,7 +41,7 @@ try {
  await page.evaluate(()=>window.pickupFixture());await page.waitForTimeout(250);
  const state=await page.evaluate(()=>window.__playtest);
  assert.equal(state.world.drops.length,0);assert.ok(state.world.players[0].hp>80);assert.ok(state.world.pending.solo.length>0);
- await page.locator('#pt-end-collection').click();await page.locator('#pt-normal-reward').waitFor();
+ await page.locator('#pt-end-collection').click();await page.locator('#pt-result-retry').waitFor();
  assert.deepEqual(errors,[]);
  fs.writeFileSync('dist-validation/clear-pickups/result.json',JSON.stringify({sizes:[844,1280,667],movement:true,healAndWeaponCollected:true,resultButton:true,errors},null,2));
  console.log('PASS clear transparency, movement, both pickups, result button; 3 landscape widths');

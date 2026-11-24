@@ -4,12 +4,13 @@ import { closeMenuDialog, menuDialog } from "./menu-ui";
 import { MediaVolume } from "./media-volume";
 import { MediaPlayback } from "./media-playback";
 import "./media-menu.css";
-import { SOLDIER_VOICES, SOLDIER_PATH } from "./soldier-voice";
 import { openAssetDownloadMenu } from "./asset-download-menu";
 import {
   openControlVoiceMenu,
   type ControlVoiceHost,
 } from "./control-voice-menu";
+import type { VoiceShopHost } from "./voice-shop";
+import type { OpenVoiceShop, VoiceSettingsReturn } from "./return-context";
 
 export const SOUND_TEST_TRACKS: readonly { id: MusicTrack; label: string }[] = [
   { id: "title", label: "タイトル / 戦線の灯" },
@@ -34,11 +35,15 @@ export function mountMediaMenu(
   volume: () => number,
   musicVolume: () => number = volume,
   controlVoice?: ControlVoiceHost,
+  shop?: VoiceShopHost,
+  openVoiceShop?: OpenVoiceShop,
+  /** ショップから戻ったとき、音声設定（とサウンドテスト）を元の状態で開き直す。 */
+  resume?: VoiceSettingsReturn,
 ) {
   const entries = document.createElement("nav");
   entries.className = "settings-media";
   entries.setAttribute("aria-label", "データ保存・音楽・映像");
-  entries.innerHTML = `<button type="button" data-download-menu>データを事前ダウンロード</button>${controlVoice ? '<button type="button" data-control-voice>管制AIボイス</button>' : ""}<button type="button" data-sound-test>サウンドテスト</button><button type="button" data-pv>PVを見る</button>`;
+  entries.innerHTML = `<button type="button" data-download-menu>データを事前ダウンロード</button>${controlVoice ? '<button type="button" data-control-voice>音声設定</button>' : ""}<button type="button" data-sound-test>サウンドテスト</button><button type="button" data-pv>PVを見る</button>`;
   const panel = owner.querySelector("#settings-save");
   const name = panel?.querySelector(".player-name-setting");
   if (name) name.after(entries);
@@ -47,17 +52,39 @@ export function mountMediaMenu(
   const voiceButton = entries.querySelector<HTMLButtonElement>(
     "[data-control-voice]",
   );
+  /** 音声設定を開く。サウンドテスト経由なら、閉じたときにその曲のサウンドテストへ戻る。 */
+  const openVoice = (entry: VoiceSettingsReturn = {}) => {
+    if (!controlVoice) return;
+    const via = entry.via;
+    const voice = openControlVoiceMenu(
+      owner,
+      controlVoice,
+      undefined,
+      shop,
+      openVoiceShop,
+      entry,
+    );
+    active = voice;
+    voice.addEventListener(
+      "close",
+      () => {
+        active = undefined;
+        if (via && owner.open) {
+          const test = open(false, via.track);
+          requestAnimationFrame(() =>
+            test
+              ?.querySelector<HTMLElement>("[data-sound-voice-settings]")
+              ?.focus({ preventScroll: true }),
+          );
+        }
+      },
+      { once: true },
+    );
+  };
   if (voiceButton && controlVoice)
     voiceButton.onclick = () => {
       if (active) return;
-      active = openControlVoiceMenu(owner, controlVoice);
-      active.addEventListener(
-        "close",
-        () => {
-          active = undefined;
-        },
-        { once: true },
-      );
+      openVoice();
     };
   entries.querySelector<HTMLButtonElement>("[data-download-menu]")!.onclick =
     () => {
@@ -71,12 +98,13 @@ export function mountMediaMenu(
         { once: true },
       );
     };
-  const open = (video: boolean) => {
+  const open = (video: boolean, track?: string) => {
     if (active) return;
     const d = menuDialog(
       video ? "SWARM FRONT PV" : "サウンドテスト",
-      `${video ? '<video controls playsinline preload="none" aria-label="SWARM FRONT PV"></video>' : `<label class="sound-test-select">BGM / 全${SOUND_TEST_TRACKS.length}曲・兵士ボイス / ${SOLDIER_VOICES.length}台詞<select aria-label="試聴する音声"><optgroup label="BGM">${SOUND_TEST_TRACKS.map((track) => `<option value="${track.id}">${track.label}</option>`).join("")}</optgroup><optgroup label="兵士ボイス">${SOLDIER_VOICES.map((clip) => `<option value="voice:${clip.id}">${clip.label}</option>`).join("")}</optgroup></select></label><audio controls preload="none" aria-label="音声試聴"></audio>`}<div class="media-actions"><button type="button" data-play>再生</button><button type="button" data-pause>一時停止</button><button type="button" data-reload>再読み込み</button><label>試聴音量<input type="range" min="0" max="1" step="any" aria-label="試聴音量"></label></div><p class="media-status" role="status"></p><p class="media-note">音量はこの画面だけに適用されます。閉じるとゲームのBGMに戻ります。</p>`,
-      video ? "PROMOTION VIDEO / 30 SEC" : "SOUND PLAYER",
+      `${video ? '<video controls playsinline preload="none" aria-label="SWARM FRONT PV"></video>' : `<div class="sound-test-voice-guide"><p>兵士ボイスの変更は 設定・操作 → 音声設定 からできます。</p><button type="button" data-sound-voice-settings>音声設定へ</button></div><label class="sound-test-select">BGM / 全${SOUND_TEST_TRACKS.length}曲<select aria-label="試聴する音声">${SOUND_TEST_TRACKS.map((track) => `<option value="${track.id}">${track.label}</option>`).join("")}</select></label><audio preload="none" aria-label="音声試聴"></audio><div class="sound-seek"><output class="sound-seek-time" data-seek-now>0:00</output><input type="range" min="0" max="0" step="any" value="0" aria-label="再生位置" data-seek disabled><output class="sound-seek-time" data-seek-total>0:00</output></div>`}<div class="media-actions"><button type="button" data-play>再生</button><button type="button" data-pause>一時停止</button><button type="button" data-reload>再読み込み</button><label>試聴音量<input type="range" min="0" max="1" step="any" aria-label="試聴音量"></label></div><p class="media-status" role="status"></p><p class="media-note">音量はこの画面だけに適用されます。閉じるとゲームのBGMに戻ります。</p>`,
+      video ? "SETTINGS / VIDEO" : "SETTINGS / SOUND",
+      "shutter",
     );
     active = d;
     d.classList.add("media-dialog");
@@ -89,7 +117,9 @@ export function mountMediaMenu(
     const unlockOutput = () => output.unlock();
     const gestures = ["pointerdown", "touchend", "click", "keydown"];
     for (const event of gestures) media.addEventListener(event, unlockOutput);
-    const level = d.querySelector<HTMLInputElement>('input[type="range"]')!;
+    const level = d.querySelector<HTMLInputElement>(
+      'input[aria-label="試聴音量"]',
+    )!;
     level.value = String(video ? volume() : musicVolume());
     const applyVolume = () => {
       output.volume = Number(level.value) * (video ? 1 : 0.55);
@@ -97,6 +127,40 @@ export function mountMediaMenu(
     };
     level.oninput = applyVolume;
     applyVolume();
+    const seek = d.querySelector<HTMLInputElement>("[data-seek]");
+    if (seek) {
+      const now = d.querySelector<HTMLElement>("[data-seek-now]")!;
+      const total = d.querySelector<HTMLElement>("[data-seek-total]")!;
+      const clock = (s: number) =>
+        `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+      let dragging = false;
+      const sync = () => {
+        const length = Number.isFinite(media.duration) ? media.duration : 0;
+        seek.max = String(length);
+        seek.disabled = length <= 0;
+        if (!dragging) seek.value = String(media.currentTime);
+        now.textContent = clock(Number(seek.value));
+        total.textContent = clock(length);
+      };
+      seek.addEventListener("input", () => {
+        dragging = true;
+        now.textContent = clock(Number(seek.value));
+      });
+      seek.addEventListener("change", () => {
+        dragging = false;
+        media.currentTime = Number(seek.value);
+        sync();
+      });
+      for (const event of [
+        "timeupdate",
+        "durationchange",
+        "loadedmetadata",
+        "emptied",
+        "seeked",
+      ])
+        media.addEventListener(event, sync);
+      sync();
+    }
     const status = d.querySelector<HTMLElement>(".media-status")!;
     const light = document.createElement("span");
     light.className = "media-playing-light";
@@ -114,7 +178,6 @@ export function mountMediaMenu(
       stopIndicator();
       if (!video) {
         light.hidden = false;
-        // A slow level meter reads as "audio is playing" without a blink.
         const stops = [...light.children].map((bar, i) =>
           menuMotion(
             bar,
@@ -135,23 +198,34 @@ export function mountMediaMenu(
     media.addEventListener("playing", playing);
     for (const event of ["pause", "ended", "waiting", "emptied", "error"])
       media.addEventListener(event, stopIndicator);
+    const selection = d.querySelector<HTMLSelectElement>(
+      ".sound-test-select select",
+    );
     const playback = new MediaPlayback(media, (message) => {
       status.textContent = message;
     });
-    const selection = d.querySelector<HTMLSelectElement>("select");
-    const source = () =>
-      `${import.meta.env.BASE_URL}${video ? PV_SOURCE : selection!.value.startsWith("voice:") ? `${SOLDIER_PATH}${selection!.value.slice(6)}.wav` : `assets/audio/bgm-v1/${selection!.value}.mp3`}`;
+    if (selection && track && SOUND_TEST_TRACKS.some((t) => t.id === track))
+      selection.value = track;
     const load = (autoplay = false) => {
-      media.dataset.track = video ? "pv-v13" : selection!.value;
-      void playback.load(source(), autoplay);
+      const track = video ? "pv-v13" : selection!.value;
+      media.dataset.track = track;
+      const source = `${import.meta.env.BASE_URL}${video ? PV_SOURCE : `assets/audio/bgm-v1/${track}.mp3`}`;
+      void playback.load(source, autoplay);
     };
     if (selection)
       selection.onchange = () => {
-        level.value = String(
-          selection.value.startsWith("voice:") ? volume() : musicVolume(),
-        );
+        level.value = String(musicVolume());
         applyVolume();
         load(true);
+      };
+    const voiceSettings = d.querySelector<HTMLButtonElement>(
+      "[data-sound-voice-settings]",
+    );
+    if (voiceSettings && controlVoice)
+      voiceSettings.onclick = () => {
+        const via = { track: selection!.value };
+        d.close();
+        openVoice({ via });
       };
     d.querySelector<HTMLButtonElement>("[data-play]")!.onclick = () => {
       output.unlock();
@@ -180,9 +254,11 @@ export function mountMediaMenu(
       { once: true },
     );
     load();
+    return d;
   };
   entries.querySelector<HTMLButtonElement>("[data-sound-test]")!.onclick = () =>
     open(false);
   entries.querySelector<HTMLButtonElement>("[data-pv]")!.onclick = () =>
     open(true);
+  if (resume) openVoice(resume);
 }

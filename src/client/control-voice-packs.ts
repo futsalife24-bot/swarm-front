@@ -1,14 +1,15 @@
 /**
- * 管制AIボイスの任意ダウンロード（2026-11-14 本人指示）。
+ * 管制AI・兵士ボイスの任意ダウンロード。
  * - 声ごとに1つの圧縮パック（scripts/build-voice-packs.mjs が作る SFVP 形式・MP3）。
  * - 設定から利用者が選んだときだけ取得し、端末の Cache Storage に保存する（再起動後も使える）。
- * - 起動時・戦闘前に勝手に取得しない。未ダウンロードの声は無音で進む。
+ * - 起動時・戦闘前に勝手に取得しない。
  * - 保存データ（進行・設定）には触れない。
  */
 import {
   CONTROL_VOICE_PACK_FORMAT,
   CONTROL_VOICE_PACKS,
   type ControlVoicePackEntry,
+  type VoicePackRole,
 } from "./control-voice-pack-catalog";
 
 export type ControlVoicePackVoice = ControlVoicePackEntry["voice"];
@@ -109,25 +110,34 @@ export function parseVoicePack(
   return clips;
 }
 
-/** 台詞キー `voice-<set>-<voice>-v<N>/<id>` から、収録しているパックの声を引く。 */
-export function packVoiceOfKey(key: string) {
-  return /^voice-[a-z]+-(hiromi|hiyori|yoko)-v\d+\//.exec(key)?.[1] as
-    ControlVoicePackVoice | undefined;
+/** 台詞キー `voice-<set>-<voice>-v<N>/<id>` からセットと声を引く。 */
+export function parseVoicePackKey(key: string) {
+  const match = /^voice-([a-z]+)-([a-z0-9]+(?:-[a-z0-9]+)*)-v\d+\/.+$/.exec(
+    key,
+  );
+  if (match) return { set: match[1], voice: match[2] };
+}
+
+export function packVoiceOfKey(key: string, role?: VoicePackRole) {
+  const parsed = parseVoicePackKey(key);
+  if (
+    parsed &&
+    (!role || role === (parsed.set === "soldier" ? "soldier" : "control"))
+  )
+    return parsed.voice;
 }
 
 export class ControlVoicePacks {
-  private loaded = new Map<
-    ControlVoicePackVoice,
-    Promise<ParsedPack | undefined>
-  >();
+  private loaded = new Map<string, Promise<ParsedPack | undefined>>();
   private active = new Map<ControlVoicePackVoice, Promise<void>>();
   private listeners = new Set<(voice: ControlVoicePackVoice) => void>();
   constructor(
     private readonly io: VoicePackIO = browserVoicePackIO(),
     readonly catalog: readonly ControlVoicePackEntry[] = CONTROL_VOICE_PACKS,
+    private readonly role: VoicePackRole = "control",
   ) {}
-  entry(voice: ControlVoicePackVoice) {
-    return this.catalog.find((p) => p.voice === voice);
+  entry(voice: string) {
+    return this.catalog.find((p) => p.role === this.role && p.voice === voice);
   }
   /** 保存・削除のたびに呼ばれる（再生側のバッファを捨てるため）。 */
   subscribe(listener: (voice: ControlVoicePackVoice) => void) {
@@ -215,7 +225,7 @@ export class ControlVoicePacks {
   }
   /** 保存済みパックから1本の圧縮音声を返す。無ければ undefined（無音で進める）。 */
   async clip(key: string): Promise<ArrayBuffer | undefined> {
-    const voice = packVoiceOfKey(key);
+    const voice = packVoiceOfKey(key, this.role);
     if (!voice) return undefined;
     let pack = this.loaded.get(voice);
     if (!pack) {
@@ -223,6 +233,7 @@ export class ControlVoicePacks {
       this.loaded.set(voice, pack);
     }
     const parsed = await pack;
+    if (this.loaded.get(voice) !== pack) return undefined;
     if (!parsed) {
       // 失敗は覚えない（あとでダウンロードしたら読めるようにする）。
       if (this.loaded.get(voice) === pack) this.loaded.delete(voice);
@@ -233,7 +244,7 @@ export class ControlVoicePacks {
       ? parsed.data.slice(clip.offset, clip.offset + clip.length)
       : undefined;
   }
-  private async read(voice: ControlVoicePackVoice) {
+  private async read(voice: string) {
     const entry = this.entry(voice);
     if (!entry) return undefined;
     try {
@@ -243,7 +254,11 @@ export class ControlVoicePacks {
       if (!stored || stored.headers.get(VOICE_PACK_HASH) !== entry.sha256)
         return undefined;
       const data = await stored.arrayBuffer();
-      return { sha256: entry.sha256, data, clips: parseVoicePack(data, voice) };
+      return {
+        sha256: entry.sha256,
+        data,
+        clips: parseVoicePack(data, entry.voice),
+      };
     } catch {
       return undefined;
     }
@@ -290,3 +305,8 @@ async function requestPersistentStorage() {
 
 /** 画面全体で1つ（設定画面の保存と、再生側の読み込みで同じ状態を共有する）。 */
 export const controlVoicePacks = new ControlVoicePacks();
+export const soldierVoicePacks = new ControlVoicePacks(
+  undefined,
+  undefined,
+  "soldier",
+);

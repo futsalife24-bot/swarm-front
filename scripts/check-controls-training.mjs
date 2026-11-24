@@ -78,7 +78,7 @@ try {
         JSON.stringify({ ...localStorage }),
       );
       await page.locator("#layout-training").click();
-      const training = page.frameLocator(".training-frame");
+      const training = page;
       await training.locator("#training-start").click();
       assert.equal(
         await training
@@ -106,7 +106,7 @@ try {
         path: `dist-validation/controls-training/${name}-training.png`,
       });
       await training.locator("#training-exit").click();
-      await page.locator(".training-frame").waitFor({ state: "detached" });
+      await page.locator(".layout-training").waitFor({ state: "detached" });
       assert.equal(
         Number(await page.locator("#layout-opacity").inputValue()),
         0.45,

@@ -1,5 +1,4 @@
 body .report-film-dialog {
-  width: min(1180px, calc(100vw - 24px));
   max-height: calc(100dvh - 16px);
   padding: 0;
 }

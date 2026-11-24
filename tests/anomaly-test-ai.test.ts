@@ -15,7 +15,10 @@ import {
   step,
 } from "../src/shared/game";
 
-const advance = (world: ReturnType<typeof createAnomalyTestWorld>, ticks = 1) => {
+const advance = (
+  world: ReturnType<typeof createAnomalyTestWorld>,
+  ticks = 1,
+) => {
   for (let i = 0; i < ticks; i++) step(world, { solo: neutral() });
 };
 
@@ -56,12 +59,16 @@ describe("ANOMALYテスト AIフック", () => {
     expect(anomalyTestStance(world, harrow)).toBe("air");
     const target = world.players[0];
     const moved = anomalyTestMoveTarget(world, harrow, target);
-    expect(Math.hypot(moved.x - target.x, moved.z - target.z)).toBeGreaterThan(0);
+    expect(Math.hypot(moved.x - target.x, moved.z - target.z)).toBeGreaterThan(
+      0,
+    );
   });
 
   it("行動変更は古い予兆と実行中技をリセットする", () => {
     const world = createAnomalyTestWorld(3, {
-      enemies: { crawler: { count: 1, action: "repeat", skill: "pleat-strike" } },
+      enemies: {
+        crawler: { count: 1, action: "repeat", skill: "pleat-strike" },
+      },
     });
     start(world);
     advance(world);

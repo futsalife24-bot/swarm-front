@@ -203,10 +203,10 @@ export async function shareImage(w: StoredWeapon) {
   url.search = "?playtest=1";
   const text = `${WEAPONS[w.kind].name} / ${weaponGrade(w)} — SWARM FRONT${w.testData ? " [TEST DATA]" : ""}\n${url}`;
   const dialog = document.createElement("dialog");
-  dialog.className = "menu-dialog";
+  dialog.className = "menu-dialog field-panel";
   const objectURL = URL.createObjectURL(blob);
   dialog.innerHTML =
-    '<header><h2>共有画像</h2><button id="share-close">閉じる</button></header><div class="menu-dialog-body"><img alt="武器の共有画像" style="width:100%;max-width:650px"><p>投稿先を選んだ後、最後の投稿はご自身で行ってください。</p><button id="share-native">画像を共有</button><a id="share-download">画像を保存</a><button id="share-copy">投稿文をコピー</button><textarea readonly style="width:100%"></textarea></div>';
+    '<header class="field-header"><h2>共有画像</h2><button id="share-close">閉じる</button></header><div class="menu-dialog-body"><img alt="武器の共有画像" style="width:100%;max-width:650px"><p>投稿先を選んだ後、最後の投稿はご自身で行ってください。</p><button id="share-native">画像を共有</button><a id="share-download">画像を保存</a><button id="share-copy">投稿文をコピー</button><textarea readonly style="width:100%"></textarea></div>';
   dialog.querySelector("img")!.src = objectURL;
   (dialog.querySelector("#share-download") as HTMLAnchorElement).href =
     objectURL;

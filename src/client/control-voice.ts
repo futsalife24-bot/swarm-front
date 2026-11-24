@@ -4,8 +4,23 @@ import {
   type ControlVoiceLine,
   type ControlVoiceSet,
 } from "./control-voice-lines";
+import { shouldPlayVoice } from "./voice-frequency";
+import {
+  LMF_CONTROL_VOICES,
+  LMF_VOICE_NAMES,
+  isLmfControlVoice,
+} from "./lmf-voices";
+import {
+  hasVoicePurchase,
+  localVoiceStorage,
+  type VoiceStorage,
+} from "./voice-purchases";
 
-export const CONTROL_VOICES = ["hiromi", "hiyori", "yoko"] as const;
+export const ORIGINAL_CONTROL_VOICES = ["hiromi", "hiyori", "yoko"] as const;
+export const CONTROL_VOICES = [
+  ...ORIGINAL_CONTROL_VOICES,
+  ...LMF_CONTROL_VOICES,
+] as const;
 export type ControlVoiceId = (typeof CONTROL_VOICES)[number];
 /** 既定の管制AIはヒロミ（本人決定）。 */
 export const DEFAULT_CONTROL_VOICE: ControlVoiceId = "hiromi";
@@ -20,7 +35,7 @@ export const CONTROL_VOICE_SET_VOICES: Record<
   ControlVoiceSet,
   readonly ControlVoiceId[]
 > = {
-  tutorial: CONTROL_VOICES,
+  tutorial: ORIGINAL_CONTROL_VOICES,
   control: CONTROL_VOICES,
 };
 /** 選択中の声が収録されていない場合に使う声。null なら代替せず無音にする。 */
@@ -61,46 +76,53 @@ export const isControlVoice = (v: unknown): v is ControlVoiceId =>
 
 /** 声の表示名。 */
 export const CONTROL_VOICE_NAMES: Record<ControlVoiceId, string> = {
+  ...LMF_VOICE_NAMES,
   hiromi: "ヒロミ",
   hiyori: "ヒヨリ",
   yoko: "ヨウコ",
 };
-/** 最初から選べる声。ほかは支給ボックスで解放アイテムを受け取ると選べる（2026-11-14 本人指示）。 */
+/** 最初から選べる声。ほかの声は配布や購入で解放する。 */
 export const CONTROL_VOICE_INITIAL: readonly ControlVoiceId[] = ["hiromi"];
 /** 解放済みの声（端末ごと・新キー。既存の保存キーには触れない）。 */
 export const CONTROL_VOICE_UNLOCK_KEY = "swarm-front-control-voice-unlocks-v1";
 
-export function unlockedControlVoices(
-  store = defaultStore(),
-): ControlVoiceId[] {
-  let saved: unknown = [];
+function storedControlUnlocks(store: VoiceStorage | undefined) {
   try {
-    saved = JSON.parse(store?.getItem(CONTROL_VOICE_UNLOCK_KEY) ?? "[]");
+    const saved: unknown = JSON.parse(
+      store?.getItem(CONTROL_VOICE_UNLOCK_KEY) ?? "[]",
+    );
+    return Array.isArray(saved) ? saved.filter(isControlVoice) : [];
   } catch {
-    saved = [];
+    return [];
   }
-  const extra = Array.isArray(saved) ? saved.filter(isControlVoice) : [];
-  return CONTROL_VOICES.filter(
-    (v) => CONTROL_VOICE_INITIAL.includes(v) || extra.includes(v),
-  );
+}
+
+export function unlockedControlVoices(
+  store = localVoiceStorage(),
+): ControlVoiceId[] {
+  return CONTROL_VOICES.filter((voice) => isControlVoiceUnlocked(voice, store));
 }
 export const isControlVoiceUnlocked = (
   voice: ControlVoiceId,
-  store = defaultStore(),
-) => unlockedControlVoices(store).includes(voice);
+  store = localVoiceStorage(),
+) =>
+  CONTROL_VOICE_INITIAL.includes(voice) ||
+  (isLmfControlVoice(voice)
+    ? hasVoicePurchase(voice, store)
+    : storedControlUnlocks(store).includes(voice));
 
 /** 声を解放する（何度呼んでも同じ）。保存できなければ false。 */
 export function unlockControlVoice(
   voice: ControlVoiceId,
-  store = defaultStore(),
+  store = localVoiceStorage(),
 ) {
   if (!isControlVoice(voice) || !store) return false;
-  const current = unlockedControlVoices(store).filter(
-    (v) => !CONTROL_VOICE_INITIAL.includes(v),
-  );
-  if (current.includes(voice) || CONTROL_VOICE_INITIAL.includes(voice))
-    return true;
   try {
+    if (CONTROL_VOICE_INITIAL.includes(voice)) return true;
+    const current = storedControlUnlocks(store).filter(
+      (v) => !CONTROL_VOICE_INITIAL.includes(v),
+    );
+    if (current.includes(voice)) return true;
     store.setItem(
       CONTROL_VOICE_UNLOCK_KEY,
       JSON.stringify([...current, voice]),
@@ -111,17 +133,8 @@ export function unlockControlVoice(
   }
 }
 
-type Store = Pick<Storage, "getItem" | "setItem">;
-const defaultStore = (): Store | undefined => {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-};
-
 /** 端末ごとの選択。未保存・不正値・保存先なし・未解放の声は既定（ヒロミ）。 */
-export function loadControlVoice(store = defaultStore()): ControlVoiceId {
+export function loadControlVoice(store = localVoiceStorage()): ControlVoiceId {
   try {
     const v = store?.getItem(CONTROL_VOICE_STORAGE_KEY);
     return isControlVoice(v) && isControlVoiceUnlocked(v, store)
@@ -134,7 +147,7 @@ export function loadControlVoice(store = defaultStore()): ControlVoiceId {
 
 export function saveControlVoice(
   voice: ControlVoiceId,
-  store = defaultStore(),
+  store = localVoiceStorage(),
 ) {
   if (!isControlVoice(voice)) return false;
   try {
@@ -170,7 +183,7 @@ export interface ControlVoiceBackend {
   /** 保存済み音声だけを準備する。新しい要求が来れば結果は採用しない。 */
   prepare?(line: ControlVoiceLine, voice: ControlVoiceId): Promise<void>;
   /** 再生を始め、止める関数を返す。終わったら onEnded を1回呼ぶ。 */
-  start(path: string, onEnded: () => void): () => void;
+  start(path: string, onEnded: () => void, line: ControlVoiceLine): () => void;
 }
 
 export class ControlVoiceQueue {
@@ -221,6 +234,7 @@ export class ControlVoiceQueue {
     )
       return "duplicate";
     if (!allowAudio || !this.enabled) return "unavailable";
+    if (!shouldPlayVoice("control", line)) return "filtered";
     this.stop();
     if (this.backend.ready(this.path(line))) return this.begin(line);
     if (!this.backend.prepare) return "unavailable";
@@ -257,16 +271,22 @@ export class ControlVoiceQueue {
     playing?.stop();
   }
   private begin(line: ControlVoiceLine): ControlVoiceResult {
+    // 準備待ちの間に変わった発言頻度も適用する。
+    if (!shouldPlayVoice("control", line)) return "filtered";
     this.recent = { id: line.id, at: this.now() };
     let stop = () => {};
     const entry = { line, stop: () => stop() };
     this.playing = entry;
     try {
-      stop = this.backend.start(this.path(line), () => {
-        if (this.playing !== entry) return;
-        this.recent = { id: line.id, at: this.now() };
-        this.playing = undefined;
-      });
+      stop = this.backend.start(
+        this.path(line),
+        () => {
+          if (this.playing !== entry) return;
+          this.recent = { id: line.id, at: this.now() };
+          this.playing = undefined;
+        },
+        line,
+      );
     } catch {
       if (this.playing === entry) this.playing = undefined;
       return "unavailable";

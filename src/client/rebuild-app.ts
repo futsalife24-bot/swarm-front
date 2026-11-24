@@ -140,13 +140,13 @@ function paintOverlay() {
   $("pause").hidden =
     !ready || run.phase === "victory" || run.phase === "defeat" || gate.paused;
   if (loadingError) {
-    ui.innerHTML = `<section class="pause-card rebuild-panel"><h1>読み込みを完了できませんでした</h1><p>${esc(loadingError)}</p><button id="rebuild-reload" class="primary">読み込みを再試行</button></section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel"><h1>読み込みを完了できませんでした</h1><p>${esc(loadingError)}</p><button id="rebuild-reload" class="primary">読み込みを再試行</button></section>`;
     $("rebuild-reload").onclick = () => location.reload();
   } else if (!ready) {
     ui.innerHTML =
-      '<section class="pause-card rebuild-panel"><div class="eyebrow">SWARM FRONT · P1a</div><h1>戦場を準備中</h1><p>既存の兵士・武器・地形を読み込んでいます。戦闘は始まりません。</p><output id="rebuild-loading">0%</output></section>';
+      '<section class="pause-card field-panel rebuild-panel"><div class="eyebrow">REBUILD / LOADING</div><h1>戦場を準備中</h1><p>既存の兵士・武器・地形を読み込んでいます。戦闘は始まりません。</p><output id="rebuild-loading">0%</output></section>';
   } else if (gate.paused) {
-    ui.innerHTML = `<section class="pause-card rebuild-panel"><header><h1>一時停止</h1><button id="rebuild-resume" class="primary">再開</button></header><p>${esc(gate.pauseReason)} · 敵・弾・時計・クールダウンは停止中</p><p>構成: ${buildSummary()}</p><p class="rebuild-help">WASD: 移動 / 左クリック: 射撃 / 右ドラッグ: 照準 / R: 装填 / Q: 切替 / Space: 回避 / F: ジャンプ / Z: スコープ</p>${measurements()}<footer><span>この試作は保存・報酬なし</span><button id="rebuild-retry">最初から試す</button></footer></section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel"><header><h1>一時停止</h1><button id="rebuild-resume" class="primary">再開</button></header><p>${esc(gate.pauseReason)} · 敵・弾・時計・クールダウンは停止中</p><p>構成: ${buildSummary()}</p><p class="rebuild-help">WASD: 移動 / 左クリック: 射撃 / 右ドラッグ: 照準 / R: 装填 / Q: 切替 / Space: 回避 / F: ジャンプ / Z: スコープ</p>${measurements()}<footer><span>この試作は保存・報酬なし</span><button id="rebuild-retry">最初から試す</button></footer></section>`;
     $("rebuild-resume").onclick = resume;
     $("rebuild-retry").onclick = retry;
   } else if (gate.resumeRemaining > 0) {
@@ -156,7 +156,7 @@ function paintOverlay() {
     const family = REBUILD_EXPLOSION_UPGRADES.filter(
       (id) => run.upgrades.levels[id],
     ).length;
-    ui.innerHTML = `<section class="pause-card rebuild-panel rebuild-selection" aria-labelledby="rebuild-selection-title"><header><h1 id="rebuild-selection-title">${offer.kind === "initial" ? "最初の強化を選択" : "補給 · 強化を選択"}</h1><div class="rebuild-selection-actions"><span class="rebuild-evolution">${run.upgrades.evolved ? "連鎖崩落" : `爆発 ${family}/3`}</span><span class="rebuild-pick-count">${run.upgrades.picks}/7</span>${offer.kind === "additional" ? `<button id="rebuild-reroll" ${!canRerollRebuildUpgrade(run.upgrades) ? "disabled" : ""}>再抽選 残り${run.upgrades.rerollsRemaining}</button>` : ""}</div></header>
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel rebuild-selection" aria-labelledby="rebuild-selection-title"><header><h1 id="rebuild-selection-title">${offer.kind === "initial" ? "最初の強化を選択" : "補給 · 強化を選択"}</h1><div class="rebuild-selection-actions"><span class="rebuild-evolution">${run.upgrades.evolved ? "連鎖崩落" : `爆発 ${family}/3`}</span><span class="rebuild-pick-count">${run.upgrades.picks}/7</span>${offer.kind === "additional" ? `<button id="rebuild-reroll" ${!canRerollRebuildUpgrade(run.upgrades) ? "disabled" : ""}>再抽選 残り${run.upgrades.rerollsRemaining}</button>` : ""}</div></header>
     <div class="rebuild-cards">${offer.cardIds
       .map((id) => {
         const def = REBUILD_UPGRADE_CATALOG[id];
@@ -198,7 +198,7 @@ function paintOverlay() {
         } else notice("新しい候補組がありません · 回数は消費しません", 3);
       };
   } else if (run.phase === "victory" || run.phase === "defeat") {
-    ui.innerHTML = `<section class="pause-card rebuild-panel"><header><div><div class="eyebrow">SWARM FRONT · P1a</div><h1>${run.phase === "victory" ? "大型撃破" : "任務終了"}</h1></div><button id="rebuild-retry" class="primary">もう一度試す</button></header><p>${run.status}</p><div class="rebuild-result"><b>戦闘 ${formatRebuildTime(run.world.time)}</b><b>最大 ${run.world.rebuild!.maxChain}連鎖</b><b>${run.upgrades.evolved ? "連鎖崩落に進化" : "未進化"}</b></div><p>構成: ${buildSummary()}</p><p>報酬なし · 既存武器・セーブへの変更なし</p>${measurements()}<p class="rebuild-help">狙う最初の敵を変える理由があったか、1分で強化の違いが分かったかを試してください</p></section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel"><header><div><div class="eyebrow">REBUILD / RESULT</div><h1>${run.phase === "victory" ? "大型撃破" : "任務終了"}</h1></div><button id="rebuild-retry" class="primary">もう一度試す</button></header><p>${run.status}</p><div class="rebuild-result"><b>戦闘 ${formatRebuildTime(run.world.time)}</b><b>最大 ${run.world.rebuild!.maxChain}連鎖</b><b>${run.upgrades.evolved ? "連鎖崩落に進化" : "未進化"}</b></div><p>構成: ${buildSummary()}</p><p>報酬なし · 既存武器・セーブへの変更なし</p>${measurements()}<p class="rebuild-help">狙う最初の敵を変える理由があったか、1分で強化の違いが分かったかを試してください</p></section>`;
     $("rebuild-retry").onclick = retry;
   } else ui.replaceChildren();
 }

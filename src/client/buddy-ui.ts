@@ -8,6 +8,11 @@
  */
 import "./buddy-ui.css";
 import {
+  bindFieldTabKeys,
+  fieldTabCrossfade,
+  mountFieldTabs,
+} from "./field-tabs";
+import {
   bindBuddySkillInput,
   type BuddySkillInputActions,
 } from "./buddy-skill-input";
@@ -196,6 +201,8 @@ export function mountBuddyMenu(
 ): BuddyMenu {
   let state = initial;
   let tab: BuddyTab = options.tab ?? "roster";
+  /** 直前に描いたタブ。indicator とクロスフェードの起点にする。 */
+  let shownTab: BuddyTab | undefined;
   let focus: string | null =
     options.focus ?? state.selected ?? state.catalog[0]?.id ?? null;
   let starterPick: string | null = null;
@@ -463,7 +470,7 @@ export function mountBuddyMenu(
 
   function toolbar() {
     if (!state.starterChosen) return "";
-    return `<div class="bd-toolbar"><div class="bd-tabs" role="tablist" aria-label="バディ">${(
+    return `<div class="bd-toolbar"><div class="bd-tabs field-tabs" role="tablist" aria-label="バディ">${(
       [
         ["roster", "編成・育成"],
         ["recruit", "招集"],
@@ -491,6 +498,19 @@ export function mountBuddyMenu(
       : `<div id="bd-panel" role="tabpanel" aria-labelledby="bd-tab-${tab}" class="bd-panel">${tab === "roster" ? rosterView() : recruitView()}</div>${failureBox()}`;
     root.dataset.view = !state.starterChosen ? "starter" : tab;
     root.innerHTML = toolbar() + body + toastBox();
+    const tablist = root.querySelector<HTMLElement>(".bd-tabs");
+    if (tablist) {
+      // 作り直した札でも、前に選んでいた札の位置から indicator が動く（R7 G）。
+      const order = ["roster", "recruit"];
+      mountFieldTabs(
+        tablist,
+        shownTab && shownTab !== tab ? order.indexOf(shownTab) : undefined,
+      );
+      bindFieldTabKeys(tablist);
+      if (shownTab && shownTab !== tab)
+        fieldTabCrossfade(root.querySelector("#bd-panel"));
+      shownTab = tab;
+    }
     if (result)
       root.querySelector<HTMLElement>("[data-bd=result-close]")?.focus();
     else if (failure)

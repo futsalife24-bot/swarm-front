@@ -11,9 +11,9 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
   const d = menuDialog(
     "データを事前ダウンロード",
     '<p class="download-intro">Wi-Fiで保存して、出撃時の読み込みを短く。協力プレイには通信が必要です。</p><div class="download-packs" aria-label="保存するデータ"></div><div class="download-controls"><div class="download-summary"></div><progress max="1" value="0" aria-label="保存の進み具合"></progress><div class="download-actions"><button type="button" data-download disabled>選んだデータを保存</button><button type="button" data-pause hidden>一時停止</button></div><p class="download-status" role="status" aria-live="polite">保存対象を確認しています…</p><small class="download-storage"></small><small>閉じると停止します。完了したファイルは再利用します。端末の空き容量によっては、保存データが自動で消去されることがあります。</small></div>',
-    "出撃準備",
+    "SETTINGS / DOWNLOAD",
   );
-  d.classList.add("download-dialog");
+  d.classList.add("download-dialog", "is-screen-dialog");
   d.querySelector(".menu-dialog-body")!.after(
     d.querySelector(".download-controls")!,
   );

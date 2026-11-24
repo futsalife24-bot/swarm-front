@@ -1,3 +1,4 @@
+import { BRANCH_3, BRANCH_15, CAMPAIGN_COUNT, normalSaveId } from "./campaign";
 import type { EnemyReportId } from "./enemy-identity";
 
 export const ANOMALY_MAX_TOTAL = 120;
@@ -10,12 +11,7 @@ export type AnomalyTestDifficulty = "normal" | "hard";
 export type AnomalyTestLoadout = "standard" | "armory";
 export type AnomalyStageId = number | "3-A" | "15-A";
 export type AnomalyTestAction =
-  | "free"
-  | "wait"
-  | "follow"
-  | "orbit"
-  | "sequence"
-  | "repeat";
+  "free" | "wait" | "follow" | "orbit" | "sequence" | "repeat";
 export type AnomalyTestStance = "ground" | "air";
 
 export type AnomalySkillId =
@@ -92,7 +88,10 @@ export const ANOMALY_ACTION_NAMES: Record<AnomalyTestAction, string> = {
 
 export const ANOMALY_STAGE_LABELS: Record<AnomalyStageId, string> = {
   ...Object.fromEntries(
-    Array.from({ length: 25 }, (_, index) => [index + 1, `ST${index + 1}`]),
+    Array.from({ length: CAMPAIGN_COUNT }, (_, index) => [
+      index + 1,
+      `ST${index + 1}`,
+    ]),
   ),
   "3-A": "3-A",
   "15-A": "15-A",
@@ -100,7 +99,7 @@ export const ANOMALY_STAGE_LABELS: Record<AnomalyStageId, string> = {
 
 export function anomalyStageIds(): AnomalyStageId[] {
   return [
-    ...Array.from({ length: 25 }, (_, index) => index + 1 as AnomalyStageId),
+    ...Array.from({ length: CAMPAIGN_COUNT }, (_, index) => index + 1),
     "3-A",
     "15-A",
   ];
@@ -111,7 +110,7 @@ export function validAnomalyStage(stage: unknown): stage is AnomalyStageId {
     (typeof stage === "number" &&
       Number.isInteger(stage) &&
       stage >= 1 &&
-      stage <= 25) ||
+      stage <= CAMPAIGN_COUNT) ||
     stage === "3-A" ||
     stage === "15-A"
   );
@@ -121,9 +120,9 @@ export function anomalyStageInternal(stage: AnomalyStageId): {
   stage: number;
   soloStage: number;
 } {
-  if (stage === "3-A") return { stage: 3, soloStage: 21 };
-  if (stage === "15-A") return { stage: 15, soloStage: 27 };
-  return { stage, soloStage: stage };
+  if (stage === "3-A") return { stage: 3, soloStage: BRANCH_3 };
+  if (stage === "15-A") return { stage: 15, soloStage: BRANCH_15 };
+  return { stage, soloStage: normalSaveId(stage) };
 }
 
 export function anomalySkillsFor(

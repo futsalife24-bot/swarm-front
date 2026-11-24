@@ -25,9 +25,12 @@ import {
 } from "../src/shared/game";
 import { anomalyStageInternal } from "../src/shared/anomaly-test";
 import { initSolo } from "../src/shared/solo-progression";
-import { stageFor } from "../src/shared/stages";
+import { DEFENSE_MAPS, STAGES, mapFor, stageFor } from "../src/shared/stages";
 
-const advance = (world: ReturnType<typeof createAnomalyTestWorld>, ticks = 1) => {
+const advance = (
+  world: ReturnType<typeof createAnomalyTestWorld>,
+  ticks = 1,
+) => {
   for (let i = 0; i < ticks; i++) step(world, { solo: neutral() });
 };
 
@@ -41,7 +44,9 @@ describe("ANOMALYテスト フェーズ2", () => {
       "0〜120の整数",
     );
     const pendingCount = world.anomalyTest!.enemies.ant.pendingCount;
-    expect(() => requestAnomalyTestUpdate(world, "ant", 2)).toThrow("合計は120体まで");
+    expect(() => requestAnomalyTestUpdate(world, "ant", 2)).toThrow(
+      "合計は120体まで",
+    );
     expect(world.anomalyTest!.enemies.ant.pendingCount).toBe(pendingCount);
 
     const bosses = createAnomalyTestWorld(2, {
@@ -62,8 +67,12 @@ describe("ANOMALYテスト フェーズ2", () => {
     expect(anomalyTestCurrentCount(world, "worm")).toBe(1);
     expect(anomalyTestCurrentCount(world, "harrow")).toBe(1);
     expect(anomalyTestBossCount(world)).toBe(3);
-    expect(world.enemies.some((e) => e.kind === "boss" && e.segments)).toBe(true);
-    expect(world.enemies.some((e) => e.kind === "boss" && !e.segments)).toBe(true);
+    expect(world.enemies.some((e) => e.kind === "boss" && e.segments)).toBe(
+      true,
+    );
+    expect(world.enemies.some((e) => e.kind === "boss" && !e.segments)).toBe(
+      true,
+    );
   });
 
   it("混成する複数種の体数変更を一括検証して途中の上限をまたいでも反映する", () => {
@@ -132,6 +141,52 @@ describe("ANOMALYテスト フェーズ2", () => {
     expect(world.enemies.find((e) => e.kind === "ant")).toBe(ant);
   });
 
+  it("実戦で行動だけを変更しても、撃破した同種の個体を補充しない", () => {
+    const world = createAnomalyTestWorld(42, {
+      mode: "live",
+      enemies: { crawler: { count: 2 } },
+    });
+    start(world);
+    advance(world);
+    hurtEnemy(world, world.enemies[0], 999999, "solo");
+    advance(world);
+    requestAnomalyTestUpdate(world, "crawler", 2, "wait");
+    advance(world);
+    expect(anomalyTestCurrentCount(world, "crawler")).toBe(1);
+    expect(world.anomalyTest!.enemies.crawler.action).toBe("wait");
+    expect(world.phase).toBe("battle");
+  });
+
+  it("CATENAの増援は実戦でだけ出現し、指定した体数に含めない", () => {
+    for (const mode of ["observe", "live"] as const) {
+      const world = createAnomalyTestWorld(43, {
+        mode,
+        enemies: { crawler: { count: 0 }, worm: { count: 1 } },
+      });
+      start(world);
+      advance(world);
+      const catena = world.enemies[0];
+      hurtEnemy(world, catena, 999999, "solo", 0);
+      advance(world);
+      for (let part = 1; part <= catena.segments!.length; part++)
+        hurtEnemy(world, catena, 999999, "solo", part);
+      advance(world);
+      const reinforcements = world.enemies.filter(
+        (enemy) => enemy.foundrySource !== undefined,
+      );
+      if (mode === "observe") {
+        expect(reinforcements).toHaveLength(0);
+        expect(anomalyTestCurrentCount(world, "worm")).toBe(1);
+      } else {
+        expect(reinforcements.length).toBeGreaterThan(0);
+        expect(anomalyTestCurrentCount(world, "worm")).toBe(0);
+        for (const enemy of reinforcements)
+          expect(anomalyTestCurrentCount(world, enemy.kind)).toBe(0);
+        expect(world.phase).toBe("battle");
+      }
+    }
+  });
+
   it("観察の防いだ相当量、実戦の被ダメージ、撃破数、経過時間を計測する", () => {
     const observe = createAnomalyTestWorld(5);
     start(observe);
@@ -183,11 +238,20 @@ describe("ANOMALYテスト フェーズ2", () => {
 
   it("分岐ステージとハードは本編の計算へ渡される", () => {
     const branch3 = createAnomalyTestWorld(8, { stage: "3-A" });
-    const branch15 = createAnomalyTestWorld(9, { stage: "15-A", difficulty: "hard" });
+    const branch15 = createAnomalyTestWorld(9, {
+      stage: "15-A",
+      difficulty: "hard",
+    });
     expect(stageFor(branch3).name).toBe("街区奥部の調査");
     expect(stageFor(branch15).name).toBe("異翼の痕跡");
     expect(branch15.solo!.difficulty).toBe("medium");
     expect(stageFor(branch15).hp).toBeCloseTo(1.6875, 5);
+    const main21 = createAnomalyTestWorld(9, { stage: 21 });
+    expect(main21.solo!.stage).toBe(22);
+    expect(stageFor(main21).name).toBe(STAGES[20].name);
+    expect(mapFor(branch3)).toBe(mapFor(branch15));
+    expect(mapFor(branch15)).toBe(mapFor(main21));
+    expect(mapFor(main21).blocks).toBe(DEFENSE_MAPS[0].blocks);
   });
 
   it("同じステージ・難易度・装備なら敵HPと攻撃1回の被ダメージが本編ソロと一致する", () => {
@@ -241,9 +305,16 @@ describe("ANOMALYテスト フェーズ2", () => {
     advance(world, 10);
     finish(world, true, "比較用");
     const signature = anomalyTestSignature(world);
-    const same = anomalyTestCompare(world);
+    expect(anomalyTestCompare(world)).toBeNull();
+
+    const retry = restartAnomalyTestWorld(world);
+    start(retry);
+    advance(retry, 15);
+    finish(retry, false, "同条件で終了");
+    const same = anomalyTestCompare(retry);
     expect(same?.sameConditions).toBe(true);
     expect(same?.previous.signature).toBe(signature);
+    expect(same?.diff.elapsed).toBeCloseTo(0.25);
 
     world.phase = "battle";
     requestAnomalyTestUpdate(world, "crawler", 3);

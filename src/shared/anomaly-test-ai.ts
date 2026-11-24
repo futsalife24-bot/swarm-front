@@ -31,7 +31,11 @@ function settingFor(w: World, e: Enemy) {
   return id ? w.anomalyTest.enemies[id] : undefined;
 }
 
-export function anomalyTestEnemyId(w: World, e: Enemy): EnemyReportId | undefined {
+export function anomalyTestEnemyId(
+  w: World,
+  e: Enemy,
+): EnemyReportId | undefined {
+  if (e.foundrySource !== undefined) return undefined;
   const id = enemyReportId(e);
   if (id) return id;
   if (e.segments && (w.anomalyTest?.enemies.worm.count ?? 0) > 0) return "worm";
@@ -76,7 +80,10 @@ export function anomalyTestStance(w: World, e: Enemy) {
 
 export function anomalyTestDesiredSkill(w: World, e: Enemy) {
   const setting = settingFor(w, e);
-  if (!setting || (setting.action !== "sequence" && setting.action !== "repeat"))
+  if (
+    !setting ||
+    (setting.action !== "sequence" && setting.action !== "repeat")
+  )
     return undefined;
   const state = aiState(w, e);
   if (state.activeSkill) return state.activeSkill;
@@ -103,7 +110,11 @@ export function anomalyTestDisarmSkill(w: World, e: Enemy) {
   aiState(w, e).armedAt = undefined;
 }
 
-export function anomalyTestBeginSkill(w: World, e: Enemy, skill?: AnomalySkillId) {
+export function anomalyTestBeginSkill(
+  w: World,
+  e: Enemy,
+  skill?: AnomalySkillId,
+) {
   const state = aiState(w, e);
   const chosen = skill ?? anomalyTestDesiredSkill(w, e);
   if (!chosen || state.activeSkill) return false;
@@ -121,7 +132,8 @@ export function anomalyTestCompleteSkill(
   skill?: AnomalySkillId,
 ) {
   const state = aiState(w, e);
-  if (!state.activeSkill || (skill && state.activeSkill !== skill)) return false;
+  if (!state.activeSkill || (skill && state.activeSkill !== skill))
+    return false;
   const id = enemyReportId(e);
   if (id && settingFor(w, e)?.action === "sequence") {
     const skills = plannedSkills(w, e, id);
@@ -165,7 +177,11 @@ export function anomalyTestMovement(w: World, e: Enemy) {
   return action === "follow" || action === "orbit" ? action : undefined;
 }
 
-export function anomalyTestMoveTarget(w: World, e: Enemy, target: Player): Player {
+export function anomalyTestMoveTarget(
+  w: World,
+  e: Enemy,
+  target: Player,
+): Player {
   if (anomalyTestMovement(w, e) !== "orbit") return target;
   const direction = e.id % 2 ? 1 : -1;
   const radius = 9 + (e.id % 4) * 2;

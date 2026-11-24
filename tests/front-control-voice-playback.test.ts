@@ -6,6 +6,7 @@ import {
   CONTROL_VOICE_RATE_KEY,
 } from "../src/client/control-voice-rate";
 import type { ControlVoicePacks } from "../src/client/control-voice-packs";
+import { VOICE_FREQUENCY_KEYS } from "../src/client/voice-frequency";
 vi.mock("../src/client/bgm", () => ({
   backgroundMusic: () => ({ volume: 1, unlock() {} }),
 }));
@@ -77,6 +78,16 @@ function sound(clip = async () => new ArrayBuffer(4)) {
   } as unknown as ControlVoicePacks);
 }
 describe("管制AIの準備と再生", () => {
+  it("少ない設定ではホームの試聴を開始しない", async () => {
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) =>
+        key === VOICE_FREQUENCY_KEYS.control ? "low" : null,
+    });
+    const clip = vi.fn(async () => new ArrayBuffer(4));
+    expect(await sound(clip).previewControlVoice("hiromi")).toBe("filtered");
+    expect(clip).not.toHaveBeenCalled();
+    expect(sources).toHaveLength(0);
+  });
   it("割込みと終了で音声を止め、Blob URLを1回だけ解放する", async () => {
     const revoke = vi.spyOn(URL, "revokeObjectURL");
     const s = sound();

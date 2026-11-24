@@ -1,5 +1,4 @@
 .bestiary {
-  width: min(1180px, calc(100vw - 24px));
   height: min(760px, calc(100dvh - 20px));
   max-width: none;
   max-height: none;

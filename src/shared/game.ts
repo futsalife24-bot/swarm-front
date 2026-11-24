@@ -25,7 +25,12 @@ import {
   type RebuildAttribution,
 } from "./rebuild-combat";
 import { stepCalyx, stepPollen, advancePollen } from "./calyx";
-import { HOUND_VOLLEY_SPREADS, HOUND_VOLLEY_SPEED, HOUND_VOLLEY_GRAVITY, HOUND_VOLLEY_TARGET_HEIGHT } from "./hound-volley";
+import {
+  HOUND_VOLLEY_SPREADS,
+  HOUND_VOLLEY_SPEED,
+  HOUND_VOLLEY_GRAVITY,
+  HOUND_VOLLEY_TARGET_HEIGHT,
+} from "./hound-volley";
 import {
   BASTION,
   bastionDamage,
@@ -186,7 +191,6 @@ import {
   anomalyTestMovement,
   anomalyTestSkillArmed,
   anomalyTestStance,
-  anomalyTestDisarmSkill,
   resetAnomalyTestAi,
 } from "./anomaly-test-ai";
 export type {
@@ -403,6 +407,7 @@ export interface World {
   defense?: DailyDefense;
   anomalyTest?: AnomalyTestState;
   training?: boolean;
+  tutorialStage?: boolean;
   solo?: SoloProgression;
   foundrySpawns?: FoundrySpawnBatch[];
   foundrySpawned?: number;
@@ -477,6 +482,7 @@ export interface AnomalyTestState {
   levels?: Record<Skill, number>;
   accessory?: Accessory;
   lastResult?: AnomalyTestResult;
+  previousResult?: AnomalyTestResult;
 }
 export interface AnomalyTestConfig {
   mode?: AnomalyTestMode;
@@ -519,7 +525,9 @@ function createAnomalyTestSettings(
 function normalizeAnomalyTestConfig(
   seed: number,
   config: AnomalyTestConfig,
-): Required<Pick<AnomalyTestConfig, "mode" | "stage" | "difficulty" | "loadout" | "seed">> {
+): Required<
+  Pick<AnomalyTestConfig, "mode" | "stage" | "difficulty" | "loadout" | "seed">
+> {
   const stage = config.stage ?? 1;
   if (!validAnomalyStage(stage))
     throw Error("強さの基準はST1〜25、3-A、15-Aから指定してください");
@@ -564,7 +572,8 @@ export function initAnomalyTest(w: World, config: AnomalyTestConfig = {}) {
     EnemyReportId,
     AnomalyTestEnemySetting,
   ][]) {
-    if (setting.pendingCount === undefined) setting.pendingCount = setting.count;
+    if (setting.pendingCount === undefined)
+      setting.pendingCount = setting.count;
     if (setting.action === "repeat" && !setting.skill)
       setting.skill = ANOMALY_SKILLS[id][0]?.id;
     if (setting.action === "sequence" && !setting.sequence)
@@ -595,7 +604,9 @@ export function createAnomalyTestWorld(
 }
 
 export function anomalyTestCurrentCount(w: World, id: EnemyReportId): number {
-  return w.enemies.filter((e) => enemyReportId(e) === id).length;
+  return w.enemies.filter(
+    (e) => e.foundrySource === undefined && enemyReportId(e) === id,
+  ).length;
 }
 
 export function anomalyTestTotalCount(w: World): number {
@@ -676,8 +687,7 @@ export function requestAnomalyTestUpdates(
   const overrides: Partial<Record<EnemyReportId, number>> = {};
   const seen = new Set<EnemyReportId>();
   for (const update of normalized) {
-    if (seen.has(update.id))
-      throw Error("同じANOMALYを重複して指定できません");
+    if (seen.has(update.id)) throw Error("同じANOMALYを重複して指定できません");
     seen.add(update.id);
     if (!test.enemies[update.id])
       throw Error("このANOMALYは現在テスト対象外です");
@@ -805,30 +815,37 @@ function spawnAnomalyTestEnemy(w: World, id: EnemyReportId) {
 function applyAnomalyTestUpdates(w: World) {
   const test = w.anomalyTest!;
   const initial = !test.initialized;
-  for (const [id, setting] of Object.entries(test.enemies) as [
-    EnemyReportId,
-    AnomalyTestEnemySetting,
-  ][]) {
-    if (
-      setting.pendingCount === undefined &&
-      setting.pendingAction === undefined &&
-      setting.pendingSkill === undefined &&
-      setting.pendingSequence === undefined &&
-      setting.pendingStance === undefined
-    )
-      continue;
+  const updates = (
+    Object.entries(test.enemies) as [EnemyReportId, AnomalyTestEnemySetting][]
+  ).filter(([, setting]) => setting.pendingCount !== undefined);
+  // 先に全種の減数を済ませる。上限いっぱいの編成でも入力順に左右されない。
+  const removed = new Set<Enemy>();
+  for (const [id, setting] of updates) {
+    const target = setting.pendingCount!;
+    if (initial || target >= setting.count) continue;
+    const current = w.enemies.filter(
+      (e) => e.foundrySource === undefined && enemyReportId(e) === id,
+    );
+    for (const enemy of current.slice(
+      Math.max(0, current.length + target - setting.count),
+    )) {
+      removed.add(enemy);
+      resetAnomalyTestAi(w, enemy);
+    }
+  }
+  if (removed.size) w.enemies = w.enemies.filter((e) => !removed.has(e));
+  for (const [id, setting] of updates) {
     const target = setting.pendingCount ?? setting.count;
     const action = setting.pendingAction ?? setting.action;
-    const skill = setting.pendingSkill ?? setting.skill;
-    const sequence = setting.pendingSequence ?? setting.sequence;
+    const skill =
+      action === "repeat" ? (setting.pendingSkill ?? setting.skill) : undefined;
+    const sequence =
+      action === "sequence"
+        ? (setting.pendingSequence ?? setting.sequence)
+        : undefined;
     const stance = setting.pendingStance ?? setting.stance;
-    const current = w.enemies.filter((e) => enemyReportId(e) === id);
-    if (target < current.length)
-      for (const removed of current.slice(target)) resetAnomalyTestAi(w, removed);
-    if (target < current.length)
-      w.enemies = w.enemies.filter((e) => !current.slice(target).includes(e));
-    for (let i = anomalyTestCurrentCount(w, id); i < target; i++)
-      spawnAnomalyTestEnemy(w, id);
+    const added = initial ? target : target - setting.count;
+    for (let i = 0; i < added; i++) spawnAnomalyTestEnemy(w, id);
     const changed =
       action !== setting.action ||
       skill !== setting.skill ||
@@ -839,10 +856,11 @@ function applyAnomalyTestUpdates(w: World) {
     setting.skill = skill;
     setting.sequence = sequence;
     setting.stance = stance;
-    if (!initial) test.conditionsChanged = true;
+    if (!initial && (added !== 0 || changed)) test.conditionsChanged = true;
     if (changed)
       for (const e of w.enemies)
-        if (enemyReportId(e) === id) cancelAnomalyTestAttack(w, e);
+        if (e.foundrySource === undefined && enemyReportId(e) === id)
+          cancelAnomalyTestAttack(w, e);
     setting.pendingCount = undefined;
     setting.pendingAction = undefined;
     setting.pendingSkill = undefined;
@@ -913,10 +931,14 @@ export function anomalyTestP95(w: World): number {
   const frames = w.anomalyTest?.metrics.frameMs;
   if (!frames?.length) return 0;
   const sorted = [...frames].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)];
+  return sorted[
+    Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)
+  ];
 }
 
-export function anomalyTestMetrics(w: World): AnomalyTestMetrics & { p95: number } {
+export function anomalyTestMetrics(
+  w: World,
+): AnomalyTestMetrics & { p95: number } {
   const metrics = w.anomalyTest?.metrics ?? createAnomalyTestMetrics();
   return { ...metrics, frameMs: [...metrics.frameMs], p95: anomalyTestP95(w) };
 }
@@ -966,7 +988,7 @@ export function restartAnomalyTestWorld(w: World, seed?: number): World {
 
 export function finishAnomalyTest(w: World, win: boolean, reason: string) {
   const test = w.anomalyTest;
-  if (!test || test.lastResult?.reason === reason) return;
+  if (!test) return;
   const result: AnomalyTestResult = {
     seed: test.baseSeed,
     mode: test.mode,
@@ -978,6 +1000,7 @@ export function finishAnomalyTest(w: World, win: boolean, reason: string) {
     metrics: anomalyTestMetrics(w),
     reason,
   };
+  test.previousResult = test.lastResult;
   test.lastResult = result;
   test.metrics.elapsed = result.metrics.elapsed;
   void win;
@@ -986,11 +1009,15 @@ export function finishAnomalyTest(w: World, win: boolean, reason: string) {
 export function anomalyTestCompare(w: World) {
   const test = w.anomalyTest;
   if (!test) throw Error("ANOMALYテストではありません");
-  const previous = test.lastResult;
+  const previous = anomalyTestResultReady(w)
+    ? test.previousResult
+    : test.lastResult;
   if (!previous) return null;
   const current = anomalyTestMetrics(w);
   const sameConditions =
-    !test.conditionsChanged && previous.signature === anomalyTestSignature(w);
+    !test.conditionsChanged &&
+    !previous.changed &&
+    previous.signature === anomalyTestSignature(w);
   return {
     sameConditions,
     changed: !sameConditions,
@@ -2852,7 +2879,7 @@ function beginWindup(
   d: number,
   living: Player[],
 ) {
-  const forcedSkill = anomalyTestDesiredSkill(w, e);
+  const forcedSkill = w.anomalyTest ? anomalyTestDesiredSkill(w, e) : undefined;
   const forcedKind =
     forcedSkill === "pleat-strike"
       ? "crawler"
@@ -2869,7 +2896,6 @@ function beginWindup(
                 : undefined;
   if (
     e.cool <= 0 &&
-    (!forcedSkill || (forcedKind === e.kind && anomalyTestArmSkill(w, e))) &&
     d <
       (e.kind === "boss"
         ? 28
@@ -2888,7 +2914,8 @@ function beginWindup(
         !e.pleat?.poseHeld)) &&
     (e.kind === "hornet"
       ? rayVisible(e, t, mapFor(w).blocks)
-      : visible(e, t, mapFor(w).blocks))
+      : visible(e, t, mapFor(w).blocks)) &&
+    (!forcedSkill || (forcedKind === e.kind && anomalyTestArmSkill(w, e)))
   ) {
     e.wind =
       e.kind === "boss"
@@ -2992,10 +3019,7 @@ function stepEnemy(
       moveWorm(w, e, dt, moveTarget, true);
       return;
     }
-    const moveDistance = Math.hypot(
-      moveTarget.x - e.x,
-      moveTarget.z - e.z,
-    );
+    const moveDistance = Math.hypot(moveTarget.x - e.x, moveTarget.z - e.z);
     const moveSpecial = specialMotion(w, e, moveTarget, dt);
     advanceEnemy(w, e, moveTarget, moveDistance, def, moveSpecial, dt);
     holdFlightHeight(w, e, moveTarget, moveDistance, def, moveSpecial, dt);
@@ -3069,17 +3093,26 @@ function stepEnemy(
         hurtPlayer(w, p, def.damage);
       }
     }
-    if (strike.remaining <= 0) delete e.pleat!.strike;
+    if (strike.remaining <= 0) {
+      delete e.pleat!.strike;
+      if (w.anomalyTest) anomalyTestCompleteSkill(w, e, "pleat-strike");
+    }
     return;
   }
   if (e.wind > 0) {
     if (
+      w.anomalyTest &&
       anomalyTestSkillArmed(w, e) &&
       anomalyTestActiveSkill(w, e) === undefined
     )
       anomalyTestBeginSkill(w, e);
     stepWindup(w, e, t, d, def, living, dt);
-    if (e.wind <= 0 && anomalyTestActiveSkill(w, e) && !e.pleat?.strike)
+    if (
+      w.anomalyTest &&
+      e.wind <= 0 &&
+      anomalyTestActiveSkill(w, e) &&
+      !e.pleat?.strike
+    )
       anomalyTestCompleteSkill(w, e);
     return;
   }
@@ -3357,6 +3390,7 @@ export function step(w: World, inputs: Record<string, Input>, dt = 0.05) {
   if (
     w.anomalyTest?.mode === "live" &&
     !w.enemies.length &&
+    Object.values(w.anomalyTest.enemies).some((setting) => setting.count > 0) &&
     pendingFoundryCount(w) === 0
   )
     finish(w, true, "ANOMALYをすべて撃破しました");

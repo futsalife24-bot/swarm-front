@@ -1,0 +1,84 @@
+body.tutorial-stage-active #ui {
+  pointer-events: none;
+}
+.tutorial-stage-bar {
+  position: fixed;
+  top: var(--safe-top);
+  left: var(--safe-left);
+  right: var(--safe-right);
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 1.5vw, 15px);
+  min-height: 50px;
+  box-sizing: border-box;
+  padding: 4px 8px 4px 12px;
+  border-left: 3px solid var(--tutorial-accent, var(--menu-accent));
+  background: color-mix(in srgb, var(--field-metal) 92%, transparent);
+  z-index: 6;
+}
+.tutorial-stage-bar[data-zone="range"] {
+  --tutorial-accent: color-mix(in srgb, var(--field-light), white);
+}
+.tutorial-stage-bar[data-zone="movement"] {
+  --tutorial-accent: var(--menu-muted);
+}
+.tutorial-stage-bar[data-zone="field"] {
+  --tutorial-accent: var(--field-light);
+}
+.tutorial-stage-bar[data-zone="finish"] {
+  --tutorial-accent: var(--field-amber);
+}
+.tutorial-stage-location {
+  color: var(--tutorial-accent, var(--menu-accent));
+  white-space: nowrap;
+}
+.tutorial-stage-location small {
+  display: block;
+  color: var(--menu-muted);
+  font-size: 11px;
+}
+.tutorial-stage-instruction {
+  flex: 1;
+  min-width: 0;
+}
+.tutorial-stage-instruction strong {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+}
+.tutorial-stage-instruction span {
+  color: var(--field-light);
+  font-size: clamp(10px, 2.6dvh, 13px);
+}
+.tutorial-stage-bar button {
+  min-height: 40px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+.tutorial-stage-panel {
+  position: fixed;
+  inset: calc(var(--safe-top) + 51px) 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--field-metal) 45%, transparent);
+  pointer-events: auto;
+  z-index: 7;
+}
+.tutorial-stage-panel button {
+  min-height: 44px;
+}
+@media (max-width: 620px) {
+  .tutorial-stage-bar {
+    gap: 7px;
+    padding-left: 7px;
+  }
+  .tutorial-stage-bar button {
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .tutorial-stage-location {
+    font-size: 12px;
+  }
+}

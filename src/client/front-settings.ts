@@ -1,4 +1,5 @@
 import { openControlVoiceMenu } from "./control-voice-menu";
+import type { VoiceShopHost } from "./voice-shop";
 import { mountControlVoiceVolume } from "./control-voice-volume";
 import {
   diagnosticBuild,
@@ -83,6 +84,8 @@ export class FrontSettings {
     private controls: Controls,
     private sound: Sound,
     private view: Renderer,
+    private voiceShop?: VoiceShopHost,
+    private openVoiceShop?: () => void,
   ) {
     try {
       const loaded = loadEnvironmentPreferences();
@@ -131,14 +134,14 @@ export class FrontSettings {
       ["bgmVolume", "BGM音量"],
       ["seVolume", "SE音量"],
     ] as const;
-    root.innerHTML = `<section class="pause-card rebuild-panel front-settings"><header><h1>設定・操作</h1><button id="front-settings-back">${backLabel}</button></header><div class="front-settings-grid">${ranges
+    root.innerHTML = `<section class="pause-card field-panel rebuild-panel front-settings"><header><h1>設定・操作</h1><button id="front-settings-back">${backLabel}</button></header><div class="front-settings-grid">${ranges
       .map(([key, name]) => {
         const volume = key.toLowerCase().includes("volume");
         return `<label>${name}<input id="front-setting-${key}" type="range" min="${volume ? 0 : 0.1}" max="${volume ? 1 : 6}" step="${volume ? 0.05 : 0.1}" value="${p[key]}"><output></output></label>`;
       })
       .join(
         "",
-      )}<label>ジャイロ<button id="front-setting-gyro" role="switch" aria-label="ジャイロ" aria-checked="${p.gyroEnabled}">${p.gyroEnabled ? "オン" : "オフ"}</button></label><label>描画品質<select id="front-setting-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><label>描画上限<select id="front-setting-frameRate"><option value="60">60fps</option><option value="30">30fps</option></select></label><label>画面演出を抑える<button id="front-setting-motion" role="switch" aria-label="動きを抑える" aria-checked="${getMenuReducedMotion()}">${getMenuReducedMotion() ? "オン" : "オフ"}</button></label><button id="front-setting-layout">操作ボタンの配置</button></div><p id="front-settings-status" role="status"></p></section>`;
+      )}<label>ジャイロ<button id="front-setting-gyro" role="switch" aria-label="ジャイロ" aria-checked="${p.gyroEnabled}">${p.gyroEnabled ? "オン" : "オフ"}</button></label><label>描画品質<select id="front-setting-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><label>描画上限<select id="front-setting-frameRate"><option value="60">60fps</option><option value="30">30fps</option></select></label><label>動きを抑える<button id="front-setting-motion" role="switch" aria-label="動きを抑える" aria-checked="${getMenuReducedMotion()}">${getMenuReducedMotion() ? "オン" : "オフ"}</button></label><button id="front-setting-layout">操作ボタンの配置</button></div><p id="front-settings-status" role="status"></p></section>`;
     const status = root.querySelector<HTMLElement>("#front-settings-status")!;
     if (allowDownloads) {
       const download = document.createElement("button");
@@ -152,8 +155,15 @@ export class FrontSettings {
     }
     const voice = document.createElement("button");
     voice.type = "button";
-    voice.textContent = "管制AIボイス";
-    voice.onclick = () => openControlVoiceMenu(undefined, this.sound);
+    voice.textContent = "音声設定";
+    voice.onclick = () =>
+      openControlVoiceMenu(
+        undefined,
+        this.sound,
+        undefined,
+        this.voiceShop,
+        this.openVoiceShop,
+      );
     root.querySelector(".front-settings-grid")!.append(voice);
     mountControlVoiceVolume(
       root.querySelector("#front-setting-seVolume")!.closest("label")!,
@@ -164,8 +174,11 @@ export class FrontSettings {
       const trace = document.createElement("button");
       trace.type = "button";
       trace.id = "front-setting-network-trace";
+      trace.setAttribute("role", "switch");
+      trace.setAttribute("aria-label", "通信の詳細診断");
       const label = () => {
-        trace.textContent = `通信の詳細診断：${networkDiagnosticsEnabled() ? "オン" : "オフ"}`;
+        trace.textContent = networkDiagnosticsEnabled() ? "オン" : "オフ";
+        trace.setAttribute("aria-checked", String(networkDiagnosticsEnabled()));
       };
       label();
       trace.onclick = () => {
@@ -177,7 +190,9 @@ export class FrontSettings {
           status.textContent = "診断設定を保存できませんでした。";
         }
       };
-      root.querySelector(".front-settings-grid")!.append(trace);
+      const traceRow = document.createElement("label");
+      traceRow.append("通信の詳細診断", trace);
+      root.querySelector(".front-settings-grid")!.append(traceRow);
     }
     status.textContent = this.error || "変更はこの端末に自動保存されます。";
     const write = (next: FrontPreferences) => {
@@ -271,7 +286,6 @@ export class FrontSettings {
           },
           () => this.open(root, onExit, backLabel, allowDownloads),
           {
-            config: () => ({}),
             enabled: false,
             disabledReason: "配置を保存して、戦闘に戻って確認できます。",
           },

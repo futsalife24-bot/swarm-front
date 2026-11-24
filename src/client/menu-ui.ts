@@ -1,5 +1,14 @@
 import { showModalAfterFullscreen } from "./landscape";
-import { menuMotion, menuNew } from "./menu-effects";
+import {
+  menuMotion,
+  menuNew,
+  menuRise,
+  menuScreenEntrance,
+} from "./menu-effects";
+import {
+  afterMenuCardTransition,
+  prepareScreenDialogShutter,
+} from "./screen-transition";
 
 /** A dialog awaiting fullscreen has no native close event until it is open. */
 export function closeMenuDialog(dialog: HTMLDialogElement) {
@@ -14,13 +23,22 @@ export function closeMenuDialog(dialog: HTMLDialogElement) {
 export function menuDialog(
   title: string,
   content: string,
-  eyebrow = "FIELD MANUAL",
+  eyebrow = "SYSTEM",
+  /**
+   * "riser"＝確認・一時停止（R7 C：せり上がりだけ。画面全体のシャッターは出さない）。
+   * "shutter"＝画面型ダイアログ（R7 B：スプリットシャッターだけ。せり上がりは重ねない）。
+   */
+  motion: "screen" | "riser" | "shutter" = "screen",
 ) {
   const trigger = document.activeElement as HTMLElement | null;
   const dialog = document.createElement("dialog");
-  dialog.className = "menu-dialog";
+  dialog.className = "menu-dialog field-panel";
+  if (motion !== "screen") dialog.dataset.motion = motion;
+  // R7 B: 開く前の画面を撮っておき、開いた時点で明示的に1回だけ再生する。
+  const playShutter =
+    motion === "shutter" ? prepareScreenDialogShutter() : undefined;
   dialog.setAttribute("aria-labelledby", "menu-dialog-title");
-  dialog.innerHTML = `<header><div><div class="eyebrow">${eyebrow}</div><h2 id="menu-dialog-title">${title}</h2></div><button type="button" class="dialog-close" aria-label="閉じる" autofocus>閉じる ×</button></header><div class="menu-dialog-body" tabindex="0">${content}</div>`;
+  dialog.innerHTML = `<header class="field-header"><div><div class="eyebrow">${eyebrow}</div><h2 id="menu-dialog-title">${title}</h2></div><button type="button" class="dialog-close" aria-label="閉じる" autofocus>閉じる ×</button></header><div class="menu-dialog-body" tabindex="0">${content}</div>`;
   dialog.querySelector<HTMLButtonElement>(".dialog-close")!.onclick = () =>
     dialog.close();
   dialog.addEventListener("close", () => {
@@ -32,14 +50,29 @@ export function menuDialog(
   const enter = () => {
     if (!dialog.open) return;
     reveal.disconnect();
-    stopEntrance = menuMotion(
-      dialog,
-      [
-        { opacity: 0, transform: "translateY(8px) scale(.985)" },
-        { opacity: 1, transform: "translateY(0) scale(1)" },
-      ],
-      240,
-    );
+    if (
+      motion === "riser" &&
+      afterMenuCardTransition(() => {
+        dialog.removeAttribute("data-waiting-card-motion");
+        if (dialog.open) stopEntrance = menuRise(dialog);
+      })
+    ) {
+      dialog.setAttribute("data-waiting-card-motion", "");
+      return;
+    }
+    stopEntrance =
+      motion === "shutter"
+        ? menuScreenEntrance(dialog, playShutter?.() ?? false)
+        : motion === "riser"
+          ? menuRise(dialog)
+          : menuMotion(
+              dialog,
+              [
+                { opacity: 0, transform: "translateY(8px) scale(.985)" },
+                { opacity: 1, transform: "translateY(0) scale(1)" },
+              ],
+              240,
+            );
   };
   const reveal = new MutationObserver(enter);
   reveal.observe(dialog, { attributes: true, attributeFilter: ["open"] });
@@ -47,6 +80,8 @@ export function menuDialog(
     reveal.disconnect();
     stopEntrance();
   });
+  // R4-5: 画面型（シャッター）は「画面型」幅、それ以外は既定の「確認」幅。
+  if (motion === "shutter") dialog.classList.add("is-screen-dialog");
   if (title === "更新履歴") menuNew(dialog.querySelector(".release-entry h3"));
   showModalAfterFullscreen(dialog);
   enter();
@@ -77,6 +112,59 @@ export function menuDialog(
     changed.disconnect();
   });
   return dialog;
+}
+
+/**
+ * 画面型ダイアログ（設定・音声設定・サウンドテスト・作戦選択等）の幅クラス。
+ * 幅は R4-5 の2種類だけ：確認＝最大760px（既定）／画面型＝ビューポート幅−32px。
+ */
+export function markScreenDialog<T extends HTMLElement>(dialog: T): T {
+  dialog.classList.add("is-screen-dialog");
+  return dialog;
+}
+
+export interface ConfirmActionsOptions {
+  /** 結果が分かる名前（例：「購入する」「解体する」）。「確定」だけにしない。 */
+  confirmLabel: string;
+  cancelLabel?: string;
+  confirmId?: string;
+  cancelId?: string;
+  /** 取り消せない操作（既存の危険操作の色を使う。配置は変えない）。 */
+  danger?: boolean;
+}
+
+/**
+ * R5-1 確認ダイアログの共通の型：「本文 → 下部アクション」。
+ * 下部アクションは右から 主操作（確定）／キャンセル。見出しの右上には何も置かない
+ * （ヘッダーの「閉じる ×」は確認では出さない。キャンセルが同じ効果を持つ＝R5-2）。
+ */
+export function mountConfirmActions(
+  dialog: HTMLDialogElement,
+  options: ConfirmActionsOptions,
+) {
+  dialog.classList.add("is-confirm-dialog");
+  dialog.querySelector(":scope > header > .dialog-close")?.remove();
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "confirm-cancel";
+  cancel.textContent = options.cancelLabel ?? "キャンセル";
+  cancel.autofocus = true;
+  if (options.cancelId) cancel.id = options.cancelId;
+  const confirm = document.createElement("button");
+  confirm.type = "button";
+  confirm.className = options.danger ? "danger" : "primary";
+  confirm.textContent = options.confirmLabel;
+  if (options.confirmId) confirm.id = options.confirmId;
+  const actions = document.createElement("div");
+  actions.className = "dialog-actions field-footer confirm-actions";
+  actions.append(cancel, confirm);
+  const body = dialog.querySelector(":scope > .menu-dialog-body");
+  if (body) body.after(actions);
+  else dialog.append(actions);
+  cancel.onclick = () => dialog.close();
+  // 誤操作を避けるため、開いた時の初期フォーカスはキャンセル（従来の「閉じる」と同じ）。
+  if (dialog.open) cancel.focus({ preventScroll: true });
+  return { cancel, confirm, actions };
 }
 
 const paths = {

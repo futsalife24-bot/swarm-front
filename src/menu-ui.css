@@ -292,22 +292,23 @@ body[data-screen="title"]
   gap: 8px;
 }
 
-.tutorial-tabs {
-  display: flex;
-  flex: none;
+.tutorial-tabs,
+.shop-tabs {
   gap: 8px;
+}
+.tutorial-tabs {
+  flex: none;
   padding: 8px 16px;
   border-bottom: 1px solid var(--menu-edge);
 }
-.tutorial-tabs button {
+.shop-tabs {
+  flex-wrap: wrap;
+}
+.tutorial-tabs button,
+.shop-tabs button {
   flex: 1;
   min-height: 38px;
   padding: 6px 10px;
-}
-.tutorial-tabs button[aria-selected="true"] {
-  background: #285449;
-  border-color: #b0e6d4;
-  color: #fff;
 }
 .tutorial-entries {
   display: grid;
@@ -1069,6 +1070,15 @@ body .menu-dialog {
   box-shadow: 0 24px 100px #000a;
   overflow: hidden;
 }
+/*
+ * ダイアログ幅は2種類だけ（R4-5）：
+ *  確認＝最大760px（上の既定）／画面型＝ビューポート幅−32px（.is-screen-dialog）。
+ * 画面ごとに幅を書かず、画面型は is-screen-dialog を付けるだけにする。
+ */
+body dialog.is-screen-dialog {
+  width: calc(100vw - 32px);
+  max-width: none;
+}
 .menu-dialog::backdrop {
   background: #030d17ce;
   backdrop-filter: blur(5px);
@@ -1132,23 +1142,6 @@ body .menu-dialog {
 }
 .menu-dialog .armory-stats th:first-child {
   text-align: left;
-}
-.menu-dialog .settings-tabs {
-  display: flex;
-  gap: 8px;
-  padding-bottom: 14px;
-}
-.settings-tabs button {
-  flex: 1;
-  padding: 10px 8px;
-  min-height: 40px;
-  font-size: 13px;
-  border-color: #6d92996b;
-}
-.settings-tabs button[aria-selected="true"] {
-  border-color: #a6e7d1;
-  background: #29514f;
-  color: #ceffe9;
 }
 .menu-dialog .settings-status {
   font-size: 12px;
@@ -1221,6 +1214,24 @@ body .menu-dialog {
   background: #563333;
   border-color: #c4836c;
   color: #ffe1cf;
+}
+/*
+ * 確認ダイアログの共通の型（R5-1）：本文 → 下部アクション。
+ * 右から 主操作（確定）／キャンセル。見出しの右上には何も置かない。
+ * DOM は「キャンセル → 確定」の順なので、右端が必ず確定になる。
+ */
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+body .confirm-actions button {
+  min-width: 96px;
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .dismantle-review {
   list-style: none;
@@ -1798,14 +1809,6 @@ body[data-screen="layout"] .layout-toolbar {
     padding: 12px 16px;
     font-size: 13px;
   }
-  .menu-dialog .settings-tabs {
-    padding-bottom: 8px;
-  }
-  .settings-tabs button {
-    min-height: 32px;
-    padding: 6px 8px;
-    font-size: 12px;
-  }
   .menu-dialog .settings-status {
     margin-bottom: 8px;
     font-size: 11px;
@@ -2332,7 +2335,10 @@ body :is(#settings-preferences, .pause-card) .setting-control output {
   font: 13px monospace;
   color: #c9f7e6;
 }
-body :is(#settings-preferences, .pause-card) .setting-control select {
+body
+  :is(#settings-preferences, .pause-card)
+  .setting-control
+  :is(select, button[role="switch"]) {
   width: 100%;
   min-width: 0;
   min-height: 38px;
@@ -2350,6 +2356,14 @@ body :is(#settings-preferences, .pause-card) button[role="switch"] {
   margin: 0;
   padding: 6px 10px;
   font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  body :is(#settings-preferences, .pause-card) .setting-control button[role="switch"] {
+    gap: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
 }
 button[role="switch"]::after {
   content: "";
@@ -2579,7 +2593,7 @@ body .pause-card > :not(.pause-settings) {
 }
 /* Settings keep both sections visible in landscape; each column scrolls independently. */
 body .menu-dialog:has(.settings-columns) {
-  width: min(1100px, calc(100vw - 32px - var(--safe-left) - var(--safe-right)));
+  width: calc(100vw - 32px); /* 画面型（R4-5） */
   height: min(
     610px,
     calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom))
@@ -2728,14 +2742,8 @@ body #ui .layout-preview button small {
   display: block;
   font-size: 9px;
 }
-.training-frame {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100dvh;
-  border: 0;
-  z-index: 100;
-  background: #102833;
+body.training-mode .layout-editor[hidden] {
+  display: none;
 }
 .training-toolbar {
   position: fixed;

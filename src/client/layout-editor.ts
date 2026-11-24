@@ -1,5 +1,9 @@
 import { guardMenuExit } from "./menu-navigation";
 import {
+  openLayoutTraining,
+  type LayoutTrainingConfig,
+} from "./layout-training";
+import {
   arena,
   ensureScopeControls,
   CONTROL_IDS,
@@ -17,7 +21,7 @@ export function openLayoutEditor(
   onSave: (value: Layout) => void,
   onExit: () => void,
   training?: {
-    config: () => unknown;
+    config?: LayoutTrainingConfig;
     enabled?: boolean;
     disabledReason?: string;
   },
@@ -103,7 +107,8 @@ export function openLayoutEditor(
       b.classList.toggle("selected", r.id === selected);
     }
     (el("layout-training") as HTMLButtonElement).disabled =
-      training?.enabled === false ||
+      !training?.config ||
+      training.enabled === false ||
       overlaps(resolveLayout(draft, innerWidth, innerHeight, readInsets()));
     choose.value = selected;
     size.value = String(draft.buttons[selected].size);
@@ -228,32 +233,11 @@ export function openLayoutEditor(
     }
   };
   el("layout-training").onclick = () => {
-    if (training?.enabled === false) return;
-    const frame = document.createElement("iframe");
-    frame.className = "training-frame";
-    frame.title = "試し撃ち用トレーニングマップ";
-    frame.allow = "autoplay; gyroscope; accelerometer";
-    frame.src = import.meta.env.BASE_URL + "?training=1";
-    const receive = (event: MessageEvent) => {
-      if (
-        event.origin !== location.origin ||
-        event.source !== frame.contentWindow
-      )
-        return;
-      if (event.data?.type === "training-ready")
-        frame.contentWindow!.postMessage(
-          { type: "training-start", layout: draft, config: training?.config() },
-          location.origin,
-        );
-      if (event.data?.type === "training-exit") {
-        window.removeEventListener("message", receive);
-        frame.remove();
-        draw();
-        el("layout-training").focus();
-      }
-    };
-    window.addEventListener("message", receive);
-    root.append(frame);
+    if (!training?.config || training.enabled === false) return;
+    openLayoutTraining(root, draft, current, training.config, () => {
+      draw();
+      el("layout-training").focus();
+    });
   };
   window.addEventListener("resize", draw);
   draw();

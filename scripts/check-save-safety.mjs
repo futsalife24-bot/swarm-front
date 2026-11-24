@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 
 const origin = process.argv[2] || "http://127.0.0.1:5186";
+const appOrigin = new URL(origin).origin;
 const out = process.argv[3] ?? "dist-validation/audit-round2/save-safety";
 const key = "swarm-front-shared-progress-v3";
 const legacyKey = "swarm-front-progression-v2-normal";
@@ -96,6 +97,10 @@ async function context() {
     viewport: { width: 844, height: 390 },
     serviceWorkers: "block",
   });
+  await c.route(
+    (url) => url.origin !== appOrigin,
+    (route) => route.abort("blockedbyclient"),
+  );
   await c.route(`${origin}/save-safety-fixture`, (r) =>
     r.fulfill({
       contentType: "text/html",
@@ -143,6 +148,9 @@ async function solo(p) {
   await operation
     .locator('[data-operation="advance"]')
     .click({ noWaitAfter: true });
+  const deferTraining = p.getByRole("button", { name: "あとで", exact: true });
+  await p.locator("#pt-start").or(deferTraining).first().waitFor();
+  if (await deferTraining.isVisible()) await deferTraining.click();
   await p.locator("#pt-start").waitFor();
   await waitMenuReady(p);
 }
@@ -352,25 +360,35 @@ try {
       },
       { key, action },
     );
+    const unrelated = structuredClone(seeded.base);
+    unrelated.revision++;
+    unrelated.coins = 23;
+    unrelated.locks = [unrelated.inventory[2].id];
+    unrelated.soldiers[0].equipped = [
+      unrelated.inventory[2].id,
+      unrelated.inventory[1].id,
+    ];
     const a = await c.newPage();
-    await a.goto(origin);
-    await a.locator("#pt-normal-reward").waitFor();
-    const unrelated = await fixture.evaluate(
-      ({ base, key }) => {
-        const latest = structuredClone(base);
-        latest.revision++;
-        latest.coins = 23;
-        latest.locks = [latest.inventory[2].id];
-        latest.soldiers[0].equipped = [
-          latest.inventory[2].id,
-          latest.inventory[1].id,
-        ];
-        localStorage.setItem(key, JSON.stringify(latest));
-        return latest;
+    await a.route(
+      /\/src\/client\/playtest-app\.ts(?:\?.*)?$/,
+      async (route) => {
+        const response = await route.fetch();
+        const body = await response.text();
+        const loaded = "let found = loadProgress(mode);";
+        assert.ok(body.includes(loaded));
+        await route.fulfill({
+          response,
+          body: body.replace(
+            loaded,
+            `${loaded}
+          if (found?.revision === ${seeded.base.revision} && found.result?.run === ${JSON.stringify(seeded.run)}) {
+            localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(unrelated))});
+          }`,
+          ),
+        });
       },
-      { base: seeded.base, key },
     );
-    await a.locator("#pt-normal-reward").click();
+    await a.goto(origin);
     await a.locator("#pt-save-conflict").waitFor();
     assert.ok(
       await a.evaluate(() =>
@@ -486,7 +504,7 @@ try {
       reloadDidNotDuplicate: true,
       coins: recovered.coins,
       fixture:
-        "Synthetic saved result; out-of-band newer save without this run; real reward-choice click triggers typed conflict. Actual journal/recovery/download UI.",
+        "Synthetic pending result; a newer save is written after loading it. Automatic result confirmation triggers the real conflict, journal, recovery and download UI.",
       screenshots: [
         `result-conflict-${action}.png`,
         `result-recovered-${action}.png`,

@@ -41,3 +41,19 @@ __pycache__/
 
 # CATENA local Vite cache from the legacy Network display fixture.
 /docs/evidence/catena-resume-20261110/tmp/
+
+# LMFボイスの原本はリポジトリ外で保管する。配信する成果物は public/assets/voice-packs/ の完成パック。
+/assets-src/voice-control-borus-v1/
+/assets-src/voice-control-burou-v1/
+/assets-src/voice-control-kabaru-v1/
+/assets-src/voice-control-ryua-v1/
+/assets-src/voice-control-mogu-v1/
+/assets-src/voice-control-raseru-v1/
+/assets-src/voice-control-monshitto-v1/
+/assets-src/voice-control-nikorasu-v1/
+/assets-src/voice-soldier-borus-v1/
+/assets-src/voice-soldier-kabaru-v1/
+/assets-src/voice-soldier-nikorasu-v1/
+/assets-src/voice-soldier-safil-v1/
+/assets-src/voice-soldier-muuto-v1/
+/assets-src/voice-soldier-kougen-v1/

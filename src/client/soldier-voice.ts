@@ -1,20 +1,92 @@
 import type { World } from "../shared/game";
+import type { VoiceLineClassification } from "./voice-frequency";
+import {
+  LMF_SOLDIER_VOICES,
+  LMF_VOICE_NAMES,
+  isLmfSoldierVoice,
+  type LmfSoldierVoiceId,
+} from "./lmf-voices";
+import { hasVoicePurchase, localVoiceStorage } from "./voice-purchases";
+import type { VoiceVariant } from "./voice-clip-resolver";
+
+export const DEFAULT_SOLDIER_VOICE = "young-soldier";
+export type SoldierVoiceId = typeof DEFAULT_SOLDIER_VOICE | LmfSoldierVoiceId;
+export const SOLDIER_VOICE_STORAGE_KEY = "swarm-front-soldier-voice-v1";
+export const SOLDIER_VOICE_REGISTRY = [
+  { id: DEFAULT_SOLDIER_VOICE, name: "若い兵士", free: true },
+  ...LMF_SOLDIER_VOICES.map((id) => ({
+    id,
+    name: LMF_VOICE_NAMES[id],
+    free: false as const,
+  })),
+] as const;
+
+export function loadSoldierVoice(store = localVoiceStorage()): SoldierVoiceId {
+  try {
+    const id = store?.getItem(SOLDIER_VOICE_STORAGE_KEY);
+    if (isLmfSoldierVoice(id) && hasVoicePurchase(id, store)) return id;
+  } catch {
+    /* 選択を読み込めない端末では同梱の声を使う。 */
+  }
+  return DEFAULT_SOLDIER_VOICE;
+}
+
+export function saveSoldierVoice(
+  voice: SoldierVoiceId,
+  store = localVoiceStorage(),
+) {
+  if (
+    !store ||
+    (voice !== DEFAULT_SOLDIER_VOICE &&
+      !(isLmfSoldierVoice(voice) && hasVoicePurchase(voice, store)))
+  )
+    return false;
+  try {
+    store.setItem(SOLDIER_VOICE_STORAGE_KEY, voice);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const SOLDIER_VOICES = [
-  { id: "reload", label: "装填中！" },
-  { id: "reload-alt", label: "リロード！" },
-  { id: "empty", label: "くっ、弾切れだ！" },
-  { id: "cover", label: "援護する！" },
-  { id: "warning", label: "大型接近！" },
-  { id: "wave", label: "次が来るぞ！" },
-  { id: "wave-alt", label: "よし、迎え撃つ！" },
-  { id: "hurt", label: "ぐっ！" },
-  { id: "hurt-alt-v2", label: "ちっ、やるな！" },
-  { id: "fire", label: "くらえっ！" },
-  { id: "fire-alt", label: "押し返すぞ！" },
-] as const;
+  { id: "reload", label: "装填中！", classification: "flavor" },
+  { id: "reload-alt", label: "リロード！", classification: "flavor" },
+  { id: "empty", label: "くっ、弾切れだ！", classification: "flavor" },
+  { id: "cover", label: "援護する！", classification: "critical" },
+  { id: "warning", label: "大型接近！", classification: "critical" },
+  { id: "wave", label: "次が来るぞ！", classification: "critical" },
+  { id: "wave-alt", label: "よし、迎え撃つ！", classification: "critical" },
+  { id: "hurt", label: "ぐっ！", classification: "flavor" },
+  { id: "hurt-alt-v2", label: "ちっ、やるな！", classification: "flavor" },
+  { id: "fire", label: "くらえっ！", classification: "flavor" },
+  { id: "fire-alt", label: "押し返すぞ！", classification: "flavor" },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  classification: VoiceLineClassification;
+}[];
 export type SoldierClip = (typeof SOLDIER_VOICES)[number]["id"];
 export const SOLDIER_PATH = "assets/audio/voice-young-soldier-v1/";
+
+const PACKED_SOLDIER_CLIPS: Record<SoldierClip, [string, VoiceVariant?]> = {
+  fire: ["fire", "a"],
+  "fire-alt": ["fire", "b"],
+  hurt: ["hurt", "a"],
+  "hurt-alt-v2": ["hurt", "b"],
+  reload: ["reload", "a"],
+  "reload-alt": ["reload", "b"],
+  wave: ["wave", "a"],
+  "wave-alt": ["wave", "b"],
+  empty: ["empty"],
+  cover: ["cover"],
+  warning: ["warning"],
+};
+
+export function soldierVoiceClip(voice: LmfSoldierVoiceId, clip: SoldierClip) {
+  const [scene, variant] = PACKED_SOLDIER_CLIPS[clip];
+  return { key: `voice-soldier-${voice}-v1/${scene}`, variant };
+}
 
 /** Local presentation only. Observe even while muted so old lines never queue. */
 export class SoldierVoice {

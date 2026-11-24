@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Sound } from "../src/client/audio";
 import { SOLDIER_VOICES } from "../src/client/soldier-voice";
+import { VOICE_FREQUENCY_KEYS } from "../src/client/voice-frequency";
 import { createWorld, addPlayer, start, spawn } from "../src/shared/game";
 vi.mock("../src/client/bgm", () => ({
   backgroundMusic: () => ({ unlock() {}, volume: 1 }),
@@ -99,6 +100,21 @@ it("does not let a burst of 40 SE steal a new warning source", () => {
   expect(voice.stop).not.toHaveBeenCalled();
   sound.stop(true);
   expect(voice.stop).toHaveBeenCalledTimes(1);
+});
+it("suppresses reload chatter and retains a large enemy warning at low frequency", () => {
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) =>
+      key === VOICE_FREQUENCY_KEYS.soldier ? "low" : null,
+  });
+  const { w, p, update, speech } = fixture();
+  p.reload = 1;
+  update();
+  expect(speech()).toHaveLength(0);
+  w.time += 7;
+  spawn(w, "boss", p.x, p.z + 5);
+  update();
+  expect(speech()).toHaveLength(1);
+  expect(speech()[0].start).toHaveBeenCalledTimes(1);
 });
 it.each([
   "paused",

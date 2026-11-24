@@ -1,14 +1,4 @@
 /* Inherit the established menu theme. Only progression-specific structure lives here. */
-.pt-confirm-actions {
-  display: flex;
-  gap: 6px;
-  flex: none;
-}
-body .menu-dialog .pt-confirm-actions button {
-  min-height: 36px;
-  padding: 7px 12px;
-  white-space: nowrap;
-}
 .playtest #ui .pt-screen {
   display: flex;
   flex-direction: column;
@@ -551,8 +541,38 @@ sup {
   color: #b4c8cf;
 }
 .pt-loading progress {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
   width: min(80%, 650px);
   height: 20px;
+  border: 1px solid #78939d5c;
+  border-radius: 4px;
+  background: #0c202b;
+  color: var(--mint);
+  accent-color: var(--mint);
+  overflow: hidden;
+}
+.pt-loading progress::-webkit-progress-bar {
+  background: #0c202b;
+}
+.pt-loading progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.pt-loading progress::-moz-progress-bar {
+  background: var(--mint);
+}
+.pt-loading #pt-load-percent {
+  color: var(--mint);
+}
+.pt-loading h1 {
+  margin: 0;
+}
+.pt-loading[data-state="ready"] h1 {
+  color: var(--mint);
+}
+.pt-loading #pt-enter {
+  min-width: 220px;
 }
 .pt-loading p {
   margin: 0;
@@ -906,42 +926,11 @@ body .pt-view-options button {
 }
 
 .pt-base-menu {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-.playtest #ui .pt-base-menu button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px;
-  min-height: 100px;
-  text-align: left;
-}
-.pt-base-menu strong {
-  font-size: clamp(18px, 2.5vw, 28px);
-}
-.pt-base-menu small {
-  color: var(--menu-muted);
-  font-size: 11px;
-}
-.playtest #ui .pt-base-menu button:disabled {
-  opacity: 0.6;
-  filter: grayscale(1);
-  cursor: not-allowed;
 }
 @media (max-height: 450px) {
   .pt-base-menu {
     gap: 8px;
-  }
-  .playtest #ui .pt-base-menu button {
-    padding: 10px 14px;
-    gap: 5px;
   }
 }
 .continuity-actions {
@@ -1034,4 +1023,88 @@ body .pt-view-options button {
   margin: 0 0 6px;
   font-size: 12px;
   line-height: 1.45;
+}
+
+/* 読み込みの段階（P16）。終わった段階からミントで点灯する。 */
+.pt-loading #pt-load-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+}
+.pt-loading .pt-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-loading .pt-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.55;
+  transition:
+    color 200ms cubic-bezier(0.65, 0, 0.25, 1),
+    opacity 200ms cubic-bezier(0.65, 0, 0.25, 1);
+}
+.pt-loading .pt-step i {
+  width: 8px;
+  height: 8px;
+  border: 1px solid currentColor;
+  transition: background-color 200ms cubic-bezier(0.65, 0, 0.25, 1);
+}
+.pt-loading .pt-step[data-state="current"] {
+  opacity: 1;
+}
+.pt-loading .pt-step[data-state="done"],
+.pt-loading[data-state="ready"] .pt-step {
+  opacity: 1;
+  color: var(--field-light);
+}
+.pt-loading .pt-step[data-state="done"] i,
+.pt-loading[data-state="ready"] .pt-step i {
+  background: currentColor;
+}
+.pt-loading #pt-load-elapsed {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt-loading .pt-step,
+  .pt-loading .pt-step i {
+    transition: none;
+  }
+}
+html[data-menu-reduced-motion="true"] .pt-loading .pt-step,
+html[data-menu-reduced-motion="true"] .pt-loading .pt-step i {
+  transition: none;
+}
+
+/* 戦場への入場（P15）。読み込み画面の複製が中央の点へ円形に閉じる。入力は受けない。 */
+.battle-entry {
+  --entry-x: var(--view-center-x, 50%);
+  --entry-y: var(--view-center-y, 50%);
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  pointer-events: none;
+  overflow: hidden;
+}
+.battle-entry > .pt-loading {
+  position: absolute;
+  inset: 0;
+}
+.battle-entry-dot {
+  position: absolute;
+  left: var(--entry-x);
+  top: var(--entry-y);
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--field-light);
 }

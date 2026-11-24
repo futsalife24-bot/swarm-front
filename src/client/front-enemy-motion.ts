@@ -1,7 +1,22 @@
-import type { Enemy, World } from "../shared/game";
+import type { Enemy, Player, World } from "../shared/game";
 
-type Frame = { time: number; enemies: Map<number, Enemy> };
+type Pose = { x: number; y: number; z: number; yaw: number };
+type Frame = {
+  time: number;
+  enemies: Map<number, Enemy>;
+  players: Map<string, Pose>;
+};
 type Point = { x: number; y: number; z: number; heading?: number };
+/** Snapshot-to-snapshot jumps beyond this are respawns/teleports, never swept. */
+const PLAYER_TELEPORT = 8;
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Interpolated drawn pose of a soldier (presentation only). */
+export interface PlayerMotionSample {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
 
 /** Presentation only: never feed these positions back into combat or local input. */
 export class FrontEnemyMotion {
@@ -11,11 +26,14 @@ export class FrontEnemyMotion {
   private offset = Infinity;
   private cursor = -Infinity;
   private time = 0;
+  private selfCursor = -Infinity;
+  private now = 0;
 
   reset() {
     this.frames = [];
     this.offset = Infinity;
     this.cursor = -Infinity;
+    this.selfCursor = -Infinity;
   }
 
   receive(world: World, nowMs: number) {
@@ -44,6 +62,12 @@ export class FrontEnemyMotion {
           },
         ]),
       ),
+      players: new Map(
+        world.players.map((p) => [
+          p.id,
+          { x: p.x, y: p.y ?? 0, z: p.z, yaw: p.yaw },
+        ]),
+      ),
     });
     if (this.frames.length > 12) this.frames.shift();
   }
@@ -51,6 +75,7 @@ export class FrontEnemyMotion {
   beginFrame(nowMs: number) {
     const last = this.frames.at(-1);
     if (!last) return;
+    this.now = nowMs / 1000 - this.offset;
     // 100ms snapshots + 50ms jitter margin; coast at most 100ms on a lost gap.
     this.cursor = Math.max(
       this.cursor,
@@ -114,6 +139,63 @@ export class FrontEnemyMotion {
           ? { ...s, ...blend(p, q) }
           : s;
       }),
+    };
+  }
+
+  /**
+   * Other soldiers: the same delayed timeline as enemies, so every drawn body
+   * moves at the snapshot velocity between 10 Hz receipts instead of chasing
+   * the newest one. Never used for hits, input or the local camera.
+   */
+  samplePlayer(latest: Player): PlayerMotionSample {
+    const own = { x: latest.x, y: latest.y ?? 0, z: latest.z, yaw: latest.yaw };
+    if (this.frames.length < 2) return own;
+    let a = this.frames[0],
+      b = this.frames[1];
+    for (let i = 1; i < this.frames.length - 1 && b.time < this.time; i++) {
+      a = b;
+      b = this.frames[i + 1];
+    }
+    return this.blendPlayer(latest.id, a, b, this.time) ?? own;
+  }
+
+  /**
+   * The local soldier when ground prediction is unavailable (slope, step,
+   * dodge, jump): no presentation delay, only a bounded continuation of the
+   * last snapshot velocity until the next receipt, so the drawn body keeps a
+   * steady speed rather than stepping toward each 10 Hz position.
+   */
+  sampleSelf(latest: Player): PlayerMotionSample {
+    const own = { x: latest.x, y: latest.y ?? 0, z: latest.z, yaw: latest.yaw };
+    const b = this.frames.at(-1),
+      a = this.frames.at(-2);
+    if (!a || !b) return own;
+    this.selfCursor = Math.max(
+      this.selfCursor,
+      Math.min(b.time + 0.1, this.now),
+    );
+    return (
+      this.blendPlayer(latest.id, a, b, Math.max(a.time, this.selfCursor)) ??
+      own
+    );
+  }
+
+  private blendPlayer(id: string, a: Frame, b: Frame, time: number) {
+    const from = a.players.get(id),
+      to = b.players.get(id);
+    const span = b.time - a.time;
+    if (!from || !to || !(span > 0)) return undefined;
+    if (
+      Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) > PLAYER_TELEPORT
+    )
+      return undefined;
+    const alpha = Math.max(0, Math.min(1 + 0.1 / span, (time - a.time) / span));
+    return {
+      x: from.x + (to.x - from.x) * alpha,
+      // Never continue a fall past the newest altitude (it may be the ground).
+      y: from.y + (to.y - from.y) * Math.min(alpha, 1),
+      z: from.z + (to.z - from.z) * alpha,
+      yaw: from.yaw + wrapAngle(to.yaw - from.yaw) * Math.min(alpha, 1),
     };
   }
 

@@ -1,13 +1,33 @@
 import { guardMenuTransitionInput } from "./menu-transition-input";
 import { navigateGameMenu } from "./exit-confirmation";
+import {
+  findMenuCard,
+  playMenuCardTransition,
+  prefersLessMenuMotion,
+  restoreMenuCard,
+  type MenuCardPicture,
+} from "./menu-card-transition";
+import { animateShutterStrip } from "./split-shutter-motion";
 
 const ROUTE_KEY = "swarm-front-menu-route-v1";
 const REDUCED_KEY = "swarm-front-menu-reduced-motion-v1";
 const LIFETIME = 8000;
+type MenuRouteCard = {
+  id: string;
+  picture?: MenuCardPicture;
+  back?: true;
+};
+let arrivedCard: MenuRouteCard | undefined;
+let departingCard = false;
+let waitingForCard = false;
+
+export function isMenuCardRoutePending() {
+  return waitingForCard;
+}
 
 /** Keep navigation immediate; only the destination's presentation is staged. */
-export function navigateMenu(url: string) {
-  if (typeof window === "undefined") return;
+export function navigateMenu(url: string, card?: MenuRouteCard) {
+  if (typeof window === "undefined" || departingCard) return;
   try {
     sessionStorage.removeItem(ROUTE_KEY);
     const destination = new URL(url, location.href);
@@ -17,16 +37,81 @@ export function navigateMenu(url: string) {
         JSON.stringify({
           href: destination.href,
           expires: Date.now() + LIFETIME,
+          card,
         }),
       );
   } catch {
     // Storage restrictions must never prevent the original navigation.
   }
-  navigateGameMenu(url);
+  if (card) {
+    departingCard = true;
+    const release = guardMenuTransitionInput(() => departingCard);
+    release.captureHeld();
+    const clear = () => {
+      departingCard = false;
+      release();
+      clearTimeout(expiry);
+      window.removeEventListener("pagehide", clear);
+    };
+    const expiry = setTimeout(clear, LIFETIME);
+    window.addEventListener("pagehide", clear, { once: true });
+    try {
+      navigateGameMenu(url);
+    } catch (error) {
+      clear();
+      throw error;
+    }
+  } else navigateGameMenu(url);
+}
+
+export function returnToMenuCard(url: string, id: string) {
+  navigateMenu(url, {
+    id,
+    back: true,
+    picture: arrivedCard?.id === id ? arrivedCard.picture : undefined,
+  });
+}
+
+function revealRouteCard(card: MenuRouteCard, expires: number) {
+  waitingForCard = true;
+  const clear = () => {
+    waitingForCard = false;
+    observer.disconnect();
+    clearTimeout(timer);
+  };
+  const reveal = () => {
+    const ui = document.getElementById("ui");
+    if (!ui) return;
+    const landing = card.back ? findMenuCard(ui, card.id) : undefined;
+    const destination = ui.firstElementChild?.getAttribute(
+      "data-menu-card-destination",
+    );
+    if (card.back ? !landing : destination !== card.id) return;
+    clear();
+    if (landing) restoreMenuCard(landing, card.picture?.scrollTop);
+    playMenuCardTransition({
+      id: card.id,
+      title: ui.querySelector("h1")?.textContent ?? "",
+      picture: card.picture,
+      landing: landing ?? undefined,
+      reduced: prefersLessMenuMotion(),
+    });
+  };
+  const observer = new MutationObserver(reveal);
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+  const timer = setTimeout(clear, Math.max(0, expires - Date.now()));
+  reveal();
 }
 
 function revealMenuRoute() {
-  let ticket: { href?: unknown; expires?: unknown } | null;
+  let ticket: {
+    href?: unknown;
+    expires?: unknown;
+    card?: MenuRouteCard;
+  } | null;
   try {
     const value = sessionStorage.getItem(ROUTE_KEY);
     sessionStorage.removeItem(ROUTE_KEY);
@@ -45,6 +130,11 @@ function revealMenuRoute() {
     (navigation && navigation.type !== "navigate")
   )
     return;
+  if (ticket.card && typeof ticket.card.id === "string") {
+    arrivedCard = ticket.card;
+    revealRouteCard(arrivedCard, ticket.expires);
+    return;
+  }
 
   const preference = matchMedia("(prefers-reduced-motion: reduce)");
   const reduced = () => {
@@ -108,20 +198,7 @@ function revealMenuRoute() {
         clear();
         return;
       }
-      animations.push(
-        strip.animate(
-          [
-            { transform: "translateX(0)" },
-            { transform: `translateX(${i % 2 ? 102 : -102}%)` },
-          ],
-          {
-            duration: 310,
-            delay: 80 + i * 30,
-            easing: "cubic-bezier(.65,0,.25,1)",
-            fill: "forwards",
-          },
-        ),
-      );
+      animations.push(animateShutterStrip(strip, i));
     }
     timer = setTimeout(clear, 550);
   };

@@ -23,9 +23,9 @@ async function boot() {
   const url = new URL(location.href);
   // Old shared links retain their progress, but no longer select a separate edition.
   url.searchParams.delete("playtest");
-  if (new URLSearchParams(location.search).get("training") === "1") {
-    await import("./client/training-app");
-    return;
+  if (url.searchParams.get("training") === "1") {
+    for (const key of ["training", "tutorial", "course"])
+      url.searchParams.delete(key);
   }
   let allowed = false;
   if (developerRequested) {

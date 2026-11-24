@@ -8,7 +8,12 @@
 import { step, spawn, type Input } from "./game";
 import { initSolo, maxHp, useMedkit } from "./solo-progression";
 import { STARTERS, type Weapon } from "./defs";
-import { TARGETS, createTrainingWorld, resetTargets } from "./training";
+import {
+  TARGETS,
+  createTrainingWorld,
+  resetTargets,
+  type TrainingTarget,
+} from "./training";
 
 export const TUTORIAL_PLAYER = "training";
 /** T8 で倒す訓練標的の数と体力（数発で倒せる程度）。 */
@@ -30,15 +35,18 @@ export function createTutorialWorld(weapons: Weapon[] = STARTERS.slice(0, 2)) {
 }
 
 /** T8: 固定標的を外し、倒せる訓練標的を並べる。 */
-export function placeKillTargets(w: TutorialWorld) {
+export function placeKillTargets(
+  w: TutorialWorld,
+  spots: readonly TrainingTarget[] = KILL_SPOTS,
+) {
   w.enemies = [];
   w.projectiles = [];
-  for (const spot of KILL_SPOTS.slice(0, TUTORIAL_KILL_TARGETS)) {
+  for (const spot of spots.slice(0, TUTORIAL_KILL_TARGETS)) {
     spawn(w, "crawler", spot.x, spot.z, "crown", 0);
     const e = w.enemies.at(-1)!;
     e.hp = e.maxHp = TUTORIAL_TARGET_HP;
     e.size = 1;
-    e.y = 0;
+    e.y = spot.y ?? 0;
   }
 }
 
@@ -68,8 +76,11 @@ export function placeSampleDrop(w: TutorialWorld, yaw = 0) {
 }
 
 /** T10: 本編と同じソロの自然回復・救急箱を使う。報酬・進行は訓練のまま。 */
-export function prepareTutorialHealth(w: TutorialWorld) {
-  resetTargets(w);
+export function prepareTutorialHealth(
+  w: TutorialWorld,
+  targets: readonly TrainingTarget[] = TARGETS,
+) {
+  resetTargets(w, targets);
   initSolo(w, 1, "normal", false, { hp: 0, aim: 0, move: 0, swap: 0 });
   w.players[0].hp = maxHp(w) / 4;
   w.players[0].safe = 0;
@@ -81,6 +92,7 @@ export function stepTutorial(
   input: Input,
   arena: TutorialArena,
   dt = 0.05,
+  targets: readonly TrainingTarget[] = TARGETS,
 ) {
   if (arena === "health" && input.revive) useMedkit(w);
   step(w, { [TUTORIAL_PLAYER]: input }, dt);
@@ -93,9 +105,9 @@ export function stepTutorial(
   // 練習用の固定標的は、撃たれても元に戻す（既存の訓練射撃場と同じ）。
   if (
     (arena === "practice" || arena === "health") &&
-    w.enemies.length !== TARGETS.length
+    w.enemies.length !== targets.length
   )
-    resetTargets(w);
+    resetTargets(w, targets);
 }
 
 /** 訓練を抜けるときに、戦利品が残っていないことを保証する。 */
