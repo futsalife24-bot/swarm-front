@@ -1,3 +1,12 @@
+.field-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
 .field-card {
   --card-tint: var(--field-light);
   --card-shadow: color-mix(in srgb, var(--field-metal) 18%, black);
@@ -211,6 +220,7 @@
 .menu-card-transition-backdrop {
   position: absolute;
   inset: 0;
+  contain: paint;
   background: color-mix(in srgb, var(--menu-surface) 56%, black);
 }
 [data-waiting-card-motion],

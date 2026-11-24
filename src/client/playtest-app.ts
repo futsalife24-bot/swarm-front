@@ -2932,7 +2932,7 @@ function base() {
   };
   header(
     "基地",
-    `<div class="pt-base-menu">
+    `<div class="pt-base-menu field-card-grid">
       ${card("pt-base-weapons", "weapons", destinationLabel("armory"), "一覧・比較・整理", ftueStatus && pendingCount ? `整理待ち ${pendingCount}丁` : `${allWeapons(save).length}丁を所持`)}
       ${card("pt-base-accessories", "accessories", "アクセサリ", "作成・装備・合成", `${save.accessories.length}個を所持`)}
       ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", `育成ポイント ${save.points.toLocaleString("ja-JP")}`)}
@@ -3059,7 +3059,7 @@ function armory() {
     checked.clear();
     header(
       destinationLabel("armory"),
-      `<div class="pt-armory-genres">${(Object.keys(weaponGenres) as Family[]).map((family) => `<button class="field-card" data-menu-card="${menuCardForDestination("armory", family)}" data-genre="${family}"><strong>${weaponGenres[family]}</strong><span class="field-card-status">${allWeapons(save).filter((w) => familyOf(w.kind) === family).length}丁</span><small>武器一覧へ ›</small></button>`).join("")}</div>`,
+      `<div class="pt-armory-genres field-card-grid">${(Object.keys(weaponGenres) as Family[]).map((family) => `<button class="field-card" data-menu-card="${menuCardForDestination("armory", family)}" data-genre="${family}"><strong>${weaponGenres[family]}</strong><span class="field-card-status">${allWeapons(save).filter((w) => familyOf(w.kind) === family).length}丁</span><small>武器一覧へ ›</small></button>`).join("")}</div>`,
     );
     ui.querySelectorAll<HTMLButtonElement>("[data-genre]").forEach(
       (b) =>

@@ -61,11 +61,13 @@ export function captureMenuCard(
 }
 
 export function restoreMenuCard(card: HTMLElement, scrollTop?: number) {
-  const grid = card.parentElement!;
-  if (typeof scrollTop === "number" && Number.isFinite(scrollTop)) {
-    grid.scrollTop = scrollTop;
-    return;
-  }
+  if (
+    card.parentElement &&
+    typeof scrollTop === "number" &&
+    Number.isFinite(scrollTop)
+  )
+    card.parentElement.scrollTop = scrollTop;
+  // The header can take a different amount of space after changing documents.
   card.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
@@ -99,6 +101,13 @@ export function playMenuCardTransition(options: CardTransition) {
   const backdrop = document.createElement("div");
   backdrop.classList.add("menu-card-transition-backdrop");
   layer.append(backdrop);
+  document.body.append(layer);
+  try {
+    layer.showPopover();
+  } catch {
+    // Older browsers can still draw the fixed layer.
+  }
+  if (!reduced) options.drawBackdrop?.(backdrop);
   const duration = reduced ? 100 : 350;
   const animationList: Animation[] = [];
   const animate = (
@@ -170,14 +179,8 @@ export function playMenuCardTransition(options: CardTransition) {
   }
 
   const restoreVisibility = landing?.style.visibility;
+  const landingScroll = landing?.parentElement?.scrollTop;
   if (landing && !reduced) landing.style.visibility = "hidden";
-  document.body.append(layer);
-  try {
-    layer.showPopover();
-  } catch {
-    // Older browsers can still draw the fixed layer.
-  }
-  if (!reduced) options.drawBackdrop?.(backdrop);
   const releaseInput = guardMenuTransitionInput(() => layer.isConnected);
   releaseInput.captureHeld();
   const listeners = new AbortController();
@@ -188,6 +191,7 @@ export function playMenuCardTransition(options: CardTransition) {
     animationList.forEach((animation) => animation.cancel());
     layer.remove();
     if (landing && !reduced) landing.style.visibility = restoreVisibility ?? "";
+    if (landing?.isConnected) restoreMenuCard(landing, landingScroll);
     releaseInput();
     done?.();
   };

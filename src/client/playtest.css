@@ -926,12 +926,7 @@ body .pt-view-options button {
 }
 
 .pt-base-menu {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
 }
 @media (max-height: 450px) {
   .pt-base-menu {
