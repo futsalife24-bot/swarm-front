@@ -3,6 +3,8 @@ import { clampPitch, gyroDelta } from "../shared/aim";
 import { ensureScopeControls } from "./layout";
 export class Controls {
   input = { ...neutral(), cameraAim: true };
+  /** 基礎訓練で入力を空にした直後は、押しっぱなしのキーを拾い直さない。 */
+  ignoreUnstartedKeyRepeats = false;
   private active = false;
   private buddyHolds = new Set<string>();
   get enabled() {
@@ -109,6 +111,8 @@ export class Controls {
     });
     window.addEventListener("keydown", (e) => {
       if (!this.enabled) return;
+      if (e.repeat && this.ignoreUnstartedKeyRepeats && !this.keys.has(e.code))
+        return;
       if (
         [
           "Space",

@@ -21,6 +21,7 @@ import {
   MOVE_GOAL_M,
   NUDGE_AFTER_S,
   SKIP_AFTER_S,
+  STEP_CUTIN_S,
   TUTORIAL_COURSES,
   TUTORIAL_STEPS,
   TutorialRun,
@@ -111,6 +112,10 @@ function skipNow(run: TutorialRun) {
   run.elapsed = SKIP_AFTER_S;
   return run.step.id === "T10" ? run.next() : run.skip();
 }
+const finishCutin = (
+  run: TutorialRun,
+  w: ReturnType<typeof createTutorialWorld>,
+) => run.observe(w, 0, STEP_CUTIN_S);
 
 describe("tutorial run (W3)", () => {
   it("defines the 12 steps of the proposal", () => {
@@ -129,24 +134,38 @@ describe("tutorial run (W3)", () => {
       "T11",
     ]);
   });
-  it("opens with the intro and the first step, then advances on movement", () => {
+  it("opens without a cut-in, holds the attained step, and advances once on the clock", () => {
     const run = new TutorialRun(() => 0);
     const w = createTutorialWorld();
     expect(said(run.begin())).toEqual(["tut-intro", "tut-move"]);
     expect(run.step.id).toBe("T1");
+    expect(run.cutinTitle).toBeUndefined();
     run.observe(w, 0, 0.1);
     w.players[0].z -= MOVE_GOAL_M / 2;
     run.observe(w, 0, 0.1);
     expect(run.text("pc")).toContain(`${MOVE_GOAL_M / 2}/${MOVE_GOAL_M}m`);
     w.players[0].z -= MOVE_GOAL_M / 2 + 0.1;
     const done = run.observe(w, 0, 0.1);
-    expect(said(done)).toEqual(["tut-ack-1", "tut-look"]);
+    expect(said(done)).toEqual(["tut-ack-1"]);
+    expect(run.step.id).toBe("T1");
+    expect(run.cutinTitle).toBe("移動");
+    expect(run.waitingForNext).toBe(true);
+    const progress = run.progress;
+    w.players[0].z -= 20;
+    expect(run.observe(w, Math.PI, STEP_CUTIN_S - 0.05)).toEqual([]);
+    expect(run.progress).toBe(progress);
+    expect(run.skip()).toEqual([]);
+    expect(said(run.observe(w, Math.PI, 0.1))).toEqual(["tut-look"]);
     expect(run.step.id).toBe("T2");
+    expect(run.cutinTitle).toBeUndefined();
+    expect(run.waitingForNext).toBe(false);
+    expect(run.observe(w, Math.PI, 0.1)).toEqual([]);
   });
   it("counts look rotation, hits, reload, swap, dodge and jump", () => {
     const { run, w } = runTo(2);
     run.observe(w, 0, 0.1);
     run.observe(w, ((LOOK_GOAL_DEG + 1) * Math.PI) / 180, 0.1);
+    finishCutin(run, w);
     expect(run.step.id).toBe("T3");
     run.observe(w, 0, 0.1);
     for (let i = 0; i < HIT_GOAL; i++)
@@ -159,6 +178,7 @@ describe("tutorial run (W3)", () => {
         z: 0,
       });
     run.observe(w, 0, 0.1);
+    finishCutin(run, w);
     expect(run.step.id).toBe("T4");
     const p = w.players[0];
     run.observe(w, 0, 0.1);
@@ -167,18 +187,22 @@ describe("tutorial run (W3)", () => {
     expect(run.step.id).toBe("T4");
     p.reload = 0;
     run.observe(w, 0, 0.1);
+    finishCutin(run, w);
     expect(run.step.id).toBe("T5");
     run.observe(w, 0, 0.1);
     p.slot = 1;
     run.observe(w, 0, 0.1);
+    finishCutin(run, w);
     expect(run.step.id).toBe("T6");
     run.observe(w, 0, 0.1);
     p.evade = 0.2;
     run.observe(w, 0, 0.1);
+    finishCutin(run, w);
     expect(run.step.id).toBe("T7");
     run.observe(w, 0, 0.1);
     p.y = 0.5;
     run.observe(w, 0, 0.1);
+    finishCutin(run, w);
     expect(run.step.id).toBe("T8");
   });
   it("needs three kills, then the sample pickup with the drop rule", () => {
@@ -193,14 +217,19 @@ describe("tutorial run (W3)", () => {
         y: 0,
         z: 0,
       });
-    apply(run, w, run.observe(w, 0, 0.1));
+    run.observe(w, 0, 0.1);
+    apply(run, w, finishCutin(run, w));
     expect(run.step.id).toBe("T9");
     run.observe(w, 0, 0.1);
     w.pending[TUTORIAL_PLAYER] = [w.drops[0].weapon];
     const picked = run.observe(w, 0, 0.1);
     expect(said(picked)).toContain("tut-drop-rule");
+    expect(run.cutinTitle).toBe("回収");
+    expect(finishCutin(run, w)).toEqual([]);
+    expect(run.cutinTitle).toBeUndefined();
+    expect(run.waitingForNext).toBe(true);
     expect(run.step.id).toBe("T9");
-    run.observe(w, 0, lineSeconds("tut-drop-rule") + 0.1);
+    run.observe(w, 0, lineSeconds("tut-drop-rule") - STEP_CUTIN_S + 0.1);
     expect(run.step.id).toBe("T10");
   });
   it("plays both health lines and waits for a real medkit use", () => {
@@ -213,12 +242,20 @@ describe("tutorial run (W3)", () => {
     stepTutorial(w, { ...idle(), revive: true }, "health");
     expect(w.players[0].hp).toBe(maxHp(w));
     expect(w.solo!.medkit).toBe(false);
-    const end = run.observe(w, 0, 0.1);
+    const cleared = run.observe(w, 0, 0.1);
+    expect(achieved(cleared)).toEqual(["medkit"]);
+    expect(said(cleared)).toEqual([]);
+    expect(run.cutinTitle).toBe("体力");
+    expect(run.manual).toBeUndefined();
+    expect(run.next()).toEqual([]);
+    const end = finishCutin(run, w);
     expect(said(end)).toEqual(["tut-complete"]);
     expect(end.some((a) => a.type === "complete")).toBe(true);
     expect(run.step.id).toBe("T11");
     expect(run.manual).toBe("finish");
     expect(run.done).toBe(true);
+    expect(run.cutinTitle).toBeUndefined();
+    expect(run.observe(w, 0, 2)).toEqual([]);
   });
   it("never repeats the previous acknowledgement", () => {
     const run = new TutorialRun(() => 0);
@@ -228,19 +265,22 @@ describe("tutorial run (W3)", () => {
     for (let i = 0; i < 3; i++) {
       run.observe(w, 0, 0.1);
       w.players[0].z -= 20;
-      w.events.push({
-        id: 3000 + i * 10,
-        type: "hit",
-        owner: TUTORIAL_PLAYER,
-        x: 0,
-        y: 0,
-        z: 0,
-      });
+      for (let hit = 0; hit < HIT_GOAL; hit++)
+        w.events.push({
+          id: 3000 + i * 10 + hit,
+          type: "hit",
+          owner: TUTORIAL_PLAYER,
+          x: 0,
+          y: 0,
+          z: 0,
+        });
       const a = said(run.observe(w, Math.PI, 0.1)).filter((id) =>
         id.startsWith("tut-ack"),
       );
       acks.push(...a);
+      finishCutin(run, w);
     }
+    expect(acks).toHaveLength(3);
     for (let i = 1; i < acks.length; i++) expect(acks[i]).not.toBe(acks[i - 1]);
   });
   it("nudges once after 20 seconds and offers a skip after 10", () => {
@@ -252,6 +292,7 @@ describe("tutorial run (W3)", () => {
     expect(said(run.observe(w, 0, NUDGE_AFTER_S))).toEqual(["tut-nudge"]);
     expect(said(run.observe(w, 0, NUDGE_AFTER_S))).toEqual([]);
     expect(said(run.skip())).toEqual(["tut-look"]);
+    expect(run.cutinTitle).toBeUndefined();
   });
   it("ends from the pause menu with the skip line", () => {
     const { run } = runTo(3);
@@ -339,11 +380,13 @@ describe("C-6 F2: training achievements", () => {
     run.observe(w, 0, 0.1);
     p.z -= MOVE_GOAL_M + 0.1;
     expect(achieved(run.observe(w, 0, 0.1))).toEqual(["move"]);
+    finishCutin(run, w);
 
     run.observe(w, 0, 0.1);
     expect(
       achieved(run.observe(w, ((LOOK_GOAL_DEG + 1) * Math.PI) / 180, 0.1)),
     ).toEqual(["look"]);
+    finishCutin(run, w);
 
     run.observe(w, 0, 0.1);
     for (let i = 0; i < HIT_GOAL; i++)
@@ -356,25 +399,30 @@ describe("C-6 F2: training achievements", () => {
         z: 0,
       });
     expect(achieved(run.observe(w, 0, 0.1))).toEqual(["fire"]);
+    finishCutin(run, w);
 
     run.observe(w, 0, 0.1);
     p.reload = 1;
     run.observe(w, 0, 0.1);
     p.reload = 0;
     expect(achieved(run.observe(w, 0, 0.1))).toEqual(["reload"]);
+    finishCutin(run, w);
 
     run.observe(w, 0, 0.1);
     p.slot = 1;
     expect(achieved(run.observe(w, 0, 0.1))).toEqual(["swap"]);
+    finishCutin(run, w);
 
     run.observe(w, 0, 0.1);
     p.evade = 0.2;
     expect(achieved(run.observe(w, 0, 0.1))).toEqual(["dodge"]);
+    finishCutin(run, w);
 
     run.observe(w, 0, 0.1);
     p.y = 0.5;
     expect(achieved(run.observe(w, 0, 0.1))).toEqual(["jump"]);
 
+    apply(run, w, finishCutin(run, w));
     apply(run, w, run.observe(w, 0, 0.1));
     for (let i = 0; i < KILL_GOAL; i++)
       w.events.push({
@@ -387,7 +435,7 @@ describe("C-6 F2: training achievements", () => {
       });
     const killed = run.observe(w, 0, 0.1);
     expect(achieved(killed)).toEqual(["kill"]);
-    apply(run, w, killed);
+    apply(run, w, finishCutin(run, w));
 
     run.observe(w, 0, 0.1);
     w.pending[TUTORIAL_PLAYER] = [w.drops[0].weapon];
@@ -397,6 +445,7 @@ describe("C-6 F2: training achievements", () => {
 
     stepTutorial(w, { ...idle(), revive: true }, "health");
     expect(achieved(run.observe(w, 0, 0.1))).toEqual(["medkit"]);
+    finishCutin(run, w);
     expect(run.step.id).toBe("T11");
   });
   it("does not emit achievements for skipping or quitting", () => {

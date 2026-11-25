@@ -1800,7 +1800,7 @@ function frame(now: number) {
     world,
     local,
     controls.input.yaw,
-    active && (screen === "battle" || tutorialStage?.canControl === true),
+    active && (screen === "battle" || tutorialStage?.playing === true),
   );
   const rendered =
     !encounterActive &&
@@ -1814,7 +1814,7 @@ function frame(now: number) {
       active &&
         (screen === "battle" ||
           screen === "collection" ||
-          tutorialStage?.canControl === true),
+          tutorialStage?.playing === true),
       controls.scoped,
       controls.aiming,
     );
@@ -1977,7 +1977,7 @@ $("pause").innerHTML = pauseButtonMarkup;
 $("pause").onclick = pauseCurrentScreen;
 document.addEventListener("keydown", (e) => {
   if (tutorialStage) {
-    if (e.code === "KeyH") tutorialStage.heal();
+    if (e.code === "KeyH" && !e.repeat) tutorialStage.heal();
     if (e.code === "Escape") tutorialStage.pause();
     return;
   }

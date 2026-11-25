@@ -38,6 +38,7 @@ export const DODGE_COOLDOWN_S = 2.2;
 /** 20秒たっても達成しなければ促しを1回。10秒たつと「この手順を飛ばす」を出す。 */
 export const NUDGE_AFTER_S = 20;
 export const SKIP_AFTER_S = 10;
+export const STEP_CUTIN_S = 1.1;
 /** 音声が無いときも同じ間で進めるための、台詞の長さの見込み（実測は約5.6字/秒）。 */
 export const lineSeconds = (id: string) =>
   (controlVoiceLine(id)?.text.length ?? 0) / 5.5 + 0.3;
@@ -180,15 +181,13 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
 ];
 
 const STEP_BY_ID = new Map(TUTORIAL_STEPS.map((step) => [step.id, step]));
-export const TUTORIAL_COURSES: Record<
-  TutorialCourse,
-  readonly TutorialStep[]
-> = {
-  full: TUTORIAL_STEPS,
-  first: (
-    ["T0", "T1", "T3", "T5", "T6", "T11"] as const
-  ).map((id) => STEP_BY_ID.get(id)!),
-};
+export const TUTORIAL_COURSES: Record<TutorialCourse, readonly TutorialStep[]> =
+  {
+    full: TUTORIAL_STEPS,
+    first: (["T0", "T1", "T3", "T5", "T6", "T11"] as const).map((id) =>
+      STEP_BY_ID.get(id)!,
+    ),
+  };
 
 export type TutorialAction =
   | { type: "say"; id: string }
@@ -233,8 +232,7 @@ export class TutorialRun {
     reloadSeen: boolean;
     pending: number;
   };
-  /** T9 達成後、tut-drop-rule を聞く間（見込み）だけ待つ。 */
-  private holdUntil?: number;
+  private advance?: { cutinUntil: number; at: number };
   constructor(
     private random: () => number = Math.random,
     private course: TutorialCourse = "full",
@@ -253,6 +251,14 @@ export class TutorialRun {
   }
   get total() {
     return this.steps.length - 1;
+  }
+  get waitingForNext() {
+    return this.advance !== undefined && !this.done;
+  }
+  get cutinTitle() {
+    if (!this.done && this.advance && this.elapsed < this.advance.cutinUntil)
+      return this.step.title;
+    return undefined;
   }
   /** この課程で使う既存の台詞だけ（相づち・促し・終了を含む）。 */
   voiceIds() {
@@ -277,13 +283,13 @@ export class TutorialRun {
       this.started &&
       !this.done &&
       practice(this.step.id) &&
-      this.holdUntil === undefined &&
+      !this.waitingForNext &&
       this.elapsed >= SKIP_AFTER_S
     );
   }
   /** T10 の「次へ」と T11 の「訓練を終える」。 */
   get manual(): "next" | "finish" | undefined {
-    if (this.step.id === "T10") return "next";
+    if (this.step.id === "T10" && !this.waitingForNext) return "next";
     if (this.step.id === "T11") return "finish";
     return undefined;
   }
@@ -300,19 +306,14 @@ export class TutorialRun {
   observe(w: World, yaw: number, dt: number): TutorialAction[] {
     if (!this.started || this.done) return [];
     this.elapsed += dt;
+    if (this.advance)
+      return this.elapsed >= this.advance.at ? this.enter(this.index + 1) : [];
     const actions = this.flush();
     const p = w.players.find((v) => v.id === TUTORIAL_PLAYER);
     if (!p) return actions;
     const event = w.events.reduce((m, e) => Math.max(m, e.id), 0);
     if (!this.base) this.rebase(w, yaw);
     const base = this.base!;
-    if (this.holdUntil !== undefined) {
-      if (this.elapsed >= this.holdUntil) {
-        this.holdUntil = undefined;
-        actions.push(...this.enter(this.index + 1));
-      }
-      return actions;
-    }
     const s = this.step;
     switch (s.id) {
       case "T1":
@@ -354,7 +355,7 @@ export class TutorialRun {
         // 音声の長さで操作前に終了させず、救急箱の実使用（または「次へ」）を待つ。
         if (w.solo && !w.solo.medkit) {
           actions.push({ type: "achievement", operation: "medkit" });
-          actions.push(...this.enter(this.index + 1));
+          this.waitAfterClear();
         }
         return actions;
       default:
@@ -379,7 +380,7 @@ export class TutorialRun {
   }
   /** T10 の「次へ」。 */
   next(): TutorialAction[] {
-    if (this.step.id !== "T10") return [];
+    if (this.manual !== "next") return [];
     return this.enter(this.index + 1);
   }
   /** 一時停止から「訓練を終了」。 */
@@ -395,12 +396,16 @@ export class TutorialRun {
     if (operation) actions.push({ type: "achievement", operation });
     actions.push({ type: "say", id: this.pickAck() });
     const after = this.step.after;
-    if (after) {
-      actions.push({ type: "say", id: after });
-      this.holdUntil = this.elapsed + lineSeconds(after);
-      return actions;
-    }
-    return [...actions, ...this.enter(this.index + 1)];
+    if (after) actions.push({ type: "say", id: after });
+    this.waitAfterClear(after ? lineSeconds(after) : 0);
+    return actions;
+  }
+  private waitAfterClear(voiceWait = 0) {
+    // 回収後の説明待ちと帯の表示を同じ時点から数える。
+    this.advance = {
+      cutinUntil: this.elapsed + STEP_CUTIN_S,
+      at: this.elapsed + Math.max(STEP_CUTIN_S, voiceWait),
+    };
   }
   private pickAck() {
     const choices = ACKS.filter((id) => id !== this.lastAck);
@@ -414,7 +419,7 @@ export class TutorialRun {
     this.elapsed = 0;
     this.nudged = false;
     this.base = undefined;
-    this.holdUntil = undefined;
+    this.advance = undefined;
     this.queue = [];
     const s = this.step;
     const actions: TutorialAction[] = [
