@@ -1,5 +1,6 @@
 import "./tutorial-stage.css";
 import type { Weapon } from "../shared/defs";
+import { neutral } from "../shared/game";
 import { maxHp, useMedkit } from "../shared/solo-progression";
 import { createTrainingWorld, resetTargets } from "../shared/training";
 import {
@@ -75,6 +76,8 @@ export class TutorialStage {
   private readonly help: HTMLElement;
   private readonly zoneLabel: HTMLElement;
   private readonly count: HTMLElement;
+  private readonly cutin: HTMLElement;
+  private readonly cutinTitle: HTMLElement;
   private readonly medkit =
     document.querySelector<HTMLButtonElement>("#revive")!;
   private readonly device = matchMedia("(pointer: coarse)").matches
@@ -108,7 +111,9 @@ export class TutorialStage {
       <button id="tutorial-skip" type="button" hidden>この手順を飛ばす</button>
       <button id="tutorial-next" type="button" hidden>次へ</button>
       <button id="tutorial-finish" type="button" class="primary" hidden>${toSortie ? "出撃準備へ" : "訓練を終える"}</button>
-    </section><section id="tutorial-stage-panel" class="tutorial-stage-panel">
+    </section><div id="tutorial-cutin" class="tutorial-stage-cutin" role="status" aria-atomic="true" hidden>
+      <strong>達成</strong><span id="tutorial-cutin-title"></span>
+    </div><section id="tutorial-stage-panel" class="tutorial-stage-panel">
       <button id="training-start" class="primary" type="button">訓練を始める</button>
       <button id="training-exit" type="button">訓練を終了</button>
     </section>`;
@@ -123,6 +128,9 @@ export class TutorialStage {
     this.help = find("training-stats");
     this.zoneLabel = find("tutorial-zone");
     this.count = find("tutorial-count");
+    this.cutin = find("tutorial-cutin");
+    this.cutinTitle = find("tutorial-cutin-title");
+    this.controls.ignoreUnstartedKeyRepeats = true;
     this.medkit.hidden = true;
     this.medkit.innerHTML = "<span>救急箱</span><small>1 / H</small>";
     this.medkit.setAttribute("aria-label", "救急箱で全快");
@@ -153,8 +161,12 @@ export class TutorialStage {
     this.start.focus({ preventScroll: true });
   }
 
-  get canControl() {
+  get playing() {
     return this.run.started && !this.run.done && !this.paused && !this.gate;
+  }
+
+  get canControl() {
+    return this.playing && !this.run.waitingForNext;
   }
 
   private get reduced() {
@@ -188,23 +200,32 @@ export class TutorialStage {
         const { actions } = this.gate;
         this.gate = undefined;
         this.voice.say("tut2-stage-shadow");
-        this.apply(actions, true);
+        this.apply(actions, "gate");
       }
-    } else if (elapsed && this.canControl) {
+    } else if (elapsed && this.playing) {
+      const waiting = this.run.waitingForNext;
+      const { yaw, pitch, seq } = this.controls.input;
+      // 直前の回避やジャンプは終わらせる。帯の間に操作や手順の判定は行わない。
+      const idle = waiting
+        ? { ...neutral(), yaw, pitch, seq, cameraAim: true }
+        : undefined;
       this.accumulator += elapsed;
       while (this.accumulator >= 0.05) {
         stepTutorial(
           this.world,
-          this.controls.read(),
+          idle ?? this.controls.read(),
           this.arena,
           0.05,
           this.practiceTargets(),
         );
         this.accumulator -= 0.05;
       }
-      this.apply(
-        this.run.observe(this.world, this.controls.input.yaw, elapsed),
-      );
+      const actions = this.run.observe(this.world, yaw, elapsed);
+      if (!waiting && this.run.waitingForNext) {
+        this.controls.enabled = false;
+        this.controls.reset();
+      }
+      this.apply(actions, waiting ? "cut-in" : undefined);
     } else this.accumulator = 0;
     this.scenery.update(this.world, elapsed, this.gateOpen, this.reduced);
     this.refreshBar();
@@ -236,7 +257,7 @@ export class TutorialStage {
     return this.zone === "range" ? RANGE_TARGETS : [];
   }
 
-  private apply(actions: TutorialAction[], fromGate = false) {
+  private apply(actions: TutorialAction[], source?: "gate" | "cut-in") {
     if (!actions.length) return;
     const step = actions.find((a) => a.type === "step");
     const lines = actions.flatMap((a) =>
@@ -246,14 +267,16 @@ export class TutorialStage {
       if (action.type === "achievement")
         markOperationFlag(`op:${action.operation}`);
     }
-    if (step?.id === "T8" && !fromGate) {
+    if (step?.id === "T8" && source !== "gate") {
       this.place("gate");
       resetTargets(this.world, []);
       this.gate = { elapsed: 0, actions: actions.slice(actions.indexOf(step)) };
-      this.voice.replace(
+      const gateLines = [
         ...lines.filter((line) => line !== "tut-kill"),
         "tut2-stage-gate",
-      );
+      ];
+      if (source === "cut-in") this.voice.say(...gateLines);
+      else this.voice.replace(...gateLines);
       return;
     }
     if (step && STEP_ZONE[step.id] !== this.zone)
@@ -269,14 +292,13 @@ export class TutorialStage {
     }
     if (step?.id === "T10") lines.push("tut-medkit");
     if (step?.id === "T11" && this.toSortie) lines.push("tut2-to-sortie");
-    if (
-      step?.id === "T1" ||
-      fromGate ||
-      step?.id === "T9" ||
-      (!step && !this.run.done)
-    )
+    if (!lines.length) return;
+    // 最終区画の案内は順に流す。それまでは帯が出たら相づちを始める。
+    const acknowledgeNow = this.run.waitingForNext && this.zone !== "field";
+    if (acknowledgeNow || this.run.done) this.voice.replace(...lines);
+    else if (source || !step || step.id === "T1" || step.id === "T9")
       this.voice.say(...lines);
-    else if (lines.length) this.voice.replace(...lines);
+    else this.voice.replace(...lines);
   }
 
   private refreshBar() {
@@ -303,6 +325,10 @@ export class TutorialStage {
       ? `${this.run.number} / ${this.run.total}`
       : "報酬なし · 失敗なし";
     if (this.count.textContent !== count) this.count.textContent = count;
+    const cutinTitle = this.paused ? undefined : this.run.cutinTitle;
+    if (cutinTitle && this.cutinTitle.textContent !== cutinTitle)
+      this.cutinTitle.textContent = cutinTitle;
+    this.cutin.toggleAttribute("hidden", !cutinTitle);
     this.skip.hidden = this.paused || !!this.gate || !this.run.canSkip;
     this.next.hidden = this.paused || this.run.manual !== "next";
     this.finish.hidden = this.run.manual !== "finish";
@@ -314,6 +340,7 @@ export class TutorialStage {
   }
 
   dispose() {
+    this.controls.ignoreUnstartedKeyRepeats = false;
     this.events.abort();
     this.scenery.dispose();
     clearTutorialLoot(this.world);

@@ -55,6 +55,73 @@ body.tutorial-stage-active #ui {
   flex-shrink: 0;
   pointer-events: auto;
 }
+.tutorial-stage-cutin {
+  --tutorial-cutin-edge: color-mix(
+    in srgb,
+    var(--field-light) 65%,
+    transparent
+  );
+  --tutorial-cutin-fill: color-mix(
+    in srgb,
+    var(--field-metal) 89%,
+    var(--field-light)
+  );
+  position: fixed;
+  inset-inline: calc(var(--safe-left) + 12px) calc(var(--safe-right) + 12px);
+  top: 40%;
+  margin-inline: auto;
+  max-width: 470px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 7px 12px;
+  color: var(--field-button-text);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--field-metal) 88%, transparent),
+    var(--tutorial-cutin-fill) 22% 78%,
+    color-mix(in srgb, var(--field-metal) 88%, transparent)
+  );
+  border-block: 1px solid var(--tutorial-cutin-edge);
+  box-shadow: 0 0 22px color-mix(in srgb, black 55%, transparent);
+  text-shadow: 0 2px 4px var(--field-metal);
+  pointer-events: none;
+  z-index: 6;
+  animation: tutorial-cutin-enter 160ms ease-out both;
+}
+.tutorial-stage-cutin:not([hidden]) {
+  display: flex;
+}
+.tutorial-stage-cutin strong {
+  color: var(--field-light);
+  font-size: clamp(24px, 8dvh, 34px);
+  letter-spacing: 0.08em;
+}
+.tutorial-stage-cutin span {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--tutorial-cutin-edge);
+  font-size: clamp(15px, 4.5dvh, 20px);
+  font-weight: 700;
+}
+@keyframes tutorial-cutin-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes tutorial-cutin-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-stage-cutin {
+    animation: tutorial-cutin-fade 90ms linear both;
+  }
+}
+html[data-menu-reduced-motion="true"] .tutorial-stage-cutin {
+  animation: tutorial-cutin-fade 90ms linear both;
+}
 .tutorial-stage-panel {
   position: fixed;
   inset: calc(var(--safe-top) + 51px) 0 0;
