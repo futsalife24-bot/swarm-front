@@ -26,7 +26,7 @@ export function mountOrihaPlaza(
   const body = new T.Group();
   const camera = new T.OrthographicCamera(-1, 1, 1.22, -1.22, 0.1, 30);
   camera.position.set(0.55, 5.88, 5.6);
-  camera.lookAt(0.21, 0.32, 0);
+  camera.lookAt(0.21, 0.43, 0);
   camera.updateMatrixWorld();
   const light = new T.DirectionalLight(0xffdfb1, 2.15);
   light.position.set(-2.2, 4, 2.5);

@@ -1,12 +1,12 @@
 import * as T from "three";
 
 const width = 16;
-const rear = -1.65;
+const rear = -1.17;
 const depth = 6;
 const beds = [
-  { x: -3.12, z: -0.78, width: 1.06 },
-  { x: -0.37, z: -1.24, width: 0.85 },
-  { x: 3.04, z: -0.98, width: 1.02 },
+  { x: -3.12, z: -0.56, width: 1.06 },
+  { x: -0.45, z: -0.68, width: 0.85 },
+  { x: 3.04, z: -0.74, width: 1.02 },
 ];
 const bench = { x: 2.02, z: -0.27 };
 const rocks = [
@@ -80,7 +80,7 @@ function lawnTexture() {
 
     const trail = new Path2D();
     trail.moveTo(-1.62, rear - 0.22);
-    trail.bezierCurveTo(-1.65, -1.14, -2.44, -0.89, -2.42, -0.24);
+    trail.bezierCurveTo(-1.65, -0.82, -2.44, -0.79, -2.42, -0.24);
     trail.bezierCurveTo(-2.48, 0.58, -1.63, 1.27, -1.35, 1.9);
     trail.bezierCurveTo(-1.06, 2.55, -0.84, 3.2, -0.14, rear + depth);
     ctx.lineWidth = 0.84;
@@ -107,6 +107,18 @@ function lawnTexture() {
         ctx.fillRect(x, z, 0.02 + random() * 0.045, 0.018 + random() * 0.026);
       }
     }
+    ctx.strokeStyle = "#c3c18064";
+    ctx.lineWidth = 0.012;
+    ctx.beginPath();
+    for (let i = 0; i < 460; i++) {
+      const x = (random() - 0.5) * width;
+      const z = rear + random() * depth;
+      if (x > -3.05 && x < -0.82) continue;
+      ctx.moveTo(x - 0.035, z - 0.018);
+      ctx.lineTo(x, z + 0.011);
+      ctx.lineTo(x + 0.022, z - 0.031);
+    }
+    ctx.stroke();
   });
 }
 
@@ -160,8 +172,11 @@ export function makeBuddyGarden() {
 
   // 菜園の向こうに、基地側の壁と低い手すりを置く。
   for (const x of [-4.5, 0.1, 4.6]) {
-    place(box, distantWall, [x, 0.03, -2.35], [4.05, 0.43, 0.34]);
-    place(box, distantRim, [x, 0.27, -2.35], [4.12, 0.055, 0.39]);
+    place(box, distantWall, [x, -0.26, -1.94], [4.05, 0.51, 0.34]);
+    place(box, distantRim, [x, 0.01, -1.94], [4.12, 0.055, 0.39]);
+  }
+  for (const x of [-3.25, 2.68]) {
+    place(box, distantWall, [x, 0.13, -2.04], [0.46, 0.52, 0.32]);
   }
   for (const [start, end] of [
     [-8, -2.13],
@@ -194,6 +209,13 @@ export function makeBuddyGarden() {
         [offset, 0.255, z],
         [0.23, 0.19 + (i % 2) * 0.06, 0.17],
         x + i,
+      );
+      place(
+        leaves,
+        foliage[(i + 2) % foliage.length],
+        [offset + 0.06, 0.235, z + 0.11],
+        [0.15, 0.11, 0.12],
+        i,
       );
       place(
         stone,
