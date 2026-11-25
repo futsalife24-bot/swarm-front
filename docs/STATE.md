@@ -8,6 +8,10 @@
 
 着手時の本流は `3a858c54`。変更前・変更後とも単体2,279件中2,274件が合格した。失敗は会敵映像1件と戦闘の再現性4件で、項目名まで一致。新規失敗と実行エラーは0件。保存147/147件、型チェック、本番用ビルドが通過した。
 
+PR #465 を取り込んだ本流 `b73dd3773f5d4ad86ced2a798aa0a4c952b69ea5` でも、単体と保存の結果は一致し、型チェック、本番用ビルド、公開前の予行を通過した。既存のCloudflare Workerへ版 `85d86dcc-d067-4c54-91ac-fe6241deb701` を公開し、100％配信を確認した。配信ファイル28件が本番用ビルドと一致し、通信確認はHTTP 200だった。[変更PR #465](https://github.com/futsalife24-bot/swarm-front/pull/465)・[公開先](https://swarm-front.melosalife-24.workers.dev/)
+
+公開版のChrome（844×390）でタイトルから庭を開き、オリハの見え方と基地へ戻る操作を確認した。試験でモデルの取得を止めた場合は立ち絵が表示された。画面の例外は0件。[公開版の庭](evidence/buddy-care-garden-20261125/published-garden-844.png)・[公開版の立ち絵](evidence/buddy-care-garden-20261125/published-portrait-fallback.png)
+
 手元の作業場所は `C:/Users/futsa/bibi-bridge/work/20261125-buddy-care-garden/swarm-front`。経過は同フォルダの `worker-status.md` に記録した。
 
 ## 2026-11-25 オリハのお世話広場を試作
