@@ -102,6 +102,7 @@ import {
   readFrontSurvivalLoadout,
   recoverFrontCampaignRewards,
   highestClearedStage,
+  nextCampaignStage,
 } from "./front-campaign";
 import {
   soldier,
@@ -317,15 +318,12 @@ function home() {
   } catch (error) {
     recoveryError = (error as Error).message;
   }
+  const campaign = readFrontCampaign(progressStorage);
   $("ui").innerHTML = homeMarkup({
-    stage: STAGES[0],
-    inventoryCount:
-      readFrontCampaign(progressStorage).save?.inventory.length ?? 0,
+    stage: STAGES[nextCampaignStage(campaign.save) - 1],
+    inventoryCount: campaign.save?.inventory.length ?? 0,
     error:
-      recoveryError ||
-      campaignBootError ||
-      progress.error ||
-      readFrontCampaign(progressStorage).error,
+      recoveryError || campaignBootError || progress.error || campaign.error,
   });
   $("ui").querySelector(".command-heading .eyebrow")!.textContent =
     "出撃メニュー";

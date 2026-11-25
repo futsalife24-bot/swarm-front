@@ -141,7 +141,7 @@ import {
 import { RewardedAdSession, type AdOutcome } from "./rewarded-ad";
 
 import { openBestiary } from "./bestiary";
-import { highestClearedStage } from "./front-campaign";
+import { highestClearedStage, nextCampaignStage } from "./front-campaign";
 import { readFrontProgress } from "./front-progress";
 import { firstVictoryRoute, nextFtueStep } from "./ftue";
 import { unlockState } from "./unlock-stage";
@@ -162,7 +162,7 @@ import {
   checkDeveloperSession,
   returnToNormal,
 } from "./developer-access";
-import { stageFor, mapFor, troopCount } from "../shared/stages";
+import { STAGES, stageFor, mapFor, troopCount } from "../shared/stages";
 import {
   WEAPONS,
   FAMILY_NAMES,
@@ -2469,10 +2469,13 @@ function showHome(initialized: boolean) {
   const ftueStep = currentFtueStep(initialized);
   const unlock = currentUnlock();
   ui.innerHTML = homeMarkup({
-    stage: stageFor({
-      stage: campaignNumber(stage),
-      solo: { stage, difficulty },
-    }),
+    stage:
+      mode === "normal"
+        ? STAGES[nextCampaignStage(initialized ? save : null) - 1]
+        : stageFor({
+            stage: campaignNumber(stage),
+            solo: { stage, difficulty },
+          }),
     inventoryCount: initialized ? save.inventory.length : 0,
     pendingCount: initialized ? save.pending.length : 0,
     install: canInstallApp(),

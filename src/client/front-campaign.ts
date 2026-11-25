@@ -23,8 +23,16 @@ import {
   type FrontSurvivalPlan,
   type FrontSurvivalTraining,
 } from "../shared/front-progression";
-import { campaignNumber, CAMPAIGN_COUNT } from "../shared/campaign";
-import { validNewWeapon, type NewWeapon } from "../shared/progression";
+import {
+  campaignNumber,
+  CAMPAIGN_COUNT,
+  normalSaveId,
+} from "../shared/campaign";
+import {
+  missionKey,
+  validNewWeapon,
+  type NewWeapon,
+} from "../shared/progression";
 import { weaponLevel } from "../shared/weapon-growth";
 import { frontSurvivalRewardCount } from "../shared/front-survival";
 import { readFrontProgress, type FrontStorage } from "./front-progress";
@@ -49,6 +57,13 @@ export function highestClearedStage(save: ProgressSave | null) {
       .filter(([, flags]) => flags[0])
       .map(([key]) => campaignNumber(Number(key.split(":")[0]))),
   );
+}
+export function nextCampaignStage(save: ProgressSave | null): number {
+  for (let stage = 1; stage <= CAMPAIGN_COUNT; stage++) {
+    if (!save?.missions?.[missionKey(normalSaveId(stage), "normal")]?.[0])
+      return stage;
+  }
+  return CAMPAIGN_COUNT;
 }
 export interface SurvivalSpoils {
   /** 新規協力報酬の運用情報。参加の詳細なラン内集計はクライアントへ送らない。 */
