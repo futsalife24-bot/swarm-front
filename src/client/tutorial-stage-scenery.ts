@@ -321,6 +321,7 @@ export class TutorialStageScenery {
 
   setZone(zone: TutorialZone) {
     this.zone = zone;
+    this.view.tutorialIdleTime = zone === "finish" ? 0 : undefined;
     if (this.returnSign) this.returnSign.visible = zone === "finish";
     if (zone === "field") this.flyAt = 0;
   }
@@ -335,6 +336,8 @@ export class TutorialStageScenery {
   }
 
   update(world: World, dt: number, gate: number, reduced: boolean) {
+    if (this.view.tutorialIdleTime !== undefined)
+      this.view.tutorialIdleTime += dt;
     const [sky, fill, ambient, sun] = LIGHT[this.zone];
     const blend = reduced ? 1 : 1 - Math.exp(-dt * 5);
     this.lighting.sky.lerp(this.color.setHex(sky), blend);
@@ -427,5 +430,6 @@ export class TutorialStageScenery {
     for (const texture of this.signs) texture.dispose();
     this.root.removeFromParent();
     this.view.tutorialLighting = undefined;
+    this.view.tutorialIdleTime = undefined;
   }
 }
