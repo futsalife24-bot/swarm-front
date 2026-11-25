@@ -1,3 +1,4 @@
+import { queueOrihaCelebration } from "./buddy-care";
 import {
   settleBuddyRun,
   freshBuddyProgress,
@@ -130,9 +131,10 @@ export function persistSharedCoopSave(
       updated.receipts.push(receipt);
     }
   }
-  validateProgress(updated);
-  persistProgress(updated, storage);
-  const committed = project(updated);
+  const finalized = campaign ? queueOrihaCelebration(s, updated) : updated;
+  validateProgress(finalized);
+  persistProgress(finalized, storage);
+  const committed = project(finalized);
   // Publish the complete committed projection after storage succeeds. The caller
   // reuses this object for the result screen and later preference writes.
   Object.assign(next, committed);

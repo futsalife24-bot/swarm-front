@@ -25,9 +25,19 @@ export interface BuddyDrawReceipt {
   duplicate: boolean;
   guaranteed: boolean;
 }
+export type BuddyCareKind = "feed" | "play" | "pet";
+export interface BuddyCare {
+  affinity: number;
+  lastCaredAt: string;
+  lastCareDay: string;
+  counts: Record<BuddyCareKind, number>;
+  lastCareByAction?: Partial<Record<BuddyCareKind, string>>;
+  celebrationPending?: true;
+}
 export interface BuddyProgress {
   version: 1;
   owned: Partial<Record<BuddyId, BuddyGrowth>>;
+  care?: Record<BuddyId, BuddyCare>;
   selected: BuddyId | null;
   starterChosen: boolean;
   tickets: number;

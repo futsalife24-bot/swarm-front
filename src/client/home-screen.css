@@ -122,6 +122,48 @@ body[data-screen="title"] #ui .home-challenges button:hover {
 body[data-screen="title"] #ui .home-challenges .weekly-title-button {
   padding-right: 26px;
 }
+body[data-screen="title"] #ui .home-challenges:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, auto);
+  gap: 4px;
+}
+body[data-screen="title"] #ui .home-challenges:has(> :nth-child(4)) > button {
+  padding-inline: 5px;
+  font-size: clamp(10px, 1.31vw, 14px);
+}
+body[data-screen="title"]
+  #ui
+  .home-challenges:has(> :nth-child(4))
+  > .weekly-title-button {
+  padding-right: 19px;
+}
+body[data-screen="title"]
+  #ui
+  .home-challenges:has(> :nth-child(4))
+  .weekly-notification:not(:empty) {
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 2px;
+  font-size: 10px;
+}
+body[data-screen="title"]
+  #ui
+  .home-challenges
+  .weekly-title-button#pt-buddy-care {
+  padding-right: 12px;
+}
+#pt-buddy-care .weekly-notification {
+  top: 3px;
+  right: 3px;
+  width: 9px;
+  min-width: 0;
+  height: 9px;
+  padding: 0;
+}
+@media (max-width: 690px) {
+  body[data-screen="title"] #ui .home-challenges:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 body[data-screen="title"] #ui .home-utilities button {
   display: flex;
   justify-content: center;
