@@ -1,9 +1,18 @@
 import { applyBuddyAction, type BuddyAction } from "./buddy-controller";
+import {
+  readBuddyCare,
+  recordOrihaCare,
+  takeOrihaCelebration,
+} from "./buddy-care";
 import { getBuddySkillView, getBuddyUiState } from "./buddy-presentation";
-import { mountBuddyMenu, createBuddySkillButton } from "./buddy-ui";
+import {
+  mountBuddyMenu,
+  createBuddySkillButton,
+  type BuddyTab,
+} from "./buddy-ui";
 import type { BuddyId } from "../shared/buddy-progression";
 import { BUDDY_RECRUIT_RULES } from "../shared/buddy-progression";
-import type { ProgressSave } from "./progression-save";
+import { persistProgress, type ProgressSave } from "./progression-save";
 import type { Controls } from "./input";
 import type { Sound } from "./audio";
 import type { World } from "../shared/game";
@@ -13,43 +22,73 @@ import "./buddy-bindings.css";
 export function mountGameBuddyMenu(
   host: HTMLElement,
   getSave: () => ProgressSave,
-  saved: (save: ProgressSave) => void,
+  saved: (save: ProgressSave, loadout: boolean) => void,
   inBattle: () => boolean,
   sound: Sound,
+  {
+    tab,
+    persist = persistProgress,
+  }: { tab?: BuddyTab; persist?: (save: ProgressSave) => void } = {},
 ) {
   const act = (action: BuddyAction) => {
     const result = applyBuddyAction(getSave(), action, {
       inBattle: inBattle(),
+      persist,
     });
-    saved(result.save);
+    saved(result.save, true);
     return result;
   };
-  return mountBuddyMenu(host, getBuddyUiState(getSave()), {
-    requestId: () => crypto.randomUUID(),
-    chooseStarter: (id) =>
-      getBuddyUiState(act({ kind: "starter", buddyId: id as BuddyId }).save),
-    equip: (id) =>
-      getBuddyUiState(
-        act({ kind: "equip", buddyId: id as BuddyId | null }).save,
-      ),
-    breakthrough: (id) =>
-      getBuddyUiState(
-        act({ kind: "breakthrough", buddyId: id as BuddyId }).save,
-      ),
-    draw: (requestId) => {
-      const result = act({ kind: "draw", requestId });
-      return {
-        state: getBuddyUiState(result.save),
-        outcome: {
-          ...result.receipt!,
-          fragmentsGained: result.receipt!.duplicate
-            ? BUDDY_RECRUIT_RULES.duplicateFragments
-            : 0,
+  const saveCare = (next: ProgressSave) => {
+    if (inBattle()) throw Error("お世話は基地で行ってください。");
+    persist(next);
+    saved(next, false);
+  };
+  return mountBuddyMenu(
+    host,
+    getBuddyUiState(getSave()),
+    {
+      requestId: () => crypto.randomUUID(),
+      chooseStarter: (id) =>
+        getBuddyUiState(act({ kind: "starter", buddyId: id as BuddyId }).save),
+      equip: (id) =>
+        getBuddyUiState(
+          act({ kind: "equip", buddyId: id as BuddyId | null }).save,
+        ),
+      breakthrough: (id) =>
+        getBuddyUiState(
+          act({ kind: "breakthrough", buddyId: id as BuddyId }).save,
+        ),
+      draw: (requestId) => {
+        const result = act({ kind: "draw", requestId });
+        return {
+          state: getBuddyUiState(result.save),
+          outcome: {
+            ...result.receipt!,
+            fragmentsGained: result.receipt!.duplicate
+              ? BUDDY_RECRUIT_RULES.duplicateFragments
+              : 0,
+          },
+        };
+      },
+      care: {
+        read: () => readBuddyCare(getSave().buddies),
+        care: (kind) => {
+          const { save, entry } = recordOrihaCare(getSave(), kind);
+          saveCare(save);
+          return entry;
         },
-      };
+        celebrate: () => {
+          const current = getSave();
+          const next = takeOrihaCelebration(current);
+          if (next === current) return false;
+          saveCare(next);
+          return true;
+        },
+      },
+      sound: (cue) => sound.play(cue),
     },
-    sound: (cue) => sound.play(cue),
-  });
+    { tab },
+  );
 }
 
 export function attachBuddySkill(

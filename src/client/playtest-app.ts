@@ -21,6 +21,8 @@ import {
 } from "./advance-pause-ui";
 import "./advance-pause-ui.css";
 import { mountGameBuddyMenu, attachBuddySkill } from "./buddy-bindings";
+import { orihaCareDue, queueOrihaCelebration } from "./buddy-care";
+import type { BuddyTab } from "./buddy-ui";
 import { mountSupplyMenu } from "./supply-menu";
 import { mountSupplyPreview } from "./supply-preview";
 import {
@@ -267,7 +269,7 @@ import { openCloudSettings, openWeeklyMissions } from "./continuity-ui";
 import { refreshSupplyBox } from "./supply-box";
 import { openSupplyBox, supplyBoxCount } from "./supply-box-ui";
 import { WEEKLY_MISSIONS } from "../shared/weekly-missions";
-import { japanWeek } from "../shared/calendar";
+import { japanWeek, nextJapanDay } from "../shared/calendar";
 import { initDailyDefense } from "../shared/daily-defense";
 import {
   defenseStage,
@@ -1542,6 +1544,25 @@ function updateWeeklyBadge() {
     count ? `週間ミッション、受取可能な報酬${count}件` : "週間ミッション",
   );
 }
+let buddyCareDayTimer: ReturnType<typeof setTimeout> | undefined;
+function updateBuddyCareBadge() {
+  clearTimeout(buddyCareDayTimer);
+  const button = ui.querySelector<HTMLButtonElement>("#pt-buddy-care");
+  if (!button) return;
+  let buddies = save?.buddies;
+  if (mode === "normal") {
+    try {
+      buddies = loadProgress("normal")?.buddies ?? buddies;
+    } catch {
+      // 保存の復旧が必要なときもタイトルを開けるようにする。
+    }
+  }
+  const now = Date.now();
+  const due = orihaCareDue(buddies, now);
+  button.querySelector<HTMLElement>(".weekly-notification")!.hidden = !due;
+  button.setAttribute("aria-label", due ? "お世話、今日はまだ" : "お世話");
+  buddyCareDayTimer = setTimeout(updateBuddyCareBadge, nextJapanDay(now) - now);
+}
 function generator() {
   if (mode !== "test") return;
   const d = dialog(
@@ -2111,6 +2132,7 @@ function persistCampaignProgress(next: ProgressSave) {
 }
 function commit(next: ProgressSave, after: () => void = () => {}) {
   if (saving) return false;
+  next = queueOrihaCelebration(save, next);
   try {
     persistCampaignProgress(next);
   } catch (e) {
@@ -2199,6 +2221,7 @@ function backToMenu() {
   if (voiceSettings) settingsUI(voiceSettings);
 }
 function setScreen(next: string) {
+  clearTimeout(buddyCareDayTimer);
   if (tutorialStage && next !== "tutorial-stage") {
     tutorialStage.dispose();
     tutorialStage = undefined;
@@ -2504,6 +2527,10 @@ function showHome(initialized: boolean) {
           return trackTitleAction(ui, openDailyDefense);
         }),
       );
+    if (unlock.entries.buddy.open) {
+      bind("pt-buddy-care", () => enter(() => base("care")));
+      updateBuddyCareBadge();
+    }
     if (unlock.entries.weekly.open) {
       bind("pt-weekly-missions", weeklyMissionsUI);
       updateWeeklyBadge();
@@ -2995,8 +3022,9 @@ function openVoiceShopScreen(target?: VoiceTarget, back?: VoiceSettingsReturn) {
     target,
   );
 }
-function base() {
+function base(tab?: "care") {
   setScreen("base");
+  if (tab) return buddy(tab);
   const unlock = currentUnlock();
   const ftueStatus = !developerMode && mode === "normal";
   const buddyUnchosen = save.buddies?.starterChosen !== true;
@@ -3124,7 +3152,7 @@ function supply() {
     },
   );
 }
-function buddy() {
+function buddy(tab: BuddyTab = "roster") {
   setScreen("buddy");
   header("バディ", '<div class="pt-buddy"></div>');
   ui.querySelector(".pt-screen")!.classList.add("pt-buddy-screen");
@@ -3144,6 +3172,7 @@ function buddy() {
     },
     () => screen === "battle",
     sound,
+    { tab, persist: persistCampaignProgress },
   );
   // G10: 最初の1体が未選択のときだけ。最初の1体を選んだら既読。
   if (save.buddies?.starterChosen) completeFirstGuide("buddy-menu");
@@ -3564,6 +3593,9 @@ if (!developerMode) {
   window.addEventListener("swarm-progress-saved", updateWeeklyBadge);
   window.addEventListener("swarm-cloud-progress", updateWeeklyBadge);
   document.addEventListener("visibilitychange", updateWeeklyBadge);
+  window.addEventListener("swarm-progress-saved", updateBuddyCareBadge);
+  window.addEventListener("swarm-cloud-progress", updateBuddyCareBadge);
+  document.addEventListener("visibilitychange", updateBuddyCareBadge);
   setInterval(updateWeeklyBadge, 60000);
   window.addEventListener("swarm-cloud-progress", () => {
     if (mode !== "normal" || saving) return;

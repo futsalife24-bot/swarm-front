@@ -8,6 +8,7 @@ import {
   type BuddyDrawReceipt,
   type BuddyProgress,
 } from "../shared/buddy-progression";
+import { queueOrihaCelebration } from "./buddy-care";
 import { persistProgress, type ProgressSave } from "./progression-save";
 
 export type BuddyAction =
@@ -41,6 +42,7 @@ export function applyBuddyAction(
     inBattle: boolean;
     storage?: Pick<Storage, "getItem" | "setItem">;
     rng?: () => number;
+    persist?: (save: ProgressSave) => void;
   },
 ): { save: ProgressSave; receipt?: BuddyDrawReceipt; replayed?: boolean } {
   if (options.inBattle !== false)
@@ -94,8 +96,13 @@ export function applyBuddyAction(
     default:
       throw Error("バディ操作が不正です");
   }
-  const next = { ...structuredClone(save), buddies };
-  persistProgress(next, storage);
+  const updated = { ...structuredClone(save), buddies };
+  const next =
+    action.kind === "breakthrough"
+      ? queueOrihaCelebration(save, updated)
+      : updated;
+  if (options.persist) options.persist(next);
+  else persistProgress(next, storage);
   if (action.kind === "draw")
     preparedDraws.get(storage)?.delete(action.requestId);
   return { save: next, receipt, replayed: false };

@@ -12,6 +12,8 @@ import {
   fieldTabCrossfade,
   mountFieldTabs,
 } from "./field-tabs";
+import { buddyCareStage } from "./buddy-care";
+import { mountBuddyCare, type BuddyCareActions } from "./buddy-care-view";
 import {
   bindBuddySkillInput,
   type BuddySkillInputActions,
@@ -106,9 +108,10 @@ export interface BuddyUiActions {
   breakthrough(id: string): Maybe<BuddyUiState>;
   requestId(): string;
   sound?(cue: BuddySoundCue): void;
+  care?: BuddyCareActions;
 }
 
-export type BuddyTab = "roster" | "recruit";
+export type BuddyTab = "roster" | "recruit" | "care";
 export interface BuddyMenu {
   readonly root: HTMLElement;
   update(state: BuddyUiState): void;
@@ -200,7 +203,16 @@ export function mountBuddyMenu(
   options: { tab?: BuddyTab; focus?: string } = {},
 ): BuddyMenu {
   let state = initial;
-  let tab: BuddyTab = options.tab ?? "roster";
+  const tabs: [BuddyTab, string][] = [
+    ["roster", "編成・育成"],
+    ["recruit", "招集"],
+  ];
+  if (actions.care) tabs.push(["care", "お世話"]);
+  let tab: BuddyTab =
+    options.tab === "care" && !actions.care
+      ? "roster"
+      : (options.tab ?? "roster");
+  let careView: ReturnType<typeof mountBuddyCare> | undefined;
   /** 直前に描いたタブ。indicator とクロスフェードの起点にする。 */
   let shownTab: BuddyTab | undefined;
   let focus: string | null =
@@ -266,7 +278,7 @@ export function mountBuddyMenu(
       (s) => {
         state = s;
         focus = id;
-        tab = "roster";
+        tab = options.tab === "care" && actions.care ? "care" : "roster";
         toast = `${item(id)?.name ?? "バディ"}が同行します`;
         cue("equip");
       },
@@ -360,13 +372,21 @@ export function mountBuddyMenu(
 
   function rosterRow(c: BuddyCatalogItem) {
     const g = state.owned[c.id];
+    const stage =
+      g && c.id === "oriha" && actions.care
+        ? buddyCareStage(actions.care.read()?.affinity ?? 0).stage
+        : undefined;
+    const careBadge =
+      stage === undefined
+        ? ""
+        : `<span class="bd-care-badge" aria-label="なつき段階 ${stage}"><span aria-hidden="true">♥</span> 段階 ${stage}</span>`;
     const tag =
       state.selected === c.id
         ? '<span class="bd-tag is-escort">同行中</span>'
         : g
           ? ""
           : '<span class="bd-tag is-locked">未所持</span>';
-    return `<li><button type="button" class="bd-row${g ? "" : " is-unowned"}" data-bd="focus" data-id="${esc(c.id)}" aria-pressed="${focus === c.id}" data-element="${esc(c.element)}">${portrait(c, "s")}<span class="bd-row-main"><strong>${esc(c.name)}</strong><span class="bd-row-sub">${elementChip(c)}<span class="bd-role">${esc(c.role)}</span></span></span><span class="bd-row-side">${g ? `<span class="bd-lv">Lv<b>${num(g.level)}</b>/${num(g.levelCap)}</span>` : ""}${tag}</span></button></li>`;
+    return `<li><button type="button" class="bd-row${g ? "" : " is-unowned"}" data-bd="focus" data-id="${esc(c.id)}" aria-pressed="${focus === c.id}" data-element="${esc(c.element)}">${portrait(c, "s")}<span class="bd-row-main"><strong>${esc(c.name)}</strong><span class="bd-row-sub">${elementChip(c)}<span class="bd-role">${esc(c.role)}</span></span></span><span class="bd-row-side">${g ? `<span class="bd-lv">Lv<b>${num(g.level)}</b>/${num(g.levelCap)}</span>` : ""}${careBadge}${tag}</span></button></li>`;
   }
 
   function detail(c: BuddyCatalogItem | undefined) {
@@ -470,12 +490,7 @@ export function mountBuddyMenu(
 
   function toolbar() {
     if (!state.starterChosen) return "";
-    return `<div class="bd-toolbar"><div class="bd-tabs field-tabs" role="tablist" aria-label="バディ">${(
-      [
-        ["roster", "編成・育成"],
-        ["recruit", "招集"],
-      ] as const
-    )
+    return `<div class="bd-toolbar"><div class="bd-tabs field-tabs" role="tablist" aria-label="バディ">${tabs
       .map(
         ([k, l]) =>
           `<button type="button" role="tab" id="bd-tab-${k}" aria-controls="bd-panel" aria-selected="${tab === k}" data-bd="tab" data-tab="${k}">${l}${k === "recruit" && state.tickets >= state.recruit.ticketCost && state.recruit.odds.length ? '<i class="bd-dot" aria-label="招集できます"></i>' : ""}</button>`,
@@ -487,24 +502,44 @@ export function mountBuddyMenu(
 
   function paint() {
     if (destroyed) return;
+    careView?.hide();
     const prevFocus = (document.activeElement as HTMLElement | null)?.closest(
       ".bd-root [data-bd]",
     ) as HTMLElement | null;
     const key = prevFocus
       ? `${prevFocus.dataset.bd}|${prevFocus.dataset.id ?? ""}|${prevFocus.dataset.tab ?? ""}`
       : null;
+    const tabViews = {
+      roster: rosterView,
+      recruit: recruitView,
+      care: () =>
+        state.owned.oriha
+          ? ""
+          : '<div class="bd-care-unowned"><p>オリハは招集で仲間にできます。</p><button type="button" data-bd="tab" data-tab="recruit">招集へ</button></div>',
+    };
     const body = !state.starterChosen
       ? starterView()
-      : `<div id="bd-panel" role="tabpanel" aria-labelledby="bd-tab-${tab}" class="bd-panel">${tab === "roster" ? rosterView() : recruitView()}</div>${failureBox()}`;
+      : `<div id="bd-panel" role="tabpanel" aria-labelledby="bd-tab-${tab}" class="bd-panel">${tabViews[tab]()}</div>${failureBox()}`;
     root.dataset.view = !state.starterChosen ? "starter" : tab;
     root.innerHTML = toolbar() + body + toastBox();
+    if (
+      tab === "care" &&
+      state.starterChosen &&
+      state.owned.oriha &&
+      actions.care
+    ) {
+      careView ??= mountBuddyCare(actions.care);
+      root.querySelector("#bd-panel")!.append(careView.element);
+      careView.show(!!state.locked);
+    }
     const tablist = root.querySelector<HTMLElement>(".bd-tabs");
     if (tablist) {
       // 作り直した札でも、前に選んでいた札の位置から indicator が動く（R7 G）。
-      const order = ["roster", "recruit"];
       mountFieldTabs(
         tablist,
-        shownTab && shownTab !== tab ? order.indexOf(shownTab) : undefined,
+        shownTab && shownTab !== tab
+          ? tabs.findIndex(([key]) => key === shownTab)
+          : undefined,
       );
       bindFieldTabKeys(tablist);
       if (shownTab && shownTab !== tab)
@@ -531,7 +566,8 @@ export function mountBuddyMenu(
     const id = t.dataset.id ?? null;
     switch (t.dataset.bd) {
       case "tab":
-        tab = t.dataset.tab === "recruit" ? "recruit" : "roster";
+        tab = tabs.find(([key]) => key === t.dataset.tab)?.[0] ?? "roster";
+        if (id && tab === "roster") focus = id;
         result = null;
         cue("menu");
         paint();
@@ -615,6 +651,7 @@ export function mountBuddyMenu(
     },
     destroy() {
       destroyed = true;
+      careView?.destroy();
       root.remove();
     },
   };

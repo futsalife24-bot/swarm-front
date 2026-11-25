@@ -1174,10 +1174,10 @@ function buddy() {
   activeBuddyMenu = mountGameBuddyMenu(
     ui.querySelector(".pt-buddy")!,
     () => progress!,
-    (next) => {
+    (next, loadout) => {
       progress = next;
       save = loadSharedCoopSave();
-      network?.equipment(equipped(), selectedBattleBuddy());
+      if (loadout) network?.equipment(equipped(), selectedBattleBuddy());
     },
     () => world?.phase === "battle",
     sound,

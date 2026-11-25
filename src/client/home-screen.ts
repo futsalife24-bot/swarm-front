@@ -84,6 +84,9 @@ export function homeChallengesMarkup({
   let html = "";
   if (unlock.entries.dailyDefense.open)
     html += '<button id="pt-daily-defense">日替わり防衛</button>';
+  if (unlock.entries.buddy.open)
+    html +=
+      '<button id="pt-buddy-care" class="weekly-title-button">お世話<span class="weekly-notification" aria-hidden="true" hidden></span></button>';
   if (unlock.entries.weekly.open)
     html +=
       '<button id="pt-weekly-missions" class="weekly-title-button">週間ミッション<span class="weekly-notification" aria-hidden="true" hidden></span></button>';
