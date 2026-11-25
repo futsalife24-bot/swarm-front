@@ -1,11 +1,19 @@
 import { it, expect } from "vitest";
 import {
+  BRANCH_3,
+  BRANCH_15,
+  CAMPAIGN_COUNT,
+  normalSaveId,
+} from "../src/shared/campaign";
+import { missionKey } from "../src/shared/progression";
+import {
   freshProgress,
   newSaveKey,
   persistProgress,
   legacyProgressKey,
 } from "../src/client/progression-save";
 import {
+  nextCampaignStage,
   readFrontCampaign,
   readFrontLoadout,
   readFrontSurvivalLoadout,
@@ -26,6 +34,64 @@ const storage = () => {
     },
   };
 };
+
+it("セーブがない場合も進撃の記録がない場合も次の作戦は1", () => {
+  expect(nextCampaignStage(null)).toBe(1);
+  const save = freshProgress("normal");
+  Reflect.deleteProperty(save, "missions");
+  expect(nextCampaignStage(save)).toBe(1);
+});
+
+it.each([
+  { cleared: [1, 2, 3], next: 4, label: "1〜3をクリア" },
+  { cleared: [1, 3], next: 2, label: "1と3をクリア" },
+  { cleared: [BRANCH_3, BRANCH_15], next: 1, label: "分岐だけクリア" },
+  {
+    cleared: [...Array.from({ length: 20 }, (_, i) => i + 1), BRANCH_3],
+    next: 21,
+    label: "通常20までと分岐3-Aをクリア",
+  },
+  {
+    cleared: Array.from({ length: 21 }, (_, i) => normalSaveId(i + 1)),
+    next: 22,
+    label: "通常21までクリア",
+  },
+  {
+    cleared: Array.from({ length: CAMPAIGN_COUNT }, (_, i) =>
+      normalSaveId(i + 1),
+    ),
+    next: 25,
+    label: "全25作戦をクリア",
+  },
+])("$label の場合、次の作戦は $next", ({ cleared, next }) => {
+  const save = freshProgress("normal");
+  save.missions = Object.fromEntries(
+    cleared.map((id) => [missionKey(id, "normal"), [true, false, false]]),
+  );
+  expect(nextCampaignStage(save)).toBe(next);
+});
+
+it("ハードをクリアしていても通常のクリア印がなければ次の作戦は1", () => {
+  const save = freshProgress("normal");
+  save.missions = {
+    "1:normal": [false, true, true],
+    "1:medium": [true, false, false],
+  };
+  expect(nextCampaignStage(save)).toBe(1);
+});
+
+it("生存の記録は次の作戦に影響しない", () => {
+  const save = freshProgress("normal");
+  save.survival = {
+    bestSeconds: 320,
+    bestKills: 48,
+    runs: 1,
+    weapons: 4,
+    highestClearedStage: 8,
+  };
+  expect(nextCampaignStage(save)).toBe(1);
+});
+
 it("生存は獲得済み全種類を候補にし、進撃突破で追加して旧デッキと保存を保持する", () => {
   const s = storage(),
     p = freshProgress("normal");
