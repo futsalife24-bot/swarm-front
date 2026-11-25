@@ -6,6 +6,10 @@
 
 着手時の本流 `e6e74da7` と変更後はともに単体2,264件中2,259件が合格。失敗は既知の会敵映像1件と戦闘の再現性4件で項目名まで一致し、実行エラー0件。セーブ147件、型チェック、本番用ビルド、既存のシャッター確認19項目も通過した。
 
+本流 `924b52c25b236678ff3e2d2fe9cde97cece05dac` で型チェック、単体2,264件中2,259件合格（既知の5件が一致）、セーブ147件、本番用ビルド、公開前確認を通過した。Cloudflareの版 `bab6373b-a3a6-49f3-8938-523a15ff027a` を100％配信。配信ファイル28件が本流から作ったものと一致し、通信の応答は正常だった。[変更のPR #453](https://github.com/futsalife24-bot/swarm-front/pull/453)・[公開先](https://swarm-front.melosalife-24.workers.dev/)
+
+本番のChrome（844×390）で、タイトルの出撃メニューから「設定・操作」を1回開いた。90ミリ秒の静止画でロゴの横ずれが見え、全画面の動きはシャッター1組、画面の例外は0件。開始前・90ミリ秒・終了後の画像は `glitch-evidence/production/` に保存した。
+
 作業場所は `C:/Users/futsa/bibi-bridge/work/20261125-glitch-tuning/swarm-front`。経過は `worker-status.md`、画像と動きの計測は親フォルダーの `glitch-evidence/` に保存した。
 
 ## 2026-11-25 BASTIONの中型化を公開
