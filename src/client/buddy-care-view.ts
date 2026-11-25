@@ -22,15 +22,17 @@ export function mountBuddyCare(actions: BuddyCareActions) {
   element.setAttribute("aria-label", "オリハのお世話広場");
   const portrait = `${import.meta.env.BASE_URL}assets/buddy/portraits/${BUDDY_ASSETS.oriha.portrait}`;
   element.innerHTML = `
-    <header class="bd-care-head">
-      <div class="bd-care-meter">
-        <h2>オリハ</h2>
-        <div><span class="bd-care-heart" aria-hidden="true">♥</span> なつき度 <strong data-care-points>0</strong> <small data-care-level></small></div>
-        <progress max="1" value="0" aria-label="次のなつき段階まで"></progress>
-        <small data-care-next></small>
+    <div class="bd-care-meter">
+      <h2>オリハ</h2>
+      <div class="bd-care-readout">
+        <span><span class="bd-care-heart" aria-hidden="true">♥</span> なつき度</span>
+        <strong data-care-points>0</strong>
+        <small data-care-level></small>
       </div>
-      <button type="button" data-bd="tab" data-tab="roster" data-id="oriha">育成する</button>
-    </header>
+      <progress max="1" value="0" aria-label="次のなつき段階まで"></progress>
+      <small data-care-next></small>
+    </div>
+    <button type="button" class="bd-care-grow" data-bd="tab" data-tab="roster" data-id="oriha">育成する</button>
     <div class="bd-care-stage" data-render="loading">
       <canvas class="bd-care-canvas" aria-hidden="true"></canvas>
       <img class="bd-care-portrait" src="${portrait}" alt="" draggable="false">
