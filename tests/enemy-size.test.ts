@@ -38,9 +38,11 @@ it("preserves combat factors while applying authored species display scales", ()
           previous *
             (kind === "harrow"
               ? 1.95
-              : kind === "calyx" || kind === "bastion"
-                ? 1
-                : 1.5),
+              : kind === "bastion"
+                ? 2
+                : kind === "calyx"
+                  ? 1
+                  : 1.5),
         );
         expect(enemyStatSize(enemy)).toBe(previous);
         expect(enemySpeedFactor(enemy)).toBe(previous <= 1 ? 1.5 : 1);

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Enemy, World } from "../shared/game";
+import { BASTION_SCALE, enemySize } from "../shared/enemy-size";
 import {
   BASTION,
   bastionAimLane,
@@ -308,7 +309,7 @@ export class BastionView {
       : new T.Vector3(Math.random() - 0.5, 0.2, Math.random() - 0.5);
     if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
     dir.normalize();
-    const point = center.clone().addScaledVector(dir, 1.03);
+    const point = center.clone().addScaledVector(dir, 1.03 * BASTION_SCALE);
     const color =
       hit.guardKind === "rapid"
         ? new T.Color(0.35, 0.7 + 0.08 * tier, 1)
@@ -532,6 +533,7 @@ export class BastionView {
     u.body.scale.setScalar(1 + 0.05 * u.pulse);
     const heading = e.heading ?? u.heading ?? 0;
     u.heading = heading;
+    u.root.scale.setScalar(enemySize(e));
     u.root.position.set(position.x, position.y, position.z);
     u.root.rotation.set(0, heading + Math.PI, 0);
     // 装甲: 段階0では最初の数発から締まり始め、段階1で密着する。
@@ -543,12 +545,12 @@ export class BastionView {
     u.open01 = approach(u.open01, s.phase === "open" ? 1 : 0, 2.4, 6, dt);
     const p = this.rig!.params;
     const q = new T.Quaternion();
+    const open = 1 - (1 - u.open01) ** 2;
     for (const plate of u.plates) {
       plate.node.position
         .copy(plate.hinge)
         .addScaledVector(plate.loose, p.loose * u.loose01);
       // 開放は蝶番の外開き。ease-out で開き、閉じは素早く。
-      const open = 1 - (1 - u.open01) ** 2;
       plate.node.quaternion.copy(
         q.setFromAxisAngle(plate.axis, T.MathUtils.degToRad(p.open_max) * open),
       );
@@ -585,14 +587,14 @@ export class BastionView {
     }
     u.band = wrap(u.band);
     u.bandNode.rotation.set(0, u.band, 0);
-    // 本体: 浮遊の上下。予備動作は小刻みに震え、開放中はわずかに沈む。
+    // 開閉の途中も、装甲の下端と支持面に余裕を取る。
     const bob =
       s.phase === "brace"
         ? Math.sin(time * 55) * 0.018
         : s.phase === "open"
-          ? -0.08 * u.open01 + Math.sin(time * 1.3 + e.id) * 0.02
+          ? Math.sin(time * 1.3 + e.id) * 0.02
           : Math.sin(time * 1.6 + e.id) * 0.05;
-    u.body.position.y = u.bodyY + bob;
+    u.body.position.y = u.bodyY + bob + 0.08 * open;
     // 発光: 継ぎ目は硬化の段階、発射口は攻撃の段階、コアは開放。
     const hurt = e.hurt > 0 && tier > 0 ? 1.6 : 1;
     const seam = new T.Color();

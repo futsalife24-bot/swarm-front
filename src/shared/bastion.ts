@@ -16,7 +16,7 @@ import type { Block } from "./map-blocks";
  * 仮調整値。根拠と一覧は docs/BASTION.md。
  */
 export const BASTION = {
-  /** 支持面からコア中心までの高さ（ENEMIES.bastion.aim と一致）。 */
+  /** 等倍モデルのコア中心高。発射高の基準にも使う。 */
   hover: 1.7,
   speed: 2,
   preferred: 11,

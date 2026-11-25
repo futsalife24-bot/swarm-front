@@ -9,6 +9,7 @@
 
 import { ARMORY_TOUR } from "./armory-tour-steps";
 import type { ControlVoiceId } from "./control-voice";
+import { ENEMY_REPORT_ENTRIES } from "./enemy-report-entries";
 import type { VoiceLineClassification } from "./voice-frequency";
 import {
   enemyIdentificationLine,
@@ -986,7 +987,7 @@ const REPORT = rows(
     [
       "report-bastion-form",
       "エネミーレポート BASTION の形態",
-      "上下の装甲板と回転する帯に覆われた球体。地面から浮いたまま一定の距離を保ち、隊員の周りを回ります。硬化するほど動きが遅くなり、撃たれない時間が続くと装甲が緩んで元に戻ります。爆発やレーザー、間を空けた射撃は硬化の影響を受けにくいことが観察されています。",
+      ENEMY_REPORT_ENTRIES.bastion[2],
       O,
     ],
     [

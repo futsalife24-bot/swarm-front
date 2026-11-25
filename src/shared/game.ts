@@ -1765,8 +1765,9 @@ export const enemyBodies = (e: Enemy) =>
       z: e.z,
       // BASTIONは展開したトゲの根元側まで当たる。
       radius:
-        ENEMIES[e.kind].radius * enemySize(e) +
-        (e.bastion ? BASTION.spikePad * bastionSpikes(e.bastion) : 0),
+        (ENEMIES[e.kind].radius +
+          (e.bastion ? BASTION.spikePad * bastionSpikes(e.bastion) : 0)) *
+        enemySize(e),
       part: 0,
       partHp: e.partHp,
     },

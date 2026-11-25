@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Enemy, World } from "../shared/game";
+import { BASTION_SCALE } from "../shared/enemy-size";
 import {
   BASTION,
   bastionLanes,
@@ -19,10 +20,10 @@ const HARDEN = 1.3,
   OPEN = WARN + BASTION.open,
   AIM = 6.3,
   AIM_FIRE = AIM + BASTION.aimWind;
-/** 標本の外形（トゲ展開を含む）。図鑑のカメラ合わせに使う。 */
+/** 標本の外形（トゲ展開と開放時の持ち上げを含む）。図鑑のカメラ合わせに使う。 */
 export const BASTION_REPORT_BOUNDS = new T.Box3(
-  new T.Vector3(-1.1, BASTION.hover - 1.1, -1.1),
-  new T.Vector3(1.1, BASTION.hover + 1.1, 1.1),
+  new T.Vector3(-1.45, 0.35, -1.45).multiplyScalar(BASTION_SCALE),
+  new T.Vector3(1.45, 3.4, 1.45).multiplyScalar(BASTION_SCALE),
 );
 
 /** 図鑑の各モーションで標本に与える状態（戦闘と同じ BastionState）。 */
@@ -132,7 +133,7 @@ export class BastionSpecimen {
       this.view.spark(
         {
           x,
-          y: BASTION.hover,
+          y: BASTION.hover * BASTION_SCALE,
           z: 0,
           guard: Math.max(1, bastionTier(state.armor)),
         },
