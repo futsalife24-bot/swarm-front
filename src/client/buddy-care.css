@@ -70,39 +70,21 @@
   min-height: 0;
   border: 1px solid var(--field-button-edge);
   border-radius: 6px;
-  background:
-    radial-gradient(
-      ellipse at 50% 58%,
-      var(--field-button-top),
-      transparent 67%
-    ),
-    var(--field-button-bottom);
-}
-.bd-care-stage::before {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(90deg, var(--field-button-edge) 1px, transparent 1px),
-    linear-gradient(var(--field-button-edge) 1px, transparent 1px);
-  background-size: 26px 26px;
-  opacity: 0.16;
-  content: "";
+  background: linear-gradient(
+    rgb(120 155 153),
+    rgb(204 205 166) 36%,
+    rgb(116 136 86) 37%,
+    rgb(80 105 65)
+  );
 }
 .bd-care-stage:not([data-render="model"])::after {
   position: absolute;
   z-index: -1;
-  top: 56%;
-  left: 50%;
-  height: 76%;
-  aspect-ratio: 1.44;
-  border: 1px solid var(--field-line);
-  border-radius: 50%;
-  background: repeating-radial-gradient(
-    ellipse,
-    var(--field-button-top) 0 20%,
-    var(--field-button-edge) 21% 22%
-  );
-  transform: translate(-50%, -50%);
+  inset: 37% 0 0;
+  background:
+    radial-gradient(ellipse at 15% 0, rgb(58 86 56), transparent 34%),
+    radial-gradient(ellipse at 88% 0, rgb(59 88 58), transparent 30%),
+    radial-gradient(ellipse at 50% 36%, rgb(45 65 41 / 48%), transparent 38%);
   content: "";
 }
 .bd-care-canvas,
@@ -136,7 +118,7 @@ body #ui .bd-root .bd-care button.bd-care-tap {
   position: absolute;
   top: 43%;
   left: 50%;
-  width: min(65%, 205px);
+  width: min(70%, 240px);
   height: 56%;
   padding: 0;
   border: 1px solid transparent;
@@ -153,18 +135,20 @@ body #ui .bd-root .bd-care button.bd-care-tap:focus-visible {
 }
 .bd-care-dish {
   position: absolute;
-  top: 60%;
-  left: 41%;
+  top: 70%;
+  left: 32%;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 28px;
-  height: 13px;
-  border: 2px solid var(--field-button-text);
+  width: 30px;
+  height: 14px;
+  border: 2px solid rgb(224 185 125);
   border-radius: 50%;
-  background: var(--field-button-bottom);
-  box-shadow: 0 4px var(--field-line);
+  background: rgb(105 67 42);
+  box-shadow:
+    0 3px rgb(140 96 62),
+    1px 5px 5px rgb(35 42 25 / 60%);
   pointer-events: none;
   transform: translate(-50%, -50%);
 }
@@ -172,7 +156,7 @@ body #ui .bd-root .bd-care button.bd-care-tap:focus-visible {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--care-heart);
+  background: rgb(239 187 104);
 }
 .bd-care-effects i {
   position: absolute;

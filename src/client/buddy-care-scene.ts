@@ -1,63 +1,15 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { BUDDY_ASSETS, type BuddyMotion } from "./buddy-assets";
+import { gardenContactShadow, makeBuddyGarden } from "./buddy-care-garden";
 import { buddyCareReaction, type BuddyCareReaction } from "./buddy-care";
 import { disposeBuddyModel } from "./buddy-visuals";
 import { getMenuReducedMotion } from "./menu-effects";
 
 const FRAME_MS = 1000 / 30;
-const FACING = -0.68;
+const FACING = -0.98;
 const TAU = Math.PI * 2;
 const forward = new T.Vector3(Math.sin(FACING), 0, Math.cos(FACING));
-
-function texture(size: number, paint: (ctx: CanvasRenderingContext2D) => void) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw Error("広場の素材を作れません。");
-  paint(ctx);
-  const image = new T.CanvasTexture(canvas);
-  image.colorSpace = T.SRGBColorSpace;
-  return image;
-}
-
-function plazaTexture() {
-  return texture(512, (ctx) => {
-    ctx.translate(256, 256);
-    const ground = ctx.createRadialGradient(0, 0, 0, 0, 0, 256);
-    ground.addColorStop(0, "#35514f");
-    ground.addColorStop(1, "#142c31");
-    ctx.fillStyle = ground;
-    ctx.fillRect(-256, -256, 512, 512);
-    ctx.strokeStyle = "#82c8b154";
-    ctx.lineWidth = 2;
-    for (const radius of [112, 180, 227, 243]) {
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, TAU);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 8; i++) {
-      ctx.rotate(TAU / 8);
-      ctx.strokeStyle = "#a1d0bb48";
-      ctx.beginPath();
-      ctx.moveTo(114, 0);
-      ctx.lineTo(226, 0);
-      ctx.stroke();
-      ctx.fillStyle = "#aad9bb";
-      ctx.fillRect(228, -2, 10, 4);
-    }
-  });
-}
-
-function softShadow() {
-  return texture(64, (ctx) => {
-    const fade = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
-    fade.addColorStop(0, "rgba(0, 0, 0, .58)");
-    fade.addColorStop(1, "transparent");
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 64, 64);
-  });
-}
 
 const smooth = (t: number) => {
   const x = T.MathUtils.clamp(t, 0, 1);
@@ -72,21 +24,16 @@ export function mountOrihaPlaza(
 ) {
   const scene = new T.Scene();
   const body = new T.Group();
-  const camera = new T.OrthographicCamera(-1, 1, 1.47, -1.47, 0.1, 30);
-  camera.position.set(3.3, 4.8, 3.7);
-  camera.lookAt(0, 0.36, 0);
+  const camera = new T.OrthographicCamera(-1, 1, 1.22, -1.22, 0.1, 30);
+  camera.position.set(0.55, 5.88, 5.6);
+  camera.lookAt(0.21, 0.32, 0);
   camera.updateMatrixWorld();
-  const light = new T.DirectionalLight(0xffe8ca, 2.2);
-  light.position.set(1, 4, 3);
-  const floor = new T.Mesh(
-    new T.CircleGeometry(1.57, 64),
-    new T.MeshBasicMaterial({ map: plazaTexture() }),
-  );
-  floor.rotation.x = -Math.PI / 2;
+  const light = new T.DirectionalLight(0xffdfb1, 2.15);
+  light.position.set(-2.2, 4, 2.5);
   const shadow = new T.Mesh(
-    new T.PlaneGeometry(0.82, 2.15),
+    new T.PlaneGeometry(0.86, 2.62),
     new T.MeshBasicMaterial({
-      map: softShadow(),
+      map: gardenContactShadow(),
       transparent: true,
       depthWrite: false,
     }),
@@ -94,14 +41,15 @@ export function mountOrihaPlaza(
   shadow.rotation.x = -Math.PI / 2;
   scene.add(
     light,
-    new T.HemisphereLight(0xd6ffff, 0x567777, 2),
-    floor,
+    new T.HemisphereLight(0xeaf3df, 0x58604c, 1.65),
+    makeBuddyGarden(),
     shadow,
     body,
   );
-  body.scale.setScalar(1.85);
-  const dishPlace = forward.clone().multiplyScalar(1.35);
-  dishPlace.y = 0.08;
+  body.scale.setScalar(2.32);
+  const contact = new T.Box3();
+  const dishPlace = forward.clone().multiplyScalar(1.53);
+  dishPlace.y = 0.045;
   const projection = new T.Vector3();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let renderer: T.WebGLRenderer | undefined;
@@ -144,7 +92,6 @@ export function mountOrihaPlaza(
           const approach = smooth(Math.min(t / 0.32, (1 - t) / 0.24));
           const dip = smooth(Math.min((t - 0.3) / 0.16, (0.77 - t) / 0.15));
           body.position.copy(forward).multiplyScalar(0.42 * approach);
-          body.position.y = -0.26 * dip;
           pitch = 0.23 * dip;
           if (dip > 0.1) motion = "Idle";
           break;
@@ -174,12 +121,6 @@ export function mountOrihaPlaza(
       }
     }
     body.rotation.set(pitch, yaw, 0, "YXZ");
-    shadow.position.copy(body.position);
-    shadow.position.x -= 0.25 * Math.sin(yaw);
-    shadow.position.z -= 0.25 * Math.cos(yaw);
-    shadow.position.y = 0.015;
-    shadow.rotation.z = -yaw;
-    shadow.material.opacity = 0.85 - 0.55 * Math.max(0, body.position.y);
     const action = actions.get(motion)!;
     if (action !== playing) {
       const previous = playing;
@@ -191,6 +132,17 @@ export function mountOrihaPlaza(
     }
     if (calm) mixer!.setTime(0);
     else mixer!.update(ms / 1000);
+    // 通常の姿勢は胴の下端で接地させ、跳ねる演出の高さはそのまま使う。
+    if (motion !== "Display") {
+      body.updateMatrixWorld(true);
+      body.position.y += 0.012 - contact.setFromObject(asset!, true).min.y;
+    }
+    shadow.position.copy(body.position);
+    shadow.position.x -= 0.44 * Math.sin(yaw);
+    shadow.position.z -= 0.44 * Math.cos(yaw);
+    shadow.position.y = 0.008;
+    shadow.rotation.z = yaw;
+    shadow.material.opacity = 0.87 - 0.55 * Math.max(0, body.position.y);
   }
 
   function draw(now: number) {
@@ -309,6 +261,8 @@ export function mountOrihaPlaza(
         return;
       }
       asset = gltf.scene;
+      asset.updateMatrixWorld(true);
+      asset.position.y += 0.02 - contact.setFromObject(asset, true).min.y;
       body.add(asset);
       mixer = new T.AnimationMixer(asset);
       for (const clip of gltf.animations)
