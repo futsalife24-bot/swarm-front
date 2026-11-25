@@ -74,7 +74,7 @@ export function mountOrihaPlaza(
   const body = new T.Group();
   const camera = new T.OrthographicCamera(-1, 1, 1.47, -1.47, 0.1, 30);
   camera.position.set(3.3, 4.8, 3.7);
-  camera.lookAt(0, 0.28, 0);
+  camera.lookAt(0, 0.36, 0);
   const light = new T.DirectionalLight(0xffe8ca, 2.2);
   light.position.set(1, 4, 3);
   const floor = new T.Mesh(
@@ -83,7 +83,7 @@ export function mountOrihaPlaza(
   );
   floor.rotation.x = -Math.PI / 2;
   const shadow = new T.Mesh(
-    new T.PlaneGeometry(0.75, 1.65),
+    new T.PlaneGeometry(0.82, 2.15),
     new T.MeshBasicMaterial({
       map: softShadow(),
       transparent: true,
@@ -98,8 +98,8 @@ export function mountOrihaPlaza(
     shadow,
     body,
   );
-  body.scale.setScalar(1.16);
-  const dishPlace = forward.clone().multiplyScalar(1.02);
+  body.scale.setScalar(1.85);
+  const dishPlace = forward.clone().multiplyScalar(1.35);
   dishPlace.y = 0.08;
   const projection = new T.Vector3();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -142,9 +142,9 @@ export function mountOrihaPlaza(
         case "feed": {
           const approach = smooth(Math.min(t / 0.32, (1 - t) / 0.24));
           const dip = smooth(Math.min((t - 0.3) / 0.16, (0.77 - t) / 0.15));
-          body.position.copy(forward).multiplyScalar(0.63 * approach);
-          body.position.y = -0.15 * dip;
-          pitch = 0.4 * dip;
+          body.position.copy(forward).multiplyScalar(0.42 * approach);
+          body.position.y = -0.26 * dip;
+          pitch = 0.23 * dip;
           if (dip > 0.1) motion = "Idle";
           break;
         }
@@ -174,8 +174,8 @@ export function mountOrihaPlaza(
     }
     body.rotation.set(pitch, yaw, 0, "YXZ");
     shadow.position.copy(body.position);
-    shadow.position.x -= 0.16 * Math.sin(yaw);
-    shadow.position.z -= 0.16 * Math.cos(yaw);
+    shadow.position.x -= 0.25 * Math.sin(yaw);
+    shadow.position.z -= 0.25 * Math.cos(yaw);
     shadow.position.y = 0.015;
     shadow.rotation.z = -yaw;
     shadow.material.opacity = 0.85 - 0.55 * Math.max(0, body.position.y);

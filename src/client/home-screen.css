@@ -128,7 +128,22 @@ body[data-screen="title"] #ui .home-challenges:has(> :nth-child(4)) {
 }
 body[data-screen="title"] #ui .home-challenges:has(> :nth-child(4)) > button {
   padding-inline: 5px;
-  font-size: clamp(10px, 1.42vw, 14px);
+  font-size: clamp(10px, 1.31vw, 14px);
+}
+body[data-screen="title"]
+  #ui
+  .home-challenges:has(> :nth-child(4))
+  > .weekly-title-button {
+  padding-right: 19px;
+}
+body[data-screen="title"]
+  #ui
+  .home-challenges:has(> :nth-child(4))
+  .weekly-notification:not(:empty) {
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 2px;
+  font-size: 10px;
 }
 body[data-screen="title"]
   #ui

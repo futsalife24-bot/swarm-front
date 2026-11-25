@@ -69,9 +69,7 @@ describe("shared title entry", () => {
     expect(homeNextEntrance(nextFtueStep(buddyMissing))).toBe("base");
     expect(homeNextEntrance(nextFtueStep(supplyMissing))).toBe("base");
     expect(
-      homeNextEntrance(
-        nextFtueStep(supplyDone, { supplyBoxClaimable: true }),
-      ),
+      homeNextEntrance(nextFtueStep(supplyDone, { supplyBoxClaimable: true })),
     ).toBe("supplyBox");
     expect(homeNextEntrance(nextFtueStep(supplyDone))).toBeNull();
   });
@@ -93,9 +91,9 @@ describe("shared title entry", () => {
     const save = buddyChosenSave();
     save.receipts.push("supply:first10");
     const html = markupFor(save, true);
-    expect(
-      nextFtueStep(save, { supplyBoxClaimable: true }).kind,
-    ).toBe("supplyBox");
+    expect(nextFtueStep(save, { supplyBoxClaimable: true }).kind).toBe(
+      "supplyBox",
+    );
     expect(html.match(/class="primary(?: home-launch)?"/g)).toBeNull();
     expect(html).toContain("<em>武器・育成・生存カード</em>");
   });
@@ -142,7 +140,10 @@ describe("shared title entry", () => {
         });
         if (entrance === "base")
           expect(html).toContain('<button class="primary" id="open-armory"');
-        else expect(html).not.toContain('<button class="primary" id="open-armory"');
+        else
+          expect(html).not.toContain(
+            '<button class="primary" id="open-armory"',
+          );
       }
     }
   });
@@ -159,9 +160,7 @@ describe("shared title entry", () => {
     expect(locked).toContain(
       '<button id="open-bestiary" aria-label="エネミーレポート" aria-disabled="true" disabled>',
     );
-    expect(locked).toContain(
-      "<em>ST1 前哨掃討のクリアで開きます</em>",
-    );
+    expect(locked).toContain("<em>ST1 前哨掃討のクリアで開きます</em>");
     expect(locked).toContain("<em>敵と遭遇すると記録が始まります</em>");
 
     const opened = homeMarkup({
@@ -169,7 +168,9 @@ describe("shared title entry", () => {
       inventoryCount: 0,
       unlock: unlockState(saveAtStage(1), noFlags),
     });
-    expect(opened).not.toContain('id="open-armory" aria-label="基地" aria-disabled');
+    expect(opened).not.toContain(
+      'id="open-armory" aria-label="基地" aria-disabled',
+    );
     expect(opened).toContain("<em>敵の特徴と対処を確認</em>");
   });
 
@@ -192,6 +193,8 @@ describe("shared title entry", () => {
   it("emits challenge rows only for entrances U0 has opened", () => {
     const supplyBox =
       '<button id="pt-supply-box" class="weekly-title-button">支給ボックス<span class="weekly-notification" aria-hidden="true" hidden></span></button>';
+    const care =
+      '<button id="pt-buddy-care" class="weekly-title-button">お世話<span class="weekly-notification" aria-hidden="true" hidden></span></button>';
     expect(
       homeChallengesMarkup({
         unlock: unlockState(saveAtStage(0), noFlags),
@@ -203,7 +206,7 @@ describe("shared title entry", () => {
         unlock: unlockState(saveAtStage(1), noFlags),
         mode: "normal",
       }),
-    ).toBe(supplyBox);
+    ).toBe(care + supplyBox);
     const s2 = homeChallengesMarkup({
       unlock: unlockState(saveAtStage(2), noFlags),
       mode: "normal",
@@ -215,6 +218,8 @@ describe("shared title entry", () => {
       mode: "normal",
     });
     expect(s3).toContain('id="pt-daily-defense"');
+    expect(s3).toContain(care);
+    expect(s3.indexOf(care)).toBe(s3.indexOf("</button>") + "</button>".length);
     expect(s3).toContain('id="pt-weekly-missions"');
     expect(s3).toContain('id="pt-supply-box"');
     expect(

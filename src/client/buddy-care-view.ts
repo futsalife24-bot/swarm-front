@@ -24,11 +24,11 @@ export function mountBuddyCare(actions: BuddyCareActions) {
   element.innerHTML = `
     <header class="bd-care-head">
       <div class="bd-care-meter">
+        <h2>オリハ</h2>
         <div><span class="bd-care-heart" aria-hidden="true">♥</span> なつき度 <strong data-care-points>0</strong> <small data-care-level></small></div>
         <progress max="1" value="0" aria-label="次のなつき段階まで"></progress>
         <small data-care-next></small>
       </div>
-      <h2>オリハ</h2>
       <button type="button" data-bd="tab" data-tab="roster" data-id="oriha">育成する</button>
     </header>
     <div class="bd-care-stage" data-render="loading">
