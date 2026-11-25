@@ -300,6 +300,11 @@
   overscroll-behavior-y: contain;
   touch-action: pan-y;
 }
+@media (max-height: 450px) {
+  .pt-armory-genres {
+    row-gap: 10px;
+  }
+}
 .pt-armory-summary {
   color: var(--menu-muted);
   font-size: 11px;
