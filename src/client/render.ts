@@ -225,6 +225,7 @@ export function poseSoldier(
   gun.rotation.x = -0.65 * tuck;
 }
 export class Renderer {
+  tutorialIdleTime?: number;
   tutorialLighting?: {
     sky: T.Color;
     fill: T.Color;
@@ -1186,8 +1187,11 @@ export class Renderer {
         ].join(":");
         m.userData.poseElapsed =
           (m.userData.poseElapsed ?? 0) + (animate ? dt : 0);
+        const tutorialIdleTime =
+          w.tutorialStage && p.id === id ? this.tutorialIdleTime : undefined;
+        const tutorialIdle = tutorialIdleTime !== undefined;
         const shotLine = shotLines.get(p.id);
-        if (shotLine)
+        if (shotLine && !tutorialIdle)
           (m.userData.trooper as StandardTrooper | undefined)?.aimAt(shotLine);
         const shot = !!shotLine || p.cool > (m.userData.poseCool ?? 0) + 0.025;
         // Other soldiers arrive as 20 Hz yaw snapshots: ease the drawn facing
@@ -1219,14 +1223,20 @@ export class Renderer {
           m.userData.poseElapsed + 1e-6 >= cadence;
         m.rotation.set(0, -facing, 0);
         if (updatePose) {
+          // 帰投時は訓練の時計を止めたまま、新しい待機姿勢を再生する。
+          const posePlayer = tutorialIdle
+            ? { ...p, cool: 0, reload: 0, swapCd: 0, heavyHit: 0 }
+            : p.id === id && localAim
+              ? { ...p, pitch: localAim.pitch }
+              : p;
           poseSoldier(
             m,
-            p.id === id && localAim ? { ...p, pitch: localAim.pitch } : p,
-            facing,
-            w.time,
-            w.run,
-            animate ? m.userData.poseElapsed : 0,
-            p.id === id && (scoped || readyAim),
+            posePlayer,
+            tutorialIdle ? p.yaw : facing,
+            tutorialIdleTime ?? w.time,
+            tutorialIdle ? `${w.run}:tutorial-finish` : w.run,
+            animate && !tutorialIdle ? m.userData.poseElapsed : 0,
+            !tutorialIdle && p.id === id && (scoped || readyAim),
           );
           m.userData.poseElapsed = 0;
           m.userData.poseState = state;
