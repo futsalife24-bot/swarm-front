@@ -7,6 +7,8 @@ import { disposeBuddyModel } from "./buddy-visuals";
 import { getMenuReducedMotion } from "./menu-effects";
 
 const FRAME_MS = 1000 / 30;
+const VIEW_HALF_HEIGHT = 1.22;
+const MIN_VIEW_HALF_WIDTH = 2;
 const FACING = -0.98;
 const TAU = Math.PI * 2;
 const forward = new T.Vector3(Math.sin(FACING), 0, Math.cos(FACING));
@@ -24,7 +26,14 @@ export function mountOrihaPlaza(
 ) {
   const scene = new T.Scene();
   const body = new T.Group();
-  const camera = new T.OrthographicCamera(-1, 1, 1.22, -1.22, 0.1, 30);
+  const camera = new T.OrthographicCamera(
+    -MIN_VIEW_HALF_WIDTH,
+    MIN_VIEW_HALF_WIDTH,
+    VIEW_HALF_HEIGHT,
+    -VIEW_HALF_HEIGHT,
+    0.1,
+    30,
+  );
   camera.position.set(0.55, 5.88, 5.6);
   camera.lookAt(0.21, 0.43, 0);
   camera.updateMatrixWorld();
@@ -161,8 +170,10 @@ export function mountOrihaPlaza(
       width = w;
       height = h;
       renderer.setSize(w, h, false);
-      camera.left = (-camera.top * w) / h;
-      camera.right = -camera.left;
+      camera.right = Math.max((VIEW_HALF_HEIGHT * w) / h, MIN_VIEW_HALF_WIDTH);
+      camera.left = -camera.right;
+      camera.top = (camera.right * h) / w;
+      camera.bottom = -camera.top;
       camera.updateProjectionMatrix();
       projection.copy(dishPlace).project(camera);
       dish.style.left = `${(projection.x + 1) * 50}%`;
