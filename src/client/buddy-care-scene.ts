@@ -75,6 +75,7 @@ export function mountOrihaPlaza(
   const camera = new T.OrthographicCamera(-1, 1, 1.47, -1.47, 0.1, 30);
   camera.position.set(3.3, 4.8, 3.7);
   camera.lookAt(0, 0.36, 0);
+  camera.updateMatrixWorld();
   const light = new T.DirectionalLight(0xffe8ca, 2.2);
   light.position.set(1, 4, 3);
   const floor = new T.Mesh(
