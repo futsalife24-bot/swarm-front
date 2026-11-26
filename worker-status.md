@@ -325,3 +325,19 @@
 - 始動直後の一時上昇は直前の姿勢から移行する既存のブレンドによる既存挙動として記録済み。支給 v4 の Leap クリップ自体は開始時から沈む。続行工程でコードの数値は一切変更していない。
 - `origin/main` の `ad7fe8cf` と PR #486 の基点が一致。GitHub上で必須チェック・保護ルールの指定はなく、候補は競合なし。基点からのコード差分は GLB と会敵映像の参照だけで、戦闘ロジック・ゲームの数値・テストの差分は0件。
 - 収録マニフェストと確認画像は実装PR #486 に含まれる。最適化済み v4 と会敵映像の SHA-256 はマニフェストと一致。公開後に PR #483 と同様の記録PRへ検証結果をまとめる。
+- 2026-11-27 03:03 +09:00。[PR #486](https://github.com/futsalife24-bot/swarm-front/pull/486) の本文に採用判断を追記して Ready に変更。通常マージのコミットは `1bc3405a0255689e116fabb63c2535c8d3968009`、採用記録を含む PR HEAD は `7481e02c272f653395d048504f9370cd7772b510`。ローカル main と origin/main の一致、候補からの実装・テスト・収録証拠の追加差分0件を確認。
+- 2026-11-27 03:04 +09:00。マージ済み main で `npm run typecheck` が成功。全単体テストを開始した。
+- 2026-11-27 03:09 +09:00。マージ済み main の全単体は218ファイル、2,307件中2,302件合格。失敗は既知の5件のみ、実行エラー0件。
+  1. `tests/encounter-film-assets.test.ts` の配信モデルと収録記録の比較（HARROW のみ）。
+  2. `tests/game-step-equivalence.test.ts` の通常・2人・HARROWの波。
+  3. 同テストの通常・全種を直接配置。
+  4. 同テストの通常・高低差・全種を直接配置。
+  5. 同テストの通常・洞窟・全種を直接配置。
+- 2026-11-27 03:09 +09:00。踏みつけ24件、構造体モーション21件、エネミーレポートのモーション15件がすべて合格。全件の結果は親フォルダーの `evidence/merge-unit.json` と `evidence/merge-unit.log`。
+- 2026-11-27 03:10 +09:00。同コミットの `npm run build:production` が成功。`dist` の最適化済み v4 は候補と同じ SHA-256 `f5d2ae50a587d23f8f6c45b250e44fcbcf1a942d0e8242d0eed6be51e8fc8b67`。生成済み JavaScript に公開ソース SHA と v4・会敵映像の版付きURLを確認。
+- 2026-11-27 03:10 +09:00。`wrangler.production.jsonc` を使う `wrangler deploy --dry-run` が成功。型・単体・本番ビルド・dry-run の順で確認した。
+- 2026-11-27 03:11 +09:00。マージ済み main `1bc3405a0255689e116fabb63c2535c8d3968009` を `wrangler.production.jsonc` で既存の本番 Worker にデプロイ。Wrangler が本番 Version `f109c249-cccb-46b6-8b6a-156b3eae9aeb` を返した。稼働版と配信を照合する。
+- `wrangler deployments status` で本番 Version `f109c249-cccb-46b6-8b6a-156b3eae9aeb` の100%配信を読み戻した。デプロイの記録は親フォルダーの `evidence/wrangler-deploy.log` と `evidence/wrangler-after-deploy.json`。
+- 2026-11-27 03:12 +09:00。[本番](https://swarm-front.melosalife-24.workers.dev/) の `/api/health` は HTTP 200。配信された最適化済み `foundry_zero_motion_v4.glb` は 1946436 bytes、SHA-256 `f5d2ae50a587d23f8f6c45b250e44fcbcf1a942d0e8242d0eed6be51e8fc8b67` で本番ビルドと一致。会敵映像・起動HTML・JS・CSS等を含む配信32ファイルを照合し、生成済み JS のソース SHA も一致。証拠は親フォルダーの `evidence/production-delivery.json`。
+- 本番Chromeでタイトル画面と対象ビルドの読み込みを確認。画面例外0件。画像は親フォルダーの `evidence/production-title.png`。
+- 2026-11-27 03:13 +09:00。前回分の Windows スケジュール済みタスク `bibi-fz-leap-windup-sol-20261127` を登録解除し、同名の登録が0件になったことを確認。
