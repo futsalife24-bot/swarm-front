@@ -28,6 +28,34 @@
 - 溜め `wind` 0.9秒、発動距離 `minRange/range` 16〜36m、専用クールダウン `cooldown` 11秒、共通クールダウン `sharedCooldown` 2.5秒、着地後の復帰0.8秒、基礎ダメージは従来どおり。Barrageと炉心バーストも従来どおり。
 - 飛行は0.8秒から1.6秒へ。放物線、着地判定、テレグラフ、ANOMALYテストの完了は共有定数に追随する。
 
+- 最初のコミット 6ceac652 を作成し、作業ブランチをoriginへpush済み。
+
+## Step 2 GLBと会敵映像
+
+- `scripts/optimize-enemy-glb.mjs --meshopt` で最適化し、`public/assets/enemies/foundry_zero_motion_v3.glb` に配置。1,946,112 bytes、SHA-256 `a0c8f6b0fbb4af0c9e430154f07e376ed557bca7cb87fdfc543be4f85062c5ee`、`?rev=a0c8f6b0fbb4af0c`。
+- v2とv3のIdle / Locomotion / Attack / Barrageのデータが同一。Leapの43トラックはポーズと補間を保持し、溜め0.9秒、着地2.5秒、終端3.3秒の時刻キーを確認。最適化後も全アニメーションのサンプルがv3原本と一致した。
+- `structure-motion.ts` の再生時刻は技の経過時間と1対1。 `hound-motion.ts` がLeapのルートYの正の値を0に制限し、溜めと着地の沈み込みを保つことを確認。
+- `render.ts` の予告円、`releaseFoundryGroundHit`、レポートの攻撃プレビューは共有定数を参照。旧値を個別に持っていた踏みつけテスト2箇所を更新。既存テストの距離選択、ダメージ、壁と視線、固定着地点、発生回数の確認を維持。
+
+- 正規収録画面 `scripts/current-encounters.html` でFOUNDRY ZEROのみ再収録し、`scripts/encode-current-encounters.mjs ffmpeg --only=boss --date=20261126` で同日版を生成。1280×720、30fps、11秒の330フレーム。凍結したWorld、待機モーション、全フレームのデコード、使用したv3のSHA-256を確認。
+- 映像は `public/assets/encounters/report-v3/boss-20261126.mp4?v=c2260114462b`。待機クリップが同一のため再収録後の映像バイト列も一致した。証拠 `docs/evidence/encounter-films-boss-20261126/manifest.json` に収録したv3を記録。鮮度テストの期待値と映像URLは従来のまま。
+
+## Step 3 挙動の確認
+
+- `tests/foundry-attacks.test.ts` は24/24件合格。溜め0.9秒の後に飛行を開始し、空中1.6秒・攻撃開始2.5秒で着地イベントを一度だけ発生。
+- ロック距離36mの中点は前進18m、放物線の高さ12m。ロックした着地点に一致し、復帰0.8秒で完了。
+- 着地点から10mのプレイヤーは被弾し、12mのプレイヤーは被弾しない。境界の10.99m / 11.01mも同様。従来と同じダメージ、壁に遮られる場合の判定、視線が通る円外の扱いを確認。
+- 選択範囲16〜36mとその直外、および専用クールダウン11秒と従来の体力・サイズ補正、着地後の共通クールダウン2.5秒を確認。ANOMALYテストの反復と巡回も合格。
+
+- Chrome（1280×720）のANOMALYテストでFOUNDRY ZEROを1体出撃させ、反復で踏みつけを駆動。離陸0.90秒、頂点1.70秒で12.00m、着地2.50秒。実際の予告円の半径は11mで、頂点の画面でも円の拡大を確認した。
+- 着地直前2.45秒は高さ約1.45mで飛行ポーズ。2.50秒のフレームで高さ0m、予告円の消失、着地イベント1件、Leapの着地キーと同時であることを確認。画面と時系列は親フォルダーの `evidence` に保存。
+
+- エネミーレポートでv3モデルが読み込まれ、攻撃プレビューの飛行と復帰、11秒の会敵映像の実再生を確認。最終Chrome検証の画面例外は0件。配信参照のGLBと映像はともにローカルHTTP 200。
+
+## Step 4 型チェック・単体テスト・本番ビルド
+
+- 変更側の型チェックが成功。全単体テストを実行中。
+
 ---
 
 # FOUNDRY ZERO 攻撃追加 進捗

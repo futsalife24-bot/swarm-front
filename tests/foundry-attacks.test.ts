@@ -113,39 +113,59 @@ describe("FOUNDRY ZEROの攻撃", () => {
     expect(chosen(boss)).toBe("foundry-leap");
   });
 
-  it("予告点を固定し、放物線で移動して半径5.5mに一度だけ着地ダメージを出す", () => {
-    const { w, boss, player } = scenario(30);
-    const outside = addPlayer(w, "outside");
-    Object.assign(outside, { x: 5.51, y: 0, z: 30 });
-    const hp = outside.hp;
-    advance(w);
-    const attack = leapAttack(boss);
-    expect(attack.to).toEqual({ x: 0, y: 0, z: 30 });
-    player.x = 5.49;
-    advance(w, 0.85);
-    expect(attack.phase).toBe("windup");
-    expect(boss.z).toBe(0);
-    advance(w, 0.45);
-    expect(attack.phase).toBe("flight");
-    expect(boss.z).toBeCloseTo(15);
-    expect(boss.y).toBeCloseTo(5);
-    expect(eye(boss)).toBeGreaterThan(5);
-    advance(w, 0.4);
-    expect(attack.phase).toBe("recovery");
-    expect([boss.x, boss.y, boss.z]).toEqual([0, 0, 30]);
-    expect(w.anomalyTest!.metrics.blocked).toBeCloseTo(
-      ENEMIES.boss.damage * boss.size! * stageFor(w).damage,
-    );
-    expect(outside.hp).toBe(hp);
-    expect(boss.cool).toBe(2.5);
-    advance(w, 0.75);
-    expect([boss.x, boss.z, attack.phase]).toEqual([0, 30, "recovery"]);
-    advance(w);
-    expect(boss.foundry?.attack).toBeUndefined();
-    expect(
-      w.events.filter((e) => e.type === "burst" && e.radius === 5.5),
-    ).toHaveLength(1);
-  });
+  it.each([
+    [10, 12],
+    [10.99, 11.01],
+  ])(
+    "予告点を固定して放物線で跳び、半径11mの着地で %sm に一度だけ当たり %sm には当たらない",
+    (insideDistance, outsideDistance) => {
+      const { w, boss, player } = scenario(36);
+      const outside = addPlayer(w, "outside");
+      Object.assign(outside, { x: outsideDistance, y: 0, z: 36 });
+      const hp = outside.hp;
+      const impacts = () =>
+        w.events.filter((e) => e.type === "burst" && e.radius === 11);
+      advance(w);
+      const attack = leapAttack(boss);
+      expect(attack.to).toEqual({ x: 0, y: 0, z: 36 });
+      player.x = insideDistance;
+      advance(w, 0.85);
+      expect(attack.phase).toBe("windup");
+      expect(boss.z).toBe(0);
+
+      advance(w);
+      const takeoff = w.time;
+      expect(attack.phase).toBe("flight");
+      expect(takeoff - attack.started).toBeCloseTo(0.9);
+      advance(w, 0.8);
+      expect(attack.phase).toBe("flight");
+      expect(boss.z).toBeCloseTo(18);
+      expect(boss.y).toBeCloseTo(12);
+      expect(eye(boss)).toBeGreaterThan(12);
+      advance(w, 0.75);
+      expect(attack.phase).toBe("flight");
+      expect(impacts()).toHaveLength(0);
+
+      advance(w);
+      expect(attack.phase).toBe("recovery");
+      expect(w.time - attack.started).toBeCloseTo(2.5);
+      expect(w.time - takeoff).toBeCloseTo(1.6);
+      expect(impacts()).toHaveLength(1);
+      expect([boss.x, boss.y, boss.z]).toEqual([0, 0, 36]);
+      expect(w.anomalyTest!.metrics.blocked).toBeCloseTo(
+        ENEMIES.boss.damage * boss.size! * stageFor(w).damage,
+      );
+      expect(player.hurt).toBeGreaterThan(0);
+      expect(visible(boss, outside, mapFor(w).blocks)).toBe(true);
+      expect(outside.hp).toBe(hp);
+      expect(boss.cool).toBe(2.5);
+      advance(w, 0.75);
+      expect([boss.x, boss.z, attack.phase]).toEqual([0, 36, "recovery"]);
+      advance(w);
+      expect(boss.foundry?.attack).toBeUndefined();
+      expect(impacts()).toHaveLength(1);
+    },
+  );
 
   it("壁際のロック点を合法な地面へ寄せ、円内でも視線が遮られた相手には当てない", () => {
     const { w, boss, player } = scenario(46);
@@ -157,21 +177,21 @@ describe("FOUNDRY ZEROの攻撃", () => {
     expect(foundryGroundClear(map, attack.to)).toBe(true);
     expect(attack.to.z).toBeCloseTo(42.65);
     player.x = 18;
-    advance(w, 1.7);
+    advance(w, 2.5);
     expect(boss.z).toBe(attack.to.z);
     expect(w.events).toContainEqual(
       expect.objectContaining({
         type: "burst",
         x: attack.to.x,
         z: attack.to.z,
-        radius: 5.5,
+        radius: 11,
       }),
     );
     const hidden = { ...player, x: 0, y: 0, z: 47.8 };
-    expect(Math.hypot(boss.x - hidden.x, boss.z - hidden.z)).toBeLessThan(5.5);
+    expect(Math.hypot(boss.x - hidden.x, boss.z - hidden.z)).toBeLessThan(11);
     expect(visible(boss, hidden, map.blocks)).toBe(false);
     w.solo!.invincible = 0;
-    releaseFoundryGroundHit(w, boss, attack.to, 5.5, 40, [hidden]);
+    releaseFoundryGroundHit(w, boss, attack.to, 11, 40, [hidden]);
     expect(hidden.hp).toBe(player.hp);
   });
 
