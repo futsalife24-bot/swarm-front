@@ -341,3 +341,4 @@
 - 2026-11-27 03:12 +09:00。[本番](https://swarm-front.melosalife-24.workers.dev/) の `/api/health` は HTTP 200。配信された最適化済み `foundry_zero_motion_v4.glb` は 1946436 bytes、SHA-256 `f5d2ae50a587d23f8f6c45b250e44fcbcf1a942d0e8242d0eed6be51e8fc8b67` で本番ビルドと一致。会敵映像・起動HTML・JS・CSS等を含む配信32ファイルを照合し、生成済み JS のソース SHA も一致。証拠は親フォルダーの `evidence/production-delivery.json`。
 - 本番Chromeでタイトル画面と対象ビルドの読み込みを確認。画面例外0件。画像は親フォルダーの `evidence/production-title.png`。
 - 2026-11-27 03:13 +09:00。前回分の Windows スケジュール済みタスク `bibi-fz-leap-windup-sol-20261127` を登録解除し、同名の登録が0件になったことを確認。
+- 2026-11-27 03:15 +09:00。[公開記録PR #487](https://github.com/futsalife24-bot/swarm-front/pull/487) を作成。`docs/STATE.md` と本記録に採用判断、マージ、公開、配信照合を保存。収録マニフェストと確認画像は実装PR #486 に収録済み。公開の残作業は0件。単体の既知5件は上記のとおり。
