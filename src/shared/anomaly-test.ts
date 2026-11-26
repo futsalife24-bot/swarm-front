@@ -28,6 +28,8 @@ export type AnomalySkillId =
   | "calyx-slam"
   | "pollen-shot"
   | "foundry-burst"
+  | "foundry-leap"
+  | "foundry-barrage"
   | "worm-laser"
   | "omega"
   | "harrow-spin"
@@ -64,7 +66,11 @@ export const ANOMALY_SKILLS: Record<EnemyReportId, readonly AnomalySkill[]> = {
     skill("bastion-shot", "照準射撃"),
   ],
   calyx: [skill("calyx-slam", "地面衝撃"), skill("pollen-shot", "花粉弾")],
-  boss: [skill("foundry-burst", "炉心バースト")],
+  boss: [
+    skill("foundry-burst", "炉心バースト"),
+    skill("foundry-leap", "ジャンプ踏みつけ"),
+    skill("foundry-barrage", "マシンガン掃射"),
+  ],
   worm: [skill("worm-laser", "胴節レーザー"), skill("omega", "Ω攻撃")],
   harrow: [
     skill("harrow-spin", "地上回転", "ground"),

@@ -15,6 +15,7 @@ import { STRUCTURE_TIMING } from "../shared/structure-timing";
 import { ENEMIES } from "../shared/defs";
 import { enemySize, enemySpeedFactor, spawnSize } from "../shared/enemy-size";
 import { foundryWalkSeconds } from "./foundry-walk";
+import { foundryBarrageSample } from "./structure-motion";
 import { CALYX, calyxMuzzle } from "../shared/calyx";
 import {
   HARROW,
@@ -26,12 +27,16 @@ import {
 import { HarrowEffects } from "./harrow-effects";
 import { HARROW_FLIGHT_CYCLE } from "../shared/harrow-motion";
 import {
+  FOUNDRY_ATTACKS,
   FOUNDRY_LASER_WARNING,
   FOUNDRY_LASER_INTERVAL,
   FOUNDRY_LASER_STAGGER,
   FOUNDRY_LASER_SPEED,
   FOUNDRY_SPEED,
   FOUNDRY_UNIT_PITCH,
+  FOUNDRY_TARGET_HEIGHT,
+  foundryBarrageOffset,
+  foundryLeapHeight,
   foundryOptic,
   foundryLaserDirection,
   foundryLaserOrigin,
@@ -52,6 +57,47 @@ const reportBombRouteLength = 40;
 const reportBombFirst = 8;
 const reportVolleyOrigin = { x: 0, y: 1.1, z: -0.8 };
 const reportVolleyTarget = { x: 0, y: HOUND_VOLLEY_TARGET_HEIGHT, z: -8 };
+const foundryPause = 0.8;
+
+function foundryReportAttack(time: number) {
+  const burst = STRUCTURE_TIMING.boss;
+  const { leap, barrage } = FOUNDRY_ATTACKS;
+  const burstCycle = burst.duration + foundryPause;
+  const leapCycle = leap.duration + foundryPause;
+  const cycle =
+    time % (burstCycle + leapCycle + barrage.duration + foundryPause);
+  if (cycle < burstCycle)
+    return {
+      clip: (cycle < burst.duration ? "Lunge" : "Idle") as HoundClip,
+      sample: cycle,
+      cycle,
+      height: 0,
+      impact: burst.impact,
+    };
+  if (cycle < burstCycle + leapCycle) {
+    const age = cycle - burstCycle;
+    const progress = T.MathUtils.clamp(
+      (age - leap.wind) / (leap.impact - leap.wind),
+      0,
+      1,
+    );
+    return {
+      clip: (age < leap.duration ? "Leap" : "Idle") as HoundClip,
+      sample: age,
+      cycle: age,
+      height: foundryLeapHeight(leap.range, progress) / reportFoundryScale,
+      impact: leap.impact,
+    };
+  }
+  const age = cycle - burstCycle - leapCycle;
+  return {
+    clip: (age < barrage.duration ? "Barrage" : "Idle") as HoundClip,
+    sample: age < barrage.duration ? foundryBarrageSample(age) : age,
+    cycle: age,
+    height: 0,
+    impact: barrage.wind,
+  };
+}
 
 export function reportVolleyPositions(age: number) {
   return HOUND_VOLLEY_SPREADS.map((spread) => {
@@ -403,6 +449,7 @@ export function reportPose(
       impact: 1,
       cycle: time,
     };
+  if (kind === "boss" && mode === "attack") return foundryReportAttack(time);
   const base =
     STRUCTURE_TIMING[kind === "ant" || kind === "spider" ? "crawler" : kind];
   const spec = kind === "ant" ? { ...base, impact: 0.8, duration: 1.55 } : base;
@@ -625,6 +672,38 @@ export class ReportEffects {
     const age = pose.cycle - pose.impact;
     this.material.opacity = 0.8;
     this.material.color.setHex(kind === "calyx" ? 0xcbb957 : 0x7aeaff);
+    if (kind === "boss" && !worm && pose.clip === "Leap") {
+      const radius = FOUNDRY_ATTACKS.leap.radius / reportFoundryScale;
+      this.material.color.setHex(age < 0 ? 0xff4433 : 0x7aeaff);
+      this.material.opacity = age < 0 ? 0.8 : Math.max(0, 0.8 - age * 2);
+      this.ring.visible = this.material.opacity > 0;
+      this.ring.scale.setScalar(age < 0 ? radius : radius * (1 + age));
+      this.ring.position.set(0, 0.06, 0);
+      return;
+    }
+    if (kind === "boss" && !worm && pose.clip === "Barrage") {
+      const { range, shots, shotInterval, speed } = FOUNDRY_ATTACKS.barrage;
+      const pitch = Math.atan2(
+        FOUNDRY_TARGET_HEIGHT - ENEMIES.boss.aim * reportFoundryScale,
+        range,
+      );
+      const last = Math.min(shots, Math.floor(age / shotInterval)) - 1;
+      this.bolts.forEach((bolt, index) => {
+        const shot = last - index;
+        if (shot < 0) return;
+        const travel =
+          ((age - (shot + 1) * shotInterval) * speed) / reportFoundryScale;
+        const yaw = foundryBarrageOffset(shot);
+        bolt.visible = true;
+        bolt.scale.setScalar(1);
+        bolt.position.set(
+          -Math.sin(yaw) * Math.cos(pitch) * travel,
+          ENEMIES.boss.aim + Math.sin(pitch) * travel,
+          -Math.cos(yaw) * Math.cos(pitch) * travel,
+        );
+      });
+      return;
+    }
     if (kind === "calyx") {
       if (age < 0) return;
       if (time % 6.6 < 3) {

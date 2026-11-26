@@ -46,3 +46,43 @@ export function foundryLaserDirection(
     ? { x: x / length, y: y / length, z: z / length }
     : { x: 0, y: 0, z: 1 };
 }
+
+export const FOUNDRY_ATTACKS = {
+  burst: { range: 28, radius: 7 },
+  leap: {
+    minRange: 16,
+    range: 36,
+    wind: 0.9,
+    impact: 1.7,
+    duration: 2.5,
+    peak: 6,
+    radius: 5.5,
+    cooldown: 11,
+    sharedCooldown: 2.5,
+  },
+  barrage: {
+    range: 13,
+    wind: 0.6,
+    duration: 2.1,
+    shots: 15,
+    shotInterval: 0.1,
+    speed: 55,
+    damage: 3,
+    spread: (16 * Math.PI) / 180,
+    cooldown: 8,
+    sharedCooldown: 2,
+  },
+  phaseThreeCooldownFactor: 0.8,
+} as const;
+
+export function foundryLeapHeight(distance: number, progress: number) {
+  const { peak, range } = FOUNDRY_ATTACKS.leap;
+  return 4 * peak * Math.min(1, distance / range) * progress * (1 - progress);
+}
+
+// The sweep goes left, right, then back left. Yaw increases towards the left.
+export function foundryBarrageOffset(shot: number) {
+  const { shots, spread } = FOUNDRY_ATTACKS.barrage;
+  const progress = shot / (shots - 1);
+  return (2 * Math.abs(2 * progress - 1) - 1) * spread;
+}

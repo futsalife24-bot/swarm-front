@@ -73,6 +73,7 @@ function wireEnemy(e: Enemy) {
     },
     harrowAirborne: e.harrowAirborne,
     calyx: e.calyx,
+    foundry: e.foundry?.attack ? e.foundry : undefined,
     bastion: e.bastion && {
       armor: e.bastion.armor,
       phase: e.bastion.phase,
@@ -284,11 +285,13 @@ export function prepareState(w: World, sentEvent: number, metadata: object) {
       tupleVersion: 1 | 2 = 2,
       maxBytes = 65536,
     ) {
-      // v1 cannot represent Ω. Use the existing object-state path only while
-      // that telegraph is active; all other v1 frames keep their tuple budget.
+      // Keep negotiated tuple layouts compatible with clients already in a room.
+      // Use object state while an attack requires fields absent from the layout.
       const tupleMode =
         tupleSupported &&
-        !(tupleVersion === 1 && commonEnemies.some((enemy) => enemy.omega));
+        !commonEnemies.some(
+          (enemy) => enemy.foundry || (tupleVersion === 1 && enemy.omega),
+        );
       // 受信者別の戦況・時刻も含め、実際に送る最終データで容量を判定する。
       const recipientTail = recipientMetadata
         ? encodeState({ ...metadata, ...recipientMetadata }).slice(1, -1)
