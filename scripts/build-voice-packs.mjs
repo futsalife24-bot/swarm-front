@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { ENEMY_REPORT_COMMENTARY } from "../src/client/enemy-report-commentary.ts";
 import {
   LMF_CONTROL_VOICES,
   LMF_SOLDIER_VOICES,
@@ -31,8 +32,12 @@ const CATALOG = path.join(
   "control-voice-pack-catalog.ts",
 );
 const ORIGINAL_VOICES = ["hiromi", "hiyori", "yoko"];
-const ORIGINAL_PACK_VERSION = 6;
+const ORIGINAL_PACK_VERSION = 7;
+const LMF_CONTROL_PACK_VERSION = 2;
 const LMF_PACK_VERSION = 1;
+const MAX_PACK_BYTES = 25 * 1024 * 1024;
+// 容量上限に近い声では、追加する解説だけ音声向けの低ビットレートにする。
+const COMMENTARY_BITRATES = { raseru: 40, ryua: 32, monshitto: 32 };
 const SORTIE_LINES = new Set(
   JSON.parse(
     fs.readFileSync(
@@ -57,15 +62,15 @@ const RADIO_MID = {
 };
 const SAMPLE_RATE = 44100;
 /** 声の台詞向け: モノラル 44.1kHz・MP3 64kbps（全ブラウザの decodeAudioData で展開できる形式）。 */
-const ENCODE = [
+const encodeArgs = (bitrate) => [
   "-ac",
   "1",
   "-ar",
-  String(SAMPLE_RATE),
+  String(bitrate < 64 ? SAMPLE_RATE / 2 : SAMPLE_RATE),
   "-c:a",
   "libmp3lame",
   "-b:a",
-  "64k",
+  `${bitrate}k`,
   "-map_metadata",
   "-1",
   "-id3v2_version",
@@ -89,7 +94,7 @@ function radioFilters() {
   ];
 }
 
-async function encode(file, radio) {
+async function encode(file, radio, bitrate = 64) {
   const out = path.join(
     temp,
     `${createHash("sha1").update(file).digest("hex")}.mp3`,
@@ -102,7 +107,7 @@ async function encode(file, radio) {
     "-i",
     file,
     ...(radio ? radioFilters() : []),
-    ...ENCODE,
+    ...encodeArgs(bitrate),
     out,
   ]);
   return fs.readFileSync(out);
@@ -122,6 +127,25 @@ async function pool(items, size, work) {
   return results;
 }
 
+/** 旧版が使えるのは全既存クリップがバイト単位で一致する場合だけ。 */
+function compatiblePrevious(file, clips, encoded, addedClips) {
+  const previous = fs.readFileSync(path.join(OUTPUT, file));
+  const dataStart = 12 + previous.readUInt32LE(8);
+  const index = JSON.parse(previous.toString("utf8", 12, dataStart));
+  const newAudio = new Map(clips.map(({ key }, i) => [key, encoded[i]]));
+  if (index.clips.length + addedClips !== clips.length)
+    throw Error(`既存台詞の本数が一致しません: ${file}`);
+  for (const { key, offset, length } of index.clips) {
+    const start = dataStart + offset;
+    if (!newAudio.get(key)?.equals(previous.subarray(start, start + length)))
+      throw Error(`既存台詞が一致しません: ${file} ${key}`);
+  }
+  return {
+    url: `assets/voice-packs/${file}`,
+    sha256: createHash("sha256").update(previous).digest("hex"),
+  };
+}
+
 const catalog = [];
 const packSpecs = [
   ...ORIGINAL_VOICES.map((voice) => ({
@@ -129,13 +153,15 @@ const packSpecs = [
     role: "control",
     sets: "control|tutorial",
     version: ORIGINAL_PACK_VERSION,
+    previousVersion: 6,
     optional: false,
   })),
   ...LMF_CONTROL_VOICES.map((voice) => ({
     voice,
     role: "control",
     sets: "control",
-    version: LMF_PACK_VERSION,
+    version: LMF_CONTROL_PACK_VERSION,
+    previousVersion: 1,
     optional: true,
   })),
   ...LMF_SOLDIER_VOICES.map((voice) => ({
@@ -153,6 +179,7 @@ try {
     role,
     sets: sourceSets,
     version,
+    previousVersion,
     optional,
   } of packSpecs) {
     const folders = fs
@@ -184,6 +211,15 @@ try {
       throw Error(
         `拡張子を除いた台詞名が重複しています: ${role}-voice-${voice}`,
       );
+    const commentaryKeys = new Set();
+    if (role === "control") {
+      const sourceKeys = new Set(sources.map(({ key }) => key));
+      for (const anomaly of Object.keys(ENEMY_REPORT_COMMENTARY)) {
+        const key = `voice-control-${voice}-v1/enemy-report-${anomaly}`;
+        if (!sourceKeys.has(key)) throw Error(`解説の原本がありません: ${key}`);
+        commentaryKeys.add(key);
+      }
+    }
     const radio = optional && role === "control";
     const encoded = await pool(sources, 8, (source) =>
       encode(
@@ -192,6 +228,7 @@ try {
           SORTIE_LINES.has(
             source.key.split("/")[1].replace(/(?:-[ab])?(?:-short)?$/, ""),
           ),
+        commentaryKeys.has(source.key) ? COMMENTARY_BITRATES[voice] : undefined,
       ),
     );
     let offset = 0;
@@ -216,6 +253,18 @@ try {
     header.writeUInt32LE(index.length, 8);
     const pack = Buffer.concat([header, index, ...encoded]);
     const file = `${role}-voice-${voice}-v${version}.bin`;
+    if (pack.length > MAX_PACK_BYTES)
+      throw Error(
+        `音声パックが25 MiBを超えています: ${file} (${pack.length} bytes)`,
+      );
+    const previous = previousVersion
+      ? compatiblePrevious(
+          `${role}-voice-${voice}-v${previousVersion}.bin`,
+          clips,
+          encoded,
+          commentaryKeys.size,
+        )
+      : undefined;
     const destination = path.join(OUTPUT, file);
     if (!optional && fs.existsSync(destination)) {
       if (!pack.equals(fs.readFileSync(destination)))
@@ -241,6 +290,7 @@ try {
       sha256: createHash("sha256").update(pack).digest("hex"),
       clips: clips.length,
       sets,
+      previous,
     });
     console.log(
       `${file}: ${clips.length} clips, ${(pack.length / 1048576).toFixed(2)} MiB (原本 ${(sourceBytes / 1048576).toFixed(1)} MiB)`,
@@ -249,14 +299,14 @@ try {
   const body = catalog
     .map(
       (p) =>
-        `  {\n    role: "${p.role}",\n    voice: "${p.voice}",\n    url: "${p.url}",\n    bytes: ${p.bytes},\n    sha256: "${p.sha256}",\n    clips: ${p.clips},\n    sets: ${JSON.stringify(p.sets)},\n  },`,
+        `  {\n    role: "${p.role}",\n    voice: "${p.voice}",\n    url: "${p.url}",\n    bytes: ${p.bytes},\n    sha256: "${p.sha256}",\n    clips: ${p.clips},\n    sets: ${JSON.stringify(p.sets)},\n${p.previous ? `    previous: ${JSON.stringify(p.previous)},\n` : ""}  },`,
     )
     .join("\n");
   const prettier = await import("prettier");
   fs.writeFileSync(
     CATALOG,
     await prettier.format(
-      `// 自動生成: node scripts/build-voice-packs.mjs（手で編集しない）\n// 管制AI・兵士ボイスの任意ダウンロード用パック一覧。\nimport type { ControlVoiceId } from "./control-voice";\nimport type { LmfSoldierVoiceId } from "./lmf-voices";\nexport type ControlVoicePackEntry = (\n  | { role: "control"; voice: ControlVoiceId }\n  | { role: "soldier"; voice: LmfSoldierVoiceId }\n) & {\n  url: string;\n  bytes: number;\n  sha256: string;\n  clips: number;\n  sets: Record<string, number>;\n};\nexport type VoicePackRole = ControlVoicePackEntry["role"];\nexport const CONTROL_VOICE_PACK_FORMAT = 1;\nexport const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [\n${body}\n];\n`,
+      `// 自動生成: node scripts/build-voice-packs.mjs（手で編集しない）\n// 管制AI・兵士ボイスの任意ダウンロード用パック一覧。\nimport type { ControlVoiceId } from "./control-voice";\nimport type { LmfSoldierVoiceId } from "./lmf-voices";\nexport type ControlVoicePackEntry = (\n  | { role: "control"; voice: ControlVoiceId }\n  | { role: "soldier"; voice: LmfSoldierVoiceId }\n) & {\n  url: string;\n  bytes: number;\n  sha256: string;\n  clips: number;\n  sets: Record<string, number>;\n  previous?: { url: string; sha256: string };\n};\nexport type VoicePackRole = ControlVoicePackEntry["role"];\nexport const CONTROL_VOICE_PACK_FORMAT = 1;\nexport const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [\n${body}\n];\n`,
       { parser: "typescript" },
     ),
   );

@@ -113,8 +113,10 @@ describe("ANOMALY report consistency", () => {
   });
 
   it("ships every adopted identification clip in all three voice packs", () => {
-    const originalPacks = CONTROL_VOICE_PACKS.filter(({ url }) =>
-      url.endsWith("-v6.bin"),
+    const originalPacks = CONTROL_VOICE_PACKS.filter(
+      ({ role, voice }) =>
+        role === "control" &&
+        ORIGINAL_CONTROL_VOICES.some((original) => original === voice),
     );
     expect(originalPacks.map((pack) => pack.voice)).toEqual([
       "hiromi",
