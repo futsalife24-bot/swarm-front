@@ -42,5 +42,14 @@
 
 ## 次の作業
 
-- 実装と検証記録をコミット・pushし、PRを作成してmainへマージする。
+## 2026-11-26 Step 5 PR
+
+- 実装コミット: `b58849146139bf990420212af521be55c8b75de0`（`feat: add foundry zero battle music`）
+- ブランチpush: `origin/feat/foundry-zero-bgm`へ完了。
+- PR: https://github.com/futsalife24-bot/swarm-front/pull/471
+- PR確認: mergeable `MERGEABLE` / state `CLEAN`。GitHub上のbranch checksは報告なし。
+
+## 次の作業
+
+- PRをmainへマージする。
 - マージ済みmainで本番手順（型チェック→単体テスト→本番ビルド→dry-run→deploy）を実施する。
