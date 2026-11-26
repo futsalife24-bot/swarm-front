@@ -1,3 +1,18 @@
+# FOUNDRY ZERO のジャンプ踏みつけ予備動作 作業記録
+
+- GitHub: https://github.com/futsalife24-bot/swarm-front
+- 作業場所: D:/CodexWorkspaceBacking/bibi-bridge/20261127-fz-leap-windup/swarm-front
+- 作業ブランチ: feat/foundry-zero-leap-windup
+
+## Step 0 作業場所の準備
+
+- 2026-11-27 02:25 +09:00。Windows PowerShell 7.6.5 で Git 2.56.0.windows.4、Node.js 24.19.0、npm 11.17.0 の起動を確認。brief.md は UTF-8 で読んだ。
+- 指定のドナーチェックアウトから D ドライブにローカルクローンを作成。指定 origin から取得した最新 main ad7fe8cf10d7aa90785e778278b2146e9c1ebe17 を基点に、差分のない作業ブランチを作成。前回までの作業記録は下に保持した。
+- 支給の foundry_zero_motion_v4.glb は 2,002,768 bytes。配置前に SHA-256 65349bdad86d6d7c22dd2c946ce328e689d4c3c8fc6fbb04d9256526a9771c32 が指定値と一致した。
+- 実行モデル ID と推論設定は未確認。
+
+---
+
 # FOUNDRY ZERO の踏みつけ調整 作業記録
 
 - GitHub: https://github.com/futsalife24-bot/swarm-front
