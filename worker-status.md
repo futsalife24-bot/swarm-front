@@ -1,3 +1,18 @@
+# FOUNDRY ZERO 攻撃追加 進捗
+
+## 作業場所の準備
+
+- 2026-11-26 JST。作業ブリーフと `design.md` 全文を確認。指定ドナーから作業フォルダー内にクローンを作成。
+- Windows、PowerShell 7.6.5、Git 2.56.0、Node.js 24.19.0、npm 11.17.0、ripgrep 15.2.0 の動作を確認。
+- 入力 `foundry_zero_motion_v2.glb` が 2,002,680 bytes で、SHA256 が指定値 `b6f6fcb40be8cc68b6aed302a61bd1640a8ccbfd7fdee3cec8caf0c3a7d78f93` と一致。
+- GitHub: https://github.com/futsalife24-bot/swarm-front
+- 作業場所: `C:/Users/futsa/bibi-bridge/work/20261126-foundry-zero-attacks/swarm-front`
+- 実行モデル ID・推論設定は取得できず未確認。
+- 作業ブランチ: feat/foundry-zero-attacks。起点: c424b1afaa6da9d5d17e71998b76c1b513671321。
+- 先行の作業記録を下部に保存。
+
+<!-- 以前の作業記録 -->
+
 # 生存モード専用武器表示名変更 作業記録
 
 - 日時: 2026-11-26（Asia/Tokyo）
