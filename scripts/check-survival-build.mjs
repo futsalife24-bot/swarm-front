@@ -74,7 +74,9 @@ try {
     await expect(page.locator(".front-prep")).toBeVisible();
     await expect(page.locator("[data-front-slot]")).toHaveCount(1);
     await expect(page.locator("[data-front-slot]")).toBeDisabled();
-    await expect(page.locator(".gear-arsenal")).toContainText("生存戦ライフル");
+    await expect(page.locator(".gear-arsenal")).toContainText(
+      "SVR-0 ヴァリアブル",
+    );
     await expect(page.locator(".gear-arsenal")).toContainText(
       "獲得済みカード 8種類",
     );
@@ -199,7 +201,7 @@ try {
     await expect(page.locator("#swap")).toBeHidden();
     await expect(page.locator('.sc-card[data-size="S"]')).toHaveCount(1);
     await expect(page.locator(".weapon-hud")).toContainText(
-      "生存戦ライフル · 1/1",
+      "SVR-0 ヴァリアブル · 1/1",
     );
     await page.keyboard.press("q");
     await expect(page.locator(".weapon-hud")).toContainText("1/1");
