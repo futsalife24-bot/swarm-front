@@ -5,8 +5,8 @@
       "key": "boss",
       "name": "FOUNDRY ZERO",
       "file": "public/assets/encounters/report-v3/boss-20261126.mp4",
-      "sha256": "c2260114462be8c32d20ea2f2f8bf123f9935c6a915fd72ce51c50f7797f9a14",
-      "bytes": 1645110,
+      "sha256": "608962b2789889d5272d173100bb60741d26f3e8fb58f23b794d5c74fe97a829",
+      "bytes": 1660798,
       "duration": 11,
       "stage": 4,
       "camera": {
@@ -15,8 +15,8 @@
       },
       "assets": [
         {
-          "file": "public/assets/enemies/foundry_zero_motion_v3.glb",
-          "sha256": "a0c8f6b0fbb4af0c9e430154f07e376ed557bca7cb87fdfc543be4f85062c5ee"
+          "file": "public/assets/enemies/foundry_zero_motion_v4.glb",
+          "sha256": "f5d2ae50a587d23f8f6c45b250e44fcbcf1a942d0e8242d0eed6be51e8fc8b67"
         }
       ],
       "width": 1280,
