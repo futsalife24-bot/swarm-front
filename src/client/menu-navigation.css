@@ -57,7 +57,17 @@ body
 body.playtest #ui .gear.pt-screen > header.menu-navigation-header,
 body dialog.menu-navigation-panel > header.menu-navigation-header {
   padding-inline: var(--menu-navigation-start) var(--menu-navigation-end);
-  min-height: 40px;
+}
+body
+  #ui
+  :is(.menu-navigation-panel, .result-summary)
+  > header.menu-navigation-header:not(.layout-toolbar),
+body.playtest #ui .gear.pt-screen > header.menu-navigation-header,
+body dialog.menu-navigation-panel > header.menu-navigation-header {
+  min-height: calc(var(--menu-navigation-height) + 2px);
+}
+body.front-game #ui > .front-settings.menu-navigation-panel {
+  padding-block-start: 5px;
 }
 #ui .panel > header.menu-navigation-header,
 #ui .pt-screen > header.menu-header.menu-navigation-header,

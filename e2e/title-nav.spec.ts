@@ -8,7 +8,16 @@ const opening = "dialog.menu-dialog:modal, dialog.bestiary:modal";
 const menu = (page: Page) => page.locator("xpath=//*[@id='ui']");
 
 async function click(page: Page, target: Locator) {
-  await expect(page.locator(".split-shutter")).toHaveCount(0);
+  // Card transitions mount on the paint after the menu has changed.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  await expect(
+    page.locator(".split-shutter, .menu-route-shutter, .menu-card-transition"),
+  ).toHaveCount(0);
   await target.click();
 }
 
@@ -154,7 +163,7 @@ for (const [width, height] of [
 
     for (const [entry, title] of [
       ["#open-bestiary", "エネミーレポート"],
-      ["#home-settings", "設定"],
+      ["#home-settings", "設定・操作"],
       ["#changelog", "更新履歴"],
       ["#pt-supply-box", "支給ボックス"],
     ]) {
