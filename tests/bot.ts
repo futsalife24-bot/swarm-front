@@ -1,6 +1,7 @@
 import { MOVE_SPEED } from "../src/shared/defs";
 import { CAVE_BLOCKS, caveWaypoint } from "../src/shared/cave";
 import { mapFor } from "../src/shared/stages";
+import { FOUNDRY_ATTACKS } from "../src/shared/foundry-defs";
 import { foundryPath } from "../src/shared/foundry-navigation";
 import { HARROW } from "../src/shared/harrow";
 import {
@@ -185,20 +186,28 @@ export function pilot(w: World, id: string): Input {
     vx += (e.x - p.x) * 0.4;
     vz += (e.z - p.z) * 0.4;
   }
-  // HARROW exposes fixed red circles before impact. React to their displayed
-  // positions/radii, rather than the normal enemy's three-metre melee cue.
-  // These are ordinary legal movement/dodge inputs; combat state stays untouched.
-  const harrowWarnings: {
+  // Use movement and dodge inputs to escape the fixed ground warning circles
+  // shown before HARROW attacks and FOUNDRY ZERO's landing.
+  const groundWarnings: {
     x: number;
     z: number;
     radius: number;
     until: number;
   }[] = [];
   for (const enemy of w.enemies) {
-    if (enemy.kind !== "harrow" || enemy.hp <= 0 || !enemy.harrow) continue;
+    if (enemy.hp <= 0) continue;
+    const leap = enemy.foundry?.attack;
+    if (leap?.kind === "foundry-leap" && leap.phase !== "recovery") {
+      groundWarnings.push({
+        ...leap.to,
+        radius: FOUNDRY_ATTACKS.leap.radius,
+        until: leap.started + FOUNDRY_ATTACKS.leap.impact - w.time,
+      });
+    }
+    if (enemy.kind !== "harrow" || !enemy.harrow) continue;
     const attack = enemy.harrow;
     if (attack.kind === "Spin") {
-      harrowWarnings.push({
+      groundWarnings.push({
         x: enemy.x,
         z: enemy.z,
         radius: HARROW.spinRadius,
@@ -208,7 +217,7 @@ export function pilot(w: World, id: string): Input {
       (attack.kind === "Glide" || attack.kind === "Dive") &&
       attack.to
     ) {
-      harrowWarnings.push({
+      groundWarnings.push({
         ...attack.to,
         radius: HARROW.diveRadius,
         until:
@@ -222,14 +231,14 @@ export function pilot(w: World, id: string): Input {
   }
   for (const missile of w.harrowMissiles ?? [])
     if (missile.impact > w.time)
-      harrowWarnings.push({
+      groundWarnings.push({
         ...missile.target,
         radius: missile.radius,
         until: missile.impact - w.time,
       });
   let warningX = 0,
     warningZ = 0;
-  for (const warning of harrowWarnings) {
+  for (const warning of groundWarnings) {
     const dx = p.x - warning.x,
       dz = p.z - warning.z;
     const distance = Math.hypot(dx, dz),

@@ -15,8 +15,8 @@
       },
       "assets": [
         {
-          "file": "public/assets/enemies/foundry_zero_motion_v2.glb",
-          "sha256": "55e81edead76da050e1d23e4f84fdcdb348fe00f9a8afaab8d1e8f137ff4af25"
+          "file": "public/assets/enemies/foundry_zero_motion_v3.glb",
+          "sha256": "a0c8f6b0fbb4af0c9e430154f07e376ed557bca7cb87fdfc543be4f85062c5ee"
         }
       ],
       "width": 1280,
