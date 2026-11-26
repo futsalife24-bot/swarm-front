@@ -51,4 +51,13 @@
 
 ## 現在の状態
 
-- Step 3 まで完了。次は差分を自己レビューし、commit・push・PR作成へ進む。
+## Step 4 PR
+
+- PR: [#473 生存モード専用武器の表示名を変更](https://github.com/futsalife24-bot/swarm-front/pull/473)
+- base: `main`（`f675609aacd7e2186a3b40a503a56c8aaf51f226`）
+- head: `feat/survival-weapon-rename`（`07c652463ee2ec3ee081b2134be6b4c3ef773996`）
+- GitHubの照合結果: mergeable。
+
+## 現在の状態
+
+- PR作成まで完了。次は main へマージし、マージ済み main で検証と本番デプロイを実施する。
