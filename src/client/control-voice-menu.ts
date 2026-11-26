@@ -255,9 +255,11 @@ export function openControlVoiceMenu(
       status.textContent =
         state === "ready"
           ? `${CONTROL_VOICE_NAMES[voice]}の声に切り替えました。`
-          : entry
-            ? `${CONTROL_VOICE_NAMES[voice]}を選びました。ダウンロードするまで音声は再生されません。`
-            : `${CONTROL_VOICE_NAMES[voice]}を選びました。音声は準備中です。`;
+          : state === "outdated" && entry?.previous
+            ? `${CONTROL_VOICE_NAMES[voice]}を選びました。新しい台詞を使うには音声を更新してください。`
+            : entry
+              ? `${CONTROL_VOICE_NAMES[voice]}を選びました。ダウンロードするまで音声は再生されません。`
+              : `${CONTROL_VOICE_NAMES[voice]}を選びました。音声は準備中です。`;
       void render();
     };
     const name = document.createElement("b");
