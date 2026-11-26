@@ -31,7 +31,7 @@ import {
   updateBattleLoadingStatus,
 } from "./loading-screen";
 import { playBattleEntry } from "./battle-entry";
-import { backgroundMusic } from "./bgm";
+import { backgroundMusic, foundryZeroActive } from "./bgm";
 import { mountMediaMenu } from "./media-menu";
 import { mountShop } from "./shop-ui";
 import { voiceShopOwnedSummary } from "./voice-shop-ui";
@@ -1279,6 +1279,8 @@ function encounter() {
     commit(n, () => {
       // A save conflict opens its own dialog without starting a cutscene.
       encounterActive = true;
+      if (key === "boss" && foundryZeroActive(world))
+        backgroundMusic().setBossBattle(true);
       sound.announce("anomaly-new");
       const d = dialog(
         `新たなANOMALYを確認：${names[key]}`,
@@ -1739,6 +1741,12 @@ function frame(now: number) {
       );
     if (world.solo!.collection >= 10 && !saving) endCollection();
   } else accumulator = 0;
+  if (world && screen === "battle") {
+    const foundry = foundryZeroActive(world);
+    backgroundMusic().setBossBattle(
+      foundry && Boolean(world.anomalyTest || save.encounters.boss === "solo"),
+    );
+  }
   if (world && ["battle", "collection"].includes(screen)) {
     const p = world.players[0],
       s = world.solo!,

@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { musicForBattle, musicForScreen } from "../src/client/bgm";
+import {
+  foundryZeroActive,
+  musicForBattle,
+  musicForScreen,
+} from "../src/client/bgm";
 import { BackgroundMusic } from "../src/client/bgm";
 import { setGameMediaMetadata } from "../src/client/media-session";
 import { STAGES, HARROW_BRANCH } from "../src/shared/stages";
@@ -128,6 +132,72 @@ describe("map battle music", () => {
     expect(musicForScreen("result", true, world)).toBe("victory");
     expect(musicForScreen("result", false, world)).toBeNull();
     expect(musicForScreen("down", false, world)).toBeNull();
+  });
+});
+
+describe("FOUNDRY ZERO battle music", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it("recognizes only the living crown-form boss", () => {
+    const enemy = (kind: string, hp: number, segments?: unknown[]) =>
+      ({ kind, hp, segments }) as never;
+    expect(foundryZeroActive({ enemies: [enemy("boss", 1)] })).toBe(true);
+    expect(foundryZeroActive({ enemies: [enemy("boss", 0)] })).toBe(false);
+    expect(foundryZeroActive({ enemies: [enemy("boss", 1, [{}])] })).toBe(
+      false,
+    );
+    expect(foundryZeroActive({ enemies: [enemy("harrow", 1)] })).toBe(false);
+    expect(foundryZeroActive(null)).toBe(false);
+  });
+  it("switches to and back from the looping boss cue during battle", () => {
+    class FakeAudio extends EventTarget {
+      dataset: Record<string, string> = {};
+      preload = "none";
+      hidden = false;
+      src = "";
+      loop = false;
+      paused = true;
+      ended = false;
+      play = vi.fn(() => Promise.resolve());
+      pause = vi.fn();
+      load = vi.fn();
+      removeAttribute(name: string) {
+        if (name === "src") this.src = "";
+      }
+    }
+    let audio!: FakeAudio;
+    vi.stubGlobal(
+      "Audio",
+      class {
+        constructor() {
+          audio = new FakeAudio();
+          return audio;
+        }
+      },
+    );
+    vi.stubGlobal(
+      "document",
+      Object.assign(new EventTarget(), {
+        body: { append() {} },
+        hidden: false,
+      }),
+    );
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("navigator", {});
+    const bgm = new BackgroundMusic();
+    bgm.setScreen("battle", false, { stage: 1 });
+    bgm.unlock();
+    expect(audio.dataset.track).toBe("map-0");
+    bgm.setBossBattle(true);
+    expect(audio.dataset.track).toBe("foundry-zero");
+    expect(audio.src).toBe("/assets/audio/bgm-v1/foundry-zero.mp3");
+    expect(audio.loop).toBe(true);
+    bgm.setBossBattle(false);
+    expect(audio.dataset.track).toBe("map-0");
+    bgm.setScreen("stage-clear", true, { stage: 1 });
+    bgm.setBossBattle(true);
+    expect(audio.dataset.track).toBe("clear");
   });
 });
 

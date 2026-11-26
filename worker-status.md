@@ -22,3 +22,25 @@
 - FOUNDRY ZERO: `Enemy.kind === "boss"`かつ`segments`なしの個体がFOUNDRY ZERO。`boss`でも`segments`ありはCATENA。出現は`src/shared/game.ts`の`beginWave()`が`stageFor(w).waves[w.wave - 1].bosses`へ従い、`form === "crown"`で`spawn(w, "boss", ...)`する。戦闘側は常に`world.enemies`で現在の敵を知れる。
 - 会敵イベント: ソロでは`playtest-app.ts`の`encounter()`が未記録の可視敵を選び、`save.encounters`を更新した後、`ANOMALY // FIRST CONTACT`演出を始める。協力側にはこの初遭遇演出がなく、記録だけが`progression-coop.ts`で扱われる。
 - 方針: 通常ソロ初回はFOUNDRY ZERO専用曲を初遭遇演出の開始時に切り替え、2回目以降と初遭遇演出のない協力・ANOMALYテストは出現（生存`world.enemies`確認）の瞬間に切り替える。FOUNDRY ZEROが倒れて戦闘が続く時はマップ曲へ戻し、画面遷移時は既存`setScreen`の曲選択を優先する。
+
+## 2026-11-26 Step 2・3 実装
+
+- 音源配置: `public/assets/audio/bgm-v1/foundry-zero.mp3`。既存BGMと同じ`bgm-v1`ディレクトリーの命名・読み込み方式に合わせた。SHA-256は指定値`2c1e3f53bf03848b6a0999aa535d0d4af40b99528c84391eb05d2526353aa586`と一致、容量`2,052,429` bytes。
+- 実装: `BackgroundMusic`にFOUNDRY ZERO専用キューを追加した。専用キューは戦闘マップ曲の上書きとして動作し、撃破後は元のマップ曲へ戻る。ループ・音量・ミュート・再生解除・非表示停止は既存BGM機構を使う。
+- 初回扱い: ソロ通常戦は初遭遇演出の開始で切替。2回目以降・協力・ANOMALYテストは出現（生存確認）の瞬間に切替。FOUNDRY ZEROがいない・倒れた・画面が戦闘以外へ遷移した時は専用キューを解除する。
+- テスト: `tests/bgm.test.ts`にFOUNDRY ZERO判定と切替・復帰・画面遷移のテストを追加した。
+
+## 次の作業
+
+## 2026-11-26 Step 4 検証
+
+- フォーマット: 対象差分ファイルをPrettierで整形し、再確認した。
+- 型チェック: `npm run typecheck` 合格。
+- 単体テスト: `npm test`は`2,281`件中`2,276`件合格、失敗`5`件。失敗は既知の`tests/encounter-film-assets.test.ts`1件と`tests/game-step-equivalence.test.ts`4件のみで、追加失敗なし。
+- BGM対象テスト: `npx vitest run tests/bgm.test.ts` 21件合格。
+- 本番ビルド: `npm run build:production` 合格。既存のチャンクサイズ警告と`new URL('./assets/', import.meta.url)`警告のみ。
+
+## 次の作業
+
+- 実装と検証記録をコミット・pushし、PRを作成してmainへマージする。
+- マージ済みmainで本番手順（型チェック→単体テスト→本番ビルド→dry-run→deploy）を実施する。
