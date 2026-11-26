@@ -8,7 +8,7 @@ export const ENEMY_MOTION_FILES = {
   prism: "assets/enemies/prism_motion_v1.glb",
   ray: "assets/enemies/ray_motion_v1.glb",
   foundry_zero:
-    "assets/enemies/foundry_zero_motion_v1.glb?rev=84d8c85b01e6284b",
+    "assets/enemies/foundry_zero_motion_v2.glb?rev=55e81edead76da050",
   calyx: "assets/enemies/calyx_motion_v1.glb?rev=d1a7573d5976e284",
   harrow: "assets/enemies/harrow_motion_v17.glb?rev=cb3fbb8ff6d3de5f",
 } as const;

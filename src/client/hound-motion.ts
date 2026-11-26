@@ -16,6 +16,7 @@ export type HoundClip =
   | "Locomotion"
   | "Lunge"
   | "Leap"
+  | "Barrage"
   | "Slam"
   | "PollenShot"
   | "Threat"
@@ -104,7 +105,9 @@ export function loadEnemyMotion(
             ? ["Idle", "Locomotion", "Slam", "PollenShot"]
             : name === "leaper"
               ? ["Idle", "Locomotion", "Lunge", "Leap"]
-              : ["Idle", "Locomotion", "Lunge"];
+              : name === "foundry_zero"
+                ? ["Idle", "Locomotion", "Lunge", "Leap", "Barrage"]
+                : ["Idle", "Locomotion", "Lunge"];
       const attack = clips.find((c) => c.name === "Attack");
       if (attack) attack.name = "Lunge";
       if (
@@ -117,6 +120,16 @@ export function loadEnemyMotion(
         !clipNames.every((n) => clips.some((c) => c.name === n))
       )
         throw new Error("Invalid enemy motion asset");
+      if (name === "foundry_zero") {
+        const root = clips.find((c) => c.name === "Leap")!.tracks.find(
+          (track) => track.name === "FOUNDRY_ZERO_ROOT.position",
+        );
+        if (root) {
+          // The simulation supplies the rise. Keep the authored crouch and landing dip.
+          for (let y = 1; y < root.values.length; y += 3)
+            root.values[y] = Math.min(root.values[y], 0);
+        }
+      }
       const skeleton = meshes[0].skeleton,
         bones = skeleton.bones.length;
       if (name === "harrow")

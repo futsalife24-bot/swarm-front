@@ -50,7 +50,7 @@ import {
 import { NORMAL_FOV, SCOPE_FOV, scopeFov } from "../shared/aim";
 import { aimCamera, cameraShot } from "../shared/game";
 import { FoundryWormView, FOUNDRY_WORM_ASSET } from "./foundry-worm";
-import { FOUNDRY_LASER_WARNING } from "../shared/foundry-defs";
+import { FOUNDRY_ATTACKS, FOUNDRY_LASER_WARNING } from "../shared/foundry-defs";
 import { eye, type Enemy, type Player, type World } from "../shared/game";
 import { STRUCTURE_TIMING } from "../shared/structure-timing";
 import { HARROW_MOVE_SPEED } from "../shared/harrow-motion";
@@ -1265,6 +1265,9 @@ export class Renderer {
         let n = 0;
         for (const authority of visibleEnemies.filter((e) => e.kind === kind)) {
           const e = this.enemyMotion.sample(authority);
+          const foundryAttack = e.foundry?.attack;
+          const landing =
+            foundryAttack?.kind === "foundry-leap" ? foundryAttack.to : undefined;
           const key = String(e.id),
             v = this.visual.get(key) ?? new T.Vector3(e.x, e.y, e.z);
           const previousHoundX = v.x,
@@ -1362,6 +1365,7 @@ export class Renderer {
               calyx: e.calyx,
               harrow: e.harrow,
               harrowAirborne: e.harrowAirborne,
+              foundryAttack,
               worldTime: w.time,
               id: e.id,
               moving:
@@ -1378,7 +1382,9 @@ export class Renderer {
                   ? Math.min(1, e.jump! / 0.9)
                   : undefined,
             });
-          if ((e.perch ?? 0) > 0) v.set(e.x, e.y, e.z);
+          if (landing && foundryAttack?.phase === "recovery")
+            v.set(landing.x, landing.y, landing.z);
+          else if ((e.perch ?? 0) > 0) v.set(e.x, e.y, e.z);
           else if (e.kind !== "hornet" && !(e.jump ?? 0)) v.y = e.y;
           if (kind === "ant" || kind === "crawler") {
             (
@@ -1456,6 +1462,7 @@ export class Renderer {
                   (p) => p.id === e.targetId && p.hp > 0 && p.connected,
                 );
           const ya =
+            (foundryAttack ? Math.PI - foundryAttack.yaw : undefined) ??
             (e.calyx ? Math.PI - e.calyx.yaw : undefined) ??
             ((e.kind === "calyx" || e.kind === "harrow") &&
             e.heading !== undefined
@@ -1674,16 +1681,25 @@ export class Renderer {
                 this.aimWarnings.setColorAt(ai++, color);
               }
             }
-          } else if (redWarning && e.kind !== "calyx" && e.kind !== "harrow") {
-            const rad = e.kind === "boss" ? 7 : e.kind === "spitter" ? 2 : 2.5;
-            const wx = e.kind === "boss" ? e.tx : e.x;
-            const wz = e.kind === "boss" ? e.tz : e.z;
+          } else if (
+            (landing && foundryAttack?.phase !== "recovery") ||
+            (redWarning && e.kind !== "calyx" && e.kind !== "harrow")
+          ) {
+            const rad = landing
+              ? FOUNDRY_ATTACKS.leap.radius
+              : e.kind === "boss"
+                ? FOUNDRY_ATTACKS.burst.radius
+                : e.kind === "spitter"
+                  ? 2
+                  : 2.5;
+            const wx = landing?.x ?? (e.kind === "boss" ? e.tx : e.x);
+            const wz = landing?.z ?? (e.kind === "boss" ? e.tz : e.z);
             const warningLift =
               supportHeight(
                 wx,
                 wz,
                 activeMap.blocks,
-                e.kind === "boss" ? (e.ty ?? 0) : e.y,
+                landing?.y ?? (e.kind === "boss" ? (e.ty ?? 0) : e.y),
               ) - groundHeight(wx, wz, activeMap.blocks);
             this.instance(
               this.rings,

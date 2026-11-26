@@ -157,6 +157,7 @@ it("PLEAT holds through preparation and red warning before the forward shockwave
 });
 it("FOUNDRY phases preserve HP, damage and scheduled wave count", () => {
   const { w, e } = field("boss");
+  e.z = -14; // The nearest player is in the core burst's middle band.
   expect(foundryPhase(e)).toBe(1);
   e.hp = e.maxHp * 0.6;
   expect(foundryPhase(e)).toBe(2);
@@ -292,6 +293,8 @@ it("RAY uses roof height for line of fire and rejects an intersecting building",
 });
 it("FOUNDRY scores only players reachable by its damage rule", () => {
   const { w, e } = field("boss", 4);
+  // Keep this scene's obstructed cluster and let the core burst take priority.
+  e.foundry = { leapReadyAt: w.time + 11, barrageReadyAt: 0 };
   Object.assign(e, { x: 18, z: 8 });
   Object.assign(w.players[0], { x: 0, z: 18 });
   w.players.slice(1).forEach((p, i) => Object.assign(p, { x: 49, z: 6 + i }));

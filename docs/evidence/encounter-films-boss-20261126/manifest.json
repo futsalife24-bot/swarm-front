@@ -1,0 +1,32 @@
+{
+  "recorded": "2026-11-26",
+  "rows": [
+    {
+      "key": "boss",
+      "name": "FOUNDRY ZERO",
+      "file": "public/assets/encounters/report-v3/boss-20261126.mp4",
+      "sha256": "c2260114462be8c32d20ea2f2f8bf123f9935c6a915fd72ce51c50f7797f9a14",
+      "bytes": 1645110,
+      "duration": 11,
+      "stage": 4,
+      "camera": {
+        "distance": 69.46945783495904,
+        "fov": 40
+      },
+      "assets": [
+        {
+          "file": "public/assets/enemies/foundry_zero_motion_v2.glb",
+          "sha256": "55e81edead76da050e1d23e4f84fdcdb348fe00f9a8afaab8d1e8f137ff4af25"
+        }
+      ],
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "capture": "webcodecs-vp9-frames",
+      "frameCount": 330,
+      "worldFrozen": true,
+      "allDecoded": true,
+      "idleAnimated": true
+    }
+  ]
+}

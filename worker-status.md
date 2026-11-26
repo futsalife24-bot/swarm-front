@@ -1,3 +1,61 @@
+# FOUNDRY ZERO 攻撃追加 進捗
+
+## 作業場所の準備
+
+- 2026-11-26 JST。作業ブリーフと `design.md` 全文を確認。指定ドナーから作業フォルダー内にクローンを作成。
+- Windows、PowerShell 7.6.5、Git 2.56.0、Node.js 24.19.0、npm 11.17.0、ripgrep 15.2.0 の動作を確認。
+- 入力 `foundry_zero_motion_v2.glb` が 2,002,680 bytes で、SHA256 が指定値 `b6f6fcb40be8cc68b6aed302a61bd1640a8ccbfd7fdee3cec8caf0c3a7d78f93` と一致。
+- GitHub: https://github.com/futsalife24-bot/swarm-front
+- 作業場所: `C:/Users/futsa/bibi-bridge/work/20261126-foundry-zero-attacks/swarm-front`
+- 実行モデル ID・推論設定は取得できず未確認。
+- 作業ブランチ: feat/foundry-zero-attacks。起点: c424b1afaa6da9d5d17e71998b76c1b513671321。
+- 先行の作業記録を下部に保存。
+
+- 最初のコミット `fddcbfae` を `origin/feat/foundry-zero-attacks` に push 済み。npm ci 完了。
+
+## Step 1 設計と現行コードの照合
+
+- `boss`（胴節なし）の基礎値、炉心バースト（溜め3.1秒、半径7m、視線、サイズ倍率）、頭部HPのフェイズ分け、製造、移動の停止距離を確認。現行のバースト射程判定は厳密に28m未満。設計の「28m以内」に合わせ、FOUNDRY ZEROの境界だけ28mを含める。
+- 現行 main には既に ANOMALY テストの指定技の開始・完了があり、`foundry-burst` が登録済み。新2技は同じ駆動に接続する。指定技は sequence と repeat の両方で距離を読み替え、ロック先には実際の標的を使う。
+- BASTION は敵に専用状態を持つ。LEAPER は権威側で空中高度を進めるが、現行は正弦曲線と障害物判定を使う。踏みつけは設計どおり放物線と `foundrySafePoint` による着地確定を組み合わせる。
+- 既存会敵映像のテストはモデルのパスとハッシュを照合する。FOUNDRY ZEROだけ現行モデルで正規に再収録する。
+
+## Step 2 戦闘と表示の実装
+
+- 近距離は掃射、16〜36mは使用できる踏みつけ、続いて視線の通る28m以内は炉心バーストの順。専用クールダウンとフェイズ3の0.8倍、着地の合法点・予告円・範囲判定、掃射の固定扇と15発を敵の専用状態に接続。
+- ANOMALYテストは既存の指定技の仕組みで開始・完了を記録する。協力戦闘は実行中の状態が届くよう既存のオブジェクト形式を使い、通信のタプル定義は維持した。
+- 支給GLBの掃射は片道。往復の設計に合わせ、クライアントで後半を逆再生し、両端の弾に姿勢を合わせる。Leapの焼き込み上昇分は再生時に除き、溜めと着地の沈み込みおよび権威側の放物線を使う。GLBの原本・既存3クリップには手を加えていない。
+- アセット `public/assets/enemies/foundry_zero_motion_v2.glb` は既存ツールの `--meshopt` で最適化済み。1,945,776 bytes、`?rev=55e81edead76da050`。
+- 変更前に対象2ファイルを実行。24件中19件合格、指定の5件が失敗。会敵映像の最初の不一致はHARROWのモデル。
+- エネミーレポートの解説と攻撃プレビューを2技の追加に合わせて更新した。実機能の単体、実画面、会敵映像の再収録へ進む。
+
+## Step 3 アセットと会敵映像
+
+- Meshoptの展開後データを照合。Idle／Locomotion／Attack各63チャンネルは現行v1と一致し、新2クリップを含む全5本が最適化前後で一致。動作の追加は Leap 2.5秒、Barrage 2.1秒。
+- 既存の会敵収録画面でFOUNDRY ZEROのみ再収録し、`scripts/encode-current-encounters.mjs ffmpeg --only=boss --date=20261126` で符号化。1280×720、30fps、11秒、330フレーム。凍結したWorld、全フレームのデコード、待機アニメーション、出荷GLBの一致を確認。
+- 映像 `public/assets/encounters/report-v3/boss-20261126.mp4?v=c2260114462b`、証拠 `docs/evidence/encounter-films-boss-20261126/manifest.json`。既存の鮮度チェックにこの記録を追加し、過去の収録記録を保持した。
+- 実際の ANOMALY テスト画面とレポートをChromeで確認中。
+
+- 初回の実画面では、テスト用の既存出現位置が壁の外（中心から70m）で、掃射が視線条件を満たせなかった。FOUNDRY ZEROのテスト出現位置を場内（35m）へ調整。通常戦闘と同じ視線判定で、距離の読み替えだけで試せる。
+- 全単体の初回では、新技が優先されるため既存の炉心バースト確認2件が旧設定のままでは発動しなかった。距離と専用クールダウンの試験条件を調整し、狙点・視線・ダメージなどの既存の判定は維持。レポートの未採用の読み上げ原稿は新しい説明の正本を参照するよう揃えた。
+
+## Step 4 実装の検証
+
+- 修正後の関連5ファイルは93件すべて合格。新規のFOUNDRY ZERO検証23件で、距離・優先順位、クールダウン、着地、15連射、指定技と順番の反復、協力の状態送信を確認。
+- 実画面の掃射は2回完了して30発を観測した。2基が展開し、胴と弾の向きが左、右、左へ動く。GLBの `Blender +Y / glTF -Z` と戦闘の向きの対応は画面で確認できた。
+
+- 踏みつけも実画面で2回完了。溜め、空中、着地硬直を確認。両クリップを0・25・50・75・100％の5時点ずつ描画し、モデルの接合・動きを目視した。
+- 証拠は親フォルダーの `foundry-ui-evidence/`。掃射の展開・端・折り返し、踏みつけの予告円と空中、各5時点の `pose-sheet.png`、ブラウザー観測の `results.json` を保存。
+- 型チェックと本番ビルドは成功。全単体は2,304件中2,299件合格。失敗は指定された既知の5件だけ。
+  1. `tests/encounter-film-assets.test.ts` — `every report film matches the shipped model, name and encoded video`（HARROWのモデル）
+  2. `tests/game-step-equivalence.test.ts` — 通常・2人・HARROWの波
+  3. `tests/game-step-equivalence.test.ts` — 通常・全種を直接配置
+  4. `tests/game-step-equivalence.test.ts` — 通常・高低差・全種を直接配置
+  5. `tests/game-step-equivalence.test.ts` — 通常・洞窟・全種を直接配置
+- 実装 `018b5803` をGitHubへ保存。
+
+<!-- 以前の作業記録 -->
+
 # 生存モード専用武器表示名変更 作業記録
 
 - 日時: 2026-11-26（Asia/Tokyo）

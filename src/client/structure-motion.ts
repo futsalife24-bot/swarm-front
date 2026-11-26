@@ -6,6 +6,8 @@ import {
   type HoundVisualInput,
 } from "./hound-motion";
 import { STRUCTURE_TIMING } from "../shared/structure-timing";
+import { FOUNDRY_ATTACKS } from "../shared/foundry-defs";
+import type { FoundryAttackState } from "../shared/foundry-attacks";
 import { foundryWalkSeconds } from "./foundry-walk";
 import { HARROW_MOVE_SPEED } from "../shared/harrow-motion";
 import { HARROW } from "../shared/harrow";
@@ -34,6 +36,18 @@ export function harrowTakeoffClip(seed = 0): HoundClip {
   return clips[Math.min(3, Math.max(0, Math.floor(seed * 4)))];
 }
 export type StructureVisualKind = keyof typeof STRUCTURE_ASSETS;
+export function foundryBarrageSample(age: number) {
+  const { wind, duration, shotInterval } = FOUNDRY_ATTACKS.barrage;
+  if (age < wind) return age;
+  // The authored motion sweeps once to the right. Play that sweep back on the
+  // second half, in sync with the first shot, midpoint shot and last shot.
+  const progress = T.MathUtils.clamp(
+    (age - wind - shotInterval) / (duration - wind - shotInterval),
+    0,
+    1,
+  );
+  return wind + (duration - wind) * (1 - Math.abs(2 * progress - 1));
+}
 export type StructureInput = HoundVisualInput & {
   modelScale?: number;
   pleat?: PleatPose;
@@ -41,6 +55,7 @@ export type StructureInput = HoundVisualInput & {
   calyx?: import("../shared/calyx").CalyxAttack;
   harrow?: import("../shared/harrow").HarrowAttack;
   harrowAirborne?: boolean;
+  foundryAttack?: FoundryAttackState["attack"];
   /** LEAPER jump progress 0..1 while the authoritative jump is active (visual only). */
   leap?: number;
   worldTime?: number;
@@ -171,9 +186,22 @@ export class StructureMotionController {
         batch.setPose(i, s.clip, s.time, s.from, s.fromTime, s.blend / 0.35);
         return;
       }
+      if (this.kind === "boss" && e.foundryAttack) {
+        const attack = e.foundryAttack;
+        const age = Math.max(0, (e.worldTime ?? 0) - attack.started);
+        switchClip(s, attack.kind === "foundry-leap" ? "Leap" : "Barrage");
+        s.time =
+          attack.kind === "foundry-leap" ? age : foundryBarrageSample(age);
+        s.blend = Math.max(s.blend + dt, age);
+        s.wind = e.wind;
+        s.cool = e.cool;
+        batch.setPose(i, s.clip, s.time, s.from, s.fromTime, s.blend / 0.12);
+        return;
+      }
       // VOLLEY uses 1.2s after melee and 2.7s after its three-round shot.
       const releaseCooldown = this.kind === "ant" ? 1.2 : spec.cooldown;
       const fired =
+        !(this.kind === "boss" && (s.clip === "Leap" || s.clip === "Barrage")) &&
         e.wind <= 0 &&
         e.cool > releaseCooldown - 0.35 &&
         ((s.wind > 0 && e.cool > s.cool) || e.cool > s.cool + 0.4);

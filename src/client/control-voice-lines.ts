@@ -1065,7 +1065,7 @@ const REPORT = rows(
     [
       "report-foundry-attack",
       "エネミーレポート FOUNDRY ZERO の攻撃",
-      "隊員の集まる場所へ予兆が広がり、周囲を攻撃します。損傷すると周囲の物質からPRISMを形成し、前脚と上体を高く持ち上げ、踏み下ろしと同時に攻撃します。",
+      ENEMY_REPORT_ENTRIES.boss[1],
       O,
     ],
     [

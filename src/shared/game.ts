@@ -98,6 +98,13 @@ import {
   type FoundrySpawnBatch,
 } from "./foundry-spawning";
 import { STRUCTURE_TIMING } from "./structure-timing";
+import { FOUNDRY_ATTACKS } from "./foundry-defs";
+import {
+  cancelFoundryAttack,
+  releaseFoundryGroundHit,
+  stepFoundryAttack,
+  type FoundryAttackState,
+} from "./foundry-attacks";
 import { insidePleatStrike, pleatStrike } from "./pleat-strike";
 import {
   initWorm,
@@ -275,6 +282,7 @@ export interface Enemy extends WormNode {
   harrowAirDamage?: number;
   calyx?: import("./calyx").CalyxAttack;
   bastion?: import("./bastion").BastionState;
+  foundry?: FoundryAttackState;
   pollenReadyAt?: number;
   defenseAggroUntil?: number;
   size?: number; // Fixed at spawn and replicated in authoritative snapshots.
@@ -316,7 +324,7 @@ export interface Enemy extends WormNode {
 export interface Projectile {
   frontShot?: number;
   frontSlot?: number;
-  style?: "stake" | "laser" | "pollen" | "bastion";
+  style?: "stake" | "laser" | "pollen" | "bastion" | "barrage";
   id: number;
   x: number;
   z: number;
@@ -756,6 +764,7 @@ function cancelAnomalyTestAttack(w: World, e: Enemy) {
   if (e.harrow) e.harrow = undefined;
   if (e.calyx) e.calyx = undefined;
   if (e.bastion) e.bastion = undefined;
+  if (e.foundry) cancelFoundryAttack(w, e);
   e.lunge = 0;
   e.lungeWait = 0;
   e.jump = 0;
@@ -777,10 +786,10 @@ function anomalyTestBossTarget(w: World): number {
 }
 
 const ANOMALY_TEST_BOSS_SPAWNS = [
-  { x: 0, z: -35 * MAP_SCALE },
-  { x: 0, z: 35 * MAP_SCALE },
-  { x: -35 * MAP_SCALE, z: 0 },
-  { x: 35 * MAP_SCALE, z: 0 },
+  { x: 0, z: -35 },
+  { x: 0, z: 35 },
+  { x: -35, z: 0 },
+  { x: 35, z: 0 },
 ];
 
 function spawnAnomalyTestEnemy(w: World, id: EnemyReportId) {
@@ -797,11 +806,13 @@ function spawnAnomalyTestEnemy(w: World, id: EnemyReportId) {
   const bossSpawn = isBoss
     ? ANOMALY_TEST_BOSS_SPAWNS[bossIndex % ANOMALY_TEST_BOSS_SPAWNS.length]
     : undefined;
+  // FOUNDRY ZERO needs a line of sight inside the test arena's fixed walls.
+  const bossSpawnScale = id === "boss" ? 1 : MAP_SCALE;
   const enemy = spawn(
     w,
     kind as Enemy["kind"],
-    bossSpawn ? bossSpawn.x : Math.sin(angle) * 34,
-    bossSpawn ? bossSpawn.z : Math.cos(angle) * 34,
+    bossSpawn ? bossSpawn.x * bossSpawnScale : Math.sin(angle) * 34,
+    bossSpawn ? bossSpawn.z * bossSpawnScale : Math.cos(angle) * 34,
     id === "worm" ? "worm" : "crown",
   );
   if (enemy && isBoss) {
@@ -1568,9 +1579,9 @@ export function hurtPlayer(w: World, p: Player, damage: number, heavy = false) {
     event(w, { type: "down", x: p.x, z: p.z, y: (p.y ?? 0) + 1 });
   }
 }
-// A 60m/s pulse can cross a player's entire collider between simulation ticks.
+// Fast enemy rounds can cross a player's entire collider between simulation ticks.
 // Sweep its remaining travel against walls, ground and the nearest live player.
-function advanceFoundryLaser(
+function advanceFastEnemyProjectile(
   w: World,
   q: Projectile,
   living: Player[],
@@ -2586,6 +2597,7 @@ interface EnemyTuning {
 function liftEnemyToFloor(w: World, e: Enemy) {
   // Repair pre-relief checkpoint heights before targeting or movement.
   // This also covers dormant enemies and segmented chains.
+  if (e.foundry?.attack?.phase === "flight") return;
   for (const node of wormNodes(e)) {
     if (e.kind === "crawler" && e.pleat) continue;
     const blocks = mapFor(w).blocks;
@@ -2609,20 +2621,15 @@ function releaseFoundryBurst(
   def: EnemyTuning,
   living: Player[],
 ) {
-  event(w, {
-    type: "burst",
-    radius: 7,
-    x: e.tx,
-    z: e.tz,
-    y: groundHeight(e.tx, e.tz, mapFor(w).blocks) + 0.1,
-  });
-  for (const p of living)
-    if (
-      Math.hypot(p.x - e.tx, p.z - e.tz) < 7 &&
-      visible(e, p, mapFor(w).blocks)
-    )
-      hurtPlayer(w, p, def.damage, true);
-  e.cool = 3 * enemyStatSize(e);
+  releaseFoundryGroundHit(
+    w,
+    e,
+    { x: e.tx, z: e.tz },
+    FOUNDRY_ATTACKS.burst.radius,
+    def.damage,
+    living,
+  );
+  e.cool = STRUCTURE_TIMING.boss.cooldown * enemyStatSize(e);
 }
 /** 溜めの解放: 射撃型の発射。 */
 function releaseVolley(w: World, e: Enemy, t: Player, def: EnemyTuning) {
@@ -2897,16 +2904,16 @@ function beginWindup(
                 : undefined;
   if (
     e.cool <= 0 &&
-    d <
-      (e.kind === "boss"
-        ? 28
-        : e.kind === "spitter"
+    (e.kind === "boss"
+      ? d <= FOUNDRY_ATTACKS.burst.range
+      : d <
+        (e.kind === "spitter"
           ? 33
           : e.kind === "ant"
             ? 18
             : e.kind === "hornet"
               ? 24
-              : 2.6) &&
+              : 2.6)) &&
     (e.kind !== "spider" || ((e.jump ?? 0) <= 0 && (e.perch ?? 0) <= 0)) &&
     (e.kind !== "crawler" ||
       (Math.abs((t.y ?? 0) - e.y) < 2.5 &&
@@ -2938,7 +2945,7 @@ function beginWindup(
       }
     }
     if (e.kind === "boss") {
-      const point = clusterPoint(living, 7, (p) =>
+      const point = clusterPoint(living, FOUNDRY_ATTACKS.burst.radius, (p) =>
         visible(e, p, mapFor(w).blocks),
       )!;
       e.tx = point.x;
@@ -3058,6 +3065,8 @@ function stepEnemy(
     e.lunge = Math.max(0, (e.lunge ?? 0) - dt);
   }
   e.cool -= dt;
+  if (e.kind === "boss" && stepFoundryAttack(w, e, t, d, def.damage, living))
+    return;
   const previous = previousPositions.get(t.id);
   let target = t;
   if (
@@ -3236,8 +3245,8 @@ function stepProjectile(w: World, q: Projectile, living: Player[], dt: number) {
     advancePollen(w, q, dt);
     return;
   }
-  if (q.style === "laser") {
-    advanceFoundryLaser(w, q, living, dt);
+  if (q.style === "laser" || q.style === "barrage") {
+    advanceFastEnemyProjectile(w, q, living, dt);
     return;
   }
   const dx = q.dx * dt,
