@@ -49,7 +49,7 @@ it("専用武器は持込装備と進撃育成に左右されず、カードで�
   expect(player.weapons).toHaveLength(1);
   expect(isFrontSurvivalWeapon(player.weapons[0])).toBe(true);
   expect(equipment).toEqual(before);
-  expect(stats(player.weapons[0]).name).toBe("生存戦ライフル");
+  expect(stats(player.weapons[0]).name).toBe("SVR-0 ヴァリアブル");
 });
 
 it("新規則は各人の獲得済み候補を保ち、省略時は初期16種で融合は初期には出ない", () => {

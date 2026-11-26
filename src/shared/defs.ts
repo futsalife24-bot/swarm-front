@@ -83,7 +83,7 @@ export interface Weapon {
   // Absent on weapons saved before rolls existed; those read as base values.
   rolls?: Partial<Record<Roll, number>>;
 }
-export const FRONT_SURVIVAL_WEAPON_NAME = "生存戦ライフル";
+export const FRONT_SURVIVAL_WEAPON_NAME = "SVR-0 ヴァリアブル";
 export const FRONT_SURVIVAL_WEAPON_ID_PREFIX = "front-survival-";
 export function isFrontSurvivalWeapon(w: Weapon): boolean {
   return w.id.startsWith(FRONT_SURVIVAL_WEAPON_ID_PREFIX);
