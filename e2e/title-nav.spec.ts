@@ -30,33 +30,38 @@ async function checkNavigation(page: Page, frame: Locator, heading: Locator) {
   await expect(heading).toBeVisible();
   await expect(page.locator(back)).toHaveCount(1);
   await expect(page.locator(toggle)).toHaveCount(1);
+  await expect(page.locator(back)).toHaveCSS("position", "fixed");
+  await expect(page.locator(toggle)).toHaveCSS("position", "fixed");
   const viewport = page.viewportSize()!;
+  const header = frame.locator(".menu-navigation-header");
   await expect
     .poll(async () => {
-      const [left, right, panel, title] = await Promise.all([
+      const [left, right, panel, title, row] = await Promise.all([
         page.locator(back).boundingBox(),
         page.locator(toggle).boundingBox(),
         frame.boundingBox(),
         heading.boundingBox(),
+        header.boundingBox(),
       ]);
-      if (!left || !right || !panel || !title) return null;
-      const buttonBottom = Math.max(
-        left.y + left.height,
-        right.y + right.height,
-      );
+      if (!left || !right || !panel || !title || !row) return null;
       return {
-        left: [left.x, left.y],
-        right: [viewport.width - right.x - right.width, right.y],
-        frameBelow: panel.y > buttonBottom,
-        headingBelow: title.y > buttonBottom,
+        buttonHeights: [left.height, right.height],
+        buttonsInside:
+          left.x > panel.x && right.x + right.width < panel.x + panel.width,
+        buttonsInRow: [left, right].every(
+          (button) =>
+            button.y >= row.y && button.y + button.height <= row.y + row.height,
+        ),
+        headingBetween:
+          left.x + left.width < title.x && title.x + title.width < right.x,
         frameInside: panel.y + panel.height <= viewport.height + 1,
       };
     })
     .toEqual({
-      left: [6, 5],
-      right: [6, 5],
-      frameBelow: true,
-      headingBelow: true,
+      buttonHeights: [34, 34],
+      buttonsInside: true,
+      buttonsInRow: true,
+      headingBetween: true,
       frameInside: true,
     });
 
@@ -155,11 +160,7 @@ for (const [width, height] of [
     ]) {
       await click(page, ui.locator(entry));
       await expect(modal.locator("h2").first()).toHaveText(title);
-      await checkNavigation(
-        page,
-        modal,
-        modal.locator("header .eyebrow, header h2").first(),
-      );
+      await checkNavigation(page, modal, modal.locator("header h2").first());
       await expect(modal).toBeHidden();
       await expect(page.locator(back)).toHaveCount(0);
     }
