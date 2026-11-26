@@ -70,6 +70,10 @@
   5. 同テストの通常・洞窟・全種を直接配置。
 - `npm run build:production` が成功。型・単体・ビルドのログと実画面の証拠は親フォルダーの `evidence` に保存。
 
+## Step 5 PR・マージ・本番公開
+
+- [実装PR #482](https://github.com/futsalife24-bot/swarm-front/pull/482) を作成。変更値、会敵映像、ANOMALY実画面、単体と既知の失敗を本文へ記載。
+
 ---
 
 # FOUNDRY ZERO 攻撃追加 進捗
