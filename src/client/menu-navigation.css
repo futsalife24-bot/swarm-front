@@ -1,12 +1,9 @@
 :root {
-  --menu-navigation-top: max(5px, env(safe-area-inset-top));
   --menu-navigation-height: 34px;
-  --menu-navigation-clearance: calc(
-    var(--menu-navigation-top) + var(--menu-navigation-height) + 4px
-  );
+  --menu-navigation-clearance: max(6px, env(safe-area-inset-top));
   --menu-navigation-bottom: max(8px, env(safe-area-inset-bottom));
 }
-/* Keep menu frames below the fixed controls and leave their contents scrollable. */
+/* Leave only the safe-area clearance above the menu frame. */
 body #ui:has(> .menu-navigation-panel) {
   padding-block-start: var(--menu-navigation-clearance);
 }
@@ -29,6 +26,49 @@ body dialog.menu-navigation-panel:modal {
   );
 }
 
+.menu-navigation-header {
+  --menu-navigation-left: max(
+    calc(var(--menu-navigation-frame-left, 0px) + 12px),
+    env(safe-area-inset-left)
+  );
+  --menu-navigation-right: max(
+    calc(var(--menu-navigation-frame-right, 0px) + 12px),
+    env(safe-area-inset-right)
+  );
+  --menu-navigation-start: max(
+    0px,
+    calc(
+      var(--menu-navigation-left) - var(--menu-navigation-header-left, 0px) +
+        var(--menu-navigation-back-width, 0px) + 8px
+    )
+  );
+  --menu-navigation-end: max(
+    0px,
+    calc(
+      var(--menu-navigation-right) - var(--menu-navigation-header-right, 0px) +
+        var(--menu-navigation-toggle-width, 0px) + 8px
+    )
+  );
+}
+body
+  #ui
+  :is(.menu-navigation-panel, .result-summary)
+  > header.menu-navigation-header,
+body.playtest #ui .gear.pt-screen > header.menu-navigation-header,
+body dialog.menu-navigation-panel > header.menu-navigation-header {
+  padding-inline: var(--menu-navigation-start) var(--menu-navigation-end);
+}
+body
+  #ui
+  :is(.menu-navigation-panel, .result-summary)
+  > header.menu-navigation-header:not(.layout-toolbar),
+body.playtest #ui .gear.pt-screen > header.menu-navigation-header,
+body dialog.menu-navigation-panel > header.menu-navigation-header {
+  min-height: calc(var(--menu-navigation-height) + 2px);
+}
+body.front-game #ui > .front-settings.menu-navigation-panel {
+  padding-block-start: 5px;
+}
 #ui .panel > header.menu-navigation-header,
 #ui .pt-screen > header.menu-header.menu-navigation-header,
 dialog > header.menu-navigation-header {
@@ -39,6 +79,13 @@ dialog > header.menu-navigation-header {
 }
 #ui .weapon-workshop > header.menu-navigation-header {
   flex-shrink: 0;
+}
+/* Keep the preparation title and the weapon tools side by side. */
+#ui .gear > .menu-navigation-header > :is(h1, div:has(> h1)) {
+  flex-shrink: 0;
+}
+#ui .gear > .menu-navigation-header > nav:not(:has(> :not([hidden]))) {
+  display: none;
 }
 :is(.menu-navigation-header, .modal-menu-navigation)
   > :is([data-menu-back], [data-menu-toggle]) {
@@ -72,20 +119,27 @@ body
   #ui
   .menu-navigation-header
   > :is(button[data-menu-back], button[data-menu-toggle]),
+dialog.menu-navigation-panel
+  > header.menu-navigation-header
+  > :is(button[data-menu-back], button[data-menu-toggle]),
 .modal-menu-navigation > :is([data-menu-back], [data-menu-toggle]) {
   position: fixed;
-  top: var(--menu-navigation-top);
+  top: max(
+    var(--menu-navigation-clearance),
+    calc(
+      var(--menu-navigation-row-center, 23px) - var(--menu-navigation-height) /
+        2
+    )
+  );
   min-height: var(--menu-navigation-height);
   height: var(--menu-navigation-height);
   z-index: 5;
 }
-#ui .menu-navigation-header > [data-menu-back],
-.modal-menu-navigation > [data-menu-back] {
-  left: max(6px, env(safe-area-inset-left));
+:is(.menu-navigation-header, .modal-menu-navigation) > [data-menu-back] {
+  left: var(--menu-navigation-left);
 }
-#ui .menu-navigation-header > [data-menu-toggle],
-.modal-menu-navigation > [data-menu-toggle] {
-  right: max(6px, env(safe-area-inset-right));
+:is(.menu-navigation-header, .modal-menu-navigation) > [data-menu-toggle] {
+  right: var(--menu-navigation-right);
 }
 .modal-menu-navigation {
   position: fixed;

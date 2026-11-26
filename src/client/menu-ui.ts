@@ -100,7 +100,12 @@ export function menuDialog(
         ? "末尾まで表示しました · 上に戻る ↑"
         : "続きは上下にスクロール ↕";
   };
-  const resize = new ResizeObserver(update);
+  let guideFrame = 0;
+  const resize = new ResizeObserver(() => {
+    // Showing the guide changes the space available to the observed body.
+    cancelAnimationFrame(guideFrame);
+    guideFrame = requestAnimationFrame(update);
+  });
   resize.observe(body);
   const changed = new MutationObserver(update);
   changed.observe(body, {
@@ -112,6 +117,7 @@ export function menuDialog(
   body.addEventListener("scroll", update, { passive: true });
   dialog.addEventListener("close", () => {
     resize.disconnect();
+    cancelAnimationFrame(guideFrame);
     changed.disconnect();
   });
   return dialog;

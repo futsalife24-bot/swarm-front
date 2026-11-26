@@ -188,7 +188,60 @@ export function installMenuNavigation(
   options: MenuNavigation,
 ) {
   let menuContext = false;
-  const render = () => {
+  let active:
+    | {
+        header: HTMLElement;
+        frame: HTMLElement;
+        back: HTMLButtonElement;
+        toggle: HTMLButtonElement;
+      }
+    | undefined;
+  const align = () => {
+    if (!active || !active.header.getClientRects().length) return;
+    const { header, frame, back, toggle } = active;
+    const viewportWidth = document.documentElement.clientWidth;
+    const frameBounds = frame.getBoundingClientRect();
+    const rowBounds = header.getBoundingClientRect();
+    const backWidth = back.offsetWidth;
+    const toggleWidth = toggle.offsetWidth;
+    header.style.setProperty(
+      "--menu-navigation-frame-left",
+      `${frameBounds.left}px`,
+    );
+    header.style.setProperty(
+      "--menu-navigation-frame-right",
+      `${viewportWidth - frameBounds.right}px`,
+    );
+    header.style.setProperty(
+      "--menu-navigation-header-left",
+      `${rowBounds.left}px`,
+    );
+    header.style.setProperty(
+      "--menu-navigation-header-right",
+      `${viewportWidth - rowBounds.right}px`,
+    );
+    header.style.setProperty("--menu-navigation-back-width", `${backWidth}px`);
+    header.style.setProperty(
+      "--menu-navigation-toggle-width",
+      `${toggleWidth}px`,
+    );
+    // Inline padding can change the row height when a tool group wraps.
+    const { top, height } = header.getBoundingClientRect();
+    header.style.setProperty(
+      "--menu-navigation-row-center",
+      `${top + height / 2}px`,
+    );
+  };
+  // Updating header padding can resize the observed row. Write on the next frame.
+  let alignmentFrame = 0;
+  const sizes = new ResizeObserver(() => {
+    if (alignmentFrame) return;
+    alignmentFrame = requestAnimationFrame(() => {
+      alignmentFrame = 0;
+      align();
+    });
+  });
+  const ensureHeader = () => {
     const screen = document.body.dataset.screen ?? "";
     // The same layout editor is reachable from settings and from a live battle.
     if (screen !== "layout")
@@ -215,7 +268,10 @@ export function installMenuNavigation(
       ui.querySelector<HTMLElement>(
         ":scope > section > header,.result-summary > header",
       );
-    if (!header || header.classList.contains("menu-navigation-header")) return;
+    if (!header) return;
+    if (header.classList.contains("menu-navigation-header")) return header;
+    const frame = modal ?? header.closest<HTMLElement>("#ui > section");
+    if (!frame) return;
     const current = modal?.matches(".bestiary")
       ? "report"
       : modal?.querySelector("#pt-volume,#volume") ||
@@ -242,6 +298,7 @@ export function installMenuNavigation(
     toggle.setAttribute("aria-haspopup", "dialog");
     toggle.setAttribute("aria-expanded", "false");
     toggle.onclick = () => openDrawer(toggle, current, options);
+    frame.classList.add("menu-navigation-panel");
     header.classList.add("menu-navigation-header");
     if (modal && typeof HTMLElement.prototype.showPopover === "function") {
       // A top-layer descendant stays interactive in the native modal without
@@ -250,16 +307,30 @@ export function installMenuNavigation(
       navigation.className = "modal-menu-navigation";
       navigation.popover = "manual";
       navigation.append(back, toggle);
-      modal.classList.add("menu-navigation-panel");
       header.prepend(navigation);
       navigation.showPopover();
     } else {
-      if (!modal)
-        header.closest("#ui > section")?.classList.add("menu-navigation-panel");
       header.prepend(back);
       header.append(toggle);
     }
     if (restoreFocus) back.focus({ preventScroll: true });
+    return header;
+  };
+  const render = () => {
+    const header = ensureHeader();
+    if (header === active?.header) return;
+    sizes.disconnect();
+    active = undefined;
+    if (!header) return;
+    const frame = header.closest<HTMLElement>(".menu-navigation-panel")!;
+    const back = header.querySelector<HTMLButtonElement>("[data-menu-back]")!;
+    const toggle =
+      header.querySelector<HTMLButtonElement>("[data-menu-toggle]")!;
+    active = { header, frame, back, toggle };
+    for (const element of [frame, header, back, toggle]) {
+      sizes.observe(element, { box: "border-box" });
+    }
+    align();
   };
   const observer = new MutationObserver(render);
   observer.observe(ui, { childList: true });
@@ -270,5 +341,30 @@ export function installMenuNavigation(
   });
   // Native dialogs may enter the top layer after a fullscreen request settles.
   document.addEventListener("toggle", render, true);
+  window.addEventListener("resize", align);
+  document.addEventListener(
+    "animationend",
+    (event) => {
+      if (
+        active &&
+        (event.target === active.frame || event.target === active.header)
+      )
+        align();
+    },
+    true,
+  );
+  document.addEventListener(
+    "scroll",
+    (event) => {
+      if (
+        active &&
+        (event.target === ui ||
+          event.target === active.frame ||
+          event.target === active.header.parentElement)
+      )
+        align();
+    },
+    true,
+  );
   render();
 }

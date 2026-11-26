@@ -285,8 +285,21 @@
   .playtest #ui .pt-screen .slot-info strong {
     display: none;
   }
-  .playtest #ui .pt-screen .loadout-slots button {
+  .playtest #ui .gear.pt-screen.menu-navigation-panel .gear-brief .loadout-slots button {
     min-height: 40px;
+  }
+}
+@container loadout (max-height: 190px) {
+  .playtest #ui .gear.pt-screen.menu-navigation-panel .mission-select > .section-label {
+    display: none;
+  }
+  .playtest #ui .gear.pt-screen.menu-navigation-panel .pt-difficulty {
+    margin-top: 3px;
+  }
+}
+@media (max-height: 340px) {
+  .playtest #ui .gear.pt-screen.menu-navigation-panel .gear-brief {
+    gap: 3px;
   }
 }
 @media (max-width: 700px) and (max-height: 450px) {
