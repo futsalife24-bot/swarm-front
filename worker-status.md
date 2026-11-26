@@ -51,5 +51,17 @@
 
 ## 次の作業
 
-- PRをmainへマージする。
-- マージ済みmainで本番手順（型チェック→単体テスト→本番ビルド→dry-run→deploy）を実施する。
+## 2026-11-26 Step 5 マージ・本番デプロイ
+
+- マージ: PR #471をmainへマージし、マージコミットは `d617b6c14e50f9816e3b65b9506ad7960f1f45b8`。
+- マージ済みmain検証: 型チェック合格。単体テストは`2,281`件中`2,276`件合格で、失敗は既知5件のみ（`encounter-film-assets`1件・`game-step-equivalence`4件）。本番ビルド合格。
+- dry-run: `npm run server:build:production` 合格。`dist`627ファイル、アップロード想定`573.53 KiB` / gzip `146.28 KiB`。
+- 本番デプロイ: `npx wrangler deploy --config wrangler.production.jsonc` 成功。URL `https://swarm-front.melosalife-24.workers.dev`。
+- 本番Version: `872deb9e-ad4a-4a11-b552-09f5077d28fd`。`wrangler deployments list`で100%配信を確認。
+- 残課題: 依頼範囲の実装・検証・マージ・本番デプロイは完了。実ブラウザでの音の体感確認は未実施。
+
+## 最終状態
+
+- PR: https://github.com/futsalife24-bot/swarm-front/pull/471
+- マージ済みmainコミット: `d617b6c14e50f9816e3b65b9506ad7960f1f45b8`
+- 本番Version: `872deb9e-ad4a-4a11-b552-09f5077d28fd`
