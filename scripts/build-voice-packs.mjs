@@ -31,7 +31,7 @@ const CATALOG = path.join(
   "control-voice-pack-catalog.ts",
 );
 const ORIGINAL_VOICES = ["hiromi", "hiyori", "yoko"];
-const ORIGINAL_PACK_VERSION = 5;
+const ORIGINAL_PACK_VERSION = 6;
 const LMF_PACK_VERSION = 1;
 const SORTIE_LINES = new Set(
   JSON.parse(
