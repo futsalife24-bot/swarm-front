@@ -8,6 +8,7 @@ import {
   type EnemyReportId,
 } from "../shared/enemy-identity";
 import { ENEMY_REPORT_ORDER } from "../shared/enemy-report-order";
+import { ENEMY_REPORT_COMMENTARY } from "./enemy-report-commentary";
 import { ENEMY_REPORT_ENTRIES } from "./enemy-report-entries";
 import { enemyReportRevealed } from "../shared/enemy-report-clear";
 import "./bestiary.css";
@@ -22,6 +23,21 @@ import {
 import { allowsReportMotion } from "./report-playback-state";
 
 const entries = ENEMY_REPORT_ENTRIES;
+const commentarySlugs: Record<
+  EnemyReportId,
+  keyof typeof ENEMY_REPORT_COMMENTARY
+> = {
+  crawler: "pleat",
+  ant: "volley",
+  spider: "leaper",
+  spitter: "prism",
+  boss: "foundry",
+  hornet: "ray",
+  bastion: "bastion",
+  worm: "catena",
+  calyx: "calyx",
+  harrow: "harrow",
+};
 
 export function openBestiary(
   options: {
@@ -193,7 +209,8 @@ export function openBestiary(
           String(button.dataset.enemy === key),
         ),
       );
-    article.innerHTML = `<div class="eyebrow">${role}</div><h3>${name}</h3><p class="report-scroll-guide">解説の続きは上下にスクロール ↕</p><h4>攻撃方法</h4><p>${attack}</p><h4>移動方法</h4><p>${movement}</p>`;
+    article.innerHTML = `<div class="eyebrow">${role}</div><div class="report-heading"><h3>${name}</h3></div><p class="report-scroll-guide">解説の続きは上下にスクロール ↕</p><h4>攻撃方法</h4><p>${attack}</p><h4>移動方法</h4><p>${movement}</p>`;
+    const heading = article.querySelector<HTMLElement>(".report-heading")!;
     article.scrollTop = 0;
     const film = document.createElement("button");
     film.type = "button";
@@ -201,7 +218,7 @@ export function openBestiary(
     film.textContent = "会敵ムービー";
     if (hasEncounterFilm(key)) {
       film.onclick = () => showEncounterFilm(key, dialog);
-      article.querySelector("h3")!.after(film);
+      heading.after(film);
     }
     if (!revealed) {
       article.querySelector(".eyebrow")!.textContent =
@@ -229,6 +246,23 @@ export function openBestiary(
         for (const { button, label } of buttons) button.textContent = label;
       };
       let playback = 0;
+      const slug = commentarySlugs[key];
+      const commentary = document.createElement("p");
+      commentary.className = "report-commentary";
+      commentary.textContent = ENEMY_REPORT_COMMENTARY[slug];
+      const readCommentary = document.createElement("button");
+      readCommentary.type = "button";
+      readCommentary.textContent = "解説を聴く";
+      readCommentary.setAttribute("aria-label", `${name}の解説を聴く`);
+      readCommentary.onclick = () => {
+        playback++;
+        stopVoice();
+        resetLabels();
+        options.controlVoice?.unlock();
+        options.controlVoice?.announce(`enemy-report-${slug}`);
+      };
+      heading.append(readCommentary);
+      heading.after(commentary, voice);
       for (const profile of profiles) {
         const button = document.createElement("button");
         button.type = "button";
@@ -266,7 +300,6 @@ export function openBestiary(
         voice.append(row);
       }
       voicePlayer.onended = resetLabels;
-      article.querySelector("h3")!.after(voice);
     }
     showModel(key, !!state);
   }

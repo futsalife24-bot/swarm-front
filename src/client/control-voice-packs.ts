@@ -154,10 +154,14 @@ export class ControlVoicePacks {
     try {
       const cache = await this.io.open();
       const stored = await cache?.match(this.io.resolve(entry.url));
-      if (!stored) return "missing";
-      return stored.headers.get(VOICE_PACK_HASH) === entry.sha256
-        ? "ready"
-        : "outdated";
+      if (stored)
+        return stored.headers.get(VOICE_PACK_HASH) === entry.sha256
+          ? "ready"
+          : "outdated";
+      const previous = entry.previous;
+      if (previous && (await cache?.match(this.io.resolve(previous.url))))
+        return "outdated";
+      return "missing";
     } catch {
       return "missing";
     }
@@ -219,6 +223,8 @@ export class ControlVoicePacks {
     try {
       const cache = await this.io.open();
       if (entry) await cache?.delete(this.io.resolve(entry.url));
+      if (entry?.previous)
+        await cache?.delete(this.io.resolve(entry.previous.url));
     } finally {
       this.emit(voice);
     }
@@ -249,16 +255,19 @@ export class ControlVoicePacks {
     if (!entry) return undefined;
     try {
       const cache = await this.io.open();
-      const stored = await cache?.match(this.io.resolve(entry.url));
-      // 旧版は鳴らさない（台詞の差し替えを反映するため）。
-      if (!stored || stored.headers.get(VOICE_PACK_HASH) !== entry.sha256)
-        return undefined;
-      const data = await stored.arrayBuffer();
-      return {
-        sha256: entry.sha256,
-        data,
-        clips: parseVoicePack(data, entry.voice),
-      };
+      // 追加前と内容が同じと確認した既存台詞だけ、更新前のパックからも読める。
+      for (const asset of [entry, entry.previous]) {
+        if (!asset) continue;
+        const stored = await cache?.match(this.io.resolve(asset.url));
+        if (!stored || stored.headers.get(VOICE_PACK_HASH) !== asset.sha256)
+          continue;
+        const data = await stored.arrayBuffer();
+        return {
+          sha256: asset.sha256,
+          data,
+          clips: parseVoicePack(data, entry.voice),
+        };
+      }
     } catch {
       return undefined;
     }

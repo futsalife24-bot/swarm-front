@@ -177,6 +177,19 @@
   font-size: 24px;
   margin: 6px 0 14px;
 }
+.report-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 6px 0 10px;
+}
+.bestiary .report-heading h3 {
+  margin: 0;
+}
+.report-heading button {
+  min-height: 40px;
+}
 .bestiary dl {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

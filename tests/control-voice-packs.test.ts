@@ -22,8 +22,11 @@ import {
 } from "../src/client/control-voice-packs";
 
 const packFile = (url: string) => path.resolve("public", url);
-const originalPacks = CONTROL_VOICE_PACKS.filter(({ url }) =>
-  url.endsWith("-v6.bin"),
+const controlPacks = CONTROL_VOICE_PACKS.filter(
+  ({ role }) => role === "control",
+);
+const originalPacks = controlPacks.filter(({ voice }) =>
+  CONTROL_VOICE_SET_VOICES.tutorial.includes(voice),
 );
 const packBytes = (url: string) => {
   const b = fs.readFileSync(packFile(url));
@@ -118,6 +121,22 @@ describe("voice packs shipped for optional download", () => {
     expect(
       CONTROL_VOICE_LINES.filter((l) => playableLine(l)).length,
     ).toBeGreaterThan(0);
+  });
+  it("ships all 28 report commentaries in all eleven control packs", () => {
+    const lines = CONTROL_VOICE_LINES.filter(
+      ({ category, id }) =>
+        category === "report" && id.startsWith("enemy-report-"),
+    );
+    expect(controlPacks).toHaveLength(11);
+    expect(lines).toHaveLength(28);
+    for (const pack of controlPacks) {
+      const index = parseVoicePack(packBytes(pack.url), pack.voice);
+      for (const line of lines) {
+        const key = controlVoicePath(line, pack.voice);
+        expect(playableLine(line), line.id).toBe(true);
+        expect(index.get(key)?.length, key).toBeGreaterThan(0);
+      }
+    }
   });
   it("does not ship the WAV voice sets in the public build", () => {
     const audio = path.resolve("public/assets/audio");
@@ -220,6 +239,28 @@ describe("ControlVoicePacks", () => {
     const packs = new ControlVoicePacks(io);
     expect(await packs.state("hiromi")).toBe("outdated");
     expect(await packs.clip("voice-control-hiromi-v1/home")).toBeUndefined();
+  });
+  it("plays existing lines from the compatible old pack until the update", async () => {
+    const { io, stored, fetched } = fakeIO();
+    const packs = new ControlVoicePacks(io);
+    const previous = packs.entry("hiromi")!.previous!;
+    stored.set(io.resolve(previous.url), {
+      bytes: packBytes(previous.url),
+      headers: new Headers({ [VOICE_PACK_HASH]: previous.sha256 }),
+    });
+    const intro = "voice-control-hiromi-v1/enemy-report-intro";
+    const commentary = "voice-control-hiromi-v1/enemy-report-calyx";
+    expect(await packs.state("hiromi")).toBe("outdated");
+    const oldClip = await packs.clip(intro);
+    expect(oldClip?.byteLength).toBeGreaterThan(0);
+    expect(await packs.clip(commentary)).toBeUndefined();
+    expect(fetched).toEqual([]);
+    await packs.download("hiromi");
+    expect(await packs.state("hiromi")).toBe("ready");
+    expect(await packs.clip(intro)).toEqual(oldClip);
+    expect((await packs.clip(commentary))?.byteLength).toBeGreaterThan(0);
+    await packs.remove("hiromi");
+    expect(await packs.state("hiromi")).toBe("missing");
   });
   it("reports when the device cannot store downloads", async () => {
     const packs = new ControlVoicePacks(fakeIO({ noCache: true }).io);

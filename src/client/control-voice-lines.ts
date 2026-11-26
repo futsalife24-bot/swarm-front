@@ -9,6 +9,7 @@
 
 import { ARMORY_TOUR } from "./armory-tour-steps";
 import type { ControlVoiceId } from "./control-voice";
+import { ENEMY_REPORT_COMMENTARY } from "./enemy-report-commentary";
 import { ENEMY_REPORT_ENTRIES } from "./enemy-report-entries";
 import type { VoiceLineClassification } from "./voice-frequency";
 import {
@@ -1083,6 +1084,21 @@ const REPORT = rows(
   ],
 );
 
+// 手動再生なので事前読み込みと自動アナウンスの頻度設定の対象外。
+const REPORT_COMMENTARY = rows(
+  "control",
+  "report",
+  "none",
+  { tag: "common", priority: "announce" },
+  Object.entries(ENEMY_REPORT_COMMENTARY).map(([anomaly, text]): Row => [
+    `enemy-report-${anomaly}`,
+    `エネミーレポートで${anomaly.toUpperCase()}の解説を再生`,
+    text,
+    R,
+  ]),
+  { classification: "critical" },
+);
+
 /** 4-9 読み上げ：ステージの作戦説明（26行）。作戦説明の読み上げは本文ごと廃止が確定。 */
 const BRIEF = rows(
   "control",
@@ -1402,7 +1418,7 @@ const CHECKLIST_REJECTED = new Set([
   "report-catena-attack",
 ]);
 
-/** 管制AIセットの149行（voice-proposal の管制AI・女性の全行）。 */
+/** 管制AIセット（voice-proposal の台詞とエネミーレポートの観察記録）。 */
 export const CONTROL_SET_LINES: readonly ControlVoiceLine[] = [
   ...ANNOUNCE,
   ...SUPPLY,
@@ -1410,6 +1426,7 @@ export const CONTROL_SET_LINES: readonly ControlVoiceLine[] = [
   ...SYSTEM,
   ...WEAPON_NAMES,
   ...REPORT,
+  ...REPORT_COMMENTARY,
   ...BRIEF,
 ].map((line) => ({
   ...line,
