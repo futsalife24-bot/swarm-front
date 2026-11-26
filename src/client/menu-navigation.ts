@@ -232,7 +232,15 @@ export function installMenuNavigation(
       `${top + height / 2}px`,
     );
   };
-  const sizes = new ResizeObserver(align);
+  // Updating header padding can resize the observed row. Write on the next frame.
+  let alignmentFrame = 0;
+  const sizes = new ResizeObserver(() => {
+    if (alignmentFrame) return;
+    alignmentFrame = requestAnimationFrame(() => {
+      alignmentFrame = 0;
+      align();
+    });
+  });
   const ensureHeader = () => {
     const screen = document.body.dataset.screen ?? "";
     // The same layout editor is reachable from settings and from a live battle.
