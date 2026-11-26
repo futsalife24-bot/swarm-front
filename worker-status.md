@@ -1,3 +1,70 @@
+# FOUNDRY ZERO のジャンプ踏みつけ予備動作 作業記録
+
+- GitHub: https://github.com/futsalife24-bot/swarm-front
+- 作業場所: D:/CodexWorkspaceBacking/bibi-bridge/20261127-fz-leap-windup/swarm-front
+- 作業ブランチ: feat/foundry-zero-leap-windup
+
+## Step 0 作業場所の準備
+
+- 2026-11-27 02:25 +09:00。Windows PowerShell 7.6.5 で Git 2.56.0.windows.4、Node.js 24.19.0、npm 11.17.0 の起動を確認。brief.md は UTF-8 で読んだ。
+- 指定のドナーチェックアウトから D ドライブにローカルクローンを作成。指定 origin から取得した最新 main ad7fe8cf10d7aa90785e778278b2146e9c1ebe17 を基点に、差分のない作業ブランチを作成。前回までの作業記録は下に保持した。
+- 支給の foundry_zero_motion_v4.glb は 2,002,768 bytes。配置前に SHA-256 65349bdad86d6d7c22dd2c946ce328e689d4c3c8fc6fbb04d9256526a9771c32 が指定値と一致した。
+- 実行モデル ID と推論設定は未確認。
+
+- 最初のコミット 75447538 を作成して origin/feat/foundry-zero-leap-windup へ push。ローカルとリモート追跡ブランチの同一 SHA を確認した。
+
+- package.json と package-lock.json が起点 main と一致し、D ドライブに npm ci で依存を導入できた。
+
+## Step 1 支給 v4 のローカル候補
+
+- 入力GLBの SHA-256 を使用直前に再照合。前回と同じ正規の scripts/optimize-enemy-glb.mjs --meshopt を実行。依存の導入中だったため、ロックファイルと最適化に使うスクリプト2本のハッシュが一致する前回クローンの導入済み依存を使用した。
+- ローカル候補は public/assets/enemies/foundry_zero_motion_v4.glb、1946436 bytes、SHA-256 f5d2ae50a587d23f8f6c45b250e44fcbcf1a942d0e8242d0eed6be51e8fc8b67、src/client/enemy-motion-assets.ts の参照は ?rev=f5d2ae50a587d23f。v3 の置き方は PR #482 の前例どおり保持。ゲームの数値・ロジックは一切変更していない。
+- 支給 v4 と最適化済み v4 の全クリップはバイト単位で一致。v3 と比較し、他4クリップ、Leap の時刻キーと着地・回復の姿勢は一致した。
+- 離陸後の0.9667〜1.2333秒で42トラックに各5キー、計210件の姿勢データ差を確認。例えば0.9667秒のルートYは v3 の -0.35012 から v4 の -0.60480 へ変わっている。v3 原本と配信用の最適化 v3 の両方で同じ差を確認した。親フォルダーの evidence/motion-differences-originals.json と evidence/motion-differences.json に記録した。
+- 作業ブリーフの飛行中の姿勢が同一という記載に関わるため、採用仕様は本人確認待ち。変更はローカル候補として検証を継続する。
+
+## Step 2 会敵映像のローカル再収録
+
+- 会敵映像には待機モーションが映り、Leap は登場しない。鮮度チェックがモデルのパスと SHA-256 まで照合するため、前回と同じ正規の脚本 scripts/current-encounters.html で支給 v4 の FOUNDRY ZERO のみを再収録。
+- 収録先は従来の public/assets/encounters/report-v3/boss-20261126.mp4。1280×720・30fps・11秒、330フレームを全デコード。凍結ワールドと待機モーションを確認した。再収録で MP4 のバイト列が変わり、SHA-256 608962b2789889d5272d173100bb60741d26f3e8fb58f23b794d5c74fe97a829 に対応する ?v=608962b27898 へ参照を更新した。
+- docs/evidence/encounter-films-boss-20261126/manifest.json と同フォルダーの確認画像を正規エンコーダーで再生成し、収録に使った v4 と映像ファイルを照合した。生メタデータは親フォルダーの evidence/boss-recording.json。
+- 初回は Vite の依存探索中に収録ページが応答しなかった。収録画面・収録受信処理はそのまま使い、ローカル起動時のファイル監視と依存探索を絞って復旧した。
+
+## Step 3 Chrome での実挙動
+
+- Chrome 158.0.8127.88、1280×720、隔離したローカル Worker と Vite。ANOMALYテストで FOUNDRY ZERO を1体出撃させ、反復の foundry-leap を通常操作で開始。実際の描画用ボーン行列と戦闘イベントを、攻撃開始からの同じ時刻で記録した。
+- 開始時に Leap の再生を始め、Leap 単体の部位高さは0.05秒から低下。実際の合成姿勢は既存の移行ブレンドで開始時から0.10秒まで約0.028m上がり、0.15秒時点では開始時より低い。そこから0.9秒まで連続して深く沈む。0.3秒の描画変位は -0.20m、0.6秒では -0.44m。開始直後から単調に沈む条件はこの試行で未達。
+- 最深の -0.65m と飛行フェーズへの移行、Leap の再生位置が0.90秒で一致した。次の0.95秒の描画フレームでは戦闘上の高さが約1.45mに達した。開始時と最深フレームを画像でも確認した。
+- 2.45秒は飛行中かつ着地イベント0件。2.50秒に着地ポーズ、戦闘上の高さ0m、予告円の消失、着地イベント1件を同じ描画フレームで確認した。この計測で画面例外は0件。
+- 根拠は親フォルダーの evidence/anomaly-results.json と evidence/anomaly-*.png。計測器の初回はスキンに含まれないルートを直接参照し失敗したため、実際に使う胴体の描画行列を読み取る方式に修正して再計測した。
+
+- 再出撃では0.05秒の時点から描画姿勢が低下し、0.90秒の最深点まで連続して沈んだ。溜めの立ち上がりは直前の合成姿勢によって違いがあり、即時の沈み込みをすべての試行では確認できなかった。両試行の実測値は evidence/initial-gameplay-anomaly-results.json と evidence/anomaly-results.json。
+- 再出撃でも離陸0.90秒、着地2.50秒と画面例外0件を確認。エネミーレポートで v4 の攻撃プレビューを復帰まで再生し、11秒の会敵映像を再生した。画像は evidence/report-leap.png と evidence/report-film.png。
+
+## Step 4 型チェック・単体テスト・ビルド
+
+- 支給版を使った作業ツリーの npm run typecheck が成功。既存の期待値のまま全単体テストを開始した。
+
+- 作業コミット 12bc978e の npm run build:production が成功。dist 内の v4 の SHA-256 は最適化済みファイルと一致し、v4 と会敵映像の版付きURLを生成済み JavaScript で確認した。
+
+- 全単体は218ファイル、2,307件中2,302件合格。失敗は既知の5件で、実行エラー0件。テスト期待値の差分は0件。
+  1. tests/encounter-film-assets.test.ts の配信モデルと収録記録の比較。HARROW の不一致のみ。FOUNDRY ZERO のモデル・映像ファイルと manifest は個別にも照合した。
+  2. tests/game-step-equivalence.test.ts の通常・2人・HARROWの波。
+  3. 同テストの通常・全種を直接配置。
+  4. 同テストの通常・高低差・全種を直接配置。
+  5. 同テストの通常・洞窟・全種を直接配置。
+- tests/foundry-attacks.test.ts 24/24件、tests/structure-motion.test.ts 21/21件、tests/enemy-report-motion.test.ts 15/15件合格。全件の結果は親フォルダーの evidence/feature-unit.json と evidence/feature-unit.log。
+
+## Step 5 PR と公開の状態
+
+- 支給 v4 の候補コミットは 12bc978e。実装候補と検証記録は作業ブランチに保存する。
+- 本人判断待ちの理由は、離陸直後0.9667〜1.2333秒の姿勢差と、既存の姿勢移行によって一部の出撃で始動直後に胴体が一時的に上がること。支給版を採用するか、予備動作だけの修正版を使うかが決まれば再開できる。
+- mainのマージコミット、公開記録PR、本番Versionは未作成。マージ済みmainの型・単体・ビルド、dry-run、Wranglerデプロイ、稼働版と正常性・配信SHA-256の照合が残っている。
+
+- 実装の[下書きPR #486](https://github.com/futsalife24-bot/swarm-front/pull/486) を作成。支給候補、Chromeの挙動差と計測値、既知の単体失敗を記載し、採用判断待ち。
+
+---
+
 # FOUNDRY ZERO の踏みつけ調整 作業記録
 
 - GitHub: https://github.com/futsalife24-bot/swarm-front
@@ -250,3 +317,11 @@
 ## 現在の状態
 
 - PR作成まで完了。次は main へマージし、マージ済み main で検証と本番デプロイを実施する。
+
+## 続行ブリーフによる採用・公開
+
+- 2026-11-27 02:59 +09:00。`brief2.md` と既存の作業記録を UTF-8 で確認。指定クローンの `feat/foundry-zero-leap-windup` は `cc295aa8` で開始時点に未コミット差分なし。動作候補は `12bc978e`。実行モデル ID・推論設定は未確認。
+- コーディネーターの採用判断を受領。0.9〜1.3秒は深い沈み込みから離陸姿勢へつなぐ承認済み設計。飛行・回復のキーポーズは v3 とベイク誤差の範囲で一致し、1.3秒以降の1,807サンプルはバイト単位で一致するとの照合結果を確認し、支給 v4 を採用した。
+- 始動直後の一時上昇は直前の姿勢から移行する既存のブレンドによる既存挙動として記録済み。支給 v4 の Leap クリップ自体は開始時から沈む。続行工程でコードの数値は一切変更していない。
+- `origin/main` の `ad7fe8cf` と PR #486 の基点が一致。GitHub上で必須チェック・保護ルールの指定はなく、候補は競合なし。基点からのコード差分は GLB と会敵映像の参照だけで、戦闘ロジック・ゲームの数値・テストの差分は0件。
+- 収録マニフェストと確認画像は実装PR #486 に含まれる。最適化済み v4 と会敵映像の SHA-256 はマニフェストと一致。公開後に PR #483 と同様の記録PRへ検証結果をまとめる。
