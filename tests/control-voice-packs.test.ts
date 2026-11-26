@@ -23,7 +23,7 @@ import {
 
 const packFile = (url: string) => path.resolve("public", url);
 const originalPacks = CONTROL_VOICE_PACKS.filter(({ url }) =>
-  url.endsWith("-v5.bin"),
+  url.endsWith("-v6.bin"),
 );
 const packBytes = (url: string) => {
   const b = fs.readFileSync(packFile(url));
