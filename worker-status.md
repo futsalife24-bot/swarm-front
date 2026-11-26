@@ -45,6 +45,22 @@
 
 - 支給版を使った作業ツリーの npm run typecheck が成功。既存の期待値のまま全単体テストを開始した。
 
+- 作業コミット 12bc978e の npm run build:production が成功。dist 内の v4 の SHA-256 は最適化済みファイルと一致し、v4 と会敵映像の版付きURLを生成済み JavaScript で確認した。
+
+- 全単体は218ファイル、2,307件中2,302件合格。失敗は既知の5件で、実行エラー0件。テスト期待値の差分は0件。
+  1. tests/encounter-film-assets.test.ts の配信モデルと収録記録の比較。HARROW の不一致のみ。FOUNDRY ZERO のモデル・映像ファイルと manifest は個別にも照合した。
+  2. tests/game-step-equivalence.test.ts の通常・2人・HARROWの波。
+  3. 同テストの通常・全種を直接配置。
+  4. 同テストの通常・高低差・全種を直接配置。
+  5. 同テストの通常・洞窟・全種を直接配置。
+- tests/foundry-attacks.test.ts 24/24件、tests/structure-motion.test.ts 21/21件、tests/enemy-report-motion.test.ts 15/15件合格。全件の結果は親フォルダーの evidence/feature-unit.json と evidence/feature-unit.log。
+
+## Step 5 PR と公開の状態
+
+- 支給 v4 の候補コミットは 12bc978e。実装候補と検証記録は作業ブランチに保存する。
+- 本人判断待ちの理由は、離陸直後0.9667〜1.2333秒の姿勢差と、既存の姿勢移行によって一部の出撃で始動直後に胴体が一時的に上がること。支給版を採用するか、予備動作だけの修正版を使うかが決まれば再開できる。
+- mainのマージコミット、公開記録PR、本番Versionは未作成。マージ済みmainの型・単体・ビルド、dry-run、Wranglerデプロイ、稼働版と正常性・配信SHA-256の照合が残っている。
+
 ---
 
 # FOUNDRY ZERO の踏みつけ調整 作業記録
