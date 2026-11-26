@@ -44,6 +44,16 @@
 - 修正後の関連5ファイルは93件すべて合格。新規のFOUNDRY ZERO検証23件で、距離・優先順位、クールダウン、着地、15連射、指定技と順番の反復、協力の状態送信を確認。
 - 実画面の掃射は2回完了して30発を観測した。2基が展開し、胴と弾の向きが左、右、左へ動く。GLBの `Blender +Y / glTF -Z` と戦闘の向きの対応は画面で確認できた。
 
+- 踏みつけも実画面で2回完了。溜め、空中、着地硬直を確認。両クリップを0・25・50・75・100％の5時点ずつ描画し、モデルの接合・動きを目視した。
+- 証拠は親フォルダーの `foundry-ui-evidence/`。掃射の展開・端・折り返し、踏みつけの予告円と空中、各5時点の `pose-sheet.png`、ブラウザー観測の `results.json` を保存。
+- 型チェックと本番ビルドは成功。全単体は2,304件中2,299件合格。失敗は指定された既知の5件だけ。
+  1. `tests/encounter-film-assets.test.ts` — `every report film matches the shipped model, name and encoded video`（HARROWのモデル）
+  2. `tests/game-step-equivalence.test.ts` — 通常・2人・HARROWの波
+  3. `tests/game-step-equivalence.test.ts` — 通常・全種を直接配置
+  4. `tests/game-step-equivalence.test.ts` — 通常・高低差・全種を直接配置
+  5. `tests/game-step-equivalence.test.ts` — 通常・洞窟・全種を直接配置
+- 実装 `018b5803` をGitHubへ保存。
+
 <!-- 以前の作業記録 -->
 
 # 生存モード専用武器表示名変更 作業記録
