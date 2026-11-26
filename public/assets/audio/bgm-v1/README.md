@@ -27,6 +27,17 @@ Map tracks are Suno v6 MP3 originals, downloaded from the user's existing accoun
 Maps 0–2 reuse existing unreleased candidates; maps 3–5 were generated for this task.
 Titles, submitted styles, source URLs, original byte hashes and full-decode measurements
 are recorded in `docs/MAP-BGM-SOURCES.json`. No trimming, normalization or transcoding.
+
+## FOUNDRY ZERO battle music (2026-11-26)
+
+| File | 使用場面 |
+| --- | --- |
+| foundry-zero.mp3 | FOUNDRY ZERO戦専用曲。ボス生存中はこの曲をループし、撃破後は元のマップ曲へ戻る |
+
+The 86.8-second user-supplied Suno MP3 original is stored without trimming,
+normalization or transcoding. It follows the common scene BGM volume, unlock,
+visibility and suspension behavior.
+
 Solo and cooperative battle screens use the active world's stage plan, including
 saved plans and elevated routes. Daily defense uses its map's track. Training and
 defeat remain silent. Clear plays through before victory music; leaving the result

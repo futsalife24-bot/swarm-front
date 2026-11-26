@@ -1,6 +1,7 @@
 import { MediaVolume } from "./media-volume";
 import { stageFor } from "../shared/stages";
 import { setGameMediaMetadata } from "./media-session";
+import type { World } from "../shared/game";
 
 export const MAP_MUSIC = [
   "map-0",
@@ -18,6 +19,7 @@ export type MusicTrack =
   | "report"
   | "clear"
   | "victory"
+  | "foundry-zero"
   | (typeof MAP_MUSIC)[number];
 
 type MusicWorld = Parameters<typeof stageFor>[0] & { training?: boolean };
@@ -26,6 +28,14 @@ type MusicWorld = Parameters<typeof stageFor>[0] & { training?: boolean };
 export function musicForBattle(world?: MusicWorld | null): MusicTrack | null {
   if (!world || world.training) return null;
   return MAP_MUSIC[stageFor(world).map] ?? null;
+}
+
+export function foundryZeroActive(world?: Pick<World, "enemies"> | null) {
+  return (
+    world?.enemies.some(
+      (enemy) => enemy.kind === "boss" && !enemy.segments && enemy.hp > 0,
+    ) ?? false
+  );
 }
 
 export function musicForScreen(
@@ -52,6 +62,7 @@ export class BackgroundMusic {
   private scene: MusicTrack | null = null;
   private report = false;
   private current: MusicTrack | null = null;
+  private bossBattle = false;
   private unlocked = false;
   private level = 0.35;
   private pending = false;
@@ -108,6 +119,7 @@ export class BackgroundMusic {
   setScreen(screen: string, victory = false, world?: MusicWorld | null) {
     const next = musicForScreen(screen, victory, world);
     if (next === undefined || next === this.scene) return;
+    if (screen !== "battle") this.bossBattle = false;
     // Collection may be redrawn after its one-shot has already finished.
     if (next === "clear" && this.scene === "victory") return;
     this.scene = next;
@@ -115,6 +127,11 @@ export class BackgroundMusic {
   }
   setReport(open: boolean) {
     this.report = open;
+    this.sync();
+  }
+  setBossBattle(active: boolean) {
+    if (this.bossBattle === active) return;
+    this.bossBattle = active;
     this.sync();
   }
   /** Pause without replacing the scene or losing its playback position. */
@@ -132,7 +149,11 @@ export class BackgroundMusic {
       this.player.pause();
       return;
     }
-    const wanted = this.report ? "report" : this.scene;
+    const scene = this.report ? "report" : this.scene;
+    const wanted =
+      this.bossBattle && MAP_MUSIC.includes(scene as (typeof MAP_MUSIC)[number])
+        ? "foundry-zero"
+        : scene;
     // Let the supplied clear cue finish even if the result screen opens first.
     const finishCue =
       this.current === "clear" && wanted === "victory" && !this.player.ended;

@@ -24,7 +24,7 @@ import {
   menuTrace,
 } from "./client/menu-effects";
 const squadEffects = createSquadEffects();
-import { backgroundMusic } from "./client/bgm";
+import { backgroundMusic, foundryZeroActive } from "./client/bgm";
 import { mountMediaMenu } from "./client/media-menu";
 import { installCloudSync } from "./client/cloud-save";
 installCloudSync();
@@ -2085,6 +2085,7 @@ function updateFrame(now: number) {
       scopePlayer.hp > 0 &&
       scopePlayer.swapCd <= 0,
   );
+  backgroundMusic().setBossBattle(Boolean(world && foundryZeroActive(world)));
   if (screen === "battle" && world && !(paused && mode === "solo")) {
     if (mode === "solo") {
       while (acc >= 0.05) {
