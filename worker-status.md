@@ -62,6 +62,14 @@
 
 - 作戦17の再実行は1/1件合格。修正後の全単体テストを開始。
 
+- 全単体の再検証は2,307件中2,302件合格、失敗5件、実行エラー0件。作戦17を含む攻略テスト35件が合格。失敗内訳は次のとおり。
+  1. `tests/encounter-film-assets.test.ts` の `every report film matches the shipped model, name and encoded video`。HARROWのモデル不一致のみ。
+  2. `tests/game-step-equivalence.test.ts` の通常・2人・HARROWの波。
+  3. 同テストの通常・全種を直接配置。
+  4. 同テストの通常・高低差・全種を直接配置。
+  5. 同テストの通常・洞窟・全種を直接配置。
+- `npm run build:production` が成功。型・単体・ビルドのログと実画面の証拠は親フォルダーの `evidence` に保存。
+
 ---
 
 # FOUNDRY ZERO 攻撃追加 進捗
