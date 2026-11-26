@@ -1,3 +1,35 @@
+# FOUNDRY ZERO の踏みつけ調整 作業記録
+
+- GitHub: https://github.com/futsalife24-bot/swarm-front
+- 作業場所: C:/Users/futsa/bibi-bridge/work/20261126-foundry-zero-leap-tune/swarm-front
+- 作業ブランチ: feat/foundry-zero-leap-tune
+- 依頼範囲: Leap の調整、会敵映像の再収録、実機検証、PR・マージ・本番公開
+
+## Step 0 作業場所の準備
+
+- Windows PowerShell 7.6.5 で Git 2.56.0.windows.4、Node.js 24.19.0、npm 11.17.0 の動作を確認。`rg` と `gh` も利用可能。
+- 指定のドナーチェックアウトからクローンを作成。
+- 支給GLBのサイズ 2,002,768 bytes と SHA-256 `6bf87c1a7145bd6b6bbf5ecbec7efd0b47bb6f967c6bc04342910e01966cd73f` が一致。
+- GitHub取得の初回は `No space left on device`。クローンで作成した重複データを調査し、最新mainからの開始を再試行する。
+- 作業パスは指定どおり。クローンの実体をDドライブに置き、ジャンクションで接続した。初回クローンと失敗した取得の一時ファイルは退避済み。
+- origin/main を取得し、基点 `0be557784b61d1db42742d4e32aadd19670580c0` から作業ブランチ作成。最新mainに同名の追跡済み記録があったため、既存記録を残し今回の記録を先頭に追記。
+
+- ロックされた依存関係を `npm ci` で導入。作業ツリーに配置する前に package.json と package-lock.json が取得済みmainと一致することを確認した。
+
+## Step 1 踏みつけの調整
+
+| 項目 | 変更前 | 変更後 |
+| --- | ---: | ---: |
+| 頂点 peak | 6m | 12m |
+| 着地攻撃半径 radius | 5.5m | 11m |
+| 着地 impact | 1.7秒 | 2.5秒 |
+| 全長 duration | 2.5秒 | 3.3秒 |
+
+- 溜め `wind` 0.9秒、発動距離 `minRange/range` 16〜36m、専用クールダウン `cooldown` 11秒、共通クールダウン `sharedCooldown` 2.5秒、着地後の復帰0.8秒、基礎ダメージは従来どおり。Barrageと炉心バーストも従来どおり。
+- 飛行は0.8秒から1.6秒へ。放物線、着地判定、テレグラフ、ANOMALYテストの完了は共有定数に追随する。
+
+---
+
 # FOUNDRY ZERO 攻撃追加 進捗
 
 ## 作業場所の準備
