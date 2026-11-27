@@ -26,10 +26,13 @@ import {
   FRONT_EVOLUTION_RECIPES,
   FRONT_MAX_PICKS,
   type FrontUpgradeId,
+  type FrontElementCard,
 } from "../shared/front-upgrades";
 
 type UpgradeView = Pick<FrontRunView, "levels" | "evolved" | "picks"> &
-  Partial<Pick<FrontRunView, "maxPicks" | "growthVersion" | "elementOrder">>;
+  Partial<Pick<FrontRunView, "maxPicks" | "growthVersion">> & {
+    elementOrder?: readonly FrontElementCard[];
+  };
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
