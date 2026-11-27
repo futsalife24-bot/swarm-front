@@ -448,3 +448,54 @@ describe("密集時の状態送信", () => {
     expect(JSON.stringify(w)).toBe(before);
   });
 });
+
+it("同じ配信で無属性、取得後、昇格後、別射手の直接命中を保持する", () => {
+  const { w, ids, metadata } = denseWireFixture(0);
+  w.events = [
+    { id: 1, type: "shot", owner: ids[0], x: 1, y: 2, z: 3 },
+    {
+      id: 2,
+      type: "shot",
+      owner: ids[0],
+      x: 1,
+      y: 2,
+      z: 3,
+      frontShotVisual: [
+        { element: "ice", level: 1 },
+        { element: "fire", level: 1 },
+      ],
+    },
+    {
+      id: 3,
+      type: "shot",
+      owner: ids[0],
+      x: 1,
+      y: 2,
+      z: 3,
+      tx: 1,
+      ty: 2,
+      tz: 0,
+      frontWallImpact: true,
+      frontShotVisual: [
+        { element: "fire", level: 2 },
+        { element: "ice", level: 1 },
+      ],
+    },
+    {
+      id: 4,
+      type: "hit",
+      owner: ids[1],
+      x: 1,
+      y: 2,
+      z: 3,
+      amount: 24,
+      frontShotVisual: [{ element: "lightning", level: 3 }],
+    },
+  ];
+  const state = prepareState(w, 0, metadata);
+  for (const id of ids.slice(0, 2)) {
+    const payload = state.packet(id);
+    expect(bytes(payload)).toBeLessThanOrEqual(65536);
+    expect(JSON.parse(payload).world.events).toEqual(w.events);
+  }
+});

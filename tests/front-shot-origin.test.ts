@@ -203,3 +203,31 @@ describe("fixed body-centre shot presentation", () => {
     expect(fx.items[0].mesh.position.toArray()).toEqual([4, 3.5, 5.2]);
   });
 });
+
+it("協力の各射手の属性弾と銃口はそれぞれの描画位置を使う", () => {
+  const fx = new CombatEffects(new T.Scene());
+  const first = new T.Vector3(4, 3, 6),
+    second = new T.Vector3(6, 3, 6);
+  fx.event(
+    shot({ owner: "p1", frontShotVisual: [{ element: "fire", level: 1 }] }),
+    first,
+    (out) => out.copy(first),
+  );
+  fx.event(
+    shot({ owner: "p2", frontShotVisual: [{ element: "ice", level: 3 }] }),
+    second,
+    (out) => out.copy(second),
+  );
+  const [a, aFlash, b, bFlash] = fx.items;
+  expect([a.element, b.element]).toEqual(["fire", "ice"]);
+  expect(a.mesh.position.toArray()).toEqual(first.toArray());
+  expect(b.mesh.position.toArray()).toEqual(second.toArray());
+  first.x -= 1;
+  second.x += 1;
+  fx.update(0.02);
+  expect(aFlash.mesh.position.toArray()).toEqual(first.toArray());
+  expect(bFlash.mesh.position.toArray()).toEqual(second.toArray());
+  expect(a.mesh.position.toArray()).not.toEqual(first.toArray());
+  expect(b.mesh.position.toArray()).not.toEqual(second.toArray());
+  fx.clear();
+});

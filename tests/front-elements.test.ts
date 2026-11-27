@@ -1,14 +1,28 @@
 import { expect, it } from "vitest";
-import { createFrontRun } from "../src/shared/front-run";
+import {
+  chooseFrontUpgrade,
+  createFrontRun,
+  getFrontRunView,
+} from "../src/shared/front-run";
+import {
+  awardFrontTreasureLevel,
+  grantFrontUpgradeRights,
+  openFrontUpgradeOffer,
+  selectFrontUpgrade,
+  type FrontUpgradeId,
+} from "../src/shared/front-upgrades";
+import { frontUpgradeStrip } from "../src/client/front-upgrade-ui";
 import { FRONT_RUN_CONFIG } from "../src/shared/front-run";
 import { ENEMIES, stats } from "../src/shared/defs";
 import { frontDedicatedSurvivalScale } from "../src/shared/front-survival";
 import {
   frontEnemyFrozen,
   frontManualHit,
+  frontShotVisual,
   tickFrontEffects,
 } from "../src/shared/front-combat";
 import {
+  fire,
   neutral,
   spawn,
   step,
@@ -26,7 +40,7 @@ function make(players = 1, enabled = true) {
     players: Array.from({ length: players }, (_, i) => ({ id: `p${i}` })),
   });
   const w = run.world;
-  return { w, combat: w.front!.players.p0 };
+  return { run, w, combat: w.front!.players.p0 };
 }
 function enemy(w: World, x = 25, z = 25, kind: Enemy["kind"] = "crawler") {
   const e = spawn(w, kind, x, z)!;
@@ -230,4 +244,143 @@ it("古い状態の任意フィールド欠落と旧作戦の境界を守る", (
   };
   tickFrontEffects(current);
   expect(old.hp).toBe(1000);
+});
+
+it("発射時点の取得順と段階を射手ごとに直接命中へ写し、燃焼tickから分離する", () => {
+  const { w, combat } = make(2);
+  const [p0, p1] = w.players;
+  Object.assign(p0, { x: 25, z: 32, y: 0 });
+  Object.assign(p1, { x: 25, z: 32, y: 0 });
+  enemy(w);
+  enemy(w, 27, 25);
+  combat.levels["fire-rounds"] = combat.levels["frost-rounds"] = 1;
+  expect(frontShotVisual(w, p0.id)?.map((v) => v.element)).toEqual([
+    "fire",
+    "ice",
+  ]);
+  combat.elementOrder = ["frost-rounds", "fire-rounds"];
+  w.front!.players.p1.levels["chain-lightning"] = 2;
+  w.front!.players.p1.lightningHits = 2;
+
+  const shoot = (p: typeof p0) => {
+    const before = w.events.at(-1)?.id ?? 0;
+    p.cool = 0;
+    fire(w, p, neutral());
+    const events = w.events.filter((e) => e.id > before);
+    const shot = events.find((e) => e.type === "shot")!;
+    expect(shot.owner).toBe(p.id);
+    const direct = events.find((e) => e.type === "hit")!;
+    expect(direct.frontShotVisual).toBe(shot.frontShotVisual);
+    expect(events.filter((e) => e.frontShotVisual)).toEqual([direct, shot]);
+    if (p === p1) {
+      expect(events.filter((e) => e.type === "hit")).toHaveLength(2);
+      expect(events.some((e) => e.frontEffect === "chain-lightning")).toBe(
+        true,
+      );
+    }
+    return shot;
+  };
+  const first = shoot(p0);
+  combat.levels["fire-rounds"] = 2;
+  const upgraded = shoot(p0);
+  const other = shoot(p1);
+  expect(first.frontShotVisual).toEqual([
+    { element: "ice", level: 1 },
+    { element: "fire", level: 1 },
+  ]);
+  expect(upgraded.frontShotVisual).toEqual([
+    { element: "fire", level: 2 },
+    { element: "ice", level: 1 },
+  ]);
+  expect(other.frontShotVisual).toEqual([{ element: "lightning", level: 2 }]);
+  w.time = 0.5;
+  const before = w.events.at(-1)!.id;
+  tickFrontEffects(w);
+  const ticks = w.events.filter((e) => e.id > before && e.type === "hit");
+  expect(ticks).toHaveLength(1);
+  expect(ticks[0].frontShotVisual).toBeUndefined();
+});
+
+it("壁で止まった属性弾には着弾位置を示し、別の命中イベントを増やさない", () => {
+  const { w, combat } = make();
+  combat.levels["fire-rounds"] = 1;
+  const p = w.players[0],
+    b = mapFor(w).blocks[0];
+  Object.assign(p, { x: b.x, z: b.z + b.d / 2 + 2, y: b.base ?? 0 });
+  fire(w, p, neutral());
+  const shot = w.events.find((e) => e.type === "shot")!;
+  expect(shot.frontWallImpact).toBe(true);
+  expect(w.events.filter((e) => e.type === "hit")).toHaveLength(0);
+  expect(w.front!.effectsThisTick).toBe(0);
+});
+
+it("取得処理の順序を戦闘と取得済みカードに映し、宝箱と昇格でも保持する", () => {
+  const pool = [
+    "frost-rounds",
+    "fire-rounds",
+    "chain-lightning",
+    "armor",
+    "magazine",
+    "reload",
+  ] as const;
+  const runs = Array.from({ length: 24 }, (_, seed) =>
+    createFrontRun({
+      runId: "element-acquisition",
+      seed: seed * 31337,
+      fusion: true,
+      survivalBuildVersion: 1,
+      players: [{ id: "p0", pool }],
+    }),
+  );
+  const run = runs.find((candidate) => {
+    const state = candidate.upgrades.p0;
+    const offer = state.offer!;
+    if (!offer.cardIds.includes("frost-rounds")) return false;
+    const picked = selectFrontUpgrade(state, {
+      runId: state.runId,
+      offerId: offer.id,
+      revision: offer.revision,
+      requestId: "pick-0",
+      cardId: "frost-rounds",
+    });
+    if (!picked.ok) return false;
+    const next = openFrontUpgradeOffer(
+      grantFrontUpgradeRights(picked.state, 1),
+    );
+    return next.ok && next.state.offer!.cardIds.includes("fire-rounds");
+  })!;
+  const acquire = (id: FrontUpgradeId) => {
+    const state = run.upgrades.p0;
+    const offer = state.offer!;
+    expect(
+      chooseFrontUpgrade(run, "p0", {
+        runId: state.runId,
+        offerId: offer.id,
+        revision: offer.revision,
+        requestId: `pick-${offer.revision}`,
+        cardId: id,
+      }),
+    ).toBe(true);
+  };
+  acquire("frost-rounds");
+  expect(run.world.front!.players.p0.elementOrder).toEqual(["frost-rounds"]);
+  const chest = awardFrontTreasureLevel(run.upgrades.p0, 1)!;
+  expect(chest.cardId).toBe("frost-rounds");
+  expect(chest.state.elementOrder).toBe(run.upgrades.p0.elementOrder);
+  const next = openFrontUpgradeOffer(
+    grantFrontUpgradeRights(run.upgrades.p0, 1),
+  );
+  expect(next.ok).toBe(true);
+  run.upgrades.p0 = next.state;
+  run.phase = "selection";
+  acquire("fire-rounds");
+  expect(run.upgrades.p0.elementOrder).toEqual(["frost-rounds", "fire-rounds"]);
+  expect(frontShotVisual(run.world, "p0")?.map((v) => v.element)).toEqual([
+    "ice",
+    "fire",
+  ]);
+  const cards = frontUpgradeStrip(getFrontRunView(run, "p0"), "/");
+  expect(cards.indexOf("frost-rounds")).toBeLessThan(
+    cards.indexOf("fire-rounds"),
+  );
 });
