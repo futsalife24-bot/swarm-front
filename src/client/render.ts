@@ -1,3 +1,4 @@
+import { FRONT_TRADEOFFS, hasFrontTradeoff } from "../shared/front-tradeoffs";
 import { FrontEnemyMotion } from "./front-enemy-motion";
 import { EnemyGait } from "./enemy-gait";
 import { BuddyVisuals } from "./buddy-visuals";
@@ -225,6 +226,22 @@ export function poseSoldier(
   gun.rotation.x = -0.65 * tuck;
 }
 export class Renderer {
+  private readonly frontalArmor = new T.Mesh(
+    new T.RingGeometry(
+      0.85,
+      1.55,
+      24,
+      1,
+      Math.PI / 2 - FRONT_TRADEOFFS["frontal-armor"].angle,
+      FRONT_TRADEOFFS["frontal-armor"].angle * 2,
+    ),
+    new T.MeshBasicMaterial({
+      color: 0xd78c5d,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    }),
+  );
   tutorialIdleTime?: number;
   tutorialLighting?: {
     sky: T.Color;
@@ -474,6 +491,10 @@ export class Renderer {
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.setClearColor(0x829ba5);
     this.scene.fog = new T.Fog(0x829ba5, 40, 145);
+    this.frontalArmor.visible = false;
+    this.frontalArmor.rotation.order = "YXZ";
+    this.frontalArmor.rotation.x = -Math.PI / 2;
+    this.scene.add(this.frontalArmor);
     this.scene.add(new T.HemisphereLight(0xd8f4fa, 0x26373c, 2.5));
     const sun = new T.DirectionalLight(0xffeddb, 3);
     sun.position.set(-65, 110, -50);
@@ -998,6 +1019,15 @@ export class Renderer {
     if (renderDt === null) return;
     dt = renderDt;
     const local = w?.players.find((p) => p.id === id);
+    this.frontalArmor.visible =
+      !!local &&
+      local.hp > 0 &&
+      w?.front?.survivalBuildVersion === 1 &&
+      hasFrontTradeoff(w.front.players[id]?.tradeoffs, "frontal-armor");
+    if (local && this.frontalArmor.visible) {
+      this.frontalArmor.position.set(local.x, (local.y ?? 0) + 0.045, local.z);
+      this.frontalArmor.rotation.y = -local.yaw;
+    }
     if (this.adaptiveQuality.update(dt, animate && !!local, this.frameRate))
       this.resize();
     this.combat.detail = this.quality * this.adaptiveQuality.scale;
@@ -1267,7 +1297,9 @@ export class Renderer {
           const e = this.enemyMotion.sample(authority);
           const foundryAttack = e.foundry?.attack;
           const landing =
-            foundryAttack?.kind === "foundry-leap" ? foundryAttack.to : undefined;
+            foundryAttack?.kind === "foundry-leap"
+              ? foundryAttack.to
+              : undefined;
           const key = String(e.id),
             v = this.visual.get(key) ?? new T.Vector3(e.x, e.y, e.z);
           const previousHoundX = v.x,

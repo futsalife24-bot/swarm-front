@@ -1,3 +1,8 @@
+import {
+  FRONT_TRADEOFFS,
+  FRONT_TRADEOFF_INTRO,
+  type FrontTradeoffId,
+} from "../shared/front-tradeoffs";
 import type { FrontRunView } from "../shared/front-run";
 import { FRONT_ELEMENT_RULES } from "../shared/front-elements";
 import { survivalCardArt } from "./survival-card-art";
@@ -22,6 +27,7 @@ import {
   FRONT_UPGRADE_IDS,
   FRONT_ELEMENT_IDS,
   rankedFrontElements,
+  frontOwnedTypes,
   FRONT_EVOLUTIONS,
   FRONT_EVOLUTION_RECIPES,
   FRONT_MAX_PICKS,
@@ -30,7 +36,7 @@ import {
 } from "../shared/front-upgrades";
 
 type UpgradeView = Pick<FrontRunView, "levels" | "evolved" | "picks"> &
-  Partial<Pick<FrontRunView, "maxPicks" | "growthVersion">> & {
+  Partial<Pick<FrontRunView, "maxPicks" | "growthVersion" | "tradeoffs">> & {
     elementOrder?: readonly FrontElementCard[];
   };
 const esc = (s: string) =>
@@ -211,12 +217,37 @@ function acquiredCardView(
   };
 }
 
+function tradeoffCardView(id: FrontTradeoffId): SurvivalCardView {
+  const card = FRONT_TRADEOFFS[id];
+  return {
+    id,
+    name: card.name,
+    kind: "tradeoff",
+    type: "ability",
+    family: "generic",
+    iconMarkup: `<span class="sc-tradeoff-mark" aria-hidden="true">代</span>`,
+    description: card.benefit,
+    drawback: card.drawback,
+    level: { current: 0, max: 1 },
+  };
+}
+
+export function frontTradeoffMarkup(
+  offer: NonNullable<FrontRunView["tradeoffOffer"]>,
+) {
+  return `<section class="pause-card field-panel rebuild-panel front-tradeoff" aria-label="代償カード">
+    ${offer.introductory ? `<p>${FRONT_TRADEOFF_INTRO}</p>` : ""}
+    ${renderSurvivalCardL(tradeoffCardView(offer.cardId), false)}
+    <div class="confirm-actions"><button id="front-tradeoff-decline">取らない</button><button id="front-tradeoff-accept" class="primary">取る</button></div>
+  </section>`;
+}
+
 export function frontUpgradeStrip(view: UpgradeView, base: string) {
   if (view.growthVersion === 1) return legacyUi.frontUpgradeStrip(view, base);
   const ids = acquired(view);
-  if (!ids.length) return "";
+  if (!ids.length && !view.tradeoffs?.length) return "";
   if (view.growthVersion === 3)
-    return `<div class="front-upgrade-strip" role="list" aria-label="取得済み強化">${ids.map((id) => renderSurvivalCardS(acquiredCardView(id, view.levels[id], base))).join("")}</div>`;
+    return `<div class="front-upgrade-strip" role="list" aria-label="取得済み強化">${ids.map((id) => renderSurvivalCardS(acquiredCardView(id, view.levels[id], base))).join("")}${(view.tradeoffs ?? []).map((id) => renderSurvivalCardS(tradeoffCardView(id))).join("")}</div>`;
   return `<div class="front-upgrade-strip" role="list" aria-label="取得済み強化">${ids
     .map((id) => {
       const d = FRONT_UPGRADE_CATALOG[id],
@@ -233,8 +264,8 @@ export function frontUpgradeDetails(
 ) {
   if (view.growthVersion === 1) return legacyUi.frontUpgradeDetails(view, base);
   const ids = acquired(view);
-  return `<section class="front-upgrade-details" aria-label="強化状況"><h2>強化状況 <small>${view.growthVersion === 3 ? `${acquired(view).length}/6枠 · 取得${view.picks}回` : `${view.picks}/${view.maxPicks ?? FRONT_MAX_PICKS}`}</small></h2>${
-    ids.length
+  return `<section class="front-upgrade-details" aria-label="強化状況"><h2>強化状況 <small>${view.growthVersion === 3 ? `${frontOwnedTypes(view)}/6枠 · 取得${view.picks}回` : `${view.picks}/${view.maxPicks ?? FRONT_MAX_PICKS}`}</small></h2>${
+    ids.length || view.tradeoffs?.length
       ? `<ul>${ids
           .map((id) => {
             const d = FRONT_UPGRADE_CATALOG[id],
@@ -244,7 +275,9 @@ export function frontUpgradeDetails(
               ? renderSurvivalCardRow(acquiredCardView(id, level, base))
               : `<li data-upgrade="${id}"${isFrontFusion(id) ? ' class="front-fused"' : ""}>${icon(id, base)}<div><h3>${esc(d.name)}${d.maxLevel > 1 ? `<small>${level}/${view.growthVersion === 1 && d.family !== "generic" ? 1 : d.maxLevel}段階</small>` : ""}</h3><p>${esc(description)}</p></div></li>`;
           })
-          .join("")}</ul>`
+          .join(
+            "",
+          )}${(view.tradeoffs ?? []).map((id) => renderSurvivalCardRow(tradeoffCardView(id))).join("")}</ul>`
       : '<p class="front-upgrade-empty">まだ強化を取得していません。</p>'
   }${view.growthVersion !== 3 && view.evolved.length ? `<div class="front-upgrade-evolutions">${view.evolved.map((f) => `<p><strong>進化 · ${esc(FRONT_EVOLUTIONS[f].name)}</strong>${esc(FRONT_EVOLUTIONS[f].description)}</p>`).join("")}</div>` : ""}<div class="front-evolution-progress${view.growthVersion === 3 ? " front-fusion-list" : ""}"><div class="front-fusion-heading"><h3>${view.growthVersion === 3 ? "融合条件" : "進化条件"}</h3>${view.growthVersion === 3 ? '<span class="front-fusion-rule">融合元の能力をレベルMAXで融合可能。1枠空く</span>' : ""}</div>${
     view.growthVersion === 3

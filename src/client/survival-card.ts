@@ -1,11 +1,13 @@
+import type { FrontTradeoffId } from "../shared/front-tradeoffs";
 import type { FrontUpgradeId, FrontFamily } from "../shared/front-upgrades";
 import type { FrontElement } from "../shared/front-elements";
 
 export type SurvivalCardFamily = FrontFamily | FrontElement | "generic";
 export interface SurvivalCardView {
-  id: FrontUpgradeId;
+  id: FrontUpgradeId | FrontTradeoffId;
   name: string;
-  kind: "normal" | "fusion";
+  kind: "normal" | "fusion" | "tradeoff";
+  drawback?: string;
   type: "ability" | "weapon" | "fusion";
   family: SurvivalCardFamily;
   iconMarkup: string;
@@ -55,11 +57,13 @@ const familyGlyph: Record<SurvivalCardFamily, string> = {
 const glyph = (family: SurvivalCardFamily) =>
   `<svg class="sc-family-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${familyGlyph[family]}</svg>`;
 const kindName = (view: SurvivalCardView) =>
-  view.kind === "fusion"
-    ? "◆ 融合"
-    : view.type === "ability"
-      ? "能力強化"
-      : "武器強化";
+  view.kind === "tradeoff"
+    ? "代償"
+    : view.kind === "fusion"
+      ? "◆ 融合"
+      : view.type === "ability"
+        ? "能力強化"
+        : "武器強化";
 const levelText = ({ current, max, next }: SurvivalCardView["level"]) =>
   next !== undefined
     ? current
@@ -80,6 +84,8 @@ const art = (view: SurvivalCardView, large = false) =>
   `<span class="sc-art">${view.undiscovered ? '<span class="sc-unknown" aria-hidden="true">？</span>' : large ? (view.largeIconMarkup ?? view.iconMarkup) : view.iconMarkup}</span>`;
 const tag = (view: SurvivalCardView) =>
   `<span class="sc-kind-tag"${view.kind === "fusion" ? ' title="上位レア・融合"' : ""}>${kindName(view)}</span>`;
+const tradeoffDescription = (view: SurvivalCardView) =>
+  `<span class="sc-desc sc-drawback">${esc(view.drawback ?? "")}</span><span class="sc-desc">${esc(view.description)}</span>`;
 const acquisition = {
   new: ["＋", "新規獲得"],
   "level-up": ["↑", "段階アップ"],
@@ -92,6 +98,10 @@ export function renderSurvivalCardL(
   view: SurvivalCardView,
   interactive = true,
 ): string {
+  if (view.kind === "tradeoff") {
+    const label = `代償・${view.name}。弱点 ${view.drawback}。得意 ${view.description}。`;
+    return `<div class="sc-card" ${attrs(view, "L")} role="img" aria-label="${esc(label)}">${shell(`<span class="sc-top">${tag(view)}</span><strong class="sc-name">${esc(view.name)}</strong>${tradeoffDescription(view)}`)}</div>`;
+  }
   const action = acquisition[view.acquisition ?? "new"];
   const materials = view.materials
     ?.map((material) => material.name)
@@ -136,11 +146,15 @@ export function renderSurvivalCardM(
 
 /** 24px HUD。融合記号と段階数字を画像の上に残す。 */
 export function renderSurvivalCardS(view: SurvivalCardView): string {
-  const label = `${view.name}（${kindName(view)}） ${levelText(view.level)}`;
+  const label = `${view.name}（${kindName(view)}）${view.kind === "tradeoff" ? "" : ` ${levelText(view.level)}`}`;
   return `<span class="sc-card" ${attrs(view, "S")} role="listitem" aria-label="${esc(label)}" title="${esc(label)}">${shell(`${art(view)}${view.kind === "fusion" ? '<b class="sc-fusion-mark" aria-hidden="true">◆</b>' : ""}${view.level.max > 1 ? `<em>${view.level.current >= view.level.max ? "M" : view.level.current}</em>` : ""}`)}</span>`;
 }
 
 /** 一時停止と3択中の取得一覧。 */
 export function renderSurvivalCardRow(view: SurvivalCardView): string {
-  return `<li class="sc-card" ${attrs(view, "row")} data-upgrade="${view.id}">${shell(`${art(view)}<span class="sc-text">${tag(view)}<strong class="sc-name">${esc(view.name)}</strong>${pips(view.level)}<small class="sc-lv">${esc(levelText(view.level))}</small><span class="sc-desc">${esc(view.description)}</span></span>`)}</li>`;
+  const detail =
+    view.kind === "tradeoff"
+      ? tradeoffDescription(view)
+      : `${pips(view.level)}<small class="sc-lv">${esc(levelText(view.level))}</small><span class="sc-desc">${esc(view.description)}</span>`;
+  return `<li class="sc-card" ${attrs(view, "row")} data-upgrade="${view.id}">${shell(`${art(view)}<span class="sc-text">${tag(view)}<strong class="sc-name">${esc(view.name)}</strong>${detail}</span>`)}</li>`;
 }

@@ -1,3 +1,4 @@
+import { frontOwnedTypes } from "../shared/front-upgrades";
 import {
   guardMenuExit,
   installMenuNavigation,
@@ -67,7 +68,11 @@ import { placeControls, updateScopeButtons } from "./layout";
 import { FrontSettings } from "./front-settings";
 import { hudMarkup, updateCooldowns } from "./hud";
 import { Minimap } from "./minimap";
-import { frontUpgradeStrip, frontUpgradeDetails } from "./front-upgrade-ui";
+import {
+  frontUpgradeStrip,
+  frontUpgradeDetails,
+  frontTradeoffMarkup,
+} from "./front-upgrade-ui";
 import { openFrontBestiary } from "./front-report-access";
 import { CHANGELOG } from "./changelog";
 import { frontUpgradeCardMarkup } from "./front-upgrade-ui";
@@ -122,6 +127,7 @@ import {
   returnFrontRun,
   stepFrontRun,
   chooseFrontUpgrade,
+  chooseFrontTradeoff,
   rerollFrontRunOffer,
   getFrontRunView,
   frontTemporaryWeapons,
@@ -917,6 +923,7 @@ function connectRoom(code: string, target: string, token = "") {
       return;
     }
     const phase = info?.phase;
+    const tradeoffPending = info?.tradeoffPending;
     const evolvedCount = info?.evolved.length ?? 0;
     const previousLevels = info?.levels;
     world = snapshot;
@@ -942,6 +949,7 @@ function connectRoom(code: string, target: string, token = "") {
       );
     if (
       phase !== info.phase ||
+      tradeoffPending !== info.tradeoffPending ||
       info.phase === "selection" ||
       now() < info.resumeUntil
     )
@@ -1264,6 +1272,8 @@ function paintOverlay() {
       gate.paused,
       info.phase,
       offer?.id,
+      info.tradeoffOffer?.id,
+      info.tradeoffPending,
       info.picks,
       info.rerollsRemaining,
       info.resumeUntil > now(),
@@ -1341,6 +1351,23 @@ function paintOverlay() {
     const chest = `${world.run}:treasure:${info.treasure?.id}`;
     if (treasureRevealed) sound.announce("boss-reward", `${chest}:reward`);
     else sound.announce("treasure", chest);
+  } else if (info.tradeoffOffer) {
+    const offer = info.tradeoffOffer;
+    const runId = world.run;
+    ui.innerHTML = frontTradeoffMarkup(offer);
+    const decide = (accept: boolean) => {
+      const request = { runId, offerId: offer.id, accept };
+      clearInput();
+      if (localRun && chooseFrontTradeoff(localRun, id, request)) {
+        setView();
+        paintOverlay();
+      } else network?.decideTradeoff(request);
+    };
+    $("front-tradeoff-accept").onclick = () => decide(true);
+    $("front-tradeoff-decline").onclick = () => decide(false);
+  } else if (info.tradeoffPending) {
+    ui.innerHTML =
+      '<section class="pause-card field-panel rebuild-panel" role="status">部隊が代償カードを選択中</section>';
   } else if (levelUp) {
     ui.innerHTML = frontLevelUpMarkup();
     sound.announce("levelup", `${world.run}:levelup:${info.picks}`);
@@ -1352,7 +1379,7 @@ function paintOverlay() {
       offer.cardIds.some((card) => isFrontFusion(card))
     )
       guide("fusion");
-    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel rebuild-selection"><header><button id="front-choice-owned" aria-haspopup="dialog">現在の強化 ${info.growthVersion === 3 ? `${Object.values(info.levels).filter((n) => n > 0).length}/6枠` : `${info.picks}/${info.maxPicks}`}</button><h1 class="front-choice-title">強化を選べ</h1><div class="rebuild-selection-actions">${info.selectionDeadline !== null ? '<span id="front-countdown"></span>' : ""}${offer.kind === "additional" ? `<button id="rebuild-reroll" ${info.canReroll ? "" : "disabled"}>再抽選 残り${info.rerollsRemaining}</button>` : ""}</div></header><div class="rebuild-cards">${offer.cardIds
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel rebuild-selection"><header><button id="front-choice-owned" aria-haspopup="dialog">現在の強化 ${info.growthVersion === 3 ? `${frontOwnedTypes(info)}/6枠` : `${info.picks}/${info.maxPicks}`}</button><h1 class="front-choice-title">強化を選べ</h1><div class="rebuild-selection-actions">${info.selectionDeadline !== null ? '<span id="front-countdown"></span>' : ""}${offer.kind === "additional" ? `<button id="rebuild-reroll" ${info.canReroll ? "" : "disabled"}>再抽選 残り${info.rerollsRemaining}</button>` : ""}</div></header><div class="rebuild-cards">${offer.cardIds
       .map((card) =>
         frontUpgradeCardMarkup(info!, card, import.meta.env.BASE_URL),
       )
@@ -1493,7 +1520,7 @@ function paintBattle() {
   const hud = hudMarkup(world, id, status, info.maxHp, undefined, {
     mission: `${modeNames[info.mode]} · ${formatRebuildTime(world.time)}`,
     detail: `経験値 ${info.xp}${info.nextXpThreshold === null ? "" : `/${info.nextXpThreshold}`}${world.defense ? ` · 拠点 ${Math.max(0, Math.ceil(world.defense.armory.hp))}` : ""}${info.returnAt != null && info.returnAt - now() <= 300 ? ` · 帰還まで ${formatRebuildTime(Math.max(0, info.returnAt - now()))}` : ""}${!(info.growthVersion === 3 && info.mode === "survival") && world.time >= 480 ? ` · 残り ${Math.max(0, Math.ceil(540 - world.time))}秒` : ""}`,
-    weapon: `強化 ${info.growthVersion === 3 ? `${Object.values(info.levels).filter((n) => n > 0).length}/6枠` : `${info.picks}/${info.maxPicks}`}${info.growthVersion !== 3 && info.evolved.length ? ` · ${info.evolved.map((f) => FRONT_EVOLUTIONS[f].name).join("・")}` : ""}`,
+    weapon: `強化 ${info.growthVersion === 3 ? `${frontOwnedTypes(info)}/6枠` : `${info.picks}/${info.maxPicks}`}${info.growthVersion !== 3 && info.evolved.length ? ` · ${info.evolved.map((f) => FRONT_EVOLUTIONS[f].name).join("・")}` : ""}`,
     help: `WASD 移動 · マウス 照準/射撃 · R 装填${world.front?.survivalBuildVersion === 1 ? "" : " · Q 切替"} · SPACE 回避 · F ジャンプ${world.players.length > 1 ? " · E 蘇生" : ""}`,
   });
   const upgradeStrip = frontUpgradeStrip(info, import.meta.env.BASE_URL);
@@ -1554,6 +1581,7 @@ function canOperateBattle() {
     !gate.paused &&
     !document.hidden &&
     !!info &&
+    !info.tradeoffPending &&
     (info.phase === "combat" || info.phase === "boss") &&
     now() >= info.resumeUntil &&
     !choiceFeedbackUntil &&

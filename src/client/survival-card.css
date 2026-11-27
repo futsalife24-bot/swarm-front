@@ -681,3 +681,35 @@ html[data-menu-reduced-motion="true"]
   .sc-card.is-dismissed {
   opacity: 0;
 }
+
+.sc-card[data-kind="tradeoff"] {
+  --sc-edge: linear-gradient(145deg, #ffc3a5, #a95138 55%, #e9936c);
+  --sc-accent: #ffc3a5;
+}
+.sc-card .sc-drawback {
+  color: #ff9b94;
+}
+.sc-card .sc-tradeoff-mark {
+  color: #ffc3a5;
+  font-weight: 700;
+}
+.front-tradeoff {
+  display: grid;
+  gap: 8px;
+}
+.front-tradeoff > p {
+  margin: 0;
+}
+.front-tradeoff .sc-card[data-size="L"] {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+.front-tradeoff .sc-face {
+  padding: 14px;
+}
+.front-treasure-content:has(> .sc-card + .sc-card) {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}

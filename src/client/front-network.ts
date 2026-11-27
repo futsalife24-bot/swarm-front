@@ -5,7 +5,7 @@ import {
 } from "../shared/front-upgrades";
 import { createFrontSurvivalWeapon } from "../shared/front-weapon";
 import type { FrontSurvivalPlan } from "../shared/front-progression";
-import type { FrontRunView } from "../shared/front-run";
+import type { FrontRunView, FrontTradeoffDecision } from "../shared/front-run";
 import {
   DEFAULT_PLAYER_NAME,
   CHAT_HISTORY_LIMIT,
@@ -516,6 +516,10 @@ export class FrontNetwork {
       /* 保存不可でも接続は継続し、次の配信で再試行する。 */
     }
   }
+  decideTradeoff(request: FrontTradeoffDecision) {
+    this.send({ type: "frontTradeoff", request });
+  }
+
   send(value: unknown) {
     if (this.ws?.readyState === 1) {
       this.ws.send(JSON.stringify(this.stateReceipt.attach(value)));
