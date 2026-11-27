@@ -132,11 +132,12 @@ export const FRONT_PREVIOUS_IDS: readonly FrontUpgradeId[] = [
   ...FRONT_FUSION_IDS.slice(0, 6),
 ];
 /** 防衛と既存作戦の通常22種は維持。属性は新しい生存の候補だけに追加する。 */
-export const FRONT_ELEMENT_IDS: readonly FrontUpgradeId[] = [
+export const FRONT_ELEMENT_IDS = [
   "fire-rounds",
   "frost-rounds",
   "chain-lightning",
-];
+] as const;
+export type FrontElementCard = (typeof FRONT_ELEMENT_IDS)[number];
 export const FRONT_SURVIVAL_BASE_IDS: readonly FrontUpgradeId[] = [
   ...FRONT_BASE_IDS,
   ...FRONT_ELEMENT_IDS,
@@ -447,6 +448,16 @@ export interface FrontUpgradeOffer {
   readonly seenCombinations: readonly string[];
 }
 
+/** Older runs use catalog order for elements whose acquisition order is unknown. */
+export function rankedFrontElements(
+  levels: Readonly<Record<FrontUpgradeId, number>>,
+  order: readonly FrontElementCard[] = [],
+): FrontElementCard[] {
+  return [...order, ...FRONT_ELEMENT_IDS.filter((id) => !order.includes(id))]
+    .filter((id) => levels[id] > 0)
+    .sort((a, b) => levels[b] - levels[a]);
+}
+
 export interface FrontUpgradeState {
   readonly runId: string;
   readonly fusion?: true;
@@ -456,6 +467,7 @@ export interface FrontUpgradeState {
   /** Treasure levels do not consume XP selection rights. Absent on older runs. */
   readonly bonusPicks?: number;
   readonly levels: Readonly<Record<FrontUpgradeId, number>>;
+  readonly elementOrder?: readonly FrontElementCard[];
   readonly initialCardId: FrontUpgradeId | null;
   readonly initialCards: readonly FrontUpgradeId[];
   readonly evolved: boolean;
@@ -727,6 +739,13 @@ export function isValidFrontUpgradeState(
   )
     return false;
   const state = value as unknown as FrontUpgradeState;
+  if (
+    state.elementOrder !== undefined &&
+    (!Array.isArray(state.elementOrder) ||
+      new Set(state.elementOrder).size !== state.elementOrder.length ||
+      !state.elementOrder.every((id) => FRONT_ELEMENT_IDS.includes(id) && state.levels[id] > 0))
+  )
+    return false;
   if (
     state.fusion &&
     (!isValidFrontUpgradePool(state.pool, state.buildChoices === true) ||
@@ -1035,9 +1054,21 @@ export function selectFrontUpgrade(
       ? Object.fromEntries(FRONT_FUSIONS[request.cardId].map((id) => [id, 0]))
       : {}),
   });
+  const newElement = FRONT_ELEMENT_IDS.find(
+    (id) => id === request.cardId && state.levels[id] === 0,
+  );
   const next: FrontUpgradeState = {
     ...state,
     levels,
+    ...(newElement
+      ? {
+          elementOrder: Object.freeze([
+            ...(state.elementOrder ??
+              FRONT_ELEMENT_IDS.filter((id) => state.levels[id] > 0)),
+            newElement,
+          ]),
+        }
+      : {}),
     picks: state.picks + 1,
     revision: state.revision + 1,
     rightsSpent:
