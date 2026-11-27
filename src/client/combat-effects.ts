@@ -1,5 +1,8 @@
 import { cleanCapture } from "./clean-capture";
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { FrontElement } from "../shared/front-elements";
+import type { FrontShotVisual } from "../shared/front-combat";
 import type { Event, Projectile } from "../shared/game";
 import { pixelImpactTextures } from "./pixel-impact";
 import { pixelDustTexture, pixelFireTexture } from "./pixel-particles";
@@ -9,9 +12,104 @@ const sphere = new T.IcosahedronGeometry(1, 1);
 const blastSphere = new T.SphereGeometry(1, 32, 20);
 const ring = new T.RingGeometry(0.97, 1, 64);
 // Slim but long: reads as a fast round without covering the target.
-const slug = new T.CapsuleGeometry(0.04, 0.82, 2, 6);
+const slugRadius = 0.04;
+const slug = new T.CapsuleGeometry(slugRadius, 0.82, 2, 6);
 const arc = new T.CylinderGeometry(0.035, 0.035, 1, 4);
 const cloud = new T.PlaneGeometry(2, 2);
+const up = new T.Vector3(0, 1, 0);
+const elementColor = { fire: 0xff7a1a, ice: 0x7fe9ff, lightning: 0xc99bff };
+const coreColor = { fire: 0xffdc83, ice: 0xffffff, lightning: 0xffffff };
+const crystal = new T.OctahedronGeometry(1);
+const zigzag = mergeGeometries(
+  [
+    [-0.12, -0.5, 0.12, -0.16],
+    [0.12, -0.16, -0.12, 0.16],
+    [-0.12, 0.16, 0.12, 0.5],
+  ].map(([ax, ay, bx, by]) => {
+    const segment = new T.CylinderGeometry(
+      0.035,
+      0.035,
+      Math.hypot(bx - ax, by - ay),
+      4,
+    );
+    return segment
+      .rotateZ(-Math.atan2(bx - ax, by - ay))
+      .translate((ax + bx) / 2, (ay + by) / 2, 0);
+  }),
+);
+const elementParticle = {
+  fire: sphere.clone().scale(0.28, 0.5, 0.28),
+  ice: crystal.scale(0.45, 1, 0.45),
+  lightning: zigzag,
+};
+
+function coloredGeometry(geometry: T.BufferGeometry, hex: number) {
+  if (geometry.index) geometry = geometry.toNonIndexed();
+  const color = new T.Color(hex);
+  const colors = new Float32Array(geometry.attributes.position.count * 3);
+  for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i);
+  return geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
+}
+
+function elementHead(element: FrontElement, shell: T.BufferGeometry) {
+  const core = slug.clone().scale(0.4, 0.6, 0.4);
+  return mergeGeometries([
+    coloredGeometry(shell, elementColor[element]),
+    coloredGeometry(core, coreColor[element]),
+  ]);
+}
+
+const elementBullet = {
+  fire: elementHead(
+    "fire",
+    new T.LatheGeometry(
+      [
+        new T.Vector2(0, -0.45),
+        new T.Vector2(slugRadius * 0.56, -0.2),
+        new T.Vector2(slugRadius, 0.12),
+        new T.Vector2(slugRadius, 0.25),
+        new T.Vector2(slugRadius * 0.63, 0.36),
+        new T.Vector2(0, 0.45),
+      ],
+      8,
+    ),
+  ),
+  ice: elementHead(
+    "ice",
+    new T.OctahedronGeometry(1).scale(slugRadius, 0.45, slugRadius),
+  ),
+  lightning: elementHead("lightning", zigzag.clone().scale(0.25, 0.9, 0.25)),
+};
+
+function muzzleStar(
+  element: FrontElement,
+  rays: number,
+  inner: number,
+  phase: number,
+) {
+  const shape = new T.Shape();
+  for (let i = 0; i < rays * 2; i++) {
+    const a = phase + (i * Math.PI) / rays;
+    const r = i % 2 ? inner : 1;
+    if (i === 0) shape.moveTo(Math.cos(a), Math.sin(a));
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  shape.closePath();
+  const raysGeometry = new T.ShapeGeometry(shape);
+  return mergeGeometries([
+    coloredGeometry(raysGeometry, elementColor[element]),
+    coloredGeometry(
+      raysGeometry.clone().scale(inner, inner, 1),
+      coreColor[element],
+    ),
+  ]);
+}
+const elementMuzzle = {
+  fire: muzzleStar("fire", 4, 0.28, 0),
+  ice: muzzleStar("ice", 6, 0.22, Math.PI / 6),
+  lightning: muzzleStar("lightning", 5, 0.14, Math.PI / 4),
+};
+
 // Procedural billowing alpha: soft edges and mottled density without asset downloads.
 const texels = new Uint8Array(64 * 64 * 4);
 for (let y = 0; y < 64; y++)
@@ -41,7 +139,16 @@ type Effect = {
   /** Muzzle the emission flash stays on (real soldier model). */
   shotFollow?: (out: T.Vector3) => T.Vector3 | null;
   impactPlaced?: boolean;
+  element?: FrontElement;
+  trail?: {
+    elements: FrontShotVisual;
+    total: number;
+    emitted: number;
+    phase: number;
+  };
+
   kind:
+    | "element-particle"
     | "bullet"
     | "arc"
     | "trail"
@@ -102,9 +209,7 @@ export class CombatEffects {
       const index = this.items.indexOf(effect);
       if (index < 0) return;
       this.items.splice(index, 1);
-      this.scene.remove(effect.mesh);
-      if (this.spare.length < 180) this.spare.push(effect);
-      else effect.mesh.material.dispose();
+      this.recycle(effect);
     }, 100);
     this.firstDraw.set(effect, { timer, previous });
     effect.mesh.onAfterRender = (...args) => {
@@ -123,6 +228,7 @@ export class CombatEffects {
     color: number,
     velocity = new T.Vector3(),
     shotAnchor?: T.Vector3,
+    element?: FrontElement,
   ) {
     if (kind === "impact" && this.impactCount >= 24) return;
     if (
@@ -131,11 +237,25 @@ export class CombatEffects {
     )
       return;
     const critical = kind === "bullet" || kind === "flash" || kind === "muzzle";
-    if (
-      this.items.length >=
-      (critical ? this.budget : Math.max(0, this.budget - 24))
-    )
-      return;
+    const limit = critical ? this.budget : Math.max(0, this.budget - 24);
+    if (this.items.length >= limit) {
+      if (!limit || (!critical && kind !== "element-particle")) return;
+      let farthest = -1;
+      let distance = critical
+        ? -1
+        : this.origin.distanceToSquared(this.impactOffset.set(x, y, z));
+      for (let i = 0; i < this.items.length; i++) {
+        const item = this.items[i];
+        if (item.kind !== "element-particle") continue;
+        const candidate = this.origin.distanceToSquared(item.mesh.position);
+        if (candidate > distance) {
+          distance = candidate;
+          farthest = i;
+        }
+      }
+      if (farthest < 0) return;
+      this.recycle(this.items.splice(farthest, 1)[0]);
+    }
     const flat = kind === "ring";
     const soft =
       kind === "fire" ||
@@ -153,22 +273,29 @@ export class CombatEffects {
     const reused =
       spareIndex < 0 ? undefined : this.spare.splice(spareIndex, 1)[0];
     if (reused) this.cancelFirstDraw(reused);
+    const geometry =
+      element && kind === "bullet"
+        ? elementBullet[element]
+        : element && kind === "muzzle"
+          ? elementMuzzle[element]
+          : element && kind === "element-particle"
+            ? elementParticle[element]
+            : soft || pixel
+              ? cloud
+              : flat
+                ? ring
+                : kind === "shell"
+                  ? blastSphere
+                  : kind === "arc"
+                    ? arc
+                    : kind === "bullet"
+                      ? slug
+                      : sphere;
     const mesh =
       reused?.mesh ??
       new T.Mesh(
-        soft || pixel
-          ? cloud
-          : flat
-            ? ring
-            : kind === "shell"
-              ? blastSphere
-              : kind === "arc"
-                ? arc
-                : kind === "bullet"
-                  ? slug
-                  : sphere,
+        geometry,
         new T.MeshBasicMaterial({
-          color,
           transparent: true,
           alphaTest: pixel ? 0.1 : 0,
           depthWrite: false,
@@ -177,23 +304,32 @@ export class CombatEffects {
             kind === "bullet" ||
             kind === "flash" ||
             kind === "muzzle" ||
-            kind === "spark"
+            kind === "spark" ||
+            kind === "element-particle"
               ? T.AdditiveBlending
               : T.NormalBlending,
-          map: pixel
-            ? pixelImpactTextures[0]
-            : kind === "pixel-billow" || kind === "pixel-fire"
-              ? pixelFireTexture
-              : kind === "pixel-smoke"
-                ? pixelDustTexture
-                : soft
-                  ? cloudTexture
-                  : null,
           side: flat ? T.DoubleSide : T.FrontSide,
         }),
       );
-    mesh.material.color.setHex(color);
-    if (pixel) mesh.material.map = pixelImpactTextures[0];
+    mesh.geometry = geometry;
+    const map = pixel
+      ? pixelImpactTextures[0]
+      : kind === "pixel-billow" || kind === "pixel-fire"
+        ? pixelFireTexture
+        : kind === "pixel-smoke"
+          ? pixelDustTexture
+          : soft && !(element && kind === "muzzle")
+            ? cloudTexture
+            : null;
+    const vertexColors = !!element && (kind === "bullet" || kind === "muzzle");
+    if (
+      !!mesh.material.map !== !!map ||
+      mesh.material.vertexColors !== vertexColors
+    )
+      mesh.material.needsUpdate = true;
+    mesh.material.map = map;
+    mesh.material.vertexColors = vertexColors;
+    mesh.material.color.setHex(vertexColors ? 0xffffff : color);
     mesh.material.opacity =
       kind === "bullet" || kind === "trail" ? this.capture.tracerOpacity : 1;
     mesh.quaternion.identity();
@@ -201,35 +337,69 @@ export class CombatEffects {
     mesh.scale.setScalar(size);
     if (kind === "shell") mesh.material.opacity = 0.075;
     if (kind === "arc") {
-      mesh.quaternion.setFromUnitVectors(
-        new T.Vector3(0, 1, 0),
-        velocity.clone().normalize(),
-      );
+      mesh.quaternion.setFromUnitVectors(up, velocity.clone().normalize());
       mesh.scale.set(size, velocity.length(), size);
     }
     if (flat) mesh.rotation.x = -Math.PI / 2;
-    if (kind === "bullet")
-      mesh.quaternion.setFromUnitVectors(
-        new T.Vector3(0, 1, 0),
-        velocity.clone().normalize(),
-      );
+    if (
+      kind === "bullet" ||
+      (kind === "element-particle" && velocity.lengthSq())
+    )
+      mesh.quaternion.setFromUnitVectors(up, velocity.clone().normalize());
     this.scene.add(mesh);
     if (kind === "impact") this.impactCount++;
-    this.items.push(
-      Object.assign(reused ?? {}, {
-        mesh,
-        age: 0,
-        duration,
-        size,
-        velocity,
-        shotAnchor,
-        shotFollow: undefined,
-        shotDirection: undefined,
-        impactPlaced: false,
-        kind,
-      }),
-    );
+    const effect: Effect = Object.assign(reused ?? {}, {
+      mesh,
+      age: 0,
+      duration,
+      size,
+      velocity,
+      shotAnchor,
+      shotFollow: undefined,
+      shotDirection: undefined,
+      impactPlaced: false,
+      element,
+      trail: undefined,
+      kind,
+    });
+    this.items.push(effect);
+    return effect;
   }
+  private recycle(effect: Effect) {
+    this.scene.remove(effect.mesh);
+    if (this.spare.length < 180) this.spare.push(effect);
+    else effect.mesh.material.dispose();
+  }
+
+  private elementImpact(
+    x: number,
+    y: number,
+    z: number,
+    element: FrontElement,
+  ) {
+    if (element === "fire")
+      this.add("element-particle", x, y, z, 0.34, 0.065, elementColor.fire);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      this.add(
+        "element-particle",
+        x,
+        y,
+        z,
+        0.2,
+        0.3,
+        elementColor[element],
+        new T.Vector3(
+          Math.cos(a),
+          Math.sin(a),
+          Math.cos(a + Math.PI / 4),
+        ).multiplyScalar(2),
+        undefined,
+        element,
+      );
+    }
+  }
+
   event(
     e: Event,
     renderedBody?: T.Vector3,
@@ -303,6 +473,11 @@ export class CombatEffects {
     if (e.type === "hit" && !e.guard && (e.amount ?? 0) > 0) {
       this.add("impact", e.x, e.y, e.z, 0.9, 0.2, 0xffffff);
     }
+    const visual = e.frontShotVisual;
+    const primary = visual?.[0];
+    if (e.type === "hit" && primary && (e.amount ?? 0) > 0) {
+      this.elementImpact(e.x, e.y, e.z, primary.element);
+    }
     // 足元の細い輪だけに留め、兵士・照準・敵の予告を煙で隠さない。
     if (e.buddyEffect && e.buddyEffect !== "attack") {
       const color = {
@@ -358,46 +533,51 @@ export class CombatEffects {
                 ? 0xffa55e
                 : 0xffdc83;
       // 短い発光弾。敵を隠す長い光線にはしない。
-      const beforeBullet = this.items.length;
-      if (e.weapon !== "rocket" && distance > 0.1)
-        this.add(
-          "bullet",
-          start.x,
-          start.y,
-          start.z,
-          e.weapon === "shotgun" ? 0.85 : 1.6,
-          distance / 120,
-          color,
-          dir.clone().multiplyScalar(120),
-        );
-      const bullet = this.items[beforeBullet];
+      const velocity = dir.clone().multiplyScalar(120);
+      const bullet =
+        e.weapon !== "rocket" && distance > 0.1
+          ? this.add(
+              "bullet",
+              start.x,
+              start.y,
+              start.z,
+              e.weapon === "shotgun" ? 0.85 : 1.6,
+              distance / 120,
+              color,
+              velocity,
+              undefined,
+              primary?.element,
+            )
+          : undefined;
+      if (bullet && primary && visual) {
+        const elements = visual.length > 1 ? visual.slice(1) : visual;
+        bullet.trail = {
+          elements,
+          total: primary.level + 1,
+          emitted: 0,
+          phase: e.id % elements.length,
+        };
+      }
       if (grenadeMarker && bullet?.kind === "bullet")
         this.waitForFirstDraw(bullet);
-      const beforeFlash = this.items.length;
-      this.add(
+      const flash = this.add(
         "muzzle",
         anchor ? start.x : e.x + dir.x * 0.8,
         anchor ? start.y : e.y + dir.y * 0.8,
         anchor ? start.z : e.z + dir.z * 0.8,
-        0.5,
+        primary?.element === "fire" ? 0.6 : 0.5,
         0.065,
         color,
         new T.Vector3(),
         anchor,
+        primary?.element,
       );
-      const flash =
-        this.items.length > beforeFlash
-          ? this.items[this.items.length - 1]
-          : undefined;
-      if (flash?.kind === "muzzle" && flash.shotAnchor === anchor)
+      if (flash) {
         flash.shotDirection = dir.clone();
-      if (
-        muzzle &&
-        follow &&
-        flash?.kind === "muzzle" &&
-        flash.shotAnchor === anchor
-      )
-        flash.shotFollow = follow;
+        if (muzzle && follow) flash.shotFollow = follow;
+      }
+      if (primary && e.frontWallImpact)
+        this.elementImpact(e.tx!, e.ty!, e.tz!, primary.element);
     }
     if (e.type === "burst" && e.frontEffect === "mine-set") {
       this.add("ring", e.x, e.y, e.z, 1.1, 0.32, 0x65ffe2);
@@ -533,6 +713,12 @@ export class CombatEffects {
     }
   }
   update(dt: number, camera?: T.Camera) {
+    const trails: {
+      position: T.Vector3;
+      velocity: T.Vector3;
+      element: FrontElement;
+      size: number;
+    }[] = [];
     for (const e of this.items) {
       if (
         camera &&
@@ -577,6 +763,29 @@ export class CombatEffects {
       const t = Math.min(1, e.age / e.duration);
       const expand = (age: number) =>
         1 - Math.pow(1 - Math.min(1, age / 0.16), 3);
+      if (e.trail && advance > 0) {
+        const trail = e.trail;
+        while (trail.emitted < trail.total) {
+          const time = (e.duration * (trail.emitted + 1)) / (trail.total + 1);
+          if (time > e.age) break;
+          const { element, level } =
+            trail.elements[
+              (trail.emitted + trail.phase) % trail.elements.length
+            ];
+          trails.push({
+            position: e.mesh.position
+              .clone()
+              .addScaledVector(
+                e.velocity,
+                Math.max(0, time - e.size / 240) - previousAge,
+              ),
+            velocity: e.velocity.clone().normalize().multiplyScalar(-1),
+            element,
+            size: 0.18 * (1 + (level - 1) * 0.3),
+          });
+          trail.emitted++;
+        }
+      }
       if (e.kind !== "arc")
         e.mesh.position.addScaledVector(
           e.velocity,
@@ -617,14 +826,14 @@ export class CombatEffects {
             : e.kind === "smoke" || e.kind === "pixel-smoke"
               ? 0.42
               : 1) *
-        (1 - t) *
+        (e.kind === "bullet" && e.element ? 1 : 1 - t) *
         (e.kind === "bullet" || e.kind === "trail"
           ? this.capture.tracerOpacity
           : 1);
       const spriteKind =
         e.kind === "impact"
           ? "impact"
-          : e.kind === "muzzle"
+          : e.kind === "muzzle" && !e.element
             ? "muzzle"
             : e.kind === "pixel-blast"
               ? "blast"
@@ -649,10 +858,7 @@ export class CombatEffects {
       if (t === 1) {
         this.cancelFirstDraw(e);
         if (e.kind === "impact") this.impactCount--;
-        this.scene.remove(e.mesh);
-        // Keep GPU programs/materials warm during sustained multi-player fire.
-        if (this.spare.length < 180) this.spare.push(e);
-        else e.mesh.material.dispose();
+        this.recycle(e);
       }
     }
     // 生存中の順序を保って詰め直し、毎フレームの配列生成を避ける。
@@ -660,6 +866,19 @@ export class CombatEffects {
     for (const e of this.items)
       if (e.age < e.duration) this.items[active++] = e;
     this.items.length = active;
+    for (const { position, velocity, element, size } of trails)
+      this.add(
+        "element-particle",
+        position.x,
+        position.y,
+        position.z,
+        size,
+        0.3,
+        elementColor[element],
+        velocity,
+        undefined,
+        element,
+      );
   }
   clear() {
     for (const effect of this.firstDraw.keys()) this.cancelFirstDraw(effect);

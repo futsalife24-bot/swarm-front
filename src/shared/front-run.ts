@@ -367,6 +367,9 @@ function applyBuild(run: FrontRun, id: string) {
     r = w.front!.players[id],
     p = w.players.find((p) => p.id === id)!;
   const previous = r.maxHp;
+  const elementOrder = run.upgrades[id].elementOrder;
+  if (elementOrder) r.elementOrder = elementOrder;
+  else delete r.elementOrder;
   r.levels = run.fusion
     ? frontEffectiveLevels(run.upgrades[id].levels)
     : { ...run.upgrades[id].levels };
@@ -1207,6 +1210,7 @@ export function getFrontRunView(run: FrontRun, id: string) {
           : (FRONT_RUN_CONFIG.xpThresholds[s.rightsGranted] ?? null),
     picks: s.picks,
     levels: { ...s.levels },
+    ...(s.elementOrder ? { elementOrder: s.elementOrder } : {}),
     evolved: [...r.evolved],
     maxHp: r.maxHp,
     maxChain: r.maxChain,

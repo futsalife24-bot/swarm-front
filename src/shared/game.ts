@@ -11,6 +11,8 @@ import { cancelOmega } from "./catena-omega";
 import {
   beginFrontShot,
   frontManualHit,
+  frontShotVisual,
+  type FrontShotVisual,
   frontDodgeEnded,
   frontReloadStarted,
   tickFrontEffects,
@@ -345,6 +347,9 @@ export interface Projectile {
   family?: Family;
 }
 export interface Event {
+  /** Ordered primary then secondary elements, captured at manual fire time. */
+  frontShotVisual?: FrontShotVisual;
+  frontWallImpact?: true;
   /** バディの発射点/足元の表示。生存の属性状態とは分離する。 */
   buddyEffect?: "attack" | "fire" | "wind" | "ice" | "lightning";
   /** Keep the visual event without a combat sound (ANOMALY arrival cues). */
@@ -1639,6 +1644,7 @@ export function hurtEnemy(
   part = 0,
   weapon?: Event["weapon"],
   attribution?: RebuildAttribution,
+  visual?: FrontShotVisual,
 ) {
   if (e.hp <= 0) return;
   if (w.defense && (w.front || owner === w.players[0]?.id))
@@ -1684,6 +1690,7 @@ export function hurtEnemy(
       ? { guardKind: e.bastion.guardKind }
       : {}),
     amount: Math.round(damage),
+    ...(visual ? { frontShotVisual: visual } : {}),
     ...(attribution ? { rebuild: attribution } : {}),
   });
   if (e.hp <= 0) {
@@ -2059,6 +2066,7 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
   }
   const rebuildShot = w.rebuild ? ++w.rebuild.shotSerial : 0;
   const frontShot = w.front ? beginFrontShot(w, p) : null;
+  const visual = frontShotVisual(w, p.id);
   const repelled = new Set<Enemy>();
   for (let j = 0; j < def.pellets; j++) {
     const ya = yaw + (random(w) - 0.5) * def.spread * 2,
@@ -2117,6 +2125,7 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       def.range,
       mapFor(w).blocks,
     );
+    const wallRange = range;
     if (i.cameraAim && dy < -1e-8)
       range = Math.min(range, -((p.y ?? 0) + 1.5) / dy);
     const hits = w.enemies
@@ -2163,6 +2172,8 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
           frontShot.id,
           h.part,
           family,
+          undefined,
+          visual,
         );
       else if (w.rebuild)
         rebuildManualHit(w, h.e, dealt, p.id, rebuildShot, h.part, family);
@@ -2184,6 +2195,14 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       enemyKind: hits[0]?.e.kind,
       weapon: family,
       stopped: range < def.range - 0.1,
+      ...(visual
+        ? {
+            frontShotVisual: visual,
+            ...(wallRange < def.range && range === wallRange && !hits.length
+              ? { frontWallImpact: true as const }
+              : {}),
+          }
+        : {}),
       x: p.x,
       z: p.z,
       y: (p.y ?? 0) + 1.5,
