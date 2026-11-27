@@ -157,3 +157,81 @@ describe("更新前の改装版互換の強化", () => {
     ).toBe(true);
   });
 });
+
+it("代償は通常と合わせて6枠、最大2枚。前提と相反を検証する", async () => {
+  const {
+    acceptFrontTradeoff,
+    getEligibleFrontTradeoffs,
+    getEligibleFrontUpgrades,
+    isValidFrontUpgradeState,
+    frontOwnedTypes,
+  } = await import("../src/shared/front-upgrades");
+  const { createFrontRun, chooseFrontUpgrade } =
+    await import("../src/shared/front-run");
+  const run = createFrontRun({
+    runId: "tradeoff-upgrade",
+    seed: 9,
+    fusion: true,
+    survivalBuildVersion: 1,
+    players: [
+      { id: "p", initialCards: ["armor", "reload", "afterimage-mine"] },
+    ],
+  });
+  const initial = run.upgrades.p.offer!;
+  expect(
+    chooseFrontUpgrade(run, "p", {
+      runId: run.world.run,
+      offerId: initial.id,
+      revision: initial.revision,
+      requestId: "initial",
+      cardId: initial.cardIds.find(
+        (id) =>
+          ![
+            "blast-core",
+            "fuse",
+            "compressed-charge",
+            "afterimage-mine",
+          ].includes(id),
+      )!,
+    }),
+  ).toBe(true);
+  const state = run.upgrades.p;
+  for (const id of ["blast-focus", "wide-blast", "parting-mine"] as const)
+    expect(getEligibleFrontTradeoffs(state)).not.toContain(id);
+  const light = acceptFrontTradeoff(state, "light-sprint")!;
+  expect(getEligibleFrontTradeoffs(light)).not.toContain("heavy-armor");
+  expect(acceptFrontTradeoff(light, "heavy-armor")).toBeNull();
+  const two = acceptFrontTradeoff(light, "fast-dodge")!;
+  expect(getEligibleFrontTradeoffs(two)).toEqual([]);
+  expect(isValidFrontUpgradeState(two)).toBe(true);
+  expect(
+    isValidFrontUpgradeState({
+      ...light,
+      tradeoffs: ["light-sprint", "heavy-armor"],
+    }),
+  ).toBe(false);
+  expect(two.picks).toBe(state.picks);
+  const additions = (["armor", "reload", "magnet", "magazine"] as const)
+    .filter((id) => state.levels[id] === 0)
+    .slice(0, 3);
+  const full = {
+    ...two,
+    levels: {
+      ...two.levels,
+      ...Object.fromEntries(additions.map((id) => [id, 1])),
+    },
+    picks: 4,
+    revision: 4,
+    rightsGranted: 3,
+    rightsSpent: 3,
+    offerSerial: two.offerSerial + 3,
+    processedRequestIds: [...two.processedRequestIds, "xp-1", "xp-2", "xp-3"],
+  };
+  expect(isValidFrontUpgradeState(full)).toBe(true);
+  expect(frontOwnedTypes(full)).toBe(6);
+  expect(getEligibleFrontUpgrades(full)).not.toContain("blast-core");
+  const mine = { ...state, levels: { ...state.levels, "afterimage-mine": 1 } };
+  expect(getEligibleFrontTradeoffs(mine)).toEqual(
+    expect.arrayContaining(["blast-focus", "wide-blast", "parting-mine"]),
+  );
+});

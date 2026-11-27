@@ -143,3 +143,28 @@ describe("強化状況の表示", () => {
     expect(run.world.players[0].hp).toBe(0);
   });
 });
+
+it("代償は弱点を先に提示し、取得後は段階なしで1枠を使う", async () => {
+  const { frontTradeoffMarkup } =
+    await import("../src/client/front-upgrade-ui");
+  const offered = {
+    id: "test",
+    cardId: "trident" as const,
+    introductory: true,
+  };
+  const html = frontTradeoffMarkup(offered);
+  expect(html).toContain('data-kind="tradeoff"');
+  expect(html).toContain("弱点をひとつ引き受けて");
+  expect(html.indexOf("sc-drawback")).toBeLessThan(
+    html.indexOf("正面と左右12°に発射</span>"),
+  );
+  expect(html).toContain(">取る<");
+  expect(html).toContain(">取らない<");
+  expect(
+    frontTradeoffMarkup({ ...offered, introductory: false }),
+  ).not.toContain("弱点をひとつ引き受けて");
+  const v = { ...view(), growthVersion: 3, tradeoffs: ["trident" as const] };
+  expect(frontUpgradeStrip(v, "/")).toContain("三叉銃身（代償）");
+  expect(frontUpgradeDetails(v, "/")).toContain("1/6枠");
+  expect(frontUpgradeDetails(v, "/")).toContain('data-upgrade="trident"');
+});

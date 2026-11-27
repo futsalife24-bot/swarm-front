@@ -163,3 +163,34 @@ it("帰還報酬に専用武器を保存せず、既存の報酬Lvを維持す�
   expect(run.world.rewards.player[0].level).toBe(1);
   expect(run.world.rewards.player.some(isFrontSurvivalWeapon)).toBe(false);
 });
+
+it("同じ一射の重複命中は1回、別の敵を含む一射でも連鎖は最大1回", async () => {
+  const { beginFrontShot, frontManualHit } =
+    await import("../src/shared/front-combat");
+  const { spawn } = await import("../src/shared/game");
+  const { world } = createFrontRun({
+    runId: "multi-hit",
+    seed: 7,
+    fusion: true,
+    survivalBuildVersion: 1,
+    players: [{ id: "p" }],
+  });
+  const player = world.players[0];
+  const combat = world.front!.players.p;
+  combat.tradeoffs = ["trident", "scatter-bore"];
+  combat.levels["chain-lightning"] = 1;
+  const enemies = Array.from({ length: 7 }, (_, index) =>
+    spawn(world, "ant", player.x + index * 0.5, player.z)!,
+  );
+  const shot = beginFrontShot(world, player);
+  for (let i = 0; i < 4; i++)
+    frontManualHit(world, enemies[0], 1, player.id, shot.id);
+  expect(combat.manualHits).toBe(1);
+  expect(combat.lightningHits).toBe(1);
+  for (const enemy of enemies.slice(1, 6))
+    frontManualHit(world, enemy, 1, player.id, shot.id);
+  expect(combat.manualHits).toBe(6);
+  expect(
+    world.events.filter((event) => event.frontEffect === "chain-lightning"),
+  ).toHaveLength(2);
+});

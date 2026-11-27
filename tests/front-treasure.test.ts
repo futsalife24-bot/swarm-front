@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   createFrontRun,
   chooseFrontUpgrade,
+  chooseFrontTradeoff,
   getFrontRunView,
   stepFrontRun,
   FRONT_RUN_CONFIG,
@@ -11,6 +12,7 @@ import { blocked, hurtEnemy, spawn } from "../src/shared/game";
 import { mapFor } from "../src/shared/stages";
 import {
   awardFrontTreasureLevel,
+  acceptFrontTradeoff,
   isValidFrontUpgradeState,
   FRONT_UPGRADE_CATALOG,
   grantFrontUpgradeRights,
@@ -139,6 +141,14 @@ it("所持カードが全て最大なら満タン時は攻略コイン、負傷�
   });
   expect(getFrontRunView(r, "p0").treasureCoins).toBe(10);
   stepFrontRun(r, {}, 0.05, 4);
+  const offer = getFrontRunView(r, "p0").tradeoffOffer!;
+  expect(
+    chooseFrontTradeoff(r, "p0", {
+      runId: r.world.run,
+      offerId: offer.id,
+      accept: false,
+    }),
+  ).toBe(true);
   r.upgrades.p0 = Object.freeze({ ...r.upgrades.p0, rngState: 0 });
   p.hp = maxHp - 50;
   r.world.front!.chests = [{ id: 101, x: p.x, y: p.y ?? 0, z: p.z }];
@@ -189,4 +199,65 @@ it("XP選択の開始時刻は再抽選で変わらず、連続選択では更�
   ).toBe(true);
   expect(getFrontRunView(r, "p0").levelUpAt).toBe(1.2);
   expect(getFrontRunView(r, "p1").levelUpAt).toBe(1);
+});
+
+it("開錠優先は次の宝箱を最大2段階強化し、同じ箱の再送を拒否する", () => {
+  const r = run();
+  const p = r.world.players[0];
+  r.upgrades.p0 = acceptFrontTradeoff(r.upgrades.p0, "unlock-priority")!;
+  const chest = { id: 100, x: p.x, y: p.y ?? 0, z: p.z };
+  r.world.front!.chests = [chest];
+  stepFrontRun(r, {}, 0.05, 1);
+  const view = getFrontRunView(r, "p0");
+  expect(view.treasure?.reward).toMatchObject({
+    kind: "upgrade",
+    from: 1,
+    to: 2,
+  });
+  expect(view.treasure?.additionalReward).toMatchObject({
+    kind: "upgrade",
+    from: 2,
+    to: 3,
+  });
+  expect(r.upgrades.p0.bonusPicks).toBe(2);
+  expect(r.upgrades.p0.rightsSpent).toBe(0);
+  stepFrontRun(r, {}, 0.05, 4);
+  const offer = getFrontRunView(r, "p0").tradeoffOffer!;
+  chooseFrontTradeoff(r, "p0", {
+    runId: r.world.run,
+    offerId: offer.id,
+    accept: false,
+  });
+  r.world.front!.chests = [chest];
+  stepFrontRun(r, {}, 0.05, 5);
+  expect(r.upgrades.p0.bonusPicks).toBe(2);
+  expect(r.world.front!.chests).toHaveLength(0);
+  expect(r.tradeoffOffers).toHaveLength(1);
+});
+
+it("開錠優先の1段階目で全て最大になったら追加報酬に振り替えない", () => {
+  const r = run();
+  let state = r.upgrades.p0;
+  const owned = state.initialCardId!;
+  for (
+    let id = 1;
+    state.levels[owned] < FRONT_UPGRADE_CATALOG[owned].maxLevel - 1;
+    id++
+  )
+    state = awardFrontTreasureLevel(state, id)!.state;
+  r.upgrades.p0 = acceptFrontTradeoff(state, "unlock-priority")!;
+  const p = r.world.players[0];
+  p.hp -= 60;
+  const previousHp = p.hp;
+  const previousMaxHp = r.world.front!.players.p0.maxHp;
+  r.world.front!.chests = [{ id: 100, x: p.x, y: p.y ?? 0, z: p.z }];
+  stepFrontRun(r, {}, 0.05, 1);
+  const view = getFrontRunView(r, "p0");
+  expect(view.treasure?.reward).toMatchObject({
+    kind: "upgrade",
+    to: FRONT_UPGRADE_CATALOG[owned].maxLevel,
+  });
+  expect(view.treasure?.additionalReward).toBeUndefined();
+  expect(view.treasureCoins).toBe(0);
+  expect(p.hp - previousHp).toBeCloseTo(view.maxHp - previousMaxHp);
 });
