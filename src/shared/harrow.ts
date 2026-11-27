@@ -569,7 +569,13 @@ export function stepHarrow(
           ) >=
             length - 0.01)
       ) {
-        hurtPlayer(w, p, damage, true);
+        hurtPlayer(
+          w,
+          p,
+          damage,
+          true,
+          from ? { x: point.x - p.x, z: point.z - p.z } : undefined,
+        );
         hitIds?.push(p.id);
       }
     }

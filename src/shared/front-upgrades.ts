@@ -1,4 +1,10 @@
-import { FRONT_MAX_TRADEOFFS, FRONT_TRADEOFF_IDS, FRONT_TRADEOFFS, hasFrontTradeoff, type FrontTradeoffId } from "./front-tradeoffs";
+import {
+  FRONT_MAX_TRADEOFFS,
+  FRONT_TRADEOFF_IDS,
+  FRONT_TRADEOFFS,
+  hasFrontTradeoff,
+  type FrontTradeoffId,
+} from "./front-tradeoffs";
 /**
  * 改装版の共通強化規則。候補と乱数はサーバー側またはソロ内だけに保持する。
  * 旧版の保存形式・通信ペイロードには載せない。一時的な作戦状態を不変更新する。
@@ -522,7 +528,9 @@ export type FrontUpgradeResult =
     };
 
 type Build = Pick<FrontUpgradeState, "levels" | "initialCardId"> &
-  Partial<Pick<FrontUpgradeState, "fusion" | "pool" | "buildChoices" | "tradeoffs">>;
+  Partial<
+    Pick<FrontUpgradeState, "fusion" | "pool" | "buildChoices" | "tradeoffs">
+  >;
 const rerollLimit = (state: FrontUpgradeState) =>
   state.rerollLimit ?? FRONT_MAX_REROLLS;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -581,33 +589,51 @@ export function isValidFrontUpgradePool(
 }
 
 export function frontOwnedTypes(build: Pick<Build, "levels" | "tradeoffs">) {
-  return FRONT_UPGRADE_IDS.filter((id) => build.levels[id] > 0).length +
-    (build.tradeoffs?.length ?? 0);
+  return (
+    FRONT_UPGRADE_IDS.filter((id) => build.levels[id] > 0).length +
+    (build.tradeoffs?.length ?? 0)
+  );
 }
 
 function tradeoffPrerequisite(build: Build, id: FrontTradeoffId) {
   const card = FRONT_TRADEOFFS[id];
   if (!("requires" in card)) return true;
   const levels = frontEffectiveLevels(build.levels);
-  return levels["afterimage-mine"] > 0 ||
+  return (
+    levels["afterimage-mine"] > 0 ||
     (card.requires === "explosion" &&
-      FRONT_FAMILY_CARDS.explosion.some((upgrade) => levels[upgrade] > 0));
+      FRONT_FAMILY_CARDS.explosion.some((upgrade) => levels[upgrade] > 0))
+  );
 }
 
 function tradeoffCompatible(build: Build, id: FrontTradeoffId) {
   const card = FRONT_TRADEOFFS[id];
-  return !("excludes" in card && hasFrontTradeoff(build.tradeoffs, card.excludes));
+  return !(
+    "excludes" in card && hasFrontTradeoff(build.tradeoffs, card.excludes)
+  );
 }
 
 export function getEligibleFrontTradeoffs(build: Build): FrontTradeoffId[] {
-  if (!build.buildChoices || (build.tradeoffs?.length ?? 0) >= FRONT_MAX_TRADEOFFS ||
-    frontOwnedTypes(build) >= FRONT_MAX_TYPES) return [];
-  return FRONT_TRADEOFF_IDS.filter((id) => !hasFrontTradeoff(build.tradeoffs, id) &&
-    tradeoffCompatible(build, id) && tradeoffPrerequisite(build, id));
+  if (
+    !build.buildChoices ||
+    (build.tradeoffs?.length ?? 0) >= FRONT_MAX_TRADEOFFS ||
+    frontOwnedTypes(build) >= FRONT_MAX_TYPES
+  )
+    return [];
+  return FRONT_TRADEOFF_IDS.filter(
+    (id) =>
+      !hasFrontTradeoff(build.tradeoffs, id) &&
+      tradeoffCompatible(build, id) &&
+      tradeoffPrerequisite(build, id),
+  );
 }
 
-export function acceptFrontTradeoff(state: FrontUpgradeState, id: FrontTradeoffId) {
-  if (state.offer || !getEligibleFrontTradeoffs(state).includes(id)) return null;
+export function acceptFrontTradeoff(
+  state: FrontUpgradeState,
+  id: FrontTradeoffId,
+) {
+  if (state.offer || !getEligibleFrontTradeoffs(state).includes(id))
+    return null;
   return Object.freeze({
     ...state,
     tradeoffs: Object.freeze([...(state.tradeoffs ?? []), id]),
@@ -774,12 +800,19 @@ export function isValidFrontUpgradeState(
   )
     return false;
   const state = value as unknown as FrontUpgradeState;
-  if (state.tradeoffs !== undefined &&
-    (!state.buildChoices || !Array.isArray(state.tradeoffs) ||
+  if (
+    state.tradeoffs !== undefined &&
+    (!state.buildChoices ||
+      !Array.isArray(state.tradeoffs) ||
       state.tradeoffs.length > FRONT_MAX_TRADEOFFS ||
       new Set(state.tradeoffs).size !== state.tradeoffs.length ||
-      !state.tradeoffs.every((id) => FRONT_TRADEOFF_IDS.includes(id) &&
-        tradeoffCompatible(state, id) && tradeoffPrerequisite(state, id))))
+      !state.tradeoffs.every(
+        (id) =>
+          FRONT_TRADEOFF_IDS.includes(id) &&
+          tradeoffCompatible(state, id) &&
+          tradeoffPrerequisite(state, id),
+      ))
+  )
     return false;
   if (state.elementOrder !== undefined) {
     const owned = elementCards.filter((id) => state.levels[id] > 0);
@@ -1141,9 +1174,12 @@ export function awardFrontTreasureLevel(
   if (!isValidFrontUpgradeState(state) || state.offer !== null || !state.fusion)
     return null;
   const firstRequest = `treasure:${chestId}`;
-  if (stage === 2 &&
+  if (
+    stage === 2 &&
     (!state.processedRequestIds.includes(firstRequest) ||
-      !hasFrontTradeoff(state.tradeoffs, "unlock-priority"))) return null;
+      !hasFrontTradeoff(state.tradeoffs, "unlock-priority"))
+  )
+    return null;
   const requestId = stage === 1 ? firstRequest : `${firstRequest}:2`;
   if (state.processedRequestIds.includes(requestId)) return null;
   const candidates = eligibleFor(state).filter((id) => state.levels[id] > 0);

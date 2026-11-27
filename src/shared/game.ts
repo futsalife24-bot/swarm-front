@@ -1,4 +1,11 @@
-import { FRONT_TRADEOFFS, frontDirectionalArmor, frontLongAimDamage, frontStanceSpeed, frontTradeoffMultiplier, hasFrontTradeoff } from "./front-tradeoffs";
+import {
+  FRONT_TRADEOFFS,
+  frontDirectionalArmor,
+  frontLongAimDamage,
+  frontTradeoffWalkSpeed,
+  frontTradeoffMultiplier,
+  hasFrontTradeoff,
+} from "./front-tradeoffs";
 import {
   tickBuddyCombat,
   buddyDamageMultiplier,
@@ -1552,7 +1559,10 @@ function beginWave(w: World) {
   }
 }
 export function hurtPlayer(
-  w: World, p: Player, damage: number, heavy = false,
+  w: World,
+  p: Player,
+  damage: number,
+  heavy = false,
   source?: { x: number; z: number },
 ) {
   if (w.defense && p === w.defense.armory) {
@@ -1573,14 +1583,17 @@ export function hurtPlayer(
       : 0;
   const hpBefore = p.hp;
   const cards = frontCombatTradeoffs(w, p.id);
-  const directional = hasFrontTradeoff(cards, "frontal-armor") ? frontDirectionalArmor(p.yaw, source) : 1;
+  const directional = hasFrontTradeoff(cards, "frontal-armor")
+    ? frontDirectionalArmor(p.yaw, source)
+    : 1;
   p.hp = Math.max(
     0,
     p.hp -
       damage *
         stageFor(w).damage *
         (1 - reduction) *
-        buddyDamageMultiplier(w, w.buddies, p.id) * directional *
+        buddyDamageMultiplier(w, w.buddies, p.id) *
+        directional *
         frontTradeoffMultiplier(cards, "incoming"),
   );
   if (w.anomalyTest) w.anomalyTest.metrics.damage += hpBefore - p.hp;
@@ -2020,16 +2033,24 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       heal?: boolean;
     } = WEAPONS[weapon.kind],
     family = shape.family;
-  if (p.reload > 0 || p.cool > 0 || p.swapCd > 0 || p.ammo[p.slot] <= 0) return false;
+  if (p.reload > 0 || p.cool > 0 || p.swapCd > 0 || p.ammo[p.slot] <= 0)
+    return false;
   const cards = frontCombatTradeoffs(w, p.id);
-  const trident = hasFrontTradeoff(cards, "trident") ? FRONT_TRADEOFFS.trident : undefined;
-  const scatter = hasFrontTradeoff(cards, "scatter-bore") ? FRONT_TRADEOFFS["scatter-bore"] : undefined;
+  const trident = hasFrontTradeoff(cards, "trident")
+    ? FRONT_TRADEOFFS.trident
+    : undefined;
+  const scatter = hasFrontTradeoff(cards, "scatter-bore")
+    ? FRONT_TRADEOFFS["scatter-bore"]
+    : undefined;
   const directions = Math.min(trident?.rounds ?? 1, p.ammo[p.slot]);
   const partialTrident = trident !== undefined && directions < trident.rounds;
   const maxRange = def.range * (scatter?.range ?? 1);
   const pellets = scatter?.pellets ?? def.pellets;
-  const spread = (scatter?.spread ?? def.spread) *
-    (hasFrontTradeoff(cards, "piercing-spread") ? FRONT_TRADEOFFS["piercing-spread"].spread : 1);
+  const spread =
+    (scatter?.spread ?? def.spread) *
+    (hasFrontTradeoff(cards, "piercing-spread")
+      ? FRONT_TRADEOFFS["piercing-spread"].spread
+      : 1);
   p.ammo[p.slot] -= directions;
   if (w.front?.survivalBuildVersion === 1)
     w.front.players[p.id].lastShotAt = w.time;
@@ -2088,7 +2109,9 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
   const visual = frontShotVisual(w, p.id);
   const repelled = new Set<Enemy>();
   for (let j = 0; j < directions * pellets; j++) {
-    const offset = trident ? [0, -trident.angle, trident.angle][Math.floor(j / pellets)] : 0;
+    const offset = trident
+      ? [0, -trident.angle, trident.angle][Math.floor(j / pellets)]
+      : 0;
     const jitter = !trident || !!scatter;
     const ya = yaw + offset + (jitter ? (random(w) - 0.5) * spread * 2 : 0),
       pi = pitch + (jitter ? (random(w) - 0.5) * spread : 0);
@@ -2182,9 +2205,11 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
     for (const h of hits) {
       // BASTION の連射耐性は実弾の直撃だけ。爆風・レーザー・副次効果は別の経路。
       const rapid = bastionShot(w, h.e, weapon.kind);
-      let dealt = def.damage * falloff(scatter ? "shotgun" : weapon.kind, h.along);
+      let dealt =
+        def.damage * falloff(scatter ? "shotgun" : weapon.kind, h.along);
       if (rapid < 1) dealt = Math.max(1, dealt * rapid);
-      if (hasFrontTradeoff(cards, "long-aim")) dealt *= frontLongAimDamage(h.along);
+      if (hasFrontTradeoff(cards, "long-aim"))
+        dealt *= frontLongAimDamage(h.along);
       if (frontShot)
         frontManualHit(
           w,
@@ -2449,22 +2474,26 @@ function applyPlayerActions(w: World, p: Player, i: Input) {
         Math.min(
           0.48,
           0.08 * (w.front?.players[p.id]?.levels["boost-coil"] || 0),
-        )) * frontTradeoffMultiplier(frontCombatTradeoffs(w, p.id), "dodge");
+        )) *
+      frontTradeoffMultiplier(frontCombatTradeoffs(w, p.id), "dodge");
   }
 }
 /** 跳躍と水平移動。空中にいるかを返す。 */
 function movePlayer(w: World, p: Player, i: Input, dt: number) {
   const airborne = playerVerticalStep(p, i, mapFor(w).blocks, dt);
   const cards = frontCombatTradeoffs(w, p.id);
-  const stance = hasFrontTradeoff(cards, "fixed-stance")
-    ? frontStanceSpeed(w.time - (w.front?.players[p.id]?.lastShotAt ?? -Infinity)) : 1;
+  const walkSpeed = frontTradeoffWalkSpeed(
+    cards,
+    w.time - (w.front?.players[p.id]?.lastShotAt ?? -Infinity),
+  );
   const norm = Math.max(1, Math.hypot(i.mx, i.mz)),
     speed =
       p.evade > 0
         ? MOVE_SPEED.dodge
         : MOVE_SPEED.walk *
           (1 + 0.03 * (w.solo?.levels.move ?? 0)) *
-          buddyMoveMultiplier(w, w.buddies, p.id) * frontTradeoffMultiplier(cards, "move") * stance;
+          buddyMoveMultiplier(w, w.buddies, p.id) *
+          walkSpeed;
   move(
     p,
     ((i.mx * Math.cos(i.yaw) + i.mz * Math.sin(i.yaw)) / norm) * speed * dt,
@@ -2780,7 +2809,8 @@ function releaseMelee(
   d: number,
   def: EnemyTuning,
 ) {
-  if (d < 2.5 && Math.abs(e.y - (t.y ?? 0)) < 2) hurtPlayer(w, t, def.damage, false, { x: e.x - t.x, z: e.z - t.z });
+  if (d < 2.5 && Math.abs(e.y - (t.y ?? 0)) < 2)
+    hurtPlayer(w, t, def.damage, false, { x: e.x - t.x, z: e.z - t.z });
   e.cool = 1.2;
   if (e.kind === "spider") {
     const recovery =

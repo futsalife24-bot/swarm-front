@@ -1,4 +1,9 @@
-import { FRONT_TRADEOFFS, frontTradeoffMultiplier, hasFrontTradeoff, type FrontTradeoffId } from "./front-tradeoffs";
+import {
+  FRONT_TRADEOFFS,
+  frontTradeoffMultiplier,
+  hasFrontTradeoff,
+  type FrontTradeoffId,
+} from "./front-tradeoffs";
 import { frontAutomaticRequestId } from "./front-request-id";
 import { createFrontSurvivalWeapon } from "./front-weapon";
 import { weaponVisualTier } from "./progression";
@@ -405,11 +410,17 @@ function applyBuild(run: FrontRun, id: string) {
         ] > 0,
     );
   // 進化は精鋭撃破時に戦闘状態へ確定する。取得だけでは発動しない。
-  r.maxHp = 160 * (1 + 0.05 * r.levels.armor) *
+  r.maxHp =
+    160 *
+    (1 + 0.05 * r.levels.armor) *
     frontTradeoffMultiplier(r.tradeoffs, "hp");
-  if (p.hp > 0) p.hp = Math.min(r.maxHp, p.hp + Math.max(0, r.maxHp - previous));
-  const equipment = run.originalEquipment?.[id] ??
-    (w.front?.survivalBuildVersion === 1 ? [createFrontSurvivalWeapon(w.run, id)] : p.weapons);
+  if (p.hp > 0)
+    p.hp = Math.min(r.maxHp, p.hp + Math.max(0, r.maxHp - previous));
+  const equipment =
+    run.originalEquipment?.[id] ??
+    (w.front?.survivalBuildVersion === 1
+      ? [createFrontSurvivalWeapon(w.run, id)]
+      : p.weapons);
   p.weapons = equipment.map((weapon) => {
     if (!run.fusion)
       return {
@@ -425,7 +436,8 @@ function applyBuild(run: FrontRun, id: string) {
         },
       };
     const base = run.fusion ? stats(weapon) : WEAPONS[weapon.kind];
-    const magazine = (base.mag + Math.max(1, Math.ceil(base.mag * 0.1)) * r.levels.magazine) *
+    const magazine =
+      (base.mag + Math.max(1, Math.ceil(base.mag * 0.1)) * r.levels.magazine) *
       frontTradeoffMultiplier(r.tradeoffs, "magazine");
     return {
       id: weapon.id,
@@ -547,12 +559,21 @@ export function rerollFrontRunOffer(
 export const frontSurvivalThreshold = (n: number) => 12 + n * 24 + n * n * 8;
 export const frontDedicatedSurvivalThreshold = (n: number) =>
   12 + n * 19 + n * n * 6;
-function playerXpThreshold(run: FrontRun, state: FrontUpgradeState, index: number) {
+function playerXpThreshold(
+  run: FrontRun,
+  state: FrontUpgradeState,
+  index: number,
+) {
   if (!run.fusion) return FRONT_RUN_CONFIG.xpThresholds[index] ?? null;
   if (index >= 119) return null;
-  if (run.world.front?.survivalBuildVersion !== 1) return frontSurvivalThreshold(index);
-  return frontDedicatedSurvivalThreshold(index) *
-    (hasFrontTradeoff(state.tradeoffs, "unlock-priority") ? FRONT_TRADEOFFS["unlock-priority"].threshold : 1);
+  if (run.world.front?.survivalBuildVersion !== 1)
+    return frontSurvivalThreshold(index);
+  const threshold = frontDedicatedSurvivalThreshold(index);
+  if (!hasFrontTradeoff(state.tradeoffs, "unlock-priority")) return threshold;
+  return (
+    Math.round(threshold * FRONT_TRADEOFFS["unlock-priority"].threshold * 10) /
+    10
+  );
 }
 
 function updateRights(run: FrontRun) {
@@ -567,29 +588,53 @@ function updateRights(run: FrontRun) {
   }
 }
 
-function issueTradeoffOffers(run: FrontRun, source: FrontTradeoffOffer["source"]) {
+function drawTradeoff(
+  state: FrontUpgradeState,
+  source: FrontTradeoffOffer["source"],
+  id: string,
+  candidates: readonly FrontTradeoffId[],
+) {
+  // Independent of the normal-offer draw, even if a deferred offer needs a redraw.
+  let draw = state.rngState ^ source.id;
+  for (const c of id) draw = Math.imul(draw ^ c.charCodeAt(0), 16777619);
+  return candidates[(draw >>> 0) % candidates.length];
+}
+
+function issueTradeoffOffers(
+  run: FrontRun,
+  source: FrontTradeoffOffer["source"],
+) {
   for (const [playerId, state] of Object.entries(run.upgrades)) {
     const candidates = getEligibleFrontTradeoffs(state);
-    if (!candidates.length || run.rewardEligible?.[playerId] === false) continue;
+    if (!candidates.length || run.rewardEligible?.[playerId] === false)
+      continue;
     const id = `${source.kind}:${source.id}:${playerId}`;
-    // Use an independent deterministic draw so this never changes normal offers.
-    let draw = state.rngState ^ source.id;
-    for (const c of id) draw = Math.imul(draw ^ c.charCodeAt(0), 16777619);
     (run.tradeoffOffers ??= []).push({
-      id, source, playerId, cardId: candidates[(draw >>> 0) % candidates.length],
+      id,
+      source,
+      playerId,
+      cardId: drawTradeoff(state, source, id, candidates),
     });
   }
 }
 
 function availableTradeoffOffer(run: FrontRun, id: string) {
-  if ((run.phase !== "combat" && run.phase !== "boss") ||
-    run.upgrades[id]?.offer || !run.world.players.some((p) => p.id === id && p.connected && p.hp > 0))
+  if (
+    (run.phase !== "combat" && run.phase !== "boss") ||
+    run.world.phase !== "battle" ||
+    run.upgrades[id]?.offer ||
+    !run.world.players.some((p) => p.id === id && p.connected && p.hp > 0)
+  )
     return undefined;
-  return run.tradeoffOffers?.find((offer) => offer.playerId === id && !offer.result);
+  return run.tradeoffOffers?.find(
+    (offer) => offer.playerId === id && !offer.result,
+  );
 }
 
 export function frontTradeoffPending(run: FrontRun) {
-  return Object.keys(run.upgrades).some((id) => availableTradeoffOffer(run, id)?.introductory !== undefined);
+  return Object.keys(run.upgrades).some(
+    (id) => availableTradeoffOffer(run, id)?.introductory !== undefined,
+  );
 }
 
 function activateTradeoffOffers(run: FrontRun) {
@@ -597,9 +642,14 @@ function activateTradeoffOffers(run: FrontRun) {
   for (const id of Object.keys(run.upgrades)) {
     const offer = availableTradeoffOffer(run, id);
     if (!offer) continue;
-    if (!getEligibleFrontTradeoffs(run.upgrades[id]).includes(offer.cardId)) {
-      offer.result = "ineligible";
-      continue;
+    const state = run.upgrades[id];
+    const candidates = getEligibleFrontTradeoffs(state);
+    if (!candidates.includes(offer.cardId)) {
+      if (!candidates.length || offer.introductory !== undefined) {
+        offer.result = "ineligible";
+        continue;
+      }
+      offer.cardId = drawTradeoff(state, offer.source, offer.id, candidates);
     }
     offer.introductory ??= !run.tradeoffOffers?.some(
       (other) => other.playerId === id && other.introductory,
@@ -609,11 +659,25 @@ function activateTradeoffOffers(run: FrontRun) {
   return active;
 }
 
-export function chooseFrontTradeoff(run: FrontRun, id: string, request: FrontTradeoffDecision) {
-  if (run.world.front?.survivalBuildVersion !== 1 || request.runId !== run.world.run ||
-    typeof request.accept !== "boolean" || run.rewardEligible?.[id] === false) return false;
+export function chooseFrontTradeoff(
+  run: FrontRun,
+  id: string,
+  request: FrontTradeoffDecision,
+) {
+  if (
+    run.world.front?.survivalBuildVersion !== 1 ||
+    request.runId !== run.world.run ||
+    typeof request.accept !== "boolean" ||
+    run.rewardEligible?.[id] === false
+  )
+    return false;
   const offer = availableTradeoffOffer(run, id);
-  if (!offer || offer.introductory === undefined || offer.id !== request.offerId) return false;
+  if (
+    !offer ||
+    offer.introductory === undefined ||
+    offer.id !== request.offerId
+  )
+    return false;
   if (request.accept) {
     const next = acceptFrontTradeoff(run.upgrades[id], offer.cardId);
     if (!next) return false;
@@ -983,7 +1047,9 @@ function collectFrontTreasure(run: FrontRun, now: number): boolean {
   const w = run.world;
   if (w.front?.survivalBuildVersion !== 1 || !w.front.chests?.length)
     return false;
-  w.front.chests = w.front.chests.filter((item) => !run.collectedChestIds?.includes(item.id));
+  w.front.chests = w.front.chests.filter(
+    (item) => !run.collectedChestIds?.includes(item.id),
+  );
   const chest = w.front.chests.find((item) =>
     w.players.some(
       (p) =>
@@ -1012,7 +1078,10 @@ function collectFrontTreasure(run: FrontRun, now: number): boolean {
       if (second) {
         run.upgrades[p.id] = second.state;
         additionalRewards[p.id] = {
-          kind: "upgrade", cardId: second.cardId, from: second.from, to: second.to,
+          kind: "upgrade",
+          cardId: second.cardId,
+          from: second.from,
+          to: second.to,
         };
       }
       applyBuild(run, p.id);
@@ -1232,7 +1301,8 @@ export function stepFrontRun(
     resupply(run, boundary, now);
   }
   openFrontRunSelections(run, now);
-  if (run.phase === "combat" || run.phase === "boss") activateTradeoffOffers(run);
+  if (run.phase === "combat" || run.phase === "boss")
+    activateTradeoffOffers(run);
   return run;
 }
 /** 各クライアントへの情報は自身の候補だけ。内部乱数・他人の候補を渡さない。 */
@@ -1258,7 +1328,11 @@ export function getFrontRunView(run: FrontRun, id: string) {
       } | null,
       tradeoffPending: false,
       tradeoffs: undefined as readonly FrontTradeoffId[] | undefined,
-      tradeoffOffer: null as { id: string; cardId: FrontTradeoffId; introductory: boolean } | null,
+      tradeoffOffer: null as {
+        id: string;
+        cardId: FrontTradeoffId;
+        introductory: boolean;
+      } | null,
       treasureCoins: 0,
       levelUpAt: null as number | null,
       levels: { ...createFrontUpgradeState("view", 0).levels, ...old.levels },
@@ -1309,9 +1383,15 @@ export function getFrontRunView(run: FrontRun, id: string) {
       : null,
     tradeoffPending: frontTradeoffPending(run),
     tradeoffs: s.tradeoffs,
-    tradeoffOffer: tradeoff?.introductory !== undefined
-      ? { id: tradeoff.id, cardId: tradeoff.cardId, introductory: tradeoff.introductory }
-      : null,
+    tradeoffOffer:
+      tradeoff?.introductory !== undefined &&
+      getEligibleFrontTradeoffs(s).includes(tradeoff.cardId)
+        ? {
+            id: tradeoff.id,
+            cardId: tradeoff.cardId,
+            introductory: tradeoff.introductory,
+          }
+        : null,
     treasureCoins: run.treasureCoins?.[id] ?? 0,
     levelUpAt:
       offer?.kind === "additional" ? (run.levelUpAt?.[id] ?? null) : null,

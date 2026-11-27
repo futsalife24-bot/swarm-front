@@ -1,3 +1,8 @@
+import { frontCombatTradeoffs } from "../shared/front-combat";
+import {
+  frontTradeoffWalkSpeed,
+  type FrontTradeoffId,
+} from "../shared/front-tradeoffs";
 import { move, blocked, type Input, type World } from "../shared/game";
 import { MOVE_SPEED, type Block } from "../shared/defs";
 import { mapFor } from "../shared/stages";
@@ -25,6 +30,8 @@ export class FrontLocalMotion {
   private receivedAt = -Infinity;
   private updatedAt: number | undefined;
   private ack = 0;
+  private tradeoffs: readonly FrontTradeoffId[] | undefined;
+  private shotElapsed = Infinity;
   private alive = false;
   private safe = false;
   private nearbyMelee = false;
@@ -45,6 +52,8 @@ export class FrontLocalMotion {
     this.receivedAt = -Infinity;
     this.updatedAt = undefined;
     this.ack = 0;
+    this.tradeoffs = undefined;
+    this.shotElapsed = Infinity;
     this.alive = this.safe = this.fallback = this.kick = this.special = false;
     this.nearbyMelee = false;
     this.blockedSeq = this.stopSeq = this.stoppedAt = undefined;
@@ -74,6 +83,9 @@ export class FrontLocalMotion {
     this.authority = point;
     this.receivedAt = nowMs;
     this.ack = p.ack;
+    this.tradeoffs = frontCombatTradeoffs(world, id);
+    this.shotElapsed =
+      world.time - (world.front?.players[id]?.lastShotAt ?? -Infinity);
     this.alive = p.hp > 0;
     this.kick = p.weapons[p.slot]?.kind === "kick";
     // 近接攻撃で体力が減る瞬間に、自分だけが離れて見える差を抑える。
@@ -206,13 +218,19 @@ export class FrontLocalMotion {
       (movement.mx * Math.sin(movement.yaw) -
         movement.mz * Math.cos(movement.yaw)) /
       norm;
+    const walkSpeed =
+      MOVE_SPEED.walk *
+      frontTradeoffWalkSpeed(
+        this.tradeoffs,
+        this.shotElapsed + (nowMs - this.receivedAt) / 1000,
+      );
     if (Math.hypot(ux, uz) > 0.001) {
       this.moving = true;
       this.stopSeq = this.stoppedAt = undefined;
       const next = this.advance(
         this.position,
-        ux * MOVE_SPEED.walk * dt,
-        uz * MOVE_SPEED.walk * dt,
+        ux * walkSpeed * dt,
+        uz * walkSpeed * dt,
       );
       if (!next) return this.invalidateDisplay();
       if (distance(next, this.authority) > LEAD) {

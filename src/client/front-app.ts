@@ -1723,6 +1723,7 @@ function frame(time: number) {
       world.time,
       info.phase,
       info.picks,
+      info.tradeoffs?.join(","),
       controls.input.yaw,
       controls.input.pitch,
       innerWidth,
