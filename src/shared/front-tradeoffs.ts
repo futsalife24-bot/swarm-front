@@ -84,3 +84,36 @@ export function hasFrontTradeoff(
 ): boolean {
   return cards?.includes(id) ?? false;
 }
+
+/** Apply the selected numeric effects after the ordinary stat calculation. */
+export function frontTradeoffMultiplier(
+  cards: readonly FrontTradeoffId[] | undefined,
+  stat: "interval" | "damage" | "hp" | "move" | "dodge" | "incoming" | "reload" | "magazine",
+): number {
+  let factor = 1;
+  for (const id of cards ?? []) {
+    const card: Partial<Record<typeof stat, number>> = FRONT_TRADEOFFS[id] as
+      Partial<Record<typeof stat, number>>;
+    factor *= card[stat] ?? 1;
+  }
+  return factor;
+}
+
+export function frontStanceSpeed(elapsed: number) {
+  const rule = FRONT_TRADEOFFS["fixed-stance"];
+  return elapsed < rule.slowTime ? rule.slow : elapsed >= rule.fastTime ? rule.fast : 1;
+}
+
+export function frontLongAimDamage(distance: number) {
+  const rule = FRONT_TRADEOFFS["long-aim"];
+  return distance < rule.near ? rule.nearDamage : distance >= rule.far ? rule.farDamage : 1;
+}
+
+export function frontDirectionalArmor(yaw: number, source?: { x: number; z: number }) {
+  if (!source) return 1;
+  const length = Math.hypot(source.x, source.z);
+  if (length < 1e-8) return 1;
+  const rule = FRONT_TRADEOFFS["frontal-armor"];
+  const dot = (Math.sin(yaw) * source.x - Math.cos(yaw) * source.z) / length;
+  return dot >= Math.cos(rule.angle) - 1e-12 ? rule.front : rule.rear;
+}
