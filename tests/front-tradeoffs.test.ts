@@ -8,6 +8,7 @@ import {
   frontTradeoffMultiplier,
 } from "../src/shared/front-tradeoffs";
 import {
+  FRONT_BALANCE,
   beginFrontShot,
   collectFrontXp,
   frontManualHit,
@@ -242,4 +243,30 @@ it("通常爆発の強化後に爆圧偏重と広域爆破を重ねる", () => {
   expect(
     world.events.find((e) => e.frontEffect === "blast")?.radius,
   ).toBeCloseTo(7.5 * 1.4 * 1.25 * 1.4);
+});
+
+it("代償付きの爆発・跳弾は既存の1tick効果予算で打ち切る", () => {
+  const { world, player, build } = combat();
+  build.tradeoffs = ["blast-focus", "ricochet-focus"];
+  build.levels["compressed-charge"] = 1;
+  const target = spawn(world, "ant", player.x, player.z)!;
+  target.hp = 1000;
+  const near = Array.from({ length: 12 }, (_, i) =>
+    spawn(world, "ant", player.x + 1 + i * 0.2, player.z)!,
+  );
+  const hp = near.map((enemy) => enemy.hp);
+  for (let i = 0; i < 2; i++)
+    frontManualHit(
+      world,
+      target,
+      1,
+      player.id,
+      beginFrontShot(world, player).id,
+    );
+  world.front!.effectsThisTick = FRONT_BALANCE.effectBudget - 1;
+  frontManualHit(world, target, 1, player.id, beginFrontShot(world, player).id);
+  expect(target.hp).toBe(997);
+  expect(near.map((enemy) => enemy.hp)).toEqual(hp);
+  expect(world.front!.effectsThisTick).toBe(FRONT_BALANCE.effectBudget);
+  expect(world.front!.budgetExhaustions).toBeGreaterThan(0);
 });
