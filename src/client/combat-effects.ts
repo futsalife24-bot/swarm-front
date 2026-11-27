@@ -37,7 +37,7 @@ const zigzag = mergeGeometries(
   }),
 );
 const elementParticle = {
-  fire: sphere,
+  fire: sphere.clone().scale(0.28, 0.5, 0.28),
   ice: crystal.scale(0.45, 1, 0.45),
   lightning: zigzag,
 };
@@ -374,18 +374,7 @@ export class CombatEffects {
     element: FrontElement,
   ) {
     if (element === "fire")
-      this.add(
-        "element-particle",
-        x,
-        y,
-        z,
-        0.34,
-        0.065,
-        elementColor.fire,
-        undefined,
-        undefined,
-        element,
-      );
+      this.add("element-particle", x, y, z, 0.34, 0.065, elementColor.fire);
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2;
       this.add(
@@ -833,7 +822,7 @@ export class CombatEffects {
             : e.kind === "smoke" || e.kind === "pixel-smoke"
               ? 0.42
               : 1) *
-        (1 - t) *
+        (e.kind === "bullet" && e.element ? 1 : 1 - t) *
         (e.kind === "bullet" || e.kind === "trail"
           ? this.capture.tracerOpacity
           : 1);
