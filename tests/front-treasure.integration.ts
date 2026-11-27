@@ -77,6 +77,7 @@ it("実通信でボス級の箱を拾い、各人へ報酬と停止を伝えて�
   expect(created.status).toBe(200);
   const { code } = (await created.json()) as { code: string };
   const host = new Client(code);
+  await host.wait((message) => message.type === "welcome");
   const guest = new Client(code);
   for (const client of [host, guest]) {
     await client.wait((message) => message.type === "welcome");
