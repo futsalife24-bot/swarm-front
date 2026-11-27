@@ -694,6 +694,9 @@ html[data-menu-reduced-motion="true"]
   --sc-face: linear-gradient(165deg, #3c2b26, #201a1d 75%);
   --sc-label: linear-gradient(90deg, #924e39, #79422f);
 }
+.sc-card[data-kind="tradeoff"] .sc-ornament {
+  display: none;
+}
 .sc-card .sc-drawback {
   color: var(--sc-drawback);
 }
