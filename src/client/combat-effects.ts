@@ -12,7 +12,8 @@ const sphere = new T.IcosahedronGeometry(1, 1);
 const blastSphere = new T.SphereGeometry(1, 32, 20);
 const ring = new T.RingGeometry(0.97, 1, 64);
 // Slim but long: reads as a fast round without covering the target.
-const slug = new T.CapsuleGeometry(0.04, 0.82, 2, 6);
+const slugRadius = 0.04;
+const slug = new T.CapsuleGeometry(slugRadius, 0.82, 2, 6);
 const arc = new T.CylinderGeometry(0.035, 0.035, 1, 4);
 const cloud = new T.PlaneGeometry(2, 2);
 const up = new T.Vector3(0, 1, 0);
@@ -64,17 +65,20 @@ const elementBullet = {
     new T.LatheGeometry(
       [
         new T.Vector2(0, -0.45),
-        new T.Vector2(0.045, -0.2),
-        new T.Vector2(0.08, 0.12),
-        new T.Vector2(0.08, 0.25),
-        new T.Vector2(0.05, 0.36),
+        new T.Vector2(slugRadius * 0.56, -0.2),
+        new T.Vector2(slugRadius, 0.12),
+        new T.Vector2(slugRadius, 0.25),
+        new T.Vector2(slugRadius * 0.63, 0.36),
         new T.Vector2(0, 0.45),
       ],
       8,
     ),
   ),
-  ice: elementHead("ice", new T.OctahedronGeometry(1).scale(0.09, 0.45, 0.09)),
-  lightning: elementHead("lightning", zigzag.clone().scale(0.55, 0.9, 0.55)),
+  ice: elementHead(
+    "ice",
+    new T.OctahedronGeometry(1).scale(slugRadius, 0.45, slugRadius),
+  ),
+  lightning: elementHead("lightning", zigzag.clone().scale(0.25, 0.9, 0.25)),
 };
 
 function muzzleStar(
