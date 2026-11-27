@@ -21,6 +21,7 @@ import {
   isFrontFusion,
   FRONT_UPGRADE_IDS,
   FRONT_ELEMENT_IDS,
+  rankedFrontElements,
   FRONT_EVOLUTIONS,
   FRONT_EVOLUTION_RECIPES,
   FRONT_MAX_PICKS,
@@ -28,7 +29,7 @@ import {
 } from "../shared/front-upgrades";
 
 type UpgradeView = Pick<FrontRunView, "levels" | "evolved" | "picks"> &
-  Partial<Pick<FrontRunView, "maxPicks" | "growthVersion">>;
+  Partial<Pick<FrontRunView, "maxPicks" | "growthVersion" | "elementOrder">>;
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -37,10 +38,17 @@ const esc = (s: string) =>
         c
       ]!,
   );
-const acquired = (view: UpgradeView) =>
-  FRONT_UPGRADE_IDS.filter((id) => view.levels[id] > 0);
+const isElement = (id: FrontUpgradeId) =>
+  FRONT_ELEMENT_IDS.some((element) => element === id);
+const acquired = (view: UpgradeView) => {
+  const elements = rankedFrontElements(view.levels, view.elementOrder);
+  let next = 0;
+  return FRONT_UPGRADE_IDS.filter((id) => view.levels[id] > 0).map((id) =>
+    isElement(id) ? elements[next++] : id,
+  );
+};
 export const frontUpgradeIcon = (id: FrontUpgradeId, base: string) =>
-  `${base}rebuild/upgrades/${id}.${FRONT_ELEMENT_IDS.includes(id) ? "svg" : "png"}`;
+  `${base}rebuild/upgrades/${id}.${isElement(id) ? "svg" : "png"}`;
 function fusionAbility(id: FrontUpgradeId, n: number): string {
   switch (id) {
     case "fusion-aegis":

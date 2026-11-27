@@ -14,15 +14,38 @@ import {
 import { stats } from "./defs";
 import { mapFor } from "./stages";
 import { groundHeight } from "./terrain";
-import { FRONT_ELEMENT_RULES } from "./front-elements";
+import { FRONT_ELEMENT_RULES, type FrontElement } from "./front-elements";
 import {
   FRONT_UPGRADE_IDS,
+  FRONT_UPGRADE_CATALOG,
+  rankedFrontElements,
+  type FrontElementCard,
   frontEvolvedFamilies,
   type FrontUpgradeId,
   type FrontFamily,
 } from "./front-upgrades";
 
+export type FrontShotVisual = readonly {
+  readonly element: FrontElement;
+  readonly level: number;
+}[];
+
+export function frontShotVisual(
+  w: World,
+  owner: string,
+): FrontShotVisual | undefined {
+  const player = w.front?.players[owner];
+  if (w.front?.survivalBuildVersion !== 1 || !player) return;
+  const cards = rankedFrontElements(player.levels, player.elementOrder);
+  if (cards.length)
+    return cards.map((id) => ({
+      element: FRONT_UPGRADE_CATALOG[id].element!,
+      level: player.levels[id],
+    }));
+}
+
 export interface FrontPlayerCombat {
+  elementOrder?: readonly FrontElementCard[];
   levels: Record<FrontUpgradeId, number>;
   evolved: FrontFamily[];
   maxHp: number;
@@ -563,6 +586,7 @@ export function frontManualHit(
   part = 0,
   weapon: Event["weapon"] = "rifle",
   sourceSlot?: number,
+  visual?: FrontShotVisual,
 ) {
   if (!w.front?.growthVersion)
     return legacy.frontManualHit(w, e, damage, owner, origin, part, weapon);
@@ -582,7 +606,7 @@ export function frontManualHit(
     status.marked = r.levels.fuse > 0 && !detonate;
     if (counter) r.counterReady = false;
   }
-  hurtEnemy(w, e, damage, owner, part, weapon);
+  hurtEnemy(w, e, damage, owner, part, weapon, undefined, visual);
   if (fresh && w.front.survivalBuildVersion === 1)
     applySurvivalElements(w, e, owner, origin);
   if (w.front.growthVersion === 3 && e.hp <= 0) {

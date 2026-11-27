@@ -743,7 +743,9 @@ export function isValidFrontUpgradeState(
     state.elementOrder !== undefined &&
     (!Array.isArray(state.elementOrder) ||
       new Set(state.elementOrder).size !== state.elementOrder.length ||
-      !state.elementOrder.every((id) => FRONT_ELEMENT_IDS.includes(id) && state.levels[id] > 0))
+      !state.elementOrder.every(
+        (id) => FRONT_ELEMENT_IDS.includes(id) && state.levels[id] > 0,
+      ))
   )
     return false;
   if (
