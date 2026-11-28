@@ -1169,8 +1169,7 @@ function resolveFrontTreasureBranchRandom(run: FrontRun, playerId: string) {
 function resolvePendingTreasureBranches(run: FrontRun) {
   if (!run.treasure?.branch) return;
   for (const [playerId, state] of Object.entries(run.treasure.branch))
-    if (state === "pending")
-      resolveFrontTreasureBranchRandom(run, playerId);
+    if (state === "pending") resolveFrontTreasureBranchRandom(run, playerId);
 }
 
 export function chooseFrontTreasureBranch(
