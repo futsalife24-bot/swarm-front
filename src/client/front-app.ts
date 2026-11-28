@@ -1361,8 +1361,12 @@ function paintOverlay() {
           paintOverlay();
         } else network?.chooseTreasureBranch(request);
       };
-      $("front-treasure-random").onclick = () => chooseBranch("random");
-      $("front-treasure-tradeoff").onclick = () => chooseBranch("tradeoff");
+      // 引けなかった側のボタンは描画されないため、存在する場合だけ配線する。
+      const randomButton = document.getElementById("front-treasure-random");
+      if (randomButton) randomButton.onclick = () => chooseBranch("random");
+      const tradeoffButton = document.getElementById("front-treasure-tradeoff");
+      if (tradeoffButton)
+        tradeoffButton.onclick = () => chooseBranch("tradeoff");
     }
     const chest = `${world.run}:treasure:${info.treasure?.id}`;
     if (treasureRevealed) sound.announce("boss-reward", `${chest}:reward`);

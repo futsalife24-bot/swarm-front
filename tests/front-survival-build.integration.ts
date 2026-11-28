@@ -471,7 +471,7 @@ it("更新前カタログだけの出撃では属性を混ぜず、属性対応�
   expect(oldMixed.messages.some((m) => m.type === "state")).toBe(false);
 });
 
-it("宝箱の代償を本人だけが受理でき、再送と再接続で二重取得しない", async () => {
+it("宝箱の代償は中身を見て選んだ本人がその場で取得し、再接続でも二重取得しない", async () => {
   const { code } = await room();
   const host = new Client(code, true);
   await host.wait((m) => m.type === "welcome");
@@ -501,67 +501,53 @@ it("宝箱の代償を本人だけが受理でき、再送と再接続で二重�
     method: "POST",
   });
   expect(response.status).toBe(200);
-  // 宝箱ではまず2択を選び、代償を選んだプレイヤーにだけオファーが届く。
+  // 宝箱では両候補の中身が各自に見えていて、代償を選んだらその場で取得する。
   const branchPending = (m: any) =>
-    m.type === "state" && m.frontView?.treasureBranch === "pending";
+    m.type === "state" &&
+    m.frontView?.treasureBranch === "pending" &&
+    m.frontView?.treasureChoice?.tradeoffCardId;
   const [hostBranch, guestBranch] = await Promise.all([
     host.wait(branchPending),
     guest.wait(branchPending),
   ]);
-  for (const [client, state] of [
-    [host, hostBranch],
-    [guest, guestBranch],
-  ] as const)
-    client.send({
-      type: "frontTreasureBranch",
-      request: {
-        runId: state.world.run,
-        treasureId: state.frontView.treasure.id,
-        branch: "tradeoff",
-      },
-    });
+  const branchRequest = (state: any) => ({
+    type: "frontTreasureBranch",
+    request: {
+      runId: state.world.run,
+      treasureId: state.frontView.treasure.id,
+      branch: "tradeoff",
+    },
+  });
+  host.send(branchRequest(hostBranch));
+  guest.send(branchRequest(guestBranch));
+  // 再送しても二重に取得できない。
+  host.send(branchRequest(hostBranch));
+  const acquired = (cardId: string) => (m: any) =>
+    m.type === "state" &&
+    m.frontView?.tradeoffs?.length === 1 &&
+    m.frontView.tradeoffs[0] === cardId;
+  const [hostAcquired, guestAcquired] = await Promise.all([
+    host.wait(acquired(hostBranch.frontView.treasureChoice.tradeoffCardId)),
+    guest.wait(acquired(guestBranch.frontView.treasureChoice.tradeoffCardId)),
+  ]);
+  expect(hostAcquired.frontView.tradeoffOffer).toBeNull();
+  expect(guestAcquired.frontView.tradeoffOffer).toBeNull();
   await Promise.all([choose(host, "additional"), choose(guest, "additional")]);
-  const pending = (m: any) => m.type === "state" && m.frontView?.tradeoffOffer;
-  const [h, g] = await Promise.all([host.wait(pending), guest.wait(pending)]);
-  expect(h.frontView.tradeoffOffer.id).not.toBe(g.frontView.tradeoffOffer.id);
-  const request = {
-    runId: h.world.run,
-    offerId: h.frontView.tradeoffOffer.id,
-    accept: true,
-  };
-  guest.send({ type: "frontTradeoff", request });
-  host.send({ type: "frontTradeoff", request });
-  host.send({ type: "frontTradeoff", request });
-  await host.wait(
-    (m) => m.type === "state" && m.frontView?.tradeoffs?.length === 1,
-  );
+  // 再接続しても取得済みの1枚のままで、オファーは届かない。
   const token = guest.token;
   guest.ws.close();
   const restored = new Client(code, true, token);
-  const reconnectState = await restored.wait(pending);
-  expect(reconnectState.frontView.tradeoffOffer).toEqual(
-    g.frontView.tradeoffOffer,
+  const reconnectState = await restored.wait(
+    (m) => m.type === "state" && m.frontView?.tradeoffs?.length === 1,
   );
-  expect(reconnectState.frontView.tradeoffs ?? []).toEqual([]);
-  restored.send({
-    type: "frontTradeoff",
-    request: {
-      ...request,
-      offerId: g.frontView.tradeoffOffer.id,
-      accept: false,
-    },
-  });
-  await restored.wait(
-    (m) => m.type === "state" && m.frontView?.tradeoffPending === false,
+  expect(reconnectState.frontView.tradeoffs).toEqual([
+    guestBranch.frontView.treasureChoice.tradeoffCardId,
+  ]);
+  expect(reconnectState.frontView.tradeoffOffer).toBeNull();
+  restored.send(branchRequest(guestBranch));
+  const afterResend = await restored.wait(
+    (m) => m.type === "state",
     restored.messages.indexOf(reconnectState) + 1,
   );
-  const hostState = await host.wait(
-    (m) =>
-      m.type === "state" &&
-      m.frontView?.tradeoffPending === false &&
-      m.frontView?.tradeoffs?.length === 1,
-  );
-  expect(hostState.frontView.tradeoffs).toEqual([
-    h.frontView.tradeoffOffer.cardId,
-  ]);
+  expect(afterResend.frontView.tradeoffs).toHaveLength(1);
 });

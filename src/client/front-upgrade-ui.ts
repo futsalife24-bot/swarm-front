@@ -217,7 +217,7 @@ function acquiredCardView(
   };
 }
 
-function tradeoffCardView(id: FrontTradeoffId): SurvivalCardView {
+export function frontTradeoffCardView(id: FrontTradeoffId): SurvivalCardView {
   const card = FRONT_TRADEOFFS[id];
   return {
     id,
@@ -237,7 +237,7 @@ export function frontTradeoffMarkup(
 ) {
   return `<section class="pause-card field-panel rebuild-panel front-tradeoff" aria-label="代償カード">
     ${offer.introductory ? `<p>${FRONT_TRADEOFF_INTRO}</p>` : ""}
-    ${renderSurvivalCardL(tradeoffCardView(offer.cardId), false)}
+    ${renderSurvivalCardL(frontTradeoffCardView(offer.cardId), false)}
     <div class="confirm-actions"><button id="front-tradeoff-decline">取らない</button><button id="front-tradeoff-accept" class="primary">取る</button></div>
   </section>`;
 }
@@ -247,7 +247,7 @@ export function frontUpgradeStrip(view: UpgradeView, base: string) {
   const ids = acquired(view);
   if (!ids.length && !view.tradeoffs?.length) return "";
   if (view.growthVersion === 3)
-    return `<div class="front-upgrade-strip" role="list" aria-label="取得済み強化">${ids.map((id) => renderSurvivalCardS(acquiredCardView(id, view.levels[id], base))).join("")}${(view.tradeoffs ?? []).map((id) => renderSurvivalCardS(tradeoffCardView(id))).join("")}</div>`;
+    return `<div class="front-upgrade-strip" role="list" aria-label="取得済み強化">${ids.map((id) => renderSurvivalCardS(acquiredCardView(id, view.levels[id], base))).join("")}${(view.tradeoffs ?? []).map((id) => renderSurvivalCardS(frontTradeoffCardView(id))).join("")}</div>`;
   return `<div class="front-upgrade-strip" role="list" aria-label="取得済み強化">${ids
     .map((id) => {
       const d = FRONT_UPGRADE_CATALOG[id],
@@ -277,7 +277,7 @@ export function frontUpgradeDetails(
           })
           .join(
             "",
-          )}${(view.tradeoffs ?? []).map((id) => renderSurvivalCardRow(tradeoffCardView(id))).join("")}</ul>`
+          )}${(view.tradeoffs ?? []).map((id) => renderSurvivalCardRow(frontTradeoffCardView(id))).join("")}</ul>`
       : '<p class="front-upgrade-empty">まだ強化を取得していません。</p>'
   }${view.growthVersion !== 3 && view.evolved.length ? `<div class="front-upgrade-evolutions">${view.evolved.map((f) => `<p><strong>進化 · ${esc(FRONT_EVOLUTIONS[f].name)}</strong>${esc(FRONT_EVOLUTIONS[f].description)}</p>`).join("")}</div>` : ""}<div class="front-evolution-progress${view.growthVersion === 3 ? " front-fusion-list" : ""}"><div class="front-fusion-heading"><h3>${view.growthVersion === 3 ? "融合条件" : "進化条件"}</h3>${view.growthVersion === 3 ? '<span class="front-fusion-rule">融合元の能力をレベルMAXで融合可能。1枠空く</span>' : ""}</div>${
     view.growthVersion === 3

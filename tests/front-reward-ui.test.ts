@@ -59,17 +59,37 @@ it("宝箱カードは選択操作を持たず、取得前後の段階を表示�
     "<strong>HP +20</strong>",
   );
 });
-it("宝箱の2択と、代償を選んだ後の提示待ちを表示する", () => {
+it("宝箱の2択は両候補の中身を見せ、代償を選んだ後は取得カードを表示する", () => {
   const v = view();
   v.phase = "treasure";
   v.treasure = { id: 1, endsAt: 2.4, reward: null };
   v.treasureBranch = "pending";
+  v.treasureChoice = {
+    tradeoffCardId: "trident",
+    randomReward: { kind: "upgrade", cardId: "armor", from: 1, to: 2 },
+    introductory: true,
+  };
   const choice = frontTreasureMarkup(v, "/", false);
   expect(choice).toContain('id="front-treasure-random"');
   expect(choice).toContain('id="front-treasure-tradeoff"');
-  expect(choice).toContain("ランダム強化は受け取れません");
+  expect(choice).toContain("選ばなかった方は受け取れません");
+  // 両候補の名前と効果が見えている。
+  expect(choice).toContain("三叉銃身");
+  expect(choice).toContain("正面と左右12°に発射");
+  expect(choice).toContain("装甲補強");
+  expect(choice).toContain("弱点をひとつ引き受けて");
+  // 片方の候補が引けない場合は、その側のボタンを出さない。
+  v.treasureChoice = {
+    tradeoffCardId: null,
+    randomReward: { kind: "coins", amount: 10 },
+    introductory: false,
+  };
+  const randomOnly = frontTreasureMarkup(v, "/", false);
+  expect(randomOnly).toContain('id="front-treasure-random"');
+  expect(randomOnly).not.toContain('id="front-treasure-tradeoff"');
   v.treasureBranch = "tradeoff";
-  const waiting = frontTreasureMarkup(v, "/", true);
-  expect(waiting).toContain("代償カードの提示を待っています");
-  expect(waiting).not.toContain("<button");
+  v.treasure = { id: 1, endsAt: 2.4, reward: null, tradeoffCardId: "trident" };
+  const chosen = frontTreasureMarkup(v, "/", true);
+  expect(chosen).toContain("三叉銃身");
+  expect(chosen).not.toContain("<button");
 });

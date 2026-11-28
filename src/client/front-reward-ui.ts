@@ -1,6 +1,11 @@
 import { FRONT_RUN_CONFIG, type FrontRunView } from "../shared/front-run";
 import { FRONT_UPGRADE_CATALOG, isFrontFusion } from "../shared/front-upgrades";
-import { frontUpgradeCardView, frontUpgradeCardCopy } from "./front-upgrade-ui";
+import { FRONT_TRADEOFF_INTRO } from "../shared/front-tradeoffs";
+import {
+  frontUpgradeCardView,
+  frontUpgradeCardCopy,
+  frontTradeoffCardView,
+} from "./front-upgrade-ui";
 import { renderSurvivalCardL } from "./survival-card";
 
 /** 再抽選・再接続では同じ演出を最初からやり直さない。 */
@@ -16,6 +21,76 @@ export function frontLevelUpActive(view: FrontRunView, now: number) {
 export const frontLevelUpMarkup = () =>
   '<section class="front-level-up" role="status" aria-label="レベルアップ。強化カードを表示します"><span class="front-level-line" aria-hidden="true"></span><small>レベルアップ</small><strong>LEVEL UP</strong><p>強化カードを選択</p></section>';
 
+type TreasureUpgradeReward = Extract<
+  NonNullable<FrontRunView["treasure"]>["reward"],
+  { kind: "upgrade" }
+>;
+
+/** 宝箱の強化報酬（開錠優先の2件目を含む）をカード表示にする。プレビューと確定後で共用する。 */
+function treasureUpgradeCards(
+  view: FrontRunView,
+  base: string,
+  reward: TreasureUpgradeReward,
+  additional?: TreasureUpgradeReward,
+) {
+  return (additional ? [reward, additional] : [reward])
+    .map((item) =>
+      renderSurvivalCardL(
+        {
+          ...frontUpgradeCardView(item.cardId, base),
+          description: frontUpgradeCardCopy(
+            { ...view, levels: { ...view.levels, [item.cardId]: item.from } },
+            item.cardId,
+          ).description,
+          level: {
+            current: item.from,
+            next: item.to,
+            max: FRONT_UPGRADE_CATALOG[item.cardId].maxLevel,
+          },
+          acquisition: isFrontFusion(item.cardId) ? "fusion-up" : "level-up",
+        },
+        false,
+      ),
+    )
+    .join("");
+}
+
+function treasureBonusMarkup(
+  reward: { kind: "heal"; amount: number } | { kind: "coins"; amount: number },
+) {
+  return `<div class="front-treasure-bonus"><b>${reward.kind === "heal" ? "＋" : "◈"}</b><strong>${reward.kind === "heal" ? `HP +${Math.ceil(reward.amount)}` : `コイン +${reward.amount}`}</strong><p>${reward.kind === "heal" ? "全カード最大 · 体力を回復" : "全カード最大 · 帰還時に受け取り"}</p></div>`;
+}
+
+/** 開封時点で確定済みの両候補を見せて選ばせる。引けなかった側は選択肢に出さない。 */
+function treasureChoiceMarkup(view: FrontRunView, base: string) {
+  const choice = view.treasureChoice;
+  const options: string[] = [];
+  if (choice?.randomReward) {
+    const body =
+      choice.randomReward.kind === "upgrade"
+        ? treasureUpgradeCards(
+            view,
+            base,
+            choice.randomReward,
+            choice.randomAdditional?.kind === "upgrade"
+              ? choice.randomAdditional
+              : undefined,
+          )
+        : treasureBonusMarkup(choice.randomReward);
+    options.push(
+      `<div class="front-treasure-option">${body}<button id="front-treasure-random" class="primary">ランダム強化を受け取る</button></div>`,
+    );
+  }
+  if (choice?.tradeoffCardId) {
+    options.push(
+      `<div class="front-treasure-option front-treasure-option-tradeoff">${renderSurvivalCardL(frontTradeoffCardView(choice.tradeoffCardId), false)}<button id="front-treasure-tradeoff">代償カードを受け取る</button></div>`,
+    );
+  }
+  if (!options.length)
+    return '<p class="front-treasure-wait">部隊の宝箱を開封中…</p>';
+  return `<div class="front-treasure-choice"><p>報酬を選んでください。選ばなかった方は受け取れません。</p>${choice?.introductory ? `<p class="front-treasure-intro">${FRONT_TRADEOFF_INTRO}</p>` : ""}<div class="front-treasure-options">${options.join("")}</div></div>`;
+}
+
 export function frontTreasureMarkup(
   view: FrontRunView,
   base: string,
@@ -24,35 +99,24 @@ export function frontTreasureMarkup(
   const reward = view.treasure?.reward;
   let result = '<p class="front-treasure-wait">部隊の宝箱を開封中…</p>';
   if (view.treasureBranch === "pending") {
-    result =
-      '<div class="front-treasure-choice"><p>報酬を選んでください。代償カードを選ぶと、ランダム強化は受け取れません。</p><div class="confirm-actions"><button id="front-treasure-tradeoff">代償カード</button><button id="front-treasure-random" class="primary">ランダム強化</button></div></div>';
+    result = treasureChoiceMarkup(view, base);
   } else if (view.treasureBranch === "tradeoff") {
-    result =
-      '<p class="front-treasure-wait">代償カードの提示を待っています</p>';
+    result = view.treasure?.tradeoffCardId
+      ? renderSurvivalCardL(
+          frontTradeoffCardView(view.treasure.tradeoffCardId),
+          false,
+        )
+      : '<p class="front-treasure-wait">代償カードを取得しました</p>';
   } else if (revealed && reward?.kind === "upgrade") {
     const additional = view.treasure?.additionalReward;
-    result = (additional?.kind === "upgrade" ? [reward, additional] : [reward])
-      .map((item) =>
-        renderSurvivalCardL(
-          {
-            ...frontUpgradeCardView(item.cardId, base),
-            description: frontUpgradeCardCopy(
-              { ...view, levels: { ...view.levels, [item.cardId]: item.from } },
-              item.cardId,
-            ).description,
-            level: {
-              current: item.from,
-              next: item.to,
-              max: FRONT_UPGRADE_CATALOG[item.cardId].maxLevel,
-            },
-            acquisition: isFrontFusion(item.cardId) ? "fusion-up" : "level-up",
-          },
-          false,
-        ),
-      )
-      .join("");
+    result = treasureUpgradeCards(
+      view,
+      base,
+      reward,
+      additional?.kind === "upgrade" ? additional : undefined,
+    );
   } else if (revealed && reward && reward.kind !== "upgrade") {
-    result = `<div class="front-treasure-bonus"><b>${reward.kind === "heal" ? "＋" : "◈"}</b><strong>${reward.kind === "heal" ? `HP +${Math.ceil(reward.amount)}` : `コイン +${reward.amount}`}</strong><p>${reward.kind === "heal" ? "全カード最大 · 体力を回復" : "全カード最大 · 帰還時に受け取り"}</p></div>`;
+    result = treasureBonusMarkup(reward);
   } else if (revealed)
     result = '<p class="front-treasure-wait">生存中の仲間が報酬を獲得</p>';
   return `<section class="front-treasure" data-revealed="${revealed}" role="status" aria-label="宝箱の報酬"><header><small>ボス撃破報酬</small><h1>${revealed ? "宝箱獲得" : "宝箱を開封"}</h1></header><div class="front-treasure-content">${result}</div></section>`;

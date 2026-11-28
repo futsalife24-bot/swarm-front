@@ -110,6 +110,44 @@
   font-size: 12px;
   margin: 0;
 }
+/* 2択のときだけ宝箱パネルを広げ、両候補のカードを横に並べる。 */
+.front-treasure:has(.front-treasure-choice) {
+  width: min(700px, calc(100vw - 32px));
+  height: min(440px, calc(100dvh - 24px));
+}
+.front-treasure-intro {
+  color: #ffb37e;
+}
+.front-treasure-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+.front-treasure-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.front-treasure-option > .sc-card {
+  flex: 1;
+  min-height: 0;
+}
+.front-treasure-option > .front-treasure-bonus {
+  flex: 1;
+}
+.front-treasure-option > button {
+  flex: none;
+  min-height: 40px;
+}
+@media (max-width: 560px) {
+  .front-treasure-options {
+    grid-template-columns: 1fr;
+  }
+}
 .front-treasure-bonus > b {
   font-size: 64px;
 }
