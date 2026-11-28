@@ -99,6 +99,7 @@ export const FRONT_RUN_CONFIG = {
   selectionSeconds: 15,
   levelUpSeconds: 0.8,
   treasureSeconds: 2.4,
+  treasureChoiceSeconds: 20,
   resumeSeconds: 0.2,
 } as const;
 export type FrontTreasureReward =
@@ -143,6 +144,14 @@ export interface FrontTradeoffDecision {
   accept: boolean;
 }
 
+export type FrontTreasureBranch = "random" | "tradeoff";
+export type FrontTreasureBranchState = "pending" | FrontTreasureBranch;
+export interface FrontTreasureBranchDecision {
+  runId: string;
+  treasureId: number;
+  branch: FrontTreasureBranch;
+}
+
 export interface FrontRun {
   supportRewards?: FrontSupportRewards;
   world: World;
@@ -157,8 +166,10 @@ export interface FrontRun {
   treasure?: {
     id: number;
     endsAt: number;
+    collectedAt?: number;
     rewards: Record<string, FrontTreasureReward | null>;
     additionalRewards?: Record<string, FrontTreasureReward>;
+    branch?: Record<string, FrontTreasureBranchState>;
   };
   levelUpAt?: Record<string, number>;
   upgrades: Record<string, FrontUpgradeState>;
@@ -600,22 +611,25 @@ function drawTradeoff(
   return candidates[(draw >>> 0) % candidates.length];
 }
 
-function issueTradeoffOffers(
+/** 代償オファーを1プレイヤー分だけ発行する。既に同じ提示元で発行済みなら再発行しない。 */
+function issueTradeoffOffer(
   run: FrontRun,
   source: FrontTradeoffOffer["source"],
-) {
-  for (const [playerId, state] of Object.entries(run.upgrades)) {
-    const candidates = getEligibleFrontTradeoffs(state);
-    if (!candidates.length || run.rewardEligible?.[playerId] === false)
-      continue;
-    const id = `${source.kind}:${source.id}:${playerId}`;
-    (run.tradeoffOffers ??= []).push({
-      id,
-      source,
-      playerId,
-      cardId: drawTradeoff(state, source, id, candidates),
-    });
-  }
+  playerId: string,
+): boolean {
+  const state = run.upgrades[playerId];
+  if (!state || run.rewardEligible?.[playerId] === false) return false;
+  const candidates = getEligibleFrontTradeoffs(state);
+  if (!candidates.length) return false;
+  const id = `${source.kind}:${source.id}:${playerId}`;
+  if (run.tradeoffOffers?.some((offer) => offer.id === id)) return true;
+  (run.tradeoffOffers ??= []).push({
+    id,
+    source,
+    playerId,
+    cardId: drawTradeoff(state, source, id, candidates),
+  });
+  return true;
 }
 
 function availableTradeoffOffer(run: FrontRun, id: string) {
@@ -1063,54 +1077,127 @@ function collectFrontTreasure(run: FrontRun, now: number): boolean {
   (run.collectedChestIds ??= []).push(chest.id);
   const rewards: Record<string, FrontTreasureReward | null> = {};
   const additionalRewards: Record<string, FrontTreasureReward> = {};
+  const branch: Record<string, FrontTreasureBranchState> = {};
   for (const p of w.players) {
     if (p.hp <= 0 || !run.upgrades[p.id]) continue;
-    const awarded = awardFrontTreasureLevel(run.upgrades[p.id], chest.id);
-    if (awarded) {
-      run.upgrades[p.id] = awarded.state;
-      rewards[p.id] = {
-        kind: "upgrade",
-        cardId: awarded.cardId,
-        from: awarded.from,
-        to: awarded.to,
-      };
-      const second = awardFrontTreasureLevel(awarded.state, chest.id, 2);
-      if (second) {
-        run.upgrades[p.id] = second.state;
-        additionalRewards[p.id] = {
-          kind: "upgrade",
-          cardId: second.cardId,
-          from: second.from,
-          to: second.to,
-        };
-      }
-      applyBuild(run, p.id);
+    // 報酬対象で代償の候補が引けるプレイヤーは、まず2択を選ぶ（付与は保留）。
+    if (
+      run.rewardEligible?.[p.id] !== false &&
+      getEligibleFrontTradeoffs(run.upgrades[p.id]).length > 0
+    ) {
+      branch[p.id] = "pending";
       continue;
     }
-    const draw = drawFrontTreasureFallback(run.upgrades[p.id]);
-    run.upgrades[p.id] = draw.state;
-    if (draw.heal && p.hp < w.front.players[p.id].maxHp) {
-      const amount = Math.min(
-        w.front.players[p.id].maxHp - p.hp,
-        Math.ceil(w.front.players[p.id].maxHp * 0.25),
-      );
-      p.hp += amount;
-      rewards[p.id] = { kind: "heal", amount };
-    } else {
-      const amount = Math.min(10, 10000 - (run.treasureCoins?.[p.id] ?? 0));
-      (run.treasureCoins ??= {})[p.id] =
-        (run.treasureCoins?.[p.id] ?? 0) + amount;
-      rewards[p.id] = { kind: "coins", amount };
-    }
+    const result = awardFrontTreasureReward(run, p.id, chest.id);
+    if (result.reward) rewards[p.id] = result.reward;
+    if (result.additional) additionalRewards[p.id] = result.additional;
   }
   run.treasure = {
     id: chest.id,
     endsAt: now + FRONT_RUN_CONFIG.treasureSeconds,
+    collectedAt: now,
     rewards,
     additionalRewards,
+    ...(Object.keys(branch).length ? { branch } : {}),
   };
-  issueTradeoffOffers(run, { kind: "treasure", id: chest.id });
   run.phase = "treasure";
+  return true;
+}
+
+/** 従来の宝箱報酬（ランダム強化。開錠優先の2段階目と代替抽選を含む）を1プレイヤー分付与する。 */
+function awardFrontTreasureReward(
+  run: FrontRun,
+  playerId: string,
+  chestId: number,
+): {
+  reward: FrontTreasureReward | null;
+  additional?: FrontTreasureReward;
+} {
+  const w = run.world;
+  const p = w.players.find((player) => player.id === playerId);
+  if (!p || p.hp <= 0 || !run.upgrades[playerId]) return { reward: null };
+  const awarded = awardFrontTreasureLevel(run.upgrades[playerId], chestId);
+  if (awarded) {
+    run.upgrades[playerId] = awarded.state;
+    const reward: FrontTreasureReward = {
+      kind: "upgrade",
+      cardId: awarded.cardId,
+      from: awarded.from,
+      to: awarded.to,
+    };
+    const second = awardFrontTreasureLevel(awarded.state, chestId, 2);
+    let additional: FrontTreasureReward | undefined;
+    if (second) {
+      run.upgrades[playerId] = second.state;
+      additional = {
+        kind: "upgrade",
+        cardId: second.cardId,
+        from: second.from,
+        to: second.to,
+      };
+    }
+    applyBuild(run, playerId);
+    return additional ? { reward, additional } : { reward };
+  }
+  const draw = drawFrontTreasureFallback(run.upgrades[playerId]);
+  run.upgrades[playerId] = draw.state;
+  if (draw.heal && p.hp < w.front!.players[playerId].maxHp) {
+    const amount = Math.min(
+      w.front!.players[playerId].maxHp - p.hp,
+      Math.ceil(w.front!.players[playerId].maxHp * 0.25),
+    );
+    p.hp += amount;
+    return { reward: { kind: "heal", amount } };
+  }
+  const amount = Math.min(10, 10000 - (run.treasureCoins?.[playerId] ?? 0));
+  (run.treasureCoins ??= {})[playerId] =
+    (run.treasureCoins?.[playerId] ?? 0) + amount;
+  return { reward: { kind: "coins", amount } };
+}
+
+function resolveFrontTreasureBranchRandom(run: FrontRun, playerId: string) {
+  const treasure = run.treasure;
+  if (!treasure) return;
+  const result = awardFrontTreasureReward(run, playerId, treasure.id);
+  if (result.reward) treasure.rewards[playerId] = result.reward;
+  if (result.additional)
+    (treasure.additionalRewards ??= {})[playerId] = result.additional;
+  if (treasure.branch) treasure.branch[playerId] = "random";
+}
+
+/** 未選択のまま宝箱フェーズが終わるプレイヤーは、デフォルトでランダム強化を付与する。 */
+function resolvePendingTreasureBranches(run: FrontRun) {
+  if (!run.treasure?.branch) return;
+  for (const [playerId, state] of Object.entries(run.treasure.branch))
+    if (state === "pending")
+      resolveFrontTreasureBranchRandom(run, playerId);
+}
+
+export function chooseFrontTreasureBranch(
+  run: FrontRun,
+  id: string,
+  request: FrontTreasureBranchDecision,
+): boolean {
+  if (
+    run.world.front?.survivalBuildVersion !== 1 ||
+    request.runId !== run.world.run ||
+    (request.branch !== "random" && request.branch !== "tradeoff") ||
+    run.phase !== "treasure" ||
+    !run.treasure ||
+    run.treasure.id !== request.treasureId ||
+    run.treasure.branch?.[id] !== "pending" ||
+    run.rewardEligible?.[id] === false ||
+    !run.world.players.some((p) => p.id === id && p.connected && p.hp > 0)
+  )
+    return false;
+  if (request.branch === "tradeoff") {
+    // 選択時点で候補が引けなくなっていたら、空振り防止としてランダム強化で解決する。
+    if (!issueTradeoffOffer(run, { kind: "treasure", id: run.treasure.id }, id))
+      resolveFrontTreasureBranchRandom(run, id);
+    else run.treasure.branch[id] = "tradeoff";
+    return true;
+  }
+  resolveFrontTreasureBranchRandom(run, id);
   return true;
 }
 function conclude(run: FrontRun, win: boolean, reason: string) {
@@ -1121,6 +1208,7 @@ function conclude(run: FrontRun, win: boolean, reason: string) {
     ? supportRewardAllocation(run.world, run.supportRewards, allowed)
     : undefined;
   if (run.supportRewards && allocation) run.supportRewards.settled = allocation;
+  resolvePendingTreasureBranches(run);
   run.treasure = undefined;
   for (const offer of run.tradeoffOffers ?? []) offer.result ??= "ineligible";
   if (run.world.front?.survivalBuildVersion === 1) run.world.front.chests = [];
@@ -1211,7 +1299,22 @@ export function stepFrontRun(
     return run;
   }
   if (run.phase === "treasure") {
-    if (run.treasure && now < run.treasure.endsAt) return run;
+    if (run.treasure) {
+      const pending = Object.values(run.treasure.branch ?? {}).includes(
+        "pending",
+      );
+      const collectedAt =
+        run.treasure.collectedAt ??
+        run.treasure.endsAt - FRONT_RUN_CONFIG.treasureSeconds;
+      const limit = pending
+        ? Math.max(
+            run.treasure.endsAt,
+            collectedAt + FRONT_RUN_CONFIG.treasureChoiceSeconds,
+          )
+        : run.treasure.endsAt;
+      if (now < limit) return run;
+      resolvePendingTreasureBranches(run);
+    }
     run.treasure = undefined;
     run.phase = run.finalResupplyDone ? "boss" : "combat";
     collectFrontXp(run.world);
@@ -1326,6 +1429,7 @@ export function getFrontRunView(run: FrontRun, id: string) {
         reward: FrontTreasureReward | null;
         additionalReward?: FrontTreasureReward;
       } | null,
+      treasureBranch: null as FrontTreasureBranchState | null,
       tradeoffPending: false,
       tradeoffs: undefined as readonly FrontTradeoffId[] | undefined,
       tradeoffOffer: null as {
@@ -1381,6 +1485,7 @@ export function getFrontRunView(run: FrontRun, id: string) {
           additionalReward: run.treasure.additionalRewards?.[id],
         }
       : null,
+    treasureBranch: run.treasure?.branch?.[id] ?? null,
     tradeoffPending: frontTradeoffPending(run),
     tradeoffs: s.tradeoffs,
     tradeoffOffer:

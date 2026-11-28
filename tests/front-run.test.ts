@@ -229,6 +229,7 @@ it("代償は宝箱と通常3択の後に個別提示し、辞退や再接続を
     createFrontRun,
     chooseFrontUpgrade,
     chooseFrontTradeoff,
+    chooseFrontTreasureBranch,
     getFrontRunView,
     stepFrontRun,
   } = await import("../src/shared/front-run");
@@ -264,16 +265,35 @@ it("代償は宝箱と通常3択の後に個別提示し、辞退や再接続を
   p1.connected = false;
   stepFrontRun(run, {}, 0.05, 1);
   expect(run.phase).toBe("treasure");
-  expect(run.tradeoffOffers).toHaveLength(2);
+  // 回収時点ではオファーは発行されず、2択が両員に残る。
+  expect(run.tradeoffOffers ?? []).toHaveLength(0);
+  expect(getFrontRunView(run, "p0").treasureBranch).toBe("pending");
   expect(getFrontRunView(run, "p0").tradeoffOffer).toBeNull();
+  const chooseTreasure = (id: string, treasureId: number) =>
+    chooseFrontTreasureBranch(run, id, {
+      runId: run.world.run,
+      treasureId,
+      branch: "tradeoff",
+    });
+  expect(chooseTreasure("p0", 20)).toBe(true);
+  expect(run.tradeoffOffers).toHaveLength(1);
+  // 切断中の p1 は選べず、選択待ちが残る間はフェーズが終わらない。
+  expect(chooseTreasure("p1", 20)).toBe(false);
   stepFrontRun(run, {}, 0.05, 4);
+  expect(run.phase).toBe("treasure");
+  p1.connected = true;
+  expect(chooseTreasure("p1", 20)).toBe(true);
+  expect(run.tradeoffOffers).toHaveLength(2);
+  stepFrontRun(run, {}, 0.05, 4.5);
   expect(run.phase).toBe("selection");
   expect(getFrontRunView(run, "p0").tradeoffOffer).toBeNull();
-  for (const id of ["p0", "p1"]) select(id, 4.1);
+  for (const id of ["p0", "p1"]) select(id, 4.6);
   stepFrontRun(run, {}, 0.05, 6);
   const offer = getFrontRunView(run, "p0").tradeoffOffer!;
   expect(offer.introductory).toBe(true);
-  expect(getFrontRunView(run, "p1").tradeoffOffer).toBeNull();
+  const p1Offer = getFrontRunView(run, "p1").tradeoffOffer!;
+  expect(p1Offer.id).not.toBe(offer.id);
+  expect(p1Offer.introductory).toBe(true);
   const request = { runId: run.world.run, offerId: offer.id, accept: false };
   expect(chooseFrontTradeoff(run, "p1", request)).toBe(false);
   stepFrontRun(run, {}, 0.05, 100);
@@ -282,13 +302,12 @@ it("代償は宝箱と通常3択の後に個別提示し、辞退や再接続を
   expect(chooseFrontTradeoff(run, "p0", { ...request, accept: true })).toBe(
     false,
   );
-  p1.connected = true;
   p1.hp = 0;
   expect(getFrontRunView(run, "p1").tradeoffOffer).toBeNull();
   p1.hp = run.world.front!.players.p1.maxHp;
   stepFrontRun(run, {}, 0.05, 101);
   const restored = getFrontRunView(run, "p1").tradeoffOffer!;
-  expect(restored.id).not.toBe(offer.id);
+  expect(restored.id).toBe(p1Offer.id);
   expect(restored.introductory).toBe(true);
   expect(
     chooseFrontTradeoff(run, "p1", {
@@ -299,6 +318,9 @@ it("代償は宝箱と通常3択の後に個別提示し、辞退や再接続を
   ).toBe(true);
   expect(run.upgrades.p1.tradeoffs).toEqual([restored.cardId]);
   stepFrontRun(run, {}, 0.05, 102);
+  expect(run.phase).toBe("treasure");
+  expect(chooseTreasure("p0", 21)).toBe(true);
+  expect(chooseTreasure("p1", 21)).toBe(true);
   stepFrontRun(run, {}, 0.05, 105);
   expect(run.tradeoffOffers).toHaveLength(4);
   expect(getFrontRunView(run, "p0").tradeoffOffer?.introductory).toBe(false);
