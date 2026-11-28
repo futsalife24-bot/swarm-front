@@ -14,8 +14,11 @@ import {
   checkDeveloperSession,
   developerRequested,
 } from "./client/developer-access";
+import { mountFirstPlayCheckBanner } from "./client/first-play-check";
 
 async function boot() {
+  // 初回プレイ確認モード中は、どの入口でも常時表示バーを出す。
+  mountFirstPlayCheckBanner();
   track("view");
   trackReturn();
   installInviteLaunch();

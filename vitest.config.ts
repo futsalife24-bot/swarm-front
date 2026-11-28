@@ -75,6 +75,7 @@ export default defineConfig({
       "tests/asset-download.test.ts",
       "tests/asset-download-manifest.test.ts",
       "tests/first-launch-download.test.ts",
+      "tests/first-play-check.test.ts",
       "tests/bgm-layout-return.test.ts",
       "tests/enemy-size.test.ts",
       "tests/foundry-attacks.test.ts",
