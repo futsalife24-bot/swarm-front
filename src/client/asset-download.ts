@@ -231,9 +231,15 @@ export class AssetDownloadStore {
     assets: DownloadAsset[],
     signal: AbortSignal,
     report: (p: DownloadProgress) => void,
+    options?: { ignoreSaved?: boolean },
   ) {
     const cache = await this.storage.open(DOWNLOAD_CACHE);
-    const saved = await this.saved(assets);
+    // ignoreSaved（初回プレイ確認モード用）: 保存済みでも必ず通信で取り直し、
+    // ダウンロードの所要時間・進捗・失敗分岐をそのまま確認できるようにする。
+    // 書き戻すのは検証済みの同一バイトのみで、キャッシュ自体は消さない。
+    const saved = options?.ignoreSaved
+      ? new Set<string>()
+      : await this.saved(assets);
     let completed = 0,
       bytes = 0;
     const update = () =>
@@ -250,9 +256,11 @@ export class AssetDownloadStore {
       if (!saved.has(a.url)) {
         let response: Response | undefined;
         // Reuse the existing lazy cache only after checking the actual bytes.
-        const old = await (
-          await this.storage.open("swarm-front-shell-v1")
-        ).match(key);
+        const old = options?.ignoreSaved
+          ? undefined
+          : await (
+              await this.storage.open("swarm-front-shell-v1")
+            ).match(key);
         if (old) {
           try {
             response = await this.verified(old, a, signal);

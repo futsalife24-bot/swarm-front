@@ -1,16 +1,18 @@
 // 初回プレイ確認モード（2026-11-29）の実ブラウザ確認。
-// 配置先: scripts/check-first-play-check.mjs（新規ファイル）
+// 配置先: scripts/check-first-play-check.mjs
 // 前提: npm run build 済み（dist/ があること）。
 // 本番ビルド＋実Service Worker＋一時プロファイルで確認する。
 // 管理者認証はこの確認専用サーバーが /api/developer/* を代行する
 // （配信物には含めない。実際の認証は本番サーバー側）。
-// 流れ: 実プロファイル作成 → 管理者モードから確認モード開始 →
-// 初回ゲートとチュートリアル開始を確認 → リセットで再びゲート →
-// 終了で実プロファイルがバイト単位で戻ることを確認。
+// 流れ: 実プロファイル作成（初回導線を通しで辿る: タイトルタップ→
+// ノイズ演出→ゲートで推奨ダウンロード→接続→訓練開始）→
+// 管理者モードから確認モード開始 → 同じ導線を通しで辿り直し、
+// 確認モードでもダウンロードが実際に通信で走ること（2026-11-29
+// 本人指摘: 温まったキャッシュだと即座に終わって試せなかった）→
+// リセットで再びゲート → 終了で実プロファイルがバイト単位で戻ること。
 import { chromium } from "@playwright/test";
 import { createServer } from "node:http";
 import {
-  readFileSync,
   existsSync,
   statSync,
   createReadStream,
@@ -85,11 +87,17 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 page.on("pageerror", (error) => errors.push(error.message));
+// アセットの実ダウンロード（SW を迂回する __swarm_asset 付き取得）を数える。
+let assetFetches = 0;
+page.on("request", (request) => {
+  if (request.url().includes("__swarm_asset")) assetFetches++;
+});
 
 const STATE_KEY = "swarm-front-firstplay-check-v1";
 const SNAPSHOT_KEY = "swarm-front-firstplay-snapshot-v1";
 const PROGRESS_KEY = "swarm-front-shared-progress-v3";
 const FLAGS_KEY = "swarm-front-tutorial-v1";
+const PRELOAD_CACHE = "swarm-front-preload-v1";
 
 const storageMap = () =>
   page.evaluate(() => {
@@ -115,14 +123,48 @@ const canonicalHash = (entries) =>
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
   }, entries);
-const enterTitle = async () => {
-  await page.locator("#home-settings").waitFor({ timeout: 60000 });
-  if (await page.locator(".title-entry-start").isVisible()) {
-    await page.locator(".title-entry-start").click();
-    await page.locator(".title-entry-start").waitFor({ state: "hidden" });
-  }
+const preloadCount = () =>
+  page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    return (await cache.keys()).length;
+  }, PRELOAD_CACHE);
+const settleServiceWorker = async () => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+};
+/** タイトルを開き、初回演出（dataset.opening の推移）を記録する。 */
+const enterTitleWatchOpening = async () => {
+  await page.locator("#home-settings").waitFor({ timeout: 60000 });
+  const sequence = [];
+  if (await page.locator(".title-entry-start").isVisible()) {
+    await page.locator(".title-entry-start").click();
+    const start = Date.now();
+    let last;
+    while (Date.now() - start < 20000) {
+      const now = await page.evaluate(() => {
+        const entry = document.querySelector("dialog.title-entry");
+        return {
+          opening: entry?.dataset.opening ?? null,
+          entryOpen: !!entry?.open,
+          gate: !!document.querySelector(".first-download-dialog"),
+          connection: !!document.querySelector(".tutorial-connection"),
+        };
+      });
+      const key = `${now.opening}|${now.gate}|${now.connection}`;
+      if (key !== last) {
+        sequence.push(now.opening);
+        last = key;
+      }
+      if (now.gate || now.connection || (!now.entryOpen && !now.opening))
+        break;
+      await page.waitForTimeout(100);
+    }
+  }
+  await settleServiceWorker();
+  return sequence;
+};
+const enterTitle = async () => {
+  await enterTitleWatchOpening();
 };
 const gateDialog = () =>
   page.locator(":root > body > .first-download-dialog");
@@ -134,28 +176,91 @@ const skipGate = async () => {
     .click();
   await dialog.waitFor({ state: "detached" });
 };
+/** ゲートで推奨ダウンロードを選び、実際に通信で走ることを確かめる。 */
+const chooseRecommendedAndVerifyDownload = async () => {
+  const dialog = gateDialog();
+  await dialog.waitFor({ timeout: 60000 });
+  await page.waitForFunction(
+    () =>
+      !document
+        .querySelector('[data-first-choice="recommended"]')
+        ?.hasAttribute("disabled"),
+    undefined,
+    { timeout: 30000 },
+  );
+  assetFetches = 0;
+  const samples = new Set();
+  const start = Date.now();
+  await page
+    .locator(
+      ':root > body > .first-download-dialog [data-first-choice="recommended"]',
+    )
+    .click();
+  while (await dialog.isVisible().catch(() => false)) {
+    const status = await page.evaluate(
+      () =>
+        document.querySelector(".first-download-status")?.textContent ?? "",
+    );
+    if (status) samples.add(status);
+    if (Date.now() - start > 300000) throw new Error("ダウンロードが終わらない");
+    await page.waitForTimeout(200);
+  }
+  return {
+    ms: Date.now() - start,
+    assetFetches,
+    distinctStatuses: samples.size,
+  };
+};
 const expectTutorialConnection = async () => {
   const dialog = page.locator("body > .tutorial-connection");
   await dialog.waitFor({ timeout: 60000 });
   return dialog;
 };
+const waitConnectionReady = () =>
+  page.waitForFunction(
+    () =>
+      !document.querySelector("#pt-offer-training")?.hasAttribute("disabled"),
+    undefined,
+    { timeout: 60000 },
+  );
+/** 接続画面で訓練を受け、チュートリアル画面が立つことを確かめる。 */
+const acceptTrainingAndVerifyStart = async () => {
+  const connection = await expectTutorialConnection();
+  await waitConnectionReady();
+  await page.locator("#pt-offer-training").click();
+  await connection.waitFor({ state: "detached", timeout: 30000 });
+  await page.waitForFunction(
+    () => {
+      const first = document.querySelector("#ui")?.firstElementChild;
+      return (
+        (first?.className ?? "").includes("tutorial-stage") ||
+        document.querySelector("#pause")?.hidden === false
+      );
+    },
+    undefined,
+    { timeout: 60000 },
+  );
+};
 
 try {
-  // 0) 実プロファイルを作る: 新規 → ゲートをスキップ → 訓練を断って進行を作成。
+  // 0) 実プロファイルを作る: 新規 → タイトルタップ（ノイズ演出）→
+  // ゲートで推奨ダウンロード → 接続 → 訓練開始まで通しで辿る。
+  // その後ホームへ戻り、進行を持った既存プレイヤーにする。
   await page.goto(origin, { waitUntil: "domcontentloaded" });
-  await enterTitle(page);
-  await skipGate();
-  {
-    const connection = await expectTutorialConnection();
-    await page.waitForFunction(
-      () =>
-        !document.querySelector("#pt-offer-later")?.hasAttribute("disabled"),
-      undefined,
-      { timeout: 30000 },
-    );
-    await page.locator("#pt-offer-later").click();
-    await connection.waitFor({ state: "detached" });
-  }
+  const freshOpening = await enterTitleWatchOpening();
+  assert.ok(
+    freshOpening.includes("noise"),
+    `新規の初回演出にノイズが無い: ${freshOpening}`,
+  );
+  results.freshOpeningSequence = freshOpening;
+  const freshDownload = await chooseRecommendedAndVerifyDownload();
+  assert.ok(
+    freshDownload.assetFetches > 0,
+    "新規の推奨ダウンロードで通信が発生していない",
+  );
+  results.freshDownload = freshDownload;
+  await acceptTrainingAndVerifyStart();
+  results.freshTutorialStarted = true;
   await page.waitForFunction(
     (key) => !!localStorage.getItem(key),
     PROGRESS_KEY,
@@ -193,6 +298,9 @@ try {
   const real = results.bootIdempotent ? baseline : baseline2;
   results.realKeyCount = Object.keys(real).length;
   const realHash = await canonicalHash(real);
+  const realPreloadCount = await preloadCount();
+  assert.ok(realPreloadCount > 0, "実プロファイルの事前保存が空");
+  results.realPreloadCount = realPreloadCount;
 
   // 1) 管理者モード → 設定 → 初回プレイ確認モードを開始。
   await page.goto(`${origin}/?developer=1`, {
@@ -205,7 +313,36 @@ try {
   results.settingsEntryShown = true;
   await entry.click();
   const confirm = page.locator("#pt-confirm");
-  await confirm.waitFor({ timeout: 30000 });
+  try {
+    await confirm.waitFor({ timeout: 15000 });
+  } catch {
+    // 診断: 物理クリックが飲まれた場合に、覆っている要素と
+    // プログラムからの click() で進めるかを記録する（無言で通さない）。
+    results.entryClickDiagnostic = await page.evaluate(() => {
+      const el = document.querySelector("#pt-firstplay-entry");
+      const rect = el?.getBoundingClientRect();
+      const hit = rect
+        ? document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          )
+        : null;
+      return {
+        hitTag: hit?.tagName ?? null,
+        hitClass: hit?.className ?? null,
+        hitIsEntry: hit === el,
+        openDialogs: [...document.querySelectorAll("dialog[open]")].map(
+          (d) => d.className,
+        ),
+        fullscreen: !!document.fullscreenElement,
+      };
+    });
+    await page.evaluate(() =>
+      document.querySelector("#pt-firstplay-entry")?.click(),
+    );
+    results.entryClickFallbackUsed = true;
+    await confirm.waitFor({ timeout: 30000 });
+  }
   await confirm.click();
   // 通常プレイヤーとして再起動し、バナーが常時表示される。
   await page.waitForFunction(
@@ -224,22 +361,44 @@ try {
   assert.equal(state.snapshotHash, realHash);
   assert.notEqual(during[PROGRESS_KEY], real[PROGRESS_KEY]);
   results.snapshotMatchesReal = true;
+  // キャッシュは消えていない（実プロファイルの事前保存がそのまま残る）。
+  assert.equal(await preloadCount(), realPreloadCount);
+  results.cacheUntouchedOnEnter = true;
   await page.screenshot({ path: `${out}/banner-844.png` });
-  // 初回導線: ゲートの3択が出て、スキップするとチュートリアルが最初から始まる。
-  await enterTitle(page);
+  // 初回導線を通しで辿る: タイトルタップ（ノイズ演出）→ ゲート →
+  // 推奨ダウンロード（確認モードでも実際に通信で走る）→ 接続 → 訓練開始。
+  const checkOpening = await enterTitleWatchOpening();
+  assert.ok(
+    checkOpening.includes("noise"),
+    `確認モードの初回演出にノイズが無い: ${checkOpening}`,
+  );
+  results.checkOpeningSequence = checkOpening;
   await gateDialog().waitFor({ timeout: 60000 });
   results.gateShownInCheckMode = true;
   await page.screenshot({ path: `${out}/gate-844.png` });
-  await skipGate();
-  await expectTutorialConnection();
-  results.tutorialFromStart = true;
-  const sandboxFlags = JSON.parse(
-    (await storageMap())[FLAGS_KEY],
+  const checkDownload = await chooseRecommendedAndVerifyDownload();
+  assert.ok(
+    checkDownload.assetFetches > 0,
+    "確認モードの推奨ダウンロードが通信なしで終わった（キャッシュで即完了）",
   );
+  assert.ok(
+    checkDownload.distinctStatuses >= 2,
+    "確認モードの推奨ダウンロードで進捗表示が進んでいない",
+  );
+  results.checkDownload = checkDownload;
+  // ダウンロード後もキャッシュの件数は変わらない（同一内容の上書きのみ）。
+  assert.equal(await preloadCount(), realPreloadCount);
+  results.cacheCountStableAfterCheckDownload = true;
+  await acceptTrainingAndVerifyStart();
+  results.tutorialFromStart = true;
+  const sandboxFlags = JSON.parse((await storageMap())[FLAGS_KEY]);
   assert.ok(sandboxFlags.seen.includes("ftue:download-choice"));
   results.sandboxFlagRecorded = true;
+  await page.screenshot({ path: `${out}/tutorial-844.png` });
 
-  // 2) バナーのリセット: 再びゲートから始まり、退避は無傷。
+  // 2) 再読み込み → バナーのリセット: 再びゲートから始まり、退避は無傷。
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#firstplay-check-banner").waitFor({ timeout: 60000 });
   await page.locator("#firstplay-check-banner [data-firstplay-reset]").click();
   await page.locator("#firstplay-check-banner").waitFor({ timeout: 60000 });
   await enterTitle(page);
@@ -276,6 +435,9 @@ try {
     results.restoredByteIdentical = false;
     results.restoredSaveMatches = true;
   }
+  // 終了後もキャッシュは実プロファイルのまま残っている。
+  assert.equal(await preloadCount(), realPreloadCount);
+  results.cacheUntouchedAfterExit = true;
   results.pageErrors = errors;
   assert.equal(errors.length, 0);
   results.pass = true;

@@ -18,6 +18,7 @@ import {
   type DownloadManifest,
 } from "./asset-download";
 import { closeMenuDialog, menuDialog } from "./menu-ui";
+import { isFirstPlayCheckActive } from "./first-play-check";
 import { hasSeen, markSeen, type TutorialFlag } from "./tutorial-flags";
 import "./first-launch-download.css";
 
@@ -142,6 +143,10 @@ export function openFirstLaunchDownload(onDone: () => void) {
           progress.value = p.bytes;
           status.textContent = `保存 ${p.completed}/${p.total} 件 · ${formatDownloadBytes(p.bytes)} / ${formatDownloadBytes(p.totalBytes)}`;
         },
+        // 初回プレイ確認モードでは、保存済みの端末でもダウンロードが
+        // 実際に走るようにする（本人の指摘 2026-11-29）。キャッシュは
+        // 消さず、検証済みの同一バイトを書き戻すだけなので無害。
+        { ignoreSaved: isFirstPlayCheckActive() },
       );
       finish();
     } catch (error) {
