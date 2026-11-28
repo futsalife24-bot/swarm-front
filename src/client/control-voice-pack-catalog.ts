@@ -12,6 +12,7 @@ export type ControlVoicePackEntry = (
   clips: number;
   sets: Record<string, number>;
   previous?: { url: string; sha256: string };
+  replaced?: { url: string; sha256: string; excludedKey: string };
 };
 export type VoicePackRole = ControlVoicePackEntry["role"];
 export const CONTROL_VOICE_PACK_FORMAT = 1;
@@ -131,15 +132,21 @@ export const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [
   {
     role: "control",
     voice: "raseru",
-    url: "assets/voice-packs/control-voice-raseru-v2.bin",
-    bytes: 25941327,
-    sha256: "b05c0bfcea67a2642c3e5b8fa947ed58d2af43149a29eea6d99bb8599b1fee24",
+    url: "assets/voice-packs/control-voice-raseru-v3.bin",
+    bytes: 25941719,
+    sha256: "1bd2a7e758b29a1da5f003f230c04e1bdedf57d12a6a161251058f41c07bbeac",
     clips: 652,
     sets: { "voice-control-raseru-v1": 652 },
     previous: {
       url: "assets/voice-packs/control-voice-raseru-v1.bin",
       sha256:
         "0b68f06319729687e3ba8a1a7ccc61b70725ea066240c454f4a13e45402148d3",
+    },
+    replaced: {
+      url: "assets/voice-packs/control-voice-raseru-v2.bin",
+      sha256:
+        "b05c0bfcea67a2642c3e5b8fa947ed58d2af43149a29eea6d99bb8599b1fee24",
+      excludedKey: "voice-control-raseru-v1/enemy-report-calyx",
     },
   },
   {
