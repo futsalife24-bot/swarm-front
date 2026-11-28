@@ -125,6 +125,36 @@ describe("事前保存の範囲と整合性", () => {
     expect(saved!.headers.get(DOWNLOAD_HASH)).toBe(second.sha256);
     expect(fetcher.mock.calls[1]).toBeDefined();
   });
+  it("ignoreSaved では保存済みでも必ず取り直し、検証済みの内容で上書きする", async () => {
+    const mem = memory();
+    const fetcher = vi.fn(
+      async () =>
+        new Response("data", {
+          headers: { "content-type": "model/gltf-binary" },
+        }),
+    );
+    const store = new AssetDownloadStore(
+      base,
+      mem.storage,
+      fetcher as typeof fetch,
+    );
+    const a = asset("assets/a.glb");
+    const signal = new AbortController().signal;
+    await store.download([a], signal, () => {});
+    await store.download([a], signal, () => {});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const progresses: number[] = [];
+    await store.download([a], signal, (p) => progresses.push(p.completed), {
+      ignoreSaved: true,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(progresses.at(-1)).toBe(1);
+    const saved = await (
+      await mem.storage.open(DOWNLOAD_CACHE)
+    ).match(assetUrl(a.url, base));
+    expect(await saved!.text()).toBe("data");
+    expect(saved!.headers.get(DOWNLOAD_HASH)).toBe(a.sha256);
+  });
   it("中断後は完了ファイルを保持し、未完了分だけ再開する", async () => {
     const mem = memory(),
       abort = new AbortController();
