@@ -118,12 +118,19 @@
 .front-treasure-intro {
   color: #ffb37e;
 }
+/* グリッド/フレックスの子は既定で内容より縮まないため、選択画面では明示的に縮小を許可する。 */
+.front-treasure-choice {
+  min-height: 0;
+}
 .front-treasure-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   flex: 1;
   min-height: 0;
+}
+.front-treasure-choice .sc-card[data-size="L"] .sc-art {
+  max-height: 72px;
 }
 .front-treasure-option {
   display: flex;
