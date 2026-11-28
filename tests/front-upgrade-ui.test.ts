@@ -144,7 +144,7 @@ describe("強化状況の表示", () => {
   });
 });
 
-it("代償は弱点を先に提示し、取得後は段階なしで1枠を使う", async () => {
+it("代償は弱点を先に提示し、取得後は段階なしで別枠に残る", async () => {
   const { frontTradeoffMarkup } =
     await import("../src/client/front-upgrade-ui");
   const offered = {
@@ -165,6 +165,7 @@ it("代償は弱点を先に提示し、取得後は段階なしで1枠を使う
   ).not.toContain("弱点をひとつ引き受けて");
   const v = { ...view(), growthVersion: 3, tradeoffs: ["trident" as const] };
   expect(frontUpgradeStrip(v, "/")).toContain("三叉銃身（代償）");
-  expect(frontUpgradeDetails(v, "/")).toContain("1/6枠");
+  // 代償は別枠なので、通常カードの種数（0種）のまま 0/6枠 と表示される。
+  expect(frontUpgradeDetails(v, "/")).toContain("0/6枠");
   expect(frontUpgradeDetails(v, "/")).toContain('data-upgrade="trident"');
 });

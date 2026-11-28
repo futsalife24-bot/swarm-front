@@ -145,11 +145,36 @@ it("実通信でボス級の箱を拾い、各人へ報酬と停止を伝えて�
   const treasureId = pause[0].frontView.treasure.id;
   for (const state of pause) {
     expect(state.frontView.treasure.id).toBe(treasureId);
-    expect(state.frontView.treasure.reward).toMatchObject({ kind: "upgrade" });
-    expect(state.frontView.picks).toBe(2);
+    // 2択の選択待ちでは報酬はまだ付与されない。
+    expect(state.frontView.treasureBranch).toBe("pending");
+    expect(state.frontView.treasure.reward).toBeNull();
+    expect(state.frontView.picks).toBe(1);
     expect(state.frontView.treasureCoins).toBe(0);
     expect(state.frontView.levelUpAt).toBeNull();
     expect(state.world.front.chests).toHaveLength(0);
+  }
+  // 両員がランダム強化を選ぶと、従来どおりの報酬が付与される。
+  for (const [index, client] of [host, guest].entries())
+    client.send({
+      type: "frontTreasureBranch",
+      request: {
+        runId: pause[index].world.run,
+        treasureId,
+        branch: "random",
+      },
+    });
+  const awarded = await Promise.all(
+    [host, guest].map((client) =>
+      client.wait(
+        (message) =>
+          message.type === "state" &&
+          message.frontView?.treasure?.reward?.kind === "upgrade",
+      ),
+    ),
+  );
+  for (const state of awarded) {
+    expect(state.frontView.treasure.reward).toMatchObject({ kind: "upgrade" });
+    expect(state.frontView.picks).toBe(2);
   }
   const xp = await host.wait(
     (message) =>
