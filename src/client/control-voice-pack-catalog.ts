@@ -166,15 +166,21 @@ export const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [
   {
     role: "control",
     voice: "nikorasu",
-    url: "assets/voice-packs/control-voice-nikorasu-v2.bin",
-    bytes: 21776945,
-    sha256: "97bbbbcb42968bdde59f4671afbdb56fd9ec62b7a219fc7e291dc0e29e399395",
+    url: "assets/voice-packs/control-voice-nikorasu-v3.bin",
+    bytes: 21776318,
+    sha256: "0a060521c3632b5de9257b84d362a0c08f95a88df029aece66f33ad258638cc8",
     clips: 652,
     sets: { "voice-control-nikorasu-v1": 652 },
     previous: {
-      url: "assets/voice-packs/control-voice-nikorasu-v1.bin",
+      url: "assets/voice-packs/control-voice-nikorasu-v2.bin",
       sha256:
-        "aa7df1ba0c9ed6f110643d130f67517a961a9ab4c4b24464327eb378a2fe4abc",
+        "97bbbbcb42968bdde59f4671afbdb56fd9ec62b7a219fc7e291dc0e29e399395",
+    },
+    replaced: {
+      url: "assets/voice-packs/control-voice-nikorasu-v2.bin",
+      sha256:
+        "97bbbbcb42968bdde59f4671afbdb56fd9ec62b7a219fc7e291dc0e29e399395",
+      excludedKey: "voice-control-nikorasu-v1/report-calyx-form-a-short",
     },
   },
   {
