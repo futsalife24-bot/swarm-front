@@ -83,7 +83,7 @@ function treasureChoiceMarkup(view: FrontRunView, base: string) {
   }
   if (choice?.tradeoffCardId) {
     options.push(
-      `<div class="front-treasure-option front-treasure-option-tradeoff">${renderSurvivalCardL(frontTradeoffCardView(choice.tradeoffCardId), false)}<button id="front-treasure-tradeoff">代償カードを受け取る</button></div>`,
+      `<div class="front-treasure-option front-treasure-option-tradeoff">${renderSurvivalCardL(frontTradeoffCardView(choice.tradeoffCardId, base), false)}<button id="front-treasure-tradeoff">代償カードを受け取る</button></div>`,
     );
   }
   if (!options.length)
@@ -103,7 +103,7 @@ export function frontTreasureMarkup(
   } else if (view.treasureBranch === "tradeoff") {
     result = view.treasure?.tradeoffCardId
       ? renderSurvivalCardL(
-          frontTradeoffCardView(view.treasure.tradeoffCardId),
+          frontTradeoffCardView(view.treasure.tradeoffCardId, base),
           false,
         )
       : '<p class="front-treasure-wait">代償カードを取得しました</p>';

@@ -1374,7 +1374,7 @@ function paintOverlay() {
   } else if (info.tradeoffOffer) {
     const offer = info.tradeoffOffer;
     const runId = world.run;
-    ui.innerHTML = frontTradeoffMarkup(offer);
+    ui.innerHTML = frontTradeoffMarkup(offer, import.meta.env.BASE_URL);
     const decide = (accept: boolean) => {
       const request = { runId, offerId: offer.id, accept };
       clearInput();

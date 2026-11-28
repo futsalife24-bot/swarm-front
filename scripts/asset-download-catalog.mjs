@@ -129,18 +129,18 @@ export function collectCurrentAssetPacks(root) {
     ...matches(atlas, /"([a-z-]+)"/g),
     ...fusions.slice(0, atlasCount),
   ]);
-  if (
-    !upgradeUi.includes(
-      'rebuild/upgrades/${id}.${FRONT_ELEMENT_IDS.includes(id) ? "svg" : "png"}',
-    )
-  )
+  if (!upgradeUi.includes("rebuild/upgrades/${id}.png"))
     throw new Error("Upgrade icon layout changed");
-  const elementIds = new Set(
-    matches(
-      section(upgrade, "export const FRONT_ELEMENT_IDS", "];"),
-      /"([a-z-]+)"/g,
+  const tradeoffIds = matches(
+    section(
+      source("src/shared/front-tradeoffs.ts"),
+      "export const FRONT_TRADEOFFS",
+      "\n} as const;",
     ),
+    /^  "?([a-z-]+)"?:/gm,
   );
+  if (tradeoffIds.length !== 18)
+    throw new Error("Tradeoff icon catalog changed");
   const cardArt = source("src/client/survival-card-art.ts");
   const artIds = new Set(matches(cardArt, /^  "([a-z-]+)":/gm));
   const artFiles = matches(cardArt, /"(rebuild\/card-art\/[^"\n]+\.webp)"/g);
@@ -160,9 +160,7 @@ export function collectCurrentAssetPacks(root) {
     throw new Error("Gear icon layout changed");
   const icons = ids
     .filter((id) => !atlasIds.has(id) && !artIds.has(id))
-    .map(
-      (id) => `rebuild/upgrades/${id}.${elementIds.has(id) ? "svg" : "png"}`,
-    );
+    .map((id) => `rebuild/upgrades/${id}.png`);
   const ui = [
     one(
       source("src/client/home-screen.ts"),
@@ -178,6 +176,7 @@ export function collectCurrentAssetPacks(root) {
     "assets/ui/weapon-unlocked.png",
     one(upgradeUi, /(rebuild\/upgrades\/fusion-atlas\.png)/g, "fusion atlas"),
     ...icons,
+    ...tradeoffIds.map((id) => `rebuild/tradeoffs/${id}.png`),
     ...artFiles.flatMap((file) => [file, file.replace(".webp", "-thumb.webp")]),
     ...cardFrames,
   ];
