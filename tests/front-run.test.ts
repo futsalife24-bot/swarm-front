@@ -224,11 +224,10 @@ describe("更新前の改装版互換の戦闘起点と上限", () => {
   });
 });
 
-it("代償は宝箱と通常3択の後に個別提示し、辞退や再接続を処理する", async () => {
+it("代償は宝箱で中身を見せてから選ばせ、選んだらその場で取得する（再接続も処理する）", async () => {
   const {
     createFrontRun,
     chooseFrontUpgrade,
-    chooseFrontTradeoff,
     chooseFrontTreasureBranch,
     getFrontRunView,
     stepFrontRun,
@@ -265,10 +264,14 @@ it("代償は宝箱と通常3択の後に個別提示し、辞退や再接続を
   p1.connected = false;
   stepFrontRun(run, {}, 0.05, 1);
   expect(run.phase).toBe("treasure");
-  // 回収時点ではオファーは発行されず、2択が両員に残る。
+  // 回収時点ではオファーは発行されず、両候補を見せる2択が両員に残る。
   expect(run.tradeoffOffers ?? []).toHaveLength(0);
   expect(getFrontRunView(run, "p0").treasureBranch).toBe("pending");
   expect(getFrontRunView(run, "p0").tradeoffOffer).toBeNull();
+  const p0Choice = getFrontRunView(run, "p0").treasureChoice!;
+  expect(p0Choice.tradeoffCardId).toBeTruthy();
+  expect(p0Choice.randomReward?.kind).toBe("upgrade");
+  expect(p0Choice.introductory).toBe(true);
   const chooseTreasure = (id: string, treasureId: number) =>
     chooseFrontTreasureBranch(run, id, {
       runId: run.world.run,
@@ -276,54 +279,45 @@ it("代償は宝箱と通常3択の後に個別提示し、辞退や再接続を
       branch: "tradeoff",
     });
   expect(chooseTreasure("p0", 20)).toBe(true);
+  // 選んだらその場で、見せた候補を取得する。再送では二重に取得できない。
+  expect(run.upgrades.p0.tradeoffs).toEqual([p0Choice.tradeoffCardId]);
   expect(run.tradeoffOffers).toHaveLength(1);
+  expect(run.tradeoffOffers![0]).toMatchObject({
+    playerId: "p0",
+    cardId: p0Choice.tradeoffCardId,
+    result: "accepted",
+  });
+  expect(chooseTreasure("p0", 20)).toBe(false);
   // 切断中の p1 は選べず、選択待ちが残る間はフェーズが終わらない。
   expect(chooseTreasure("p1", 20)).toBe(false);
   stepFrontRun(run, {}, 0.05, 4);
   expect(run.phase).toBe("treasure");
+  // 再接続後は、切断前と同じプレビューを見て選べる。
   p1.connected = true;
+  const p1Choice = getFrontRunView(run, "p1").treasureChoice!;
+  expect(p1Choice.tradeoffCardId).toBeTruthy();
   expect(chooseTreasure("p1", 20)).toBe(true);
+  expect(run.upgrades.p1.tradeoffs).toEqual([p1Choice.tradeoffCardId]);
   expect(run.tradeoffOffers).toHaveLength(2);
   stepFrontRun(run, {}, 0.05, 4.5);
   expect(run.phase).toBe("selection");
   expect(getFrontRunView(run, "p0").tradeoffOffer).toBeNull();
   for (const id of ["p0", "p1"]) select(id, 4.6);
+  // 戦闘へ戻ると次の宝箱が回収され、初回説明はもう出ない。
   stepFrontRun(run, {}, 0.05, 6);
-  const offer = getFrontRunView(run, "p0").tradeoffOffer!;
-  expect(offer.introductory).toBe(true);
-  const p1Offer = getFrontRunView(run, "p1").tradeoffOffer!;
-  expect(p1Offer.id).not.toBe(offer.id);
-  expect(p1Offer.introductory).toBe(true);
-  const request = { runId: run.world.run, offerId: offer.id, accept: false };
-  expect(chooseFrontTradeoff(run, "p1", request)).toBe(false);
-  stepFrontRun(run, {}, 0.05, 100);
-  expect(getFrontRunView(run, "p0").tradeoffOffer).toEqual(offer);
-  expect(chooseFrontTradeoff(run, "p0", request)).toBe(true);
-  expect(chooseFrontTradeoff(run, "p0", { ...request, accept: true })).toBe(
-    false,
-  );
-  p1.hp = 0;
-  expect(getFrontRunView(run, "p1").tradeoffOffer).toBeNull();
-  p1.hp = run.world.front!.players.p1.maxHp;
-  stepFrontRun(run, {}, 0.05, 101);
-  const restored = getFrontRunView(run, "p1").tradeoffOffer!;
-  expect(restored.id).toBe(p1Offer.id);
-  expect(restored.introductory).toBe(true);
-  expect(
-    chooseFrontTradeoff(run, "p1", {
-      ...request,
-      offerId: restored.id,
-      accept: true,
-    }),
-  ).toBe(true);
-  expect(run.upgrades.p1.tradeoffs).toEqual([restored.cardId]);
-  stepFrontRun(run, {}, 0.05, 102);
   expect(run.phase).toBe("treasure");
+  expect(getFrontRunView(run, "p0").treasureChoice?.introductory).toBe(false);
+  expect(getFrontRunView(run, "p1").treasureChoice?.introductory).toBe(false);
   expect(chooseTreasure("p0", 21)).toBe(true);
   expect(chooseTreasure("p1", 21)).toBe(true);
-  stepFrontRun(run, {}, 0.05, 105);
   expect(run.tradeoffOffers).toHaveLength(4);
-  expect(getFrontRunView(run, "p0").tradeoffOffer?.introductory).toBe(false);
+  expect(run.upgrades.p0.tradeoffs).toHaveLength(2);
+  expect(run.upgrades.p1.tradeoffs).toHaveLength(2);
+  expect(run.upgrades.p0.tradeoffs![0]).not.toBe(
+    run.upgrades.p0.tradeoffs![1],
+  );
+  stepFrontRun(run, {}, 0.05, 9);
+  expect(run.phase).not.toBe("treasure");
 });
 
 it("開錠優先は発行済み権利を保持し、プレイヤーごとに次の閾値を変える", async () => {

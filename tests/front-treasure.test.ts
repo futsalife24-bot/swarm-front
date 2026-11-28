@@ -87,13 +87,19 @@ it("BASTION撃破はXPに加え宝箱を落とし、拾うと生存中の各人�
   // p1（切断中）が未選択の間は従来の表示時間を過ぎてもフェーズが延びる。
   stepFrontRun(r, {}, 0.05, 1 + FRONT_RUN_CONFIG.treasureSeconds);
   expect(r.phase).toBe("treasure");
-  // 上限の20秒でデフォルト解決され、p1 にもランダム強化が付与される。
+  const p1Preview = getFrontRunView(r, "p1").treasureChoice!;
+  expect(p1Preview.randomReward?.kind).toBe("upgrade");
+  // 上限の20秒でデフォルト解決され、p1 にもランダム強化が付与される。付与はプレビューどおり。
   stepFrontRun(r, {}, 0.05, 1 + FRONT_RUN_CONFIG.treasureChoiceSeconds);
   expect(r.phase).not.toBe("treasure");
   expect(getFrontRunView(r, "p0").treasure).toBeNull();
   expect(r.upgrades.p0.bonusPicks).toBe(1);
   expect(r.upgrades.p1.bonusPicks).toBe(1);
   expect(r.upgrades.p1.picks).toBe(2);
+  if (p1Preview.randomReward?.kind === "upgrade")
+    expect(r.upgrades.p1.levels[p1Preview.randomReward.cardId]).toBe(
+      p1Preview.randomReward.to,
+    );
   expect(isValidFrontUpgradeState(r.upgrades.p1)).toBe(true);
 });
 
@@ -302,43 +308,50 @@ it("開錠優先の1段階目で全て最大になったら追加報酬に振り
   expect(p.hp - previousHp).toBeCloseTo(view.maxHp - previousMaxHp);
 });
 
-it("代償を選ぶとオファーは本人にだけ発行され、辞退したら報酬もカードも無い", () => {
+it("代償を選ぶと、その場で見せた候補を取得し、ランダム強化は受け取れない", () => {
   const r = run(["p0", "p1"]);
   const p = r.world.players[0];
   r.world.front!.chests = [{ id: 300, x: p.x, y: p.y ?? 0, z: p.z }];
   stepFrontRun(r, {}, 0.05, 1);
+  // 開封時点で両候補が確定し、画面へ出ている。
+  const choice = getFrontRunView(r, "p0").treasureChoice!;
+  expect(choice).toBeTruthy();
+  expect(choice.tradeoffCardId).toBeTruthy();
+  expect(choice.randomReward?.kind).toBe("upgrade");
+  expect(choice.introductory).toBe(true);
   const request = {
     runId: r.world.run,
     treasureId: 300,
     branch: "tradeoff" as const,
   };
   expect(chooseFrontTreasureBranch(r, "p0", request)).toBe(true);
-  // 再送してもオファーは二重に発行されない。
+  // 再送しても二重に取得できない。
   expect(chooseFrontTreasureBranch(r, "p0", request)).toBe(false);
+  // 見せた候補をそのまま取得し、オファー記録は accepted で残る。
+  expect(r.upgrades.p0.tradeoffs).toEqual([choice.tradeoffCardId]);
   expect(r.tradeoffOffers).toHaveLength(1);
-  expect(r.tradeoffOffers![0].playerId).toBe("p0");
+  expect(r.tradeoffOffers![0]).toMatchObject({
+    playerId: "p0",
+    cardId: choice.tradeoffCardId,
+    result: "accepted",
+  });
   expect(getFrontRunView(r, "p0").treasureBranch).toBe("tradeoff");
   expect(getFrontRunView(r, "p0").treasure?.reward).toBeNull();
-  // p1 はランダム強化を選び、p0 の選択に干渉しない。
+  expect(getFrontRunView(r, "p0").treasure?.tradeoffCardId).toBe(
+    choice.tradeoffCardId,
+  );
+  expect(getFrontRunView(r, "p0").tradeoffOffer).toBeNull();
+  expect(getFrontRunView(r, "p0").treasureChoice).toBeNull();
+  // p1 はランダム強化を選び、p0 の選択に干渉しない。付与はプレビューどおり。
+  const p1Choice = getFrontRunView(r, "p1").treasureChoice!;
   expect(
     chooseFrontTreasureBranch(r, "p1", { ...request, branch: "random" }),
   ).toBe(true);
-  expect(getFrontRunView(r, "p1").treasure?.reward?.kind).toBe("upgrade");
+  expect(getFrontRunView(r, "p1").treasure?.reward).toEqual(
+    p1Choice.randomReward,
+  );
+  expect(r.upgrades.p1.tradeoffs ?? []).toHaveLength(0);
   expect(r.tradeoffOffers).toHaveLength(1);
-  stepFrontRun(r, {}, 0.05, 4);
-  const offer = getFrontRunView(r, "p0").tradeoffOffer!;
-  expect(offer).toBeTruthy();
-  expect(getFrontRunView(r, "p1").tradeoffOffer).toBeNull();
-  expect(
-    chooseFrontTradeoff(r, "p0", {
-      runId: r.world.run,
-      offerId: offer.id,
-      accept: false,
-    }),
-  ).toBe(true);
-  expect(r.upgrades.p0.tradeoffs ?? []).toHaveLength(0);
-  expect(r.upgrades.p0.bonusPicks ?? 0).toBe(0);
-  expect(r.upgrades.p0.picks).toBe(1);
 });
 
 it("代償を2枚所持していると2択は出ず、従来どおり即時に付与される", () => {
