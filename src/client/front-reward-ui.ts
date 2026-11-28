@@ -23,23 +23,34 @@ export function frontTreasureMarkup(
 ) {
   const reward = view.treasure?.reward;
   let result = '<p class="front-treasure-wait">部隊の宝箱を開封中…</p>';
-  if (revealed && reward?.kind === "upgrade") {
-    result = renderSurvivalCardL(
-      {
-        ...frontUpgradeCardView(reward.cardId, base),
-        description: frontUpgradeCardCopy(
-          { ...view, levels: { ...view.levels, [reward.cardId]: reward.from } },
-          reward.cardId,
-        ).description,
-        level: {
-          current: reward.from,
-          next: reward.to,
-          max: FRONT_UPGRADE_CATALOG[reward.cardId].maxLevel,
-        },
-        acquisition: isFrontFusion(reward.cardId) ? "fusion-up" : "level-up",
-      },
-      false,
-    );
+  if (view.treasureBranch === "pending") {
+    result =
+      '<div class="front-treasure-choice"><p>報酬を選んでください。代償カードを選ぶと、ランダム強化は受け取れません。</p><div class="confirm-actions"><button id="front-treasure-tradeoff">代償カード</button><button id="front-treasure-random" class="primary">ランダム強化</button></div></div>';
+  } else if (view.treasureBranch === "tradeoff") {
+    result =
+      '<p class="front-treasure-wait">代償カードの提示を待っています</p>';
+  } else if (revealed && reward?.kind === "upgrade") {
+    const additional = view.treasure?.additionalReward;
+    result = (additional?.kind === "upgrade" ? [reward, additional] : [reward])
+      .map((item) =>
+        renderSurvivalCardL(
+          {
+            ...frontUpgradeCardView(item.cardId, base),
+            description: frontUpgradeCardCopy(
+              { ...view, levels: { ...view.levels, [item.cardId]: item.from } },
+              item.cardId,
+            ).description,
+            level: {
+              current: item.from,
+              next: item.to,
+              max: FRONT_UPGRADE_CATALOG[item.cardId].maxLevel,
+            },
+            acquisition: isFrontFusion(item.cardId) ? "fusion-up" : "level-up",
+          },
+          false,
+        ),
+      )
+      .join("");
   } else if (revealed && reward && reward.kind !== "upgrade") {
     result = `<div class="front-treasure-bonus"><b>${reward.kind === "heal" ? "＋" : "◈"}</b><strong>${reward.kind === "heal" ? `HP +${Math.ceil(reward.amount)}` : `コイン +${reward.amount}`}</strong><p>${reward.kind === "heal" ? "全カード最大 · 体力を回復" : "全カード最大 · 帰還時に受け取り"}</p></div>`;
   } else if (revealed)

@@ -1,4 +1,12 @@
 import {
+  FRONT_TRADEOFFS,
+  frontDirectionalArmor,
+  frontLongAimDamage,
+  frontTradeoffWalkSpeed,
+  frontTradeoffMultiplier,
+  hasFrontTradeoff,
+} from "./front-tradeoffs";
+import {
   tickBuddyCombat,
   buddyDamageMultiplier,
   buddyMoveMultiplier,
@@ -15,6 +23,7 @@ import {
   type FrontShotVisual,
   frontDodgeEnded,
   frontReloadStarted,
+  frontCombatTradeoffs,
   tickFrontEffects,
   frontEnemyFrozen,
   recordFrontKill,
@@ -1549,7 +1558,13 @@ function beginWave(w: World) {
     w.spawned++;
   }
 }
-export function hurtPlayer(w: World, p: Player, damage: number, heavy = false) {
+export function hurtPlayer(
+  w: World,
+  p: Player,
+  damage: number,
+  heavy = false,
+  source?: { x: number; z: number },
+) {
   if (w.defense && p === w.defense.armory) {
     p.hp = Math.max(0, p.hp - damage * stageFor(w).damage);
     p.hurt = 0.2;
@@ -1567,13 +1582,19 @@ export function hurtPlayer(w: World, p: Player, damage: number, heavy = false) {
       ? Math.min(0.6, 0.1 * frontArmor.levels["emergency-armor"])
       : 0;
   const hpBefore = p.hp;
+  const cards = frontCombatTradeoffs(w, p.id);
+  const directional = hasFrontTradeoff(cards, "frontal-armor")
+    ? frontDirectionalArmor(p.yaw, source)
+    : 1;
   p.hp = Math.max(
     0,
     p.hp -
       damage *
         stageFor(w).damage *
         (1 - reduction) *
-        buddyDamageMultiplier(w, w.buddies, p.id),
+        buddyDamageMultiplier(w, w.buddies, p.id) *
+        directional *
+        frontTradeoffMultiplier(cards, "incoming"),
   );
   if (w.anomalyTest) w.anomalyTest.metrics.damage += hpBefore - p.hp;
   if (heavy) p.heavyHit = HEAVY_HIT_DURATION;
@@ -1630,7 +1651,7 @@ function advanceFastEnemyProjectile(
   q.y += dy * distance;
   q.z += dz * distance;
   q.life -= dt;
-  if (target) hurtPlayer(w, target, q.damage);
+  if (target) hurtPlayer(w, target, q.damage, false, { x: -q.dx, z: -q.dz });
   if (target || distance < travel || q.life <= 0) {
     event(w, { type: "acid", x: q.x, y: Math.max(0, q.y), z: q.z });
     q.life = -1;
@@ -2012,11 +2033,30 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       heal?: boolean;
     } = WEAPONS[weapon.kind],
     family = shape.family;
-  if (p.reload > 0 || p.cool > 0 || p.swapCd > 0 || p.ammo[p.slot] <= 0) return;
-  p.ammo[p.slot]--;
+  if (p.reload > 0 || p.cool > 0 || p.swapCd > 0 || p.ammo[p.slot] <= 0)
+    return false;
+  const cards = frontCombatTradeoffs(w, p.id);
+  const trident = hasFrontTradeoff(cards, "trident")
+    ? FRONT_TRADEOFFS.trident
+    : undefined;
+  const scatter = hasFrontTradeoff(cards, "scatter-bore")
+    ? FRONT_TRADEOFFS["scatter-bore"]
+    : undefined;
+  const directions = Math.min(trident?.rounds ?? 1, p.ammo[p.slot]);
+  const partialTrident = trident !== undefined && directions < trident.rounds;
+  const maxRange = def.range * (scatter?.range ?? 1);
+  const pellets = scatter?.pellets ?? def.pellets;
+  const spread =
+    (scatter?.spread ?? def.spread) *
+    (hasFrontTradeoff(cards, "piercing-spread")
+      ? FRONT_TRADEOFFS["piercing-spread"].spread
+      : 1);
+  p.ammo[p.slot] -= directions;
+  if (w.front?.survivalBuildVersion === 1)
+    w.front.players[p.id].lastShotAt = w.time;
   // Accumulated, not assigned: the leftover past this shot carries into the
   // next one, which is what lets a weapon faster than the tick keep its rate.
-  p.cool += def.interval;
+  p.cool += def.interval * frontTradeoffMultiplier(cards, "interval");
   let yaw = i.yaw,
     pitch = i.pitch;
   if (i.cameraAim) {
@@ -2034,7 +2074,7 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       family,
       shape.pierce > 1 || weapon.effect === "pierce" ? 3 : 1,
     );
-    return;
+    return true;
   }
   // A small cone only bends an explicitly fired shot toward a visible enemy.
   const candidates = (i.cameraAim && !w.solo ? [] : w.enemies)
@@ -2048,7 +2088,7 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       (t) =>
         Math.abs(angle(t.a - yaw)) <
           0.065 * (1 + 0.04 * (w.solo?.levels.aim ?? 0)) &&
-        t.d < def.range &&
+        t.d < maxRange &&
         Math.abs(pitch) < 0.18 &&
         // Only nudge towards something roughly at the shooter's own level. Without
         // this the cone snaps a level shot up onto a flier, and altitude stops
@@ -2068,9 +2108,13 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
   const frontShot = w.front ? beginFrontShot(w, p) : null;
   const visual = frontShotVisual(w, p.id);
   const repelled = new Set<Enemy>();
-  for (let j = 0; j < def.pellets; j++) {
-    const ya = yaw + (random(w) - 0.5) * def.spread * 2,
-      pi = pitch + (random(w) - 0.5) * def.spread;
+  for (let j = 0; j < directions * pellets; j++) {
+    const offset = trident
+      ? [0, -trident.angle, trident.angle][Math.floor(j / pellets)]
+      : 0;
+    const jitter = !trident || !!scatter;
+    const ya = yaw + offset + (jitter ? (random(w) - 0.5) * spread * 2 : 0),
+      pi = pitch + (jitter ? (random(w) - 0.5) * spread : 0);
     const dx = Math.sin(ya) * Math.cos(pi),
       dz = -Math.cos(ya) * Math.cos(pi),
       dy = Math.sin(pi);
@@ -2122,7 +2166,7 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       dx,
       dy,
       dz,
-      def.range,
+      maxRange,
       mapFor(w).blocks,
     );
     const wallRange = range;
@@ -2161,8 +2205,11 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
     for (const h of hits) {
       // BASTION の連射耐性は実弾の直撃だけ。爆風・レーザー・副次効果は別の経路。
       const rapid = bastionShot(w, h.e, weapon.kind);
-      let dealt = def.damage * falloff(weapon.kind, h.along);
+      let dealt =
+        def.damage * falloff(scatter ? "shotgun" : weapon.kind, h.along);
       if (rapid < 1) dealt = Math.max(1, dealt * rapid);
+      if (hasFrontTradeoff(cards, "long-aim"))
+        dealt *= frontLongAimDamage(h.along);
       if (frontShot)
         frontManualHit(
           w,
@@ -2194,11 +2241,11 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       type: "shot",
       enemyKind: hits[0]?.e.kind,
       weapon: family,
-      stopped: range < def.range - 0.1,
+      stopped: range < maxRange - 0.1,
       ...(visual
         ? {
             frontShotVisual: visual,
-            ...(wallRange < def.range && range === wallRange && !hits.length
+            ...(wallRange < maxRange && range === wallRange && !hits.length
               ? { frontWallImpact: true as const }
               : {}),
           }
@@ -2234,6 +2281,10 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
     for (let n = 0; n < 12; n++)
       move(e, dx, dz, ENEMIES[e.kind].radius * 0.65, mapFor(w).blocks);
   }
+  if (partialTrident) {
+    p.reload = reloadDuration(weapon, 0) * frontReloadStarted(w, p);
+  }
+  return true;
 }
 export function angle(n: number) {
   return Math.atan2(Math.sin(n), Math.cos(n));
@@ -2423,19 +2474,26 @@ function applyPlayerActions(w: World, p: Player, i: Input) {
         Math.min(
           0.48,
           0.08 * (w.front?.players[p.id]?.levels["boost-coil"] || 0),
-        ));
+        )) *
+      frontTradeoffMultiplier(frontCombatTradeoffs(w, p.id), "dodge");
   }
 }
 /** 跳躍と水平移動。空中にいるかを返す。 */
 function movePlayer(w: World, p: Player, i: Input, dt: number) {
   const airborne = playerVerticalStep(p, i, mapFor(w).blocks, dt);
+  const cards = frontCombatTradeoffs(w, p.id);
+  const walkSpeed = frontTradeoffWalkSpeed(
+    cards,
+    w.time - (w.front?.players[p.id]?.lastShotAt ?? -Infinity),
+  );
   const norm = Math.max(1, Math.hypot(i.mx, i.mz)),
     speed =
       p.evade > 0
         ? MOVE_SPEED.dodge
         : MOVE_SPEED.walk *
           (1 + 0.03 * (w.solo?.levels.move ?? 0)) *
-          buddyMoveMultiplier(w, w.buddies, p.id);
+          buddyMoveMultiplier(w, w.buddies, p.id) *
+          walkSpeed;
   move(
     p,
     ((i.mx * Math.cos(i.yaw) + i.mz * Math.sin(i.yaw)) / norm) * speed * dt,
@@ -2453,11 +2511,10 @@ function firePlayer(w: World, p: Player, i: Input, airborne: boolean) {
     // A weapon faster than the tick fires more than once here. The cap is a
     // guard against a pathological interval, not an intended rate limit.
     for (let shots = 0; shots < 8 && p.cool <= 0; shots++) {
-      const ammo = p.ammo[p.slot];
-      fire(w, p, i, airborne);
+      const accepted = fire(w, p, i, airborne);
       // Reload, weapon switch or an empty magazine stopped it. Clear the debt
       // so it cannot be spent as a burst the moment firing becomes possible.
-      if (p.ammo[p.slot] === ammo) {
+      if (!accepted) {
         p.cool = Math.max(0, p.cool);
         break;
       }
@@ -2740,7 +2797,7 @@ function releasePleatStrike(
       (px * ax + pz * az) / (Math.max(0.001, pd) * length) >= 0.5 &&
       visible(e, p, mapFor(w).blocks)
     )
-      hurtPlayer(w, p, def.damage);
+      hurtPlayer(w, p, def.damage, false, { x: e.x - p.x, z: e.z - p.z });
   }
   e.cool = 1.2;
 }
@@ -2752,7 +2809,8 @@ function releaseMelee(
   d: number,
   def: EnemyTuning,
 ) {
-  if (d < 2.5 && Math.abs(e.y - (t.y ?? 0)) < 2) hurtPlayer(w, t, def.damage);
+  if (d < 2.5 && Math.abs(e.y - (t.y ?? 0)) < 2)
+    hurtPlayer(w, t, def.damage, false, { x: e.x - t.x, z: e.z - t.z });
   e.cool = 1.2;
   if (e.kind === "spider") {
     const recovery =
@@ -3119,7 +3177,7 @@ function stepEnemy(
         visible(e, p, mapFor(w).blocks)
       ) {
         strike.hit.push(p.id);
-        hurtPlayer(w, p, def.damage);
+        hurtPlayer(w, p, def.damage, false, { x: e.x - p.x, z: e.z - p.z });
       }
     }
     if (strike.remaining <= 0) {
@@ -3358,7 +3416,7 @@ function stepProjectile(w: World, q: Projectile, living: Player[], dt: number) {
             )
           : Math.hypot(p.x - q.x, p.z - q.z, (p.y ?? 0) + 1.2 - q.y)) < 1
       ) {
-        hurtPlayer(w, p, q.damage);
+        hurtPlayer(w, p, q.damage, false, { x: -q.dx, z: -q.dz });
         hit = true;
       }
   }

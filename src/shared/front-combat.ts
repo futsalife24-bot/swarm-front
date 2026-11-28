@@ -1,3 +1,9 @@
+import {
+  FRONT_TRADEOFFS,
+  frontTradeoffMultiplier,
+  hasFrontTradeoff,
+  type FrontTradeoffId,
+} from "./front-tradeoffs";
 import * as legacy from "./front-legacy-combat";
 /** 改装版だけの戦闘効果。旧版の所持品・報酬・保存には接続しない。 */
 import {
@@ -45,6 +51,8 @@ export function frontShotVisual(
 }
 
 export interface FrontPlayerCombat {
+  tradeoffs?: readonly FrontTradeoffId[];
+  lastShotAt?: number;
   elementOrder?: readonly FrontElementCard[];
   levels: Record<FrontUpgradeId, number>;
   evolved: FrontFamily[];
@@ -93,6 +101,7 @@ export interface FrontBattleState {
   enemyCap?: number;
   players: Record<string, FrontPlayerCombat>;
   xp: number;
+  xpRemainder?: number;
   orbs: { id: number; x: number; y: number; z: number; value: number }[];
   /** New survival sorties only; each boss-class kill makes one shared pickup. */
   chests?: { id: number; x: number; y: number; z: number }[];
@@ -160,6 +169,7 @@ interface ShotLedger {
   refund: boolean;
   pierce: boolean;
   chainStarted?: boolean;
+  ricochetHops?: number;
 }
 const ledgers = new WeakMap<FrontBattleState, Map<number, ShotLedger>>();
 function ledger(w: World, id: number, owner: string): ShotLedger {
@@ -335,6 +345,12 @@ function nearestWalkableDrop(w: World, x: number, z: number) {
       (a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z),
     )[0];
 }
+export function frontCombatTradeoffs(w: World, id: string) {
+  return w.front?.survivalBuildVersion === 1
+    ? w.front.players[id]?.tradeoffs
+    : undefined;
+}
+
 export function recordFrontKill(
   w: World,
   e: Enemy,
@@ -363,6 +379,14 @@ export function recordFrontKill(
         player.hp + (levels["life-drain"] || 0),
       );
     }
+  }
+  if (hasFrontTradeoff(frontCombatTradeoffs(w, owner), "ammo-priority")) {
+    const player = w.players.find((p) => p.id === owner);
+    if (player)
+      player.ammo[player.slot] = Math.min(
+        stats(player.weapons[player.slot]).mag,
+        player.ammo[player.slot] + FRONT_TRADEOFFS["ammo-priority"].refund,
+      );
   }
   if (secondary && r.players[owner]) r.players[owner].secondaryKills++;
   if (
@@ -403,8 +427,14 @@ export function collectFrontXp(w: World, all = false) {
           .filter(
             (p) =>
               Math.hypot(p.x - orb.x, p.z - orb.z) <=
-              (r.survivalBuildVersion === 1 ? 10 : 5) +
-                3 * (r.players[p.id]?.levels.magnet ?? 0),
+              ((r.survivalBuildVersion === 1 ? 10 : 5) +
+                3 * (r.players[p.id]?.levels.magnet ?? 0)) *
+                (hasFrontTradeoff(
+                  frontCombatTradeoffs(w, p.id),
+                  "close-collection",
+                )
+                  ? FRONT_TRADEOFFS["close-collection"].radius
+                  : 1),
           )
           .sort(
             (a, b) =>
@@ -435,7 +465,19 @@ export function collectFrontXp(w: World, all = false) {
         });
       }
     }
-    collected += orb.value;
+    if (
+      collector &&
+      hasFrontTradeoff(
+        frontCombatTradeoffs(w, collector.id),
+        "close-collection",
+      )
+    ) {
+      const scaled =
+        orb.value * FRONT_TRADEOFFS["close-collection"].xpPercent +
+        (r.xpRemainder ?? 0);
+      collected += Math.floor(scaled / 100);
+      r.xpRemainder = scaled % 100;
+    } else collected += orb.value;
     return false;
   });
   r.xp += collected;
@@ -506,7 +548,23 @@ function blast(
   const r = w.front!.players[owner],
     blocks = mapFor(w).blocks;
   markEffect(w, owner);
-  if (depth === 0) radius *= 1 + 0.2 * r.levels["blast-radius"];
+  const cards = frontCombatTradeoffs(w, owner);
+  const mine = key.startsWith("mine-");
+  const focus = hasFrontTradeoff(cards, "blast-focus")
+    ? FRONT_TRADEOFFS["blast-focus"]
+    : undefined;
+  const special = mine
+    ? hasFrontTradeoff(cards, "parting-mine")
+      ? FRONT_TRADEOFFS["parting-mine"]
+      : undefined
+    : hasFrontTradeoff(cards, "wide-blast")
+      ? FRONT_TRADEOFFS["wide-blast"]
+      : undefined;
+  if (depth === 0)
+    radius *=
+      (1 + 0.2 * r.levels["blast-radius"]) *
+      (focus?.radius ?? 1) *
+      (special?.radius ?? 1);
   const cell = 1 + Math.min(0.48, 0.08 * (r.levels["burst-cell"] || 0));
   event(w, {
     type: "burst",
@@ -534,7 +592,7 @@ function blast(
     const applied = secondaryHit(
       w,
       target,
-      damage * cell,
+      damage * cell * (focus?.blastDamage ?? 1) * (special?.blastDamage ?? 1),
       owner,
       origin,
       key,
@@ -565,16 +623,23 @@ export function beginFrontShot(w: World, p: Player) {
     r = w.front!.players[p.id];
   shot.pierce = r.pierceReady;
   r.pierceReady = false;
+  const cards = frontCombatTradeoffs(w, p.id);
   const opening = r.openingSlots.includes(p.slot);
   r.openingSlots = r.openingSlots.filter((slot) => slot !== p.slot);
   return {
     id,
     extraPierce:
-      r.levels["armor-piercer"] + r.levels["line-shot"] + (shot.pierce ? 1 : 0),
+      r.levels["armor-piercer"] +
+      r.levels["line-shot"] +
+      (shot.pierce ? 1 : 0) +
+      (hasFrontTradeoff(cards, "piercing-spread")
+        ? FRONT_TRADEOFFS["piercing-spread"].pierce
+        : 0),
     damageFactor:
       (1 + 0.1 * (r.levels["power-cell"] || 0)) *
       (shot.pierce ? FRONT_BALANCE.pierceBonus : 1) *
-      (opening ? 1 + 0.25 * r.levels["opening-shot"] : 1),
+      (opening ? 1 + 0.25 * r.levels["opening-shot"] : 1) *
+      frontTradeoffMultiplier(cards, "damage"),
   };
 }
 export function frontManualHit(
@@ -658,34 +723,54 @@ export function frontManualHit(
       "reactor-center",
       "blast",
     );
-  if (fresh && r.levels.ricochet > 0 && status.hits % 3 === 0) {
-    const target = [...w.enemies]
-      .filter(
-        (t) =>
-          t.id !== e.id &&
-          t.hp > 0 &&
-          Math.hypot(t.x - e.x, t.z - e.z) <= 12 &&
-          visible(e, t, mapFor(w).blocks),
+  const focus = hasFrontTradeoff(
+    frontCombatTradeoffs(w, owner),
+    "ricochet-focus",
+  )
+    ? FRONT_TRADEOFFS["ricochet-focus"]
+    : undefined;
+  if (fresh && (r.levels.ricochet > 0 || focus) && status.hits % 3 === 0) {
+    const standardDamage =
+      r.levels.ricochet > 0
+        ? FRONT_BALANCE.ricochetDamage * (1 + 0.4 * (r.levels.ricochet - 1))
+        : 0;
+    const damage = Math.max(standardDamage, focus?.ricochetDamage ?? 0);
+    const visited = new Set([e.id]);
+    let from = e;
+    for (let hop = 0; hop < (focus?.hops ?? 1); hop++) {
+      if (focus && (s.ricochetHops ?? 0) >= focus.hops) break;
+      const target = w.enemies
+        .filter(
+          (t) =>
+            !visited.has(t.id) &&
+            t.hp > 0 &&
+            Math.hypot(t.x - from.x, t.z - from.z) <= 12 &&
+            visible(from, t, mapFor(w).blocks),
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - from.x, a.z - from.z) -
+              Math.hypot(b.x - from.x, b.z - from.z) || a.id - b.id,
+        )[0];
+      if (
+        !target ||
+        !secondaryHit(
+          w,
+          target,
+          damage,
+          owner,
+          origin,
+          "ricochet",
+          "ricochet",
+          { x: from.x, y: eye(from), z: from.z },
+        )
       )
-      .sort(
-        (a, b) =>
-          Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z) ||
-          a.id - b.id,
-      )[0];
-    if (
-      target &&
-      secondaryHit(
-        w,
-        target,
-        FRONT_BALANCE.ricochetDamage * (1 + 0.4 * (r.levels.ricochet - 1)),
-        owner,
-        origin,
-        "ricochet",
-        "ricochet",
-        { x: e.x, y: eye(e), z: e.z },
-      )
-    )
+        break;
+      s.ricochetHops = (s.ricochetHops ?? 0) + 1;
       markEffect(w, owner);
+      visited.add(target.id);
+      from = target;
+    }
   }
   if (
     counter &&
@@ -782,7 +867,9 @@ export function frontReloadStarted(w: World, p: Player): number {
       markEffect(w, p.id);
     }
   }
-  return factor;
+  return (
+    factor * frontTradeoffMultiplier(frontCombatTradeoffs(w, p.id), "reload")
+  );
 }
 export function tickFrontEffects(w: World) {
   if (!w.front?.growthVersion) return legacy.tickFrontEffects(w);

@@ -11,6 +11,9 @@ import {
   createFrontRun,
   stepFrontRun,
   chooseFrontUpgrade,
+  chooseFrontTradeoff,
+  chooseFrontTreasureBranch,
+  frontTradeoffPending,
   rerollFrontRunOffer,
   getFrontRunView,
   frontTemporaryWeapons,
@@ -1738,6 +1741,7 @@ export class Room extends DurableObject<Env> {
         if (
           this.saved.frontRun &&
           (this.saved.frontRun.phase === "selection" ||
+            frontTradeoffPending(this.saved.frontRun) ||
             now / 1000 < this.saved.frontRun.resumeUntil)
         ) {
           delete this.inputs[s.id];
@@ -1785,13 +1789,22 @@ export class Room extends DurableObject<Env> {
         )
           this.broadcast(ws);
       }
-    } else if (m.type === "frontChoose" || m.type === "frontReroll") {
+    } else if (
+      m.type === "frontChoose" ||
+      m.type === "frontReroll" ||
+      m.type === "frontTradeoff" ||
+      m.type === "frontTreasureBranch"
+    ) {
       const run = this.saved.frontRun;
       if (!run || !m.request || typeof m.request !== "object") return;
       const changed =
         m.type === "frontChoose"
           ? chooseFrontUpgrade(run, s.id, m.request, now / 1000)
-          : rerollFrontRunOffer(run, s.id, m.request, now / 1000);
+          : m.type === "frontReroll"
+            ? rerollFrontRunOffer(run, s.id, m.request, now / 1000)
+            : m.type === "frontTreasureBranch"
+              ? chooseFrontTreasureBranch(run, s.id, m.request)
+              : chooseFrontTradeoff(run, s.id, m.request);
       if (changed) {
         member.last = now;
         this.inputs = {};
@@ -2466,13 +2479,16 @@ export class Room extends DurableObject<Env> {
       this.stop();
       return;
     }
+    const choosingTradeoff =
+      this.saved.frontRun && frontTradeoffPending(this.saved.frontRun);
     for (const [ws, s] of this.sockets) {
+      const member = this.saved.members.find((p) => p.id === s.id);
+      if (choosingTradeoff && member) member.last = now;
       const player = w.players.find((p) => p.id === s.id);
       if (
         player &&
         player.hp > 0 &&
-        now - (this.saved.members.find((p) => p.id === s.id)?.last ?? s.at) >
-          LIMITS.idleMs
+        now - (member?.last ?? s.at) > LIMITS.idleMs
       )
         this.error(ws, "放置時間の上限です");
     }
@@ -2496,8 +2512,24 @@ export class Room extends DurableObject<Env> {
     );
     if (this.saved.frontRun) {
       const phase = this.saved.frontRun.phase;
+      const pending = frontTradeoffPending(this.saved.frontRun);
       stepFrontRun(this.saved.frontRun, active, 0.05, now / 1000);
-      if (phase !== this.saved.frontRun.phase) this.inputs = {};
+      const tradeoffChanged =
+        pending !== frontTradeoffPending(this.saved.frontRun);
+      if (phase !== this.saved.frontRun.phase || tradeoffChanged)
+        this.inputs = {};
+      if (
+        w.phase === "battle" &&
+        (tradeoffChanged ||
+          (phase !== "treasure" && this.saved.frontRun.phase === "treasure"))
+      ) {
+        this.persisting = true;
+        try {
+          await this.persist();
+        } finally {
+          this.persisting = false;
+        }
+      }
       if (w.phase !== "battle" && this.saved.frontRun.phase !== w.phase)
         this.saved.frontRun.phase = w.phase as "victory" | "defeat";
     } else step(w, active);

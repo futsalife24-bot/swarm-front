@@ -267,7 +267,7 @@ export function stepCalyx(
                 0.5) &&
             visible(e, p, blocks)
           )
-            hurtPlayer(w, p, 24);
+            hurtPlayer(w, p, 24, false, { x: -dx, z: -dz });
         }
       } else {
         e.pollenReadyAt = w.time + CALYX.shotCooldown;

@@ -157,3 +157,123 @@ describe("更新前の改装版互換の強化", () => {
     ).toBe(true);
   });
 });
+
+it("代償は別枠で最大2枚、通常6枠を消費しない。前提と相反を検証する", async () => {
+  const {
+    acceptFrontTradeoff,
+    getEligibleFrontTradeoffs,
+    getEligibleFrontUpgrades,
+    isValidFrontUpgradeState,
+    frontOwnedTypes,
+  } = await import("../src/shared/front-upgrades");
+  const { createFrontRun, chooseFrontUpgrade } =
+    await import("../src/shared/front-run");
+  const run = createFrontRun({
+    runId: "tradeoff-upgrade",
+    seed: 9,
+    fusion: true,
+    survivalBuildVersion: 1,
+    players: [
+      { id: "p", initialCards: ["armor", "reload", "afterimage-mine"] },
+    ],
+  });
+  const initial = run.upgrades.p.offer!;
+  expect(
+    chooseFrontUpgrade(run, "p", {
+      runId: run.world.run,
+      offerId: initial.id,
+      revision: initial.revision,
+      requestId: "initial",
+      cardId: initial.cardIds.find(
+        (id) =>
+          ![
+            "blast-core",
+            "fuse",
+            "compressed-charge",
+            "afterimage-mine",
+          ].includes(id),
+      )!,
+    }),
+  ).toBe(true);
+  const state = run.upgrades.p;
+  for (const id of ["blast-focus", "wide-blast", "parting-mine"] as const)
+    expect(getEligibleFrontTradeoffs(state)).not.toContain(id);
+  const light = acceptFrontTradeoff(state, "light-sprint")!;
+  expect(getEligibleFrontTradeoffs(light)).not.toContain("heavy-armor");
+  expect(acceptFrontTradeoff(light, "heavy-armor")).toBeNull();
+  const two = acceptFrontTradeoff(light, "fast-dodge")!;
+  expect(getEligibleFrontTradeoffs(two)).toEqual([]);
+  expect(isValidFrontUpgradeState(two)).toBe(true);
+  expect(
+    isValidFrontUpgradeState({
+      ...light,
+      tradeoffs: ["light-sprint", "heavy-armor"],
+    }),
+  ).toBe(false);
+  expect(two.picks).toBe(state.picks);
+  // 通常6種＋代償2枚でも状態は正しく、種数は通常カードだけを数える。
+  const additions = (
+    [
+      "armor",
+      "reload",
+      "magnet",
+      "magazine",
+      "power-cell",
+      "life-drain",
+      "boost-coil",
+    ] as const
+  )
+    .filter((id) => state.levels[id] === 0)
+    .slice(0, 5);
+  expect(additions).toHaveLength(5);
+  const full = {
+    ...two,
+    levels: {
+      ...two.levels,
+      ...Object.fromEntries(additions.map((id) => [id, 1])),
+    },
+    picks: 6,
+    revision: 6,
+    rightsGranted: 5,
+    rightsSpent: 5,
+    offerSerial: two.offerSerial + 5,
+    processedRequestIds: [
+      ...two.processedRequestIds,
+      "xp-1",
+      "xp-2",
+      "xp-3",
+      "xp-4",
+      "xp-5",
+    ],
+  };
+  expect(isValidFrontUpgradeState(full)).toBe(true);
+  expect(frontOwnedTypes(full)).toBe(6);
+  expect(getEligibleFrontUpgrades(full)).not.toContain("blast-core");
+  // 通常6種を所持していても、代償は別枠で2枚まで取得できる。
+  const sixOnly = { ...full, tradeoffs: [] as const };
+  expect(getEligibleFrontTradeoffs(sixOnly).length).toBeGreaterThan(0);
+  const withOne = acceptFrontTradeoff(sixOnly, "trident")!;
+  expect(isValidFrontUpgradeState(withOne)).toBe(true);
+  expect(frontOwnedTypes(withOne)).toBe(6);
+  // 状態検証は通常7種と代償3枚を別々に弾く。
+  const sevenTypes = {
+    ...full,
+    levels: { ...full.levels, "reserve-rounds": 1 },
+    picks: 7,
+    rightsGranted: 6,
+    rightsSpent: 6,
+    processedRequestIds: [...full.processedRequestIds, "xp-6"],
+  };
+  expect(frontOwnedTypes(sevenTypes)).toBe(7);
+  expect(isValidFrontUpgradeState(sevenTypes)).toBe(false);
+  expect(
+    isValidFrontUpgradeState({
+      ...sixOnly,
+      tradeoffs: ["trident", "overload", "scatter-bore"],
+    }),
+  ).toBe(false);
+  const mine = { ...state, levels: { ...state.levels, "afterimage-mine": 1 } };
+  expect(getEligibleFrontTradeoffs(mine)).toEqual(
+    expect.arrayContaining(["blast-focus", "wide-blast", "parting-mine"]),
+  );
+});

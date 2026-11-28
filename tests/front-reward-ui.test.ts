@@ -59,3 +59,17 @@ it("宝箱カードは選択操作を持たず、取得前後の段階を表示�
     "<strong>HP +20</strong>",
   );
 });
+it("宝箱の2択と、代償を選んだ後の提示待ちを表示する", () => {
+  const v = view();
+  v.phase = "treasure";
+  v.treasure = { id: 1, endsAt: 2.4, reward: null };
+  v.treasureBranch = "pending";
+  const choice = frontTreasureMarkup(v, "/", false);
+  expect(choice).toContain('id="front-treasure-random"');
+  expect(choice).toContain('id="front-treasure-tradeoff"');
+  expect(choice).toContain("ランダム強化は受け取れません");
+  v.treasureBranch = "tradeoff";
+  const waiting = frontTreasureMarkup(v, "/", true);
+  expect(waiting).toContain("代償カードの提示を待っています");
+  expect(waiting).not.toContain("<button");
+});

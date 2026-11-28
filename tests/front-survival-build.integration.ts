@@ -157,6 +157,7 @@ async function equip(
 it("各人の進撃・兵士適性から候補と再抽選を導出し、ホストの解放を他人へ配らない", async () => {
   const entry = await room();
   const host = new Client(entry.code, true);
+  await host.wait((m) => m.type === "welcome");
   const guest = new Client(entry.code, true);
   const hostPlan: FrontSurvivalPlan = {
     version: 1,
@@ -256,6 +257,7 @@ async function readyAndStart(host: Client, members: Client[]) {
 it("新規生存戦は偽装装備を捨てて2人とも専用武器1本で進み、カードと再接続でも維持する", async () => {
   const entry = await room();
   const host = new Client(entry.code, true);
+  await host.wait((m) => m.type === "welcome");
   const guest = new Client(entry.code, true);
   await equip(host, true, true, earnedPool);
   await equip(guest, true, true, initialPool);
@@ -404,6 +406,7 @@ it("新規則は不正な候補指定を拒み、省略時はサーバー既定�
 it("新旧混在の出撃は拒否され、ロビーの装備を維持する", async () => {
   const entry = await room();
   const modern = new Client(entry.code, true);
+  await modern.wait((m) => m.type === "welcome");
   const old = new Client(entry.code, false);
   await equip(modern, true);
   await equip(old, false);
@@ -466,4 +469,99 @@ it("更新前カタログだけの出撃では属性を混ぜず、属性対応�
     "画面を更新",
   );
   expect(oldMixed.messages.some((m) => m.type === "state")).toBe(false);
+});
+
+it("宝箱の代償を本人だけが受理でき、再送と再接続で二重取得しない", async () => {
+  const { code } = await room();
+  const host = new Client(code, true);
+  await host.wait((m) => m.type === "welcome");
+  const guest = new Client(code, true);
+  await equip(host, true);
+  await equip(guest, true);
+  await readyAndStart(host, [host, guest]);
+  const choose = async (client: Client, kind: string) => {
+    const state = await client.wait(
+      (m) => m.type === "state" && m.frontView?.offer?.kind === kind,
+    );
+    const offer = state.frontView.offer;
+    client.send({
+      type: "frontChoose",
+      request: {
+        runId: state.world.run,
+        offerId: offer.id,
+        revision: offer.revision,
+        requestId: `choose:${offer.id}`,
+        cardId: offer.defaultCardId,
+      },
+    });
+  };
+  await Promise.all([choose(host, "initial"), choose(guest, "initial")]);
+  await host.wait((m) => m.type === "state" && m.frontView?.phase === "combat");
+  const response = await fetch(`${base}/fixtures/${code}/front-treasure`, {
+    method: "POST",
+  });
+  expect(response.status).toBe(200);
+  // 宝箱ではまず2択を選び、代償を選んだプレイヤーにだけオファーが届く。
+  const branchPending = (m: any) =>
+    m.type === "state" && m.frontView?.treasureBranch === "pending";
+  const [hostBranch, guestBranch] = await Promise.all([
+    host.wait(branchPending),
+    guest.wait(branchPending),
+  ]);
+  for (const [client, state] of [
+    [host, hostBranch],
+    [guest, guestBranch],
+  ] as const)
+    client.send({
+      type: "frontTreasureBranch",
+      request: {
+        runId: state.world.run,
+        treasureId: state.frontView.treasure.id,
+        branch: "tradeoff",
+      },
+    });
+  await Promise.all([choose(host, "additional"), choose(guest, "additional")]);
+  const pending = (m: any) => m.type === "state" && m.frontView?.tradeoffOffer;
+  const [h, g] = await Promise.all([host.wait(pending), guest.wait(pending)]);
+  expect(h.frontView.tradeoffOffer.id).not.toBe(g.frontView.tradeoffOffer.id);
+  const request = {
+    runId: h.world.run,
+    offerId: h.frontView.tradeoffOffer.id,
+    accept: true,
+  };
+  guest.send({ type: "frontTradeoff", request });
+  host.send({ type: "frontTradeoff", request });
+  host.send({ type: "frontTradeoff", request });
+  await host.wait(
+    (m) => m.type === "state" && m.frontView?.tradeoffs?.length === 1,
+  );
+  const token = guest.token;
+  guest.ws.close();
+  const restored = new Client(code, true, token);
+  const reconnectState = await restored.wait(pending);
+  expect(reconnectState.frontView.tradeoffOffer).toEqual(
+    g.frontView.tradeoffOffer,
+  );
+  expect(reconnectState.frontView.tradeoffs ?? []).toEqual([]);
+  restored.send({
+    type: "frontTradeoff",
+    request: {
+      ...request,
+      offerId: g.frontView.tradeoffOffer.id,
+      accept: false,
+    },
+  });
+  await restored.wait(
+    (m) => m.type === "state" && m.frontView?.tradeoffPending === false,
+    restored.messages.indexOf(reconnectState) + 1,
+  );
+  const hostState = await host.wait(
+    (m) =>
+      m.type === "state" &&
+      m.frontView?.tradeoffPending === false &&
+      m.frontView?.tradeoffs?.length === 1,
+  );
+  expect(hostState.frontView.tradeoffs).toEqual([
+    h.frontView.tradeoffOffer.cardId,
+  ]);
 });
