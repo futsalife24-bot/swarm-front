@@ -119,6 +119,13 @@ export function selectedAssets(
     (a, b) => Number(/\.html$/.test(a.url)) - Number(/\.html$/.test(b.url)),
   );
 }
+/** 選択したパック集合の合計サイズ（初回起動の選択画面と一括保存の表示用）。 */
+export function downloadSetBytes(
+  manifest: DownloadManifest,
+  ids: ReadonlySet<string>,
+) {
+  return selectedAssets(manifest, ids).reduce((sum, a) => sum + a.bytes, 0);
+}
 export function formatDownloadBytes(bytes: number) {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
