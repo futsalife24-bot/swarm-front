@@ -501,6 +501,25 @@ it("宝箱の代償を本人だけが受理でき、再送と再接続で二重�
     method: "POST",
   });
   expect(response.status).toBe(200);
+  // 宝箱ではまず2択を選び、代償を選んだプレイヤーにだけオファーが届く。
+  const branchPending = (m: any) =>
+    m.type === "state" && m.frontView?.treasureBranch === "pending";
+  const [hostBranch, guestBranch] = await Promise.all([
+    host.wait(branchPending),
+    guest.wait(branchPending),
+  ]);
+  for (const [client, state] of [
+    [host, hostBranch],
+    [guest, guestBranch],
+  ] as const)
+    client.send({
+      type: "frontTreasureBranch",
+      request: {
+        runId: state.world.run,
+        treasureId: state.frontView.treasure.id,
+        branch: "tradeoff",
+      },
+    });
   await Promise.all([choose(host, "additional"), choose(guest, "additional")]);
   const pending = (m: any) => m.type === "state" && m.frontView?.tradeoffOffer;
   const [h, g] = await Promise.all([host.wait(pending), guest.wait(pending)]);

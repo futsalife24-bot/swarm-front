@@ -23,7 +23,13 @@ export function frontTreasureMarkup(
 ) {
   const reward = view.treasure?.reward;
   let result = '<p class="front-treasure-wait">部隊の宝箱を開封中…</p>';
-  if (revealed && reward?.kind === "upgrade") {
+  if (view.treasureBranch === "pending") {
+    result =
+      '<div class="front-treasure-choice"><p>報酬を選んでください。代償カードを選ぶと、ランダム強化は受け取れません。</p><div class="confirm-actions"><button id="front-treasure-tradeoff">代償カード</button><button id="front-treasure-random" class="primary">ランダム強化</button></div></div>';
+  } else if (view.treasureBranch === "tradeoff") {
+    result =
+      '<p class="front-treasure-wait">代償カードの提示を待っています</p>';
+  } else if (revealed && reward?.kind === "upgrade") {
     const additional = view.treasure?.additionalReward;
     result = (additional?.kind === "upgrade" ? [reward, additional] : [reward])
       .map((item) =>

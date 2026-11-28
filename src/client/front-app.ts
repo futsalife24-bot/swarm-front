@@ -128,6 +128,7 @@ import {
   stepFrontRun,
   chooseFrontUpgrade,
   chooseFrontTradeoff,
+  chooseFrontTreasureBranch,
   rerollFrontRunOffer,
   getFrontRunView,
   frontTemporaryWeapons,
@@ -1279,6 +1280,7 @@ function paintOverlay() {
       info.resumeUntil > now(),
       levelUp,
       info.treasure?.id,
+      info.treasureBranch,
       treasureRevealed,
       rewardText,
     ].join(":");
@@ -1348,6 +1350,20 @@ function paintOverlay() {
       import.meta.env.BASE_URL,
       treasureRevealed,
     );
+    if (info.treasureBranch === "pending" && info.treasure) {
+      const treasureId = info.treasure.id;
+      const runId = world.run;
+      const chooseBranch = (branch: "random" | "tradeoff") => {
+        const request = { runId, treasureId, branch };
+        clearInput();
+        if (localRun && chooseFrontTreasureBranch(localRun, id, request)) {
+          setView();
+          paintOverlay();
+        } else network?.chooseTreasureBranch(request);
+      };
+      $("front-treasure-random").onclick = () => chooseBranch("random");
+      $("front-treasure-tradeoff").onclick = () => chooseBranch("tradeoff");
+    }
     const chest = `${world.run}:treasure:${info.treasure?.id}`;
     if (treasureRevealed) sound.announce("boss-reward", `${chest}:reward`);
     else sound.announce("treasure", chest);

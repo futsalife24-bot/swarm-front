@@ -12,6 +12,7 @@ import {
   stepFrontRun,
   chooseFrontUpgrade,
   chooseFrontTradeoff,
+  chooseFrontTreasureBranch,
   frontTradeoffPending,
   rerollFrontRunOffer,
   getFrontRunView,
@@ -1791,7 +1792,8 @@ export class Room extends DurableObject<Env> {
     } else if (
       m.type === "frontChoose" ||
       m.type === "frontReroll" ||
-      m.type === "frontTradeoff"
+      m.type === "frontTradeoff" ||
+      m.type === "frontTreasureBranch"
     ) {
       const run = this.saved.frontRun;
       if (!run || !m.request || typeof m.request !== "object") return;
@@ -1800,7 +1802,9 @@ export class Room extends DurableObject<Env> {
           ? chooseFrontUpgrade(run, s.id, m.request, now / 1000)
           : m.type === "frontReroll"
             ? rerollFrontRunOffer(run, s.id, m.request, now / 1000)
-            : chooseFrontTradeoff(run, s.id, m.request);
+            : m.type === "frontTreasureBranch"
+              ? chooseFrontTreasureBranch(run, s.id, m.request)
+              : chooseFrontTradeoff(run, s.id, m.request);
       if (changed) {
         member.last = now;
         this.inputs = {};

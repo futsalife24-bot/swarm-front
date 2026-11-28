@@ -5,7 +5,11 @@ import {
 } from "../shared/front-upgrades";
 import { createFrontSurvivalWeapon } from "../shared/front-weapon";
 import type { FrontSurvivalPlan } from "../shared/front-progression";
-import type { FrontRunView, FrontTradeoffDecision } from "../shared/front-run";
+import type {
+  FrontRunView,
+  FrontTradeoffDecision,
+  FrontTreasureBranchDecision,
+} from "../shared/front-run";
 import {
   DEFAULT_PLAYER_NAME,
   CHAT_HISTORY_LIMIT,
@@ -518,6 +522,10 @@ export class FrontNetwork {
   }
   decideTradeoff(request: FrontTradeoffDecision) {
     this.send({ type: "frontTradeoff", request });
+  }
+
+  chooseTreasureBranch(request: FrontTreasureBranchDecision) {
+    this.send({ type: "frontTreasureBranch", request });
   }
 
   send(value: unknown) {
