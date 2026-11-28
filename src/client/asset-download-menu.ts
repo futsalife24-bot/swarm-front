@@ -18,10 +18,12 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
       <p class="download-selection" tabindex="0" hidden></p>
       <div class="download-actions">
         <button type="button" class="primary" data-download disabled>選んだデータを保存</button>
+        <button type="button" data-download-all disabled>すべてダウンロード</button>
         <button type="button" data-pause hidden>一時停止</button>
       </div>
       <p class="download-status" role="status" aria-live="polite">保存対象を確認しています…</p>
       <small class="download-storage"></small>
+      <small>「すべてダウンロード」は全データの一括保存です（サイズはボタンに表示）。通信量が大きいため、Wi-Fi環境を推奨します。</small>
       <small>閉じると停止します。完了したファイルは再利用します。端末の空き容量によっては、保存データが自動で消去されることがあります。</small>
     </div>`,
     "SETTINGS / DOWNLOAD",
@@ -39,6 +41,7 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
   const selection = d.querySelector<HTMLElement>(".download-selection")!;
   const storage = d.querySelector<HTMLElement>(".download-storage")!;
   const start = d.querySelector<HTMLButtonElement>("[data-download]")!;
+  const downloadAll = d.querySelector<HTMLButtonElement>("[data-download-all]")!;
   const pause = d.querySelector<HTMLButtonElement>("[data-pause]")!;
   const progress = d.querySelector<HTMLProgressElement>("progress")!;
   const lifetime = new AbortController();
@@ -115,6 +118,16 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
     start.textContent = remaining.length
       ? "選んだデータを保存・再開"
       : "選んだデータは保存済み";
+    const allAssets = selectedAssets(
+      manifest,
+      new Set(manifest.packs.map((p) => p.id)),
+    );
+    const allSaved =
+      allAssets.length > 0 && allAssets.every((a) => saved.has(a.url));
+    downloadAll.disabled = !!transfer || allSaved;
+    downloadAll.textContent = allSaved
+      ? "すべて保存済み"
+      : `すべてダウンロード（約${formatDownloadBytes(allAssets.reduce((sum, a) => sum + a.bytes, 0))}）`;
     pause.hidden = !transfer;
   };
   const refreshSaved = async () => {
@@ -132,14 +145,14 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
     }
     render();
   };
-  start.onclick = async () => {
+  const runDownload = async (ids: ReadonlySet<string>) => {
     if (!manifest || !store || transfer) return;
     transfer = new AbortController();
     const signal = transfer.signal;
     status.textContent = "保存しています。画面を開いたままお待ちください。";
     render();
     try {
-      await store.download(selectedAssets(manifest, selected), signal, (p) => {
+      await store.download(selectedAssets(manifest, ids), signal, (p) => {
         progress.max = p.totalBytes || 1;
         progress.value = p.bytes;
         status.textContent = `保存 ${p.completed}/${p.total} 件 · ${formatDownloadBytes(p.bytes)} / ${formatDownloadBytes(p.totalBytes)}`;
@@ -159,6 +172,13 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
         }
       }
     }
+  };
+  start.onclick = () => void runDownload(selected);
+  downloadAll.onclick = () => {
+    if (!manifest) return;
+    // 既存の選択表示と矛盾しないよう、全パックにチェックを入れたうえで保存する。
+    for (const pack of manifest.packs) selected.add(pack.id);
+    void runDownload(new Set(manifest.packs.map((p) => p.id)));
   };
   pause.onclick = () => transfer?.abort();
   void (async () => {

@@ -84,6 +84,10 @@ import { startArmoryTour } from "./armory-tour";
 import { openTutorialGuide } from "./tutorial-guide";
 import { watchSupplyVoice } from "./supply-voice";
 import { openTutorialConnection } from "./tutorial-connection";
+import {
+  needsFirstLaunchDownloadChoice,
+  openFirstLaunchDownload,
+} from "./first-launch-download";
 import { TutorialStage } from "./tutorial-stage";
 import { TutorialVoice } from "./tutorial-voice";
 import {
@@ -2473,6 +2477,22 @@ function beginProgress() {
   if (newTutorialCampaign) markSeen("ftue:tutorial-campaign");
   if (mode === "normal") trackOnce("ftue_start", "ftue:start");
 }
+/**
+ * 初回起動のデータ保存の選択（2026-11-28 本人指示）。進行データが無く未選択の
+ * ときだけ、開始処理の前に選択画面を挟む。選択は tutorial-flags に残るため、
+ * 2回目以降と既存プレイヤーには出ない。
+ */
+function gateFirstLaunchDownload(next: () => void) {
+  if (
+    developerMode ||
+    mode !== "normal" ||
+    loadProgress("normal") ||
+    !needsFirstLaunchDownloadChoice()
+  )
+    return next();
+  openFirstLaunchDownload(next);
+}
+
 function enterMenu(after: () => void) {
   return screen !== "intro"
     ? after()
@@ -2480,8 +2500,10 @@ function enterMenu(after: () => void) {
         "新しい進行を開始",
         "<p>所持武器は1人プレイと協力プレイで共通です。以前の武器は性能を保って引き継ぎ、元の保存データも控えとして残します。</p>",
         () => {
-          beginProgress();
-          after();
+          gateFirstLaunchDownload(() => {
+            beginProgress();
+            after();
+          });
         },
         "開始する",
       );
@@ -2590,7 +2612,11 @@ function showHome(initialized: boolean) {
               })
           : undefined,
       training: () =>
-        startTraining(() => (initialized ? home() : showHome(false))),
+        initialized
+          ? startTraining(() => home())
+          : gateFirstLaunchDownload(() =>
+              startTraining(() => showHome(false)),
+            ),
       replayGuides: () => {
         resetGuides();
         forgetShownGuides();
@@ -2648,6 +2674,8 @@ function showHome(initialized: boolean) {
             resumeMusic = backgroundMusic().suspend();
           },
           ready: (reduced) => {
+            // 初回だけ、接続の前にデータ保存の選択を挟む（2026-11-28 本人指示）。
+            gateFirstLaunchDownload(() => {
             backgroundMusic().setScreen("tutorial-connection");
             resumeMusic?.();
             openTutorialConnection(
@@ -2671,6 +2699,7 @@ function showHome(initialized: boolean) {
                 }
               },
             );
+            });
           },
         }
       : undefined,
