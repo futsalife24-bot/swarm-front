@@ -1,0 +1,61 @@
+/* 初回起動のデータ保存の選択（first-launch-download.ts）。配置先: src/client/first-launch-download.css */
+.first-download-intro {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+.first-download-choices {
+  display: grid;
+  gap: 6px;
+}
+body .first-download-choice {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--field-line);
+  text-align: left;
+  cursor: pointer;
+}
+.first-download-choice strong {
+  display: block;
+  font-size: 13px;
+}
+.first-download-choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--field-button-text);
+}
+.first-download-choice:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.first-download-progress {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+.first-download-progress[hidden] {
+  display: none;
+}
+.first-download-progress progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--field-light);
+}
+.first-download-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.first-download-actions {
+  display: flex;
+  gap: 6px;
+}
+.first-download-actions button {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 12px;
+}

@@ -93,7 +93,31 @@ const results = {
 const settled = () =>
   page.locator(".split-shutter").waitFor({ state: "hidden" });
 const goBack = () => page.locator("[data-menu-back]:visible").click();
+// 初回起動のデータ保存の選択（2026-11-28）が出ていたら「今すぐ始める」で閉じ、
+// 続きで開く基礎訓練の接続ダイアログも「訓練を受けずに進む」で抜ける。
+async function dismissFirstLaunch() {
+  const skip = page.locator(':root > body > .first-download-dialog [data-first-choice="skip"]');
+  if (await skip.isVisible().catch(() => false)) {
+    await skip.click();
+    await page
+      .locator(":root > body > .first-download-dialog")
+      .waitFor({ state: "detached", timeout: 30000 });
+    const later = page.locator("#pt-offer-later");
+    if (await later.isVisible().catch(() => false)) {
+      await page.waitForFunction(
+        () => !document.querySelector("#pt-offer-later")?.disabled,
+        undefined,
+        { timeout: 30000 },
+      );
+      await later.click();
+      await page
+        .locator(":root > body > .tutorial-connection")
+        .waitFor({ state: "detached", timeout: 30000 });
+    }
+  }
+}
 async function openMenu() {
+  await dismissFirstLaunch();
   if (await page.locator(".title-entry-start").isVisible()) {
     if (
       (await page
@@ -125,6 +149,7 @@ try {
   }
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await dismissFirstLaunch();
   const before = await page.evaluate(() => ({ ...localStorage }));
   await openMenu();
   console.log("保存画面を表示");
