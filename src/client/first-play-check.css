@@ -1,0 +1,48 @@
+/* 初回プレイ確認モードの常時表示バー。ゲーム画面の上に重ねる小さな帯で、
+   既存の色トークンだけを使う（新しい16進色は足さない）。 */
+.firstplay-check-banner {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 16px);
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--field-metal);
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--field-amber) 88%,
+    var(--field-metal)
+  );
+  color: var(--field-metal);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.35);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.firstplay-check-label {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.firstplay-check-banner button {
+  padding: 3px 10px;
+  border: 1px solid var(--field-metal);
+  border-radius: 999px;
+  background: var(--field-metal);
+  color: var(--field-button-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.firstplay-check-banner button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
