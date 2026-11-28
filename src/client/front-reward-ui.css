@@ -116,7 +116,7 @@
   height: min(440px, calc(100dvh - 24px));
 }
 .front-treasure-intro {
-  color: #ffb37e;
+  color: var(--field-amber);
 }
 /* グリッド/フレックスの子は既定で内容より縮まないため、選択画面では明示的に縮小を許可する。 */
 .front-treasure-choice {
