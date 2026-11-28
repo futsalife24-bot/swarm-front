@@ -4,6 +4,7 @@ import {
   markReturnVisit,
   markSeen,
 } from "./tutorial-flags";
+import { isFirstPlayCheckActive } from "./first-play-check";
 
 const adminKey = "app-analytics-admin";
 const searchParams = () =>
@@ -72,7 +73,8 @@ const collect = (kind: string) =>
       body: JSON.stringify({ kind, visitor, admin: isAnalyticsAdmin() }),
     },
   ).catch(() => {});
-const isDeveloper = () => searchParams().get("developer") === "1";
+const isDeveloper = () =>
+  searchParams().get("developer") === "1" || isFirstPlayCheckActive();
 export function track(kind: "view" | "sortie" | "clear") {
   if (isDeveloper()) return;
   void collect(kind);

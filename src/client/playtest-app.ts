@@ -1,4 +1,4 @@
-import { retryGameDocument } from "./exit-confirmation";
+import { navigateGameMenu, retryGameDocument } from "./exit-confirmation";
 import {
   destinationLabel,
   installMenuNavigation,
@@ -160,6 +160,7 @@ import { createSupplyService } from "./supply-service";
 import { loadSupplyReveal } from "./supply-presentation";
 import { ENEMY_REPORT_NAMES, enemyReportId } from "../shared/enemy-identity";
 import { developerProgress } from "./developer-mode";
+import { enterFirstPlayCheck } from "./first-play-check";
 import {
   developerAuthorized,
   developerRequested,
@@ -1440,6 +1441,30 @@ function settingsUI(resume?: VoiceSettingsReturn) {
       note.textContent =
         "全ステージ・全敵情報・全武器レア度・アクセサリを解放。変更は再読み込みでリセットされ、通常の進行は変更しません。";
       developerEntry.after(note);
+      const firstPlayEntry = document.createElement("button");
+      firstPlayEntry.id = "pt-firstplay-entry";
+      firstPlayEntry.textContent = "初回プレイ確認モード";
+      firstPlayEntry.className = "settings-developer-entry";
+      firstPlayEntry.onclick = () => {
+        d.close();
+        confirmAction(
+          "初回プレイ確認モード",
+          "<p>初めてプレイする人の導線を、完全に新規の状態で確認できます。</p><p>現在の保存データは退避して保管し、確認モードの間は一切変更しません。確認を終了すると、退避した保存データがそのまま戻ります。</p><p>確認モードは通常のプレイヤーとして起動します（管理者モードの全解放は効きません）。</p>",
+          () => {
+            void enterFirstPlayCheck()
+              .then(() => navigateGameMenu(import.meta.env.BASE_URL, true))
+              .catch((error: unknown) =>
+                message(
+                  error instanceof Error
+                    ? error.message
+                    : "確認モードを開始できませんでした。",
+                ),
+              );
+          },
+          "確認モードを開始",
+        );
+      };
+      note.after(firstPlayEntry);
     }
   }
   preferences.mount(d, () => {
