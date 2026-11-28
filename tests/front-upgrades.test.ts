@@ -158,7 +158,7 @@ describe("更新前の改装版互換の強化", () => {
   });
 });
 
-it("代償は通常と合わせて6枠、最大2枚。前提と相反を検証する", async () => {
+it("代償は別枠で最大2枚、通常6枠を消費しない。前提と相反を検証する", async () => {
   const {
     acceptFrontTradeoff,
     getEligibleFrontTradeoffs,
@@ -211,25 +211,67 @@ it("代償は通常と合わせて6枠、最大2枚。前提と相反を検証�
     }),
   ).toBe(false);
   expect(two.picks).toBe(state.picks);
-  const additions = (["armor", "reload", "magnet", "magazine"] as const)
+  // 通常6種＋代償2枚でも状態は正しく、種数は通常カードだけを数える。
+  const additions = (
+    [
+      "armor",
+      "reload",
+      "magnet",
+      "magazine",
+      "power-cell",
+      "life-drain",
+      "boost-coil",
+    ] as const
+  )
     .filter((id) => state.levels[id] === 0)
-    .slice(0, 3);
+    .slice(0, 5);
+  expect(additions).toHaveLength(5);
   const full = {
     ...two,
     levels: {
       ...two.levels,
       ...Object.fromEntries(additions.map((id) => [id, 1])),
     },
-    picks: 4,
-    revision: 4,
-    rightsGranted: 3,
-    rightsSpent: 3,
-    offerSerial: two.offerSerial + 3,
-    processedRequestIds: [...two.processedRequestIds, "xp-1", "xp-2", "xp-3"],
+    picks: 6,
+    revision: 6,
+    rightsGranted: 5,
+    rightsSpent: 5,
+    offerSerial: two.offerSerial + 5,
+    processedRequestIds: [
+      ...two.processedRequestIds,
+      "xp-1",
+      "xp-2",
+      "xp-3",
+      "xp-4",
+      "xp-5",
+    ],
   };
   expect(isValidFrontUpgradeState(full)).toBe(true);
   expect(frontOwnedTypes(full)).toBe(6);
   expect(getEligibleFrontUpgrades(full)).not.toContain("blast-core");
+  // 通常6種を所持していても、代償は別枠で2枚まで取得できる。
+  const sixOnly = { ...full, tradeoffs: [] as const };
+  expect(getEligibleFrontTradeoffs(sixOnly).length).toBeGreaterThan(0);
+  const withOne = acceptFrontTradeoff(sixOnly, "trident")!;
+  expect(isValidFrontUpgradeState(withOne)).toBe(true);
+  expect(frontOwnedTypes(withOne)).toBe(6);
+  // 状態検証は通常7種と代償3枚を別々に弾く。
+  const sevenTypes = {
+    ...full,
+    levels: { ...full.levels, "reserve-rounds": 1 },
+    picks: 7,
+    rightsGranted: 6,
+    rightsSpent: 6,
+    processedRequestIds: [...full.processedRequestIds, "xp-6"],
+  };
+  expect(frontOwnedTypes(sevenTypes)).toBe(7);
+  expect(isValidFrontUpgradeState(sevenTypes)).toBe(false);
+  expect(
+    isValidFrontUpgradeState({
+      ...sixOnly,
+      tradeoffs: ["trident", "overload", "scatter-bore"],
+    }),
+  ).toBe(false);
   const mine = { ...state, levels: { ...state.levels, "afterimage-mine": 1 } };
   expect(getEligibleFrontTradeoffs(mine)).toEqual(
     expect.arrayContaining(["blast-focus", "wide-blast", "parting-mine"]),

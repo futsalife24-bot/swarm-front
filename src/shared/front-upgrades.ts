@@ -588,11 +588,9 @@ export function isValidFrontUpgradePool(
   );
 }
 
+/** 通常カードの所持種数だけを数える。代償カードは別枠（上限は FRONT_MAX_TRADEOFFS）で、6枠を消費しない。 */
 export function frontOwnedTypes(build: Pick<Build, "levels" | "tradeoffs">) {
-  return (
-    FRONT_UPGRADE_IDS.filter((id) => build.levels[id] > 0).length +
-    (build.tradeoffs?.length ?? 0)
-  );
+  return FRONT_UPGRADE_IDS.filter((id) => build.levels[id] > 0).length;
 }
 
 function tradeoffPrerequisite(build: Build, id: FrontTradeoffId) {
@@ -616,8 +614,7 @@ function tradeoffCompatible(build: Build, id: FrontTradeoffId) {
 export function getEligibleFrontTradeoffs(build: Build): FrontTradeoffId[] {
   if (
     !build.buildChoices ||
-    (build.tradeoffs?.length ?? 0) >= FRONT_MAX_TRADEOFFS ||
-    frontOwnedTypes(build) >= FRONT_MAX_TYPES
+    (build.tradeoffs?.length ?? 0) >= FRONT_MAX_TRADEOFFS
   )
     return [];
   return FRONT_TRADEOFF_IDS.filter(
