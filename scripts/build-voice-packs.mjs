@@ -37,6 +37,9 @@ const LMF_CONTROL_PACK_VERSION = 2;
 const LMF_PACK_VERSION = 1;
 const RASERU_PACK_VERSION = 3;
 const RASERU_REPLACED_KEY = "voice-control-raseru-v1/enemy-report-calyx";
+const NIKORASU_PACK_VERSION = 3;
+const NIKORASU_REPLACED_KEY =
+  "voice-control-nikorasu-v1/report-calyx-form-a-short";
 const MAX_PACK_BYTES = 25 * 1024 * 1024;
 // 容量上限に近い声では、追加する解説だけ音声向けの低ビットレートにする。
 const COMMENTARY_BITRATES = { raseru: 40, ryua: 32, monshitto: 32 };
@@ -169,8 +172,13 @@ const packSpecs = [
     voice,
     role: "control",
     sets: "control",
-    version: voice === "raseru" ? RASERU_PACK_VERSION : LMF_CONTROL_PACK_VERSION,
-    previousVersion: 1,
+    version:
+      voice === "raseru"
+        ? RASERU_PACK_VERSION
+        : voice === "nikorasu"
+          ? NIKORASU_PACK_VERSION
+          : LMF_CONTROL_PACK_VERSION,
+    previousVersion: voice === "nikorasu" ? LMF_CONTROL_PACK_VERSION : 1,
     optional: true,
   })),
   ...LMF_SOLDIER_VOICES.map((voice) => ({
@@ -266,12 +274,14 @@ try {
       throw Error(
         `音声パックが25 MiBを超えています: ${file} (${pack.length} bytes)`,
       );
+    const nikorasuReplacement = voice === "nikorasu" && role === "control";
     const previous = previousVersion
       ? compatiblePrevious(
           `${role}-voice-${voice}-v${previousVersion}.bin`,
           clips,
           encoded,
-          commentaryKeys.size,
+          nikorasuReplacement ? 0 : commentaryKeys.size,
+          nikorasuReplacement ? NIKORASU_REPLACED_KEY : undefined,
         )
       : undefined;
     const replaced =
@@ -286,7 +296,9 @@ try {
             ),
             excludedKey: RASERU_REPLACED_KEY,
           }
-        : undefined;
+        : nikorasuReplacement
+          ? { ...previous, excludedKey: NIKORASU_REPLACED_KEY }
+          : undefined;
     const destination = path.join(OUTPUT, file);
     if (!optional && fs.existsSync(destination)) {
       if (!pack.equals(fs.readFileSync(destination)))
