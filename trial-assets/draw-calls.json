@@ -1,0 +1,6664 @@
+{
+  "chrome": "158.0.8127.88",
+  "runs": {
+    "before-single": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "before",
+        "fixture": "single",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 82,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 80,
+          "triangles": 834,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 81,
+          "triangles": 842,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 82,
+          "triangles": 850,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 81,
+          "triangles": 830,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-single": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "after",
+        "fixture": "single",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 75,
+      "pulseFrames": [
+        18,
+        19
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 75,
+          "triangles": 808,
+          "pulse": 0.40492881664397906
+        },
+        {
+          "frame": 19,
+          "calls": 75,
+          "triangles": 808,
+          "pulse": 0.904928816643979
+        },
+        {
+          "frame": 20,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "before-dense": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "before",
+        "fixture": "dense",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 117,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 80,
+          "triangles": 834,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 81,
+          "triangles": 842,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 89,
+          "triangles": 972,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 89,
+          "triangles": 960,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 96,
+          "triangles": 1022,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 96,
+          "triangles": 1010,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 103,
+          "triangles": 1072,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 103,
+          "triangles": 1060,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 110,
+          "triangles": 1122,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 110,
+          "triangles": 1110,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 117,
+          "triangles": 1172,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 117,
+          "triangles": 1160,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 116,
+          "triangles": 1098,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 115,
+          "triangles": 1078,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 113,
+          "triangles": 1008,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 113,
+          "triangles": 1008,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 112,
+          "triangles": 1006,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 108,
+          "triangles": 974,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 107,
+          "triangles": 972,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 102,
+          "triangles": 932,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 100,
+          "triangles": 922,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 95,
+          "triangles": 882,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 93,
+          "triangles": 872,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 88,
+          "triangles": 832,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 87,
+          "triangles": 824,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 82,
+          "triangles": 784,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 81,
+          "triangles": 776,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 76,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-dense": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "after",
+        "fixture": "dense",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 75,
+      "pulseFrames": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 75,
+          "triangles": 768,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 75,
+          "triangles": 768,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 75,
+          "triangles": 792,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 75,
+          "triangles": 800,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 75,
+          "triangles": 824,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 75,
+          "triangles": 808,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 75,
+          "triangles": 832,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 75,
+          "triangles": 816,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 75,
+          "triangles": 848,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 75,
+          "triangles": 824,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 75,
+          "triangles": 912,
+          "pulse": 0.3952958673554402
+        },
+        {
+          "frame": 19,
+          "calls": 75,
+          "triangles": 896,
+          "pulse": 0.8952958673554401
+        },
+        {
+          "frame": 20,
+          "calls": 75,
+          "triangles": 936,
+          "pulse": 0.4011917290268341
+        },
+        {
+          "frame": 21,
+          "calls": 75,
+          "triangles": 912,
+          "pulse": 0.901191729026834
+        },
+        {
+          "frame": 22,
+          "calls": 75,
+          "triangles": 952,
+          "pulse": 0.40436619344208335
+        },
+        {
+          "frame": 23,
+          "calls": 75,
+          "triangles": 928,
+          "pulse": 0.9043661934420832
+        },
+        {
+          "frame": 24,
+          "calls": 75,
+          "triangles": 968,
+          "pulse": 0.4048074543448338
+        },
+        {
+          "frame": 25,
+          "calls": 75,
+          "triangles": 968,
+          "pulse": 0.9048074543448337
+        },
+        {
+          "frame": 26,
+          "calls": 75,
+          "triangles": 1008,
+          "pulse": 0.4025138652314536
+        },
+        {
+          "frame": 27,
+          "calls": 75,
+          "triangles": 1008,
+          "pulse": 0.9025138652314535
+        },
+        {
+          "frame": 28,
+          "calls": 75,
+          "triangles": 1048,
+          "pulse": 0.3974939699287988
+        },
+        {
+          "frame": 29,
+          "calls": 75,
+          "triangles": 1048,
+          "pulse": 0.8974939699287987
+        },
+        {
+          "frame": 30,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 74,
+          "triangles": 1000,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 74,
+          "triangles": 952,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 74,
+          "triangles": 952,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 74,
+          "triangles": 904,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 74,
+          "triangles": 904,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 74,
+          "triangles": 856,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 74,
+          "triangles": 856,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 74,
+          "triangles": 808,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 74,
+          "triangles": 808,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "before-low-30fps": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 30,
+        "bloomOn": false,
+        "mobile": true,
+        "variant": "before",
+        "fixture": "single",
+        "reduced": false
+      },
+      "idle": 59,
+      "peak": 67,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 67,
+          "triangles": 828,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 67,
+          "triangles": 816,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 66,
+          "triangles": 748,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 66,
+          "triangles": 748,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 66,
+          "triangles": 748,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 66,
+          "triangles": 748,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 65,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 65,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 61,
+          "triangles": 714,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 60,
+          "triangles": 706,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-low-30fps": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 30,
+        "bloomOn": false,
+        "mobile": true,
+        "variant": "after",
+        "fixture": "single",
+        "reduced": false
+      },
+      "idle": 59,
+      "peak": 61,
+      "pulseFrames": [
+        12
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 60,
+          "triangles": 722,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 61,
+          "triangles": 730,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 61,
+          "triangles": 730,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 60,
+          "triangles": 706,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 60,
+          "triangles": 706,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 60,
+          "triangles": 706,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 61,
+          "triangles": 794,
+          "pulse": 0.9049288166439773
+        },
+        {
+          "frame": 13,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 60,
+          "triangles": 746,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 59,
+          "triangles": 698,
+          "pulse": -1
+        }
+      ]
+    },
+    "before-desktop": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          1280,
+          600
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": false,
+        "variant": "before",
+        "fixture": "single",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 82,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 80,
+          "triangles": 834,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 81,
+          "triangles": 842,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 82,
+          "triangles": 850,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 81,
+          "triangles": 830,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 80,
+          "triangles": 762,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-desktop": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          1280,
+          600
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": false,
+        "variant": "after",
+        "fixture": "single",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 76,
+      "pulseFrames": [
+        18,
+        19
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 76,
+          "triangles": 809,
+          "pulse": 0.40492881664397906
+        },
+        {
+          "frame": 19,
+          "calls": 76,
+          "triangles": 809,
+          "pulse": 0.904928816643979
+        },
+        {
+          "frame": 20,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "before-wall": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "before",
+        "fixture": "wall",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 81,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 79,
+          "triangles": 832,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 80,
+          "triangles": 840,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 81,
+          "triangles": 848,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 80,
+          "triangles": 828,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 79,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-wall": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "after",
+        "fixture": "wall",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 75,
+      "pulseFrames": [
+        18,
+        19
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 75,
+          "triangles": 808,
+          "pulse": 0.40492881664397906
+        },
+        {
+          "frame": 19,
+          "calls": 75,
+          "triangles": 808,
+          "pulse": 0.904928816643979
+        },
+        {
+          "frame": 20,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "before-miss": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "before",
+        "fixture": "miss",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 76,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 75,
+          "triangles": 800,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 76,
+          "triangles": 808,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 76,
+          "triangles": 808,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 76,
+          "triangles": 796,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 76,
+          "triangles": 796,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 75,
+          "triangles": 728,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-miss": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "after",
+        "fixture": "miss",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 75,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "before-fire-control": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "before",
+        "fixture": "fire",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 83,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 81,
+          "triangles": 1266,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 82,
+          "triangles": 1346,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 83,
+          "triangles": 1426,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 81,
+          "triangles": 1334,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 75,
+          "triangles": 872,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 75,
+          "triangles": 872,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 792,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-fire-control": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "after",
+        "fixture": "fire",
+        "reduced": false
+      },
+      "idle": 73,
+      "peak": 83,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 81,
+          "triangles": 1266,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 82,
+          "triangles": 1346,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 83,
+          "triangles": 1426,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 81,
+          "triangles": 1334,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 80,
+          "triangles": 1194,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 79,
+          "triangles": 1192,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 75,
+          "triangles": 872,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 75,
+          "triangles": 872,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 792,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    },
+    "after-reduced": {
+      "info": {
+        "three": "185",
+        "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bloom": {
+          "threshold": 1.06,
+          "radius": 0.27,
+          "strength": 0.34
+        },
+        "viewport": [
+          844,
+          390
+        ],
+        "dpr": 1,
+        "fps": 60,
+        "bloomOn": true,
+        "mobile": true,
+        "variant": "after",
+        "fixture": "single",
+        "reduced": true
+      },
+      "idle": 73,
+      "peak": 75,
+      "pulseFrames": [],
+      "frames": [
+        {
+          "frame": 0,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 1,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 2,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 3,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 4,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 5,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 6,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 7,
+          "calls": 74,
+          "triangles": 736,
+          "pulse": -1
+        },
+        {
+          "frame": 8,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 9,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 10,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 11,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 12,
+          "calls": 75,
+          "triangles": 744,
+          "pulse": -1
+        },
+        {
+          "frame": 13,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 14,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 15,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 16,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 17,
+          "calls": 74,
+          "triangles": 720,
+          "pulse": -1
+        },
+        {
+          "frame": 18,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 19,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 20,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 21,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 22,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 23,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 24,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 25,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 26,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 27,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 28,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 29,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 30,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 31,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 32,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 33,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 34,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 35,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 36,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 37,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 38,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 39,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 40,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 41,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 42,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 43,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 44,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 45,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 46,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 47,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 48,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 49,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 50,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 51,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 52,
+          "calls": 74,
+          "triangles": 760,
+          "pulse": -1
+        },
+        {
+          "frame": 53,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 54,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 55,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 56,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 57,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 58,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 59,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 60,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 61,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 62,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 63,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 64,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 65,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 66,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 67,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 68,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 69,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 70,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        },
+        {
+          "frame": 71,
+          "calls": 73,
+          "triangles": 712,
+          "pulse": -1
+        }
+      ]
+    }
+  },
+  "pairs": {
+    "single": {
+      "idle": 73,
+      "peakBefore": 82,
+      "peakAfter": 75,
+      "peakDelta": -7,
+      "maxSameFrame": 1,
+      "peakAboveIdle": 2
+    },
+    "dense": {
+      "idle": 73,
+      "peakBefore": 117,
+      "peakAfter": 75,
+      "peakDelta": -42,
+      "maxSameFrame": 1,
+      "peakAboveIdle": 2
+    },
+    "low-30fps": {
+      "idle": 59,
+      "peakBefore": 67,
+      "peakAfter": 61,
+      "peakDelta": -6,
+      "maxSameFrame": 1,
+      "peakAboveIdle": 2
+    },
+    "desktop": {
+      "idle": 73,
+      "peakBefore": 82,
+      "peakAfter": 76,
+      "peakDelta": -6,
+      "maxSameFrame": 1,
+      "peakAboveIdle": 3
+    },
+    "wall": {
+      "idle": 73,
+      "peakBefore": 81,
+      "peakAfter": 75,
+      "peakDelta": -6,
+      "maxSameFrame": 1,
+      "peakAboveIdle": 2
+    },
+    "miss": {
+      "idle": 73,
+      "peakBefore": 76,
+      "peakAfter": 75,
+      "peakDelta": -1,
+      "maxSameFrame": 0,
+      "peakAboveIdle": 2
+    },
+    "fire-control": {
+      "idle": 73,
+      "peakBefore": 83,
+      "peakAfter": 83,
+      "peakDelta": 0,
+      "maxSameFrame": 0,
+      "peakAboveIdle": 10
+    }
+  },
+  "errors": []
+}

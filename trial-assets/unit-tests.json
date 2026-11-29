@@ -1,0 +1,83 @@
+{
+  "full": {
+    "command": "npm test -- --reporter=json --outputFile=.trial-vfx/vitest.json",
+    "exitCode": 1,
+    "total": 2352,
+    "passed": 2339,
+    "failed": 5,
+    "skipped": 8,
+    "files": 222,
+    "failures": [
+      {
+        "file": "tests/encounter-film-assets.test.ts",
+        "failed": [
+          {
+            "test": "every report film matches the shipped model, name and encoded video",
+            "error": "AssertionError: harrow: expected [ { …(2) } ] to deep equally contain { …(2) }"
+          }
+        ],
+        "skipped": 0
+      },
+      {
+        "file": "tests/front-soldier-roll-motion.test.ts",
+        "failed": [],
+        "suiteError": "Hook timed out in 10000ms.",
+        "skipped": 4
+      },
+      {
+        "file": "tests/front-soldier-shot-aim.test.ts",
+        "failed": [],
+        "suiteError": "Hook timed out in 10000ms.",
+        "skipped": 4
+      },
+      {
+        "file": "tests/game-step-equivalence.test.ts",
+        "failed": [
+          {
+            "test": "step は同一seed・同一入力で毎tick同じ状態になる: 通常・2人・HARROWの波",
+            "error": "Error: Snapshot `step は同一seed・同一入力で毎tick同じ状態になる: 通常・2人・HARROWの波 1` mismatched"
+          },
+          {
+            "test": "step は同一seed・同一入力で毎tick同じ状態になる: 通常・全種を直接配置",
+            "error": "Error: Snapshot `step は同一seed・同一入力で毎tick同じ状態になる: 通常・全種を直接配置 1` mismatched"
+          },
+          {
+            "test": "step は同一seed・同一入力で毎tick同じ状態になる: 通常・高低差・全種を直接配置",
+            "error": "Error: Snapshot `step は同一seed・同一入力で毎tick同じ状態になる: 通常・高低差・全種を直接配置 1` mismatched"
+          },
+          {
+            "test": "step は同一seed・同一入力で毎tick同じ状態になる: 通常・洞窟・全種を直接配置",
+            "error": "Error: Snapshot `step は同一seed・同一入力で毎tick同じ状態になる: 通常・洞窟・全種を直接配置 1` mismatched"
+          }
+        ],
+        "skipped": 0
+      }
+    ]
+  },
+  "retry": {
+    "command": "npm test -- tests/front-soldier-roll-motion.test.ts tests/front-soldier-shot-aim.test.ts --reporter=json --outputFile=.trial-vfx/vitest-retry.json",
+    "exitCode": 0,
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "files": [
+      {
+        "file": "tests/front-soldier-roll-motion.test.ts",
+        "status": "passed",
+        "passed": 4
+      },
+      {
+        "file": "tests/front-soldier-shot-aim.test.ts",
+        "status": "passed",
+        "passed": 4
+      }
+    ]
+  },
+  "combined": {
+    "total": 2352,
+    "passed": 2347,
+    "failed": 5,
+    "remaining": 0
+  }
+}
