@@ -21,7 +21,7 @@ it("表示は欠損と同行なしを区別し、文字をHTMLとして扱わな
     status: "present",
     name: "<img src=x>",
     level: NaN,
-    remaining: Infinity,
+    stage: Infinity,
   });
   expect(html).toContain("&lt;img src=x&gt;");
   expect(html).not.toMatch(/<img|NaN|Infinity|undefined/);
@@ -53,14 +53,14 @@ it("同行なしと不明な作戦/個体を区別しHUDも不明IDで落ちな�
   expect(getBuddySkillView(w, "solo", true)).toBeNull();
 });
 it.each(BUDDY_IDS)(
-  "%sの実レベル・再使用・効果を読み、状態を書き換えない",
+  "%sの実レベル・チャージ段階・効果を読み、状態を書き換えない",
   (id) => {
     const w = battle();
     equipBattleBuddy(w.buddies!, w.players[0], id, 17);
     w.time = 10;
     w.players[0].hp = 50;
     Object.assign(w.buddies!.entries.solo, {
-      skillReadyAt: 22,
+      chargeCycleStartedAt: 10 - 8 * 1.5,
       healUntil: 14,
       displayUntil: 99,
     });
@@ -68,9 +68,11 @@ it.each(BUDDY_IDS)(
     const before = structuredClone(w);
     const view = getAdvanceBuddyView(w, "solo");
     expect(view.level).toBe(17);
-    expect(view.remaining).toBe(12);
+    expect(view.stage).toBe(1);
+    expect(view.stageProgress).toBeCloseTo(0.5);
+    expect(view.stageSeconds).toBe(8);
     expect(view.activeRemaining).toBe(
-      { tatara: 0, yosuga: 4, tobari: 6, oriha: 5 }[id],
+      { tatara: 0, yosuga: 4, tobari: 6, oriha: 5, hitomi: 0, shizuku: 0 }[id],
     );
     expect(view.unavailable).toBeNull();
     if (id === "yosuga") expect(view.skillText).toContain("持ち主だけ");
@@ -82,12 +84,12 @@ it("欠損数値をNaNや仮レベルで埋めず、接続/体力の事実を反
   equipBattleBuddy(w.buddies!, w.players[0], "yosuga");
   Object.assign(w.buddies!.entries.solo, {
     level: NaN,
-    skillReadyAt: undefined,
+    chargeCycleStartedAt: undefined,
     healUntil: undefined,
   });
   expect(getAdvanceBuddyView(w, "solo")).toMatchObject({
     level: null,
-    remaining: null,
+    stage: null,
     activeRemaining: null,
   });
   w.players[0].hp = 0;

@@ -17,40 +17,47 @@ import {
   equipBattleBuddy,
 } from "../src/shared/buddy-combat";
 
-it("HUDは権威時刻からチャージ率と発動中を読み、中断や旧状態を区別する", () => {
+it("HUDは権威の周回開始から段階と次段階までの進みを読み、発動中を区別する", () => {
   const w = createWorld("charged-view");
   addPlayer(w, "p");
   w.phase = "battle";
   w.buddies = createBuddyBattleState(w);
   equipBattleBuddy(w.buddies, w.players[0], "tatara");
   const buddy = w.buddies.entries.p;
-  expect(getBuddySkillView(w, "p", true)!.charge).toBeUndefined();
-  buddy.chargeStartedAt = 1;
-  w.time = 1;
-  expect(getBuddySkillView(w, "p", true)!.charge).toBe(0);
-  w.time = 1 + BUDDY_COMBAT.chargeThreshold + BUDDY_COMBAT.chargeDuration / 2;
-  expect(getBuddySkillView(w, "p", true)!.charge).toBeCloseTo(0.5);
-  w.time += BUDDY_COMBAT.chargeDuration;
-  expect(getBuddySkillView(w, "p", true)!.charge).toBe(1);
-  expect(getBuddySkillView(w, "p", false)!.charge).toBeUndefined();
+  expect(getBuddySkillView(w, "p", true)).toMatchObject({
+    stage: 0,
+    stageProgress: 0,
+    maxStage: 3,
+  });
+  buddy.chargeCycleStartedAt = 1;
+  w.time = 1 + BUDDY_COMBAT.stageSeconds / 2;
+  expect(getBuddySkillView(w, "p", true)).toMatchObject({
+    stage: 0,
+    stageProgress: 0.5,
+  });
+  w.time = 1 + BUDDY_COMBAT.stageSeconds * 2.25;
+  expect(getBuddySkillView(w, "p", true)).toMatchObject({
+    stage: 2,
+    stageProgress: 0.25,
+  });
+  w.time = 1 + BUDDY_COMBAT.stageSeconds * 10;
+  expect(getBuddySkillView(w, "p", true)).toMatchObject({
+    stage: 3,
+    stageProgress: 1,
+  });
+  // 操作不可でも段階表示は権威の値のまま（チャージは止まらない）。
+  expect(getBuddySkillView(w, "p", false)!.stage).toBe(3);
   buddy.skillPending = true;
-  expect(getBuddySkillView(w, "p", true)).toMatchObject({
-    charge: undefined,
-    casting: true,
-  });
+  expect(getBuddySkillView(w, "p", true)!.casting).toBe(true);
   expect(getBuddySkillView(w, "p", false)!.casting).toBe(false);
-  buddy.skillPending = false;
-  buddy.chargeStartedAt = -1;
-  expect(getBuddySkillView(w, "p", true)).toMatchObject({
-    charge: undefined,
-    casting: false,
-  });
-  delete buddy.chargeStartedAt;
+  delete buddy.chargeCycleStartedAt;
   delete buddy.skillPending;
   expect(getBuddySkillView(w, "p", true)).toMatchObject({
-    charge: undefined,
+    stage: 0,
     casting: false,
   });
+  buddy.sealedUntil = w.time + 1;
+  expect(getBuddySkillView(w, "p", true)!.unavailable).toBe("封じられています");
 });
 
 it("初回表示は旧保存を書き換えず、保証中は未所持だけの実確率を出す", () => {
@@ -64,7 +71,7 @@ it("初回表示は旧保存を書き換えず、保証中は未所持だけの�
   expect(view.recruit.guaranteedNext).toBe(true);
   expect(view.recruit.odds.find((x) => x.id === "yosuga")!.percent).toBe(0);
   expect(view.recruit.odds.find((x) => x.id === "tatara")!.percent).toBeCloseTo(
-    100 / 3,
+    100 / (BUDDY_IDS.length - 1),
   );
   expect(view.recruit.provisional).toBeUndefined();
   BUDDY_IDS.forEach((id) => {
@@ -73,7 +80,9 @@ it("初回表示は旧保存を書き換えず、保証中は未所持だけの�
   const complete = getBuddyUiState(save);
   expect(complete.recruit.guaranteedNext).toBe(false);
   expect(complete.recruit.pityCount).toBe(0);
-  expect(complete.recruit.odds.map((x) => x.percent)).toEqual([25, 25, 25, 25]);
+  expect(complete.recruit.odds.map((x) => x.percent)).toEqual(
+    BUDDY_IDS.map(() => 100 / BUDDY_IDS.length),
+  );
 });
 it("現在レベル内XPと突破費用を実育成データから計算する", () => {
   const save = freshProgress("normal");
@@ -98,6 +107,7 @@ it("HUDは実HP・接続・操作可否を反映し、Displayを持続効果と�
   expect(getBuddySkillView(w, "p", true)!.unavailable).toBe("HPが満タンです");
   w.players[0].hp = 80;
   w.buddies.entries.p.healUntil = 5;
+  w.buddies.entries.p.chargeCycleStartedAt = 0;
   expect(getBuddySkillView(w, "p", true)!.activeRemaining).toBe(5);
   expect(getBuddySkillView(w, "p", false)!.unavailable).toBe("操作できません");
   equipBattleBuddy(w.buddies, w.players[0], "tatara");

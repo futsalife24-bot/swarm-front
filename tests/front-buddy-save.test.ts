@@ -191,7 +191,8 @@ it("抽選の保存失敗を同じ要求IDで再試行しても結果を引き�
     applyBuddyAction(
       save,
       { kind: "draw", requestId: "retry" },
-      { inBattle: false, storage, rng: () => 0.5 },
+      // 全6体の均等区間で 0.34 は3番目（トバリ）。
+      { inBattle: false, storage, rng: () => 0.34 },
     ),
   ).toThrow();
   expect(save.buddies!.tickets).toBe(1);

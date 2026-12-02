@@ -92,12 +92,12 @@ export function sampleBuddySkillPose(
   }
   // 自動チャージ：段階が1つ以上溜まっている間だけ、段階に応じて少しずつ構える。
   // 段階が上がった瞬間は0.12秒で滑らかに沈み、MAXでは小さく脈打つ。
-  const cycle = state.chargeCycleStartedAt ?? -1;
-  if (Number.isFinite(cycle) && cycle >= 0 && time >= cycle) {
+  const cycle = state.chargeCycleStartedAt;
+  if (Number.isFinite(cycle) && time >= cycle!) {
     const { stage } = buddyChargeState(state, time);
     if (stage >= 1) {
       pose.charging = true;
-      const since = time - cycle - stage * BUDDY_COMBAT.stageSeconds;
+      const since = time - cycle! - stage * BUDDY_COMBAT.stageSeconds;
       const ramp = clamp(since / 0.12);
       const full = stage >= BUDDY_COMBAT.maxStage;
       const pulse =

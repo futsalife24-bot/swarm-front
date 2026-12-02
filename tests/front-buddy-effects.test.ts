@@ -47,16 +47,16 @@ it("4属性の固有スキルは足元の輪だけを出し、寿命後に再利
     fx = new CombatEffects(scene);
   const colors = {
     fire: 0xff993e,
-    wind: 0x8eeac9,
+    none: 0xc8f0b4,
     ice: 0x8fd7ff,
     lightning: 0xd4bbff,
   };
   let previous: T.Mesh | undefined;
   let material: T.Material | undefined;
-  for (const buddyEffect of ["fire", "wind", "ice", "lightning"] as const) {
+  for (const buddyEffect of ["fire", "none", "ice", "lightning"] as const) {
     fx.event({
       id: 1,
-      type: buddyEffect === "wind" ? "heal" : "burst",
+      type: buddyEffect === "none" ? "heal" : "burst",
       buddyEffect,
       x: 2,
       y: 3,

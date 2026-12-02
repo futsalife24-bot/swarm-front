@@ -42,7 +42,7 @@ class Client {
   }
 }
 afterEach(() => clients.splice(0).forEach((client) => client.ws.close()));
-it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有者再接続・CD保持を確認", async () => {
+it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有者再接続・チャージ保持を確認", async () => {
   const response = await fetch(`${endpoint}/rooms`, {
     method: "POST",
     headers: { "X-Room-Creation-Key": localCreationKey() },
@@ -93,6 +93,15 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
       .sort(),
   ).toEqual(["oriha", "tatara", "tobari", "yosuga"]);
   const guardian = peers[2];
+  // 自動チャージで段階1（8秒）が溜まるまで待ってから押す。
+  const firstCycle = (
+    await a.wait((m) =>
+      Number.isFinite(
+        m.world?.buddies?.entries[guardian.id]?.chargeCycleStartedAt,
+      ),
+    )
+  ).world.buddies.entries[guardian.id].chargeCycleStartedAt;
+  await a.wait((m) => m.world?.time >= firstCycle + 8.05);
   guardian.send({
     type: "input",
     input: { ...neutral(), buddySkill: true, seq: 1 },
@@ -100,7 +109,8 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
   const cast = await a.wait(
     (m) => m.world?.buddies?.buffs[guardian.id]?.guardUntil > m.world?.time,
   );
-  const readyAt = cast.world.buddies.entries[guardian.id].skillReadyAt;
+  const readyAt = cast.world.buddies.entries[guardian.id].chargeCycleStartedAt;
+  expect(readyAt).toBeGreaterThan(firstCycle);
   expect(cast.world.buddies.buffs[guardian.id].guardUntil).toBeGreaterThan(
     cast.world.time,
   );
@@ -122,7 +132,9 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
   expect(Object.keys(resumed.world.buddies.entries)).toHaveLength(4);
   expect(resumed.world.run).toBe(battle.world.run);
   expect(resumed.world.buddies.entries[guardian.id].buddyId).toBe("tobari");
-  expect(resumed.world.buddies.entries[guardian.id].skillReadyAt).toBe(readyAt);
+  expect(resumed.world.buddies.entries[guardian.id].chargeCycleStartedAt).toBe(
+    readyAt,
+  );
   restored.send({
     type: "input",
     input: { ...neutral(), buddySkill: true, seq: 1 },
@@ -130,7 +142,10 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
   const offset = a.messages.length;
   await a.wait((m) => m.world?.time > resumed.world.time + 0.15, offset);
   const latest = a.messages.findLast((m) => m.world);
-  expect(latest.world.buddies.entries[guardian.id].skillReadyAt).toBe(readyAt);
+  // 段階0の押下は発動せず、周回もやり直さない。
+  expect(latest.world.buddies.entries[guardian.id].chargeCycleStartedAt).toBe(
+    readyAt,
+  );
   mkdirSync("dist-validation/buddy-network", { recursive: true });
   writeFileSync(
     "dist-validation/buddy-network/results.json",
@@ -145,11 +160,11 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
           battleEquipRejected: true,
           sameOwnerReconnected: true,
           noDuplicate: true,
-          cooldownPreserved: true,
+          chargePreserved: true,
         },
         transport:
           "実ローカルWorkerとWebSocket。UI・インターネット回線・実スマホは未確認。",
-        cooldown: readyAt,
+        chargeCycleStartedAt: readyAt,
       },
       null,
       2,
@@ -157,16 +172,16 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
   );
 });
 
-it("実Workerで長押しを蓄積し、解放モーション・取消・入力失効を区別する", async () => {
+it("実Workerで自動チャージを溜め、旧buddyChargeを無視して押下で全段階を解放する", async () => {
   const response = await fetch(`${endpoint}/rooms`, {
     method: "POST",
     headers: { "X-Room-Creation-Key": localCreationKey() },
-    body: JSON.stringify({ name: "バディ長押し通信検証", listed: false }),
+    body: JSON.stringify({ name: "バディ自動チャージ通信検証", listed: false }),
   });
   expect(response.status).toBe(200);
   const { code } = (await response.json()) as { code: string };
   const peers: Client[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     const client = new Client(code);
     peers.push(client);
     await client.wait((m) => m.type === "welcome");
@@ -179,9 +194,9 @@ it("実Workerで長押しを蓄積し、解放モーション・取消・入力�
       m.members?.some((p: any) => p.id === client.id && p.buddy),
     );
   }
-  const [holding, cancelling, expiring] = peers;
+  const [holding, legacy] = peers;
   const equipped = await holding.wait(
-    (m) => m.members?.length === 3 && m.members.every((p: any) => p.buddy),
+    (m) => m.members?.length === 2 && m.members.every((p: any) => p.buddy),
   );
   for (const client of peers)
     client.send({
@@ -191,7 +206,7 @@ it("実Workerで長押しを蓄積し、解放モーション・取消・入力�
       preparationGeneration: equipped.preparationGeneration,
     });
   await holding.wait(
-    (m) => m.members?.length === 3 && m.members.every((p: any) => p.ready),
+    (m) => m.members?.length === 2 && m.members.every((p: any) => p.ready),
   );
   holding.send({
     type: "start",
@@ -199,62 +214,52 @@ it("実Workerで長押しを蓄積し、解放モーション・取消・入力�
     preparationGeneration: equipped.preparationGeneration,
   });
   await holding.wait((m) => m.world?.phase === "battle");
-  for (const client of peers)
-    client.send({
-      type: "input",
-      input: { ...neutral(), seq: 1, buddyCharge: true },
-    });
+  // 旧クライアントの長押し送信は無視される（発動もチャージのやり直しもしない）。
   let seq = 1;
   const keepHeld = setInterval(
     () =>
-      holding.send({
+      legacy.send({
         type: "input",
         input: { ...neutral(), seq: ++seq, buddyCharge: true },
       }),
     100,
   );
+  let start = 0;
   try {
     const started = await holding.wait((m) =>
-      peers.every(
-        (client) =>
-          (m.world?.buddies?.entries[client.id]?.chargeStartedAt ?? -1) >= 0,
+      peers.every((client) =>
+        Number.isFinite(
+          m.world?.buddies?.entries[client.id]?.chargeCycleStartedAt,
+        ),
       ),
     );
-    const chargeAt = started.world.buddies.entries[holding.id].chargeStartedAt;
-    cancelling.send({
-      type: "input",
-      input: { ...neutral(), seq: 2, buddyCharge: false },
-    });
-    const charged = await holding.wait((m) => m.world?.time >= chargeAt + 1.9);
-    for (const client of [cancelling, expiring]) {
+    start = started.world.buddies.entries[holding.id].chargeCycleStartedAt;
+    await holding.wait((m) => m.world?.time >= start + 8.05);
+    const charged = await holding.wait((m) => m.world?.time >= start + 16.05);
+    for (const client of peers) {
       const buddy = charged.world.buddies.entries[client.id];
-      expect(buddy.chargeStartedAt).toBe(-1);
-      expect(buddy.skillReadyAt).toBe(0);
       expect(buddy.lastSkillAt).toBe(-1);
       expect(buddy.skillPending).toBe(false);
     }
-    expect(charged.world.buddies.entries[holding.id].chargeStartedAt).toBe(
-      chargeAt,
-    );
-    expect(charged.world.buddies.entries[holding.id].skillReadyAt).toBe(0);
   } finally {
     clearInterval(keepHeld);
   }
   const offset = holding.messages.length;
   holding.send({
     type: "input",
-    input: { ...neutral(), seq: ++seq, buddyCharge: false, buddySkill: true },
+    input: { ...neutral(), seq: ++seq, buddySkill: true },
   });
-  // A later sample before the next simulation tick must not erase the release.
+  // A later sample before the next simulation tick must not erase the press.
   holding.send({ type: "input", input: { ...neutral(), seq: ++seq } });
   const windup = await holding.wait(
     (m) => m.world?.buddies?.entries[holding.id]?.skillPending,
     offset,
   );
   const buddy = windup.world.buddies.entries[holding.id];
-  expect(buddy.skillCharge).toBe(1);
+  expect(buddy.skillStage).toBe(2);
   expect(buddy.lastSkillAt).toBe(-1);
   expect(buddy.skillImpactAt - buddy.skillStartedAt).toBeCloseTo(0.65);
+  expect(buddy.chargeCycleStartedAt).toBe(buddy.skillStartedAt);
   const impact = await holding.wait(
     (m) =>
       m.world?.buddies?.entries[holding.id]?.lastSkillAt >=
@@ -262,21 +267,9 @@ it("実Workerで長押しを蓄積し、解放モーション・取消・入力�
     offset,
   );
   expect(impact.world.buddies.entries[holding.id].skillPending).toBe(false);
-  expect(impact.world.buddies.entries[holding.id].skillReadyAt).toBe(
-    buddy.skillReadyAt,
+  expect(impact.world.buddies.entries[holding.id].chargeCycleStartedAt).toBe(
+    buddy.chargeCycleStartedAt,
   );
-
-  // Legacy activation is still a short tap and cannot inherit an expired charge.
-  const legacyOffset = expiring.messages.length;
-  expiring.send({
-    type: "input",
-    input: { ...neutral(), seq: 2, buddySkill: true },
-  });
-  const short = await expiring.wait(
-    (m) => m.world?.buddies?.entries[expiring.id]?.skillPending,
-    legacyOffset,
-  );
-  expect(short.world.buddies.entries[expiring.id].skillCharge).toBe(0);
 });
 
 it("実Workerで旧装備パケットは選択を保持し、null解除と不正level拒否を区別", async () => {

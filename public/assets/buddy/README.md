@@ -20,3 +20,7 @@
 同行上限は2026-11-05の本人相談で1人1体に確定。属性・能力・入手方法・選択方法は未決。色や外観動作から推測しない。モデルと属性エフェクトは別管理とし、今回のGLBにはゲーム上の属性処理を接続していない。
 
 コピー元と同一であること、容量とSHAは [統合の照合記録](../../../docs/evidence/buddy-integration-20261105/assets.json) を参照。実ゲームの状態・制約は [統合記録](../../../docs/evidence/buddy-integration-20261105/README.md) が正本。
+
+# 2026-12-02 試作収録（ヒトミ／シズク）
+
+`hitomi.glb` / `shizuku.glb` はバディビューア用の凍結GLB（`05-hitomi.glb` / `06-shizuku.glb`）から、アニメーション名だけをゲーム側の必須名へ改名したコピー（idle→Idle、move→Follow、skill→Display。attack は残す）。メッシュ・骨・動作のバイト列は変更していない。再生成は `node scripts/rename-glb-animations.mjs <元GLB> <出力> idle=Idle move=Follow skill=Display`。肖像webp（`portraits/hitomi.webp` / `portraits/shizuku.webp`）は未配置。シズクの水溜まり形態（`06-shizuku-puddle.glb`）は今回は組み込まない。

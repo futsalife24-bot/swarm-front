@@ -183,6 +183,8 @@ describe("追従の通行と採用素材", () => {
   });
   it("採用4GLBが実クリップと一致し、埋込画像2枚・1材質を維持する", () => {
     for (const [kind, def] of Object.entries(BUDDY_ASSETS)) {
+      // 試作2体（2026-12-02）は別系統の凍結GLB。下の専用テストで確かめる。
+      if (kind === "hitomi" || kind === "shizuku") continue;
       const data = readFileSync(`public/assets/buddy/${def.file}`);
       expect(data.readUInt32LE(0)).toBe(0x46546c67);
       const json = JSON.parse(
@@ -208,6 +210,32 @@ describe("追従の通行と採用素材", () => {
       expect(json.materials).toHaveLength(1);
     }
   });
+});
+
+describe("試作2体のGLB", () => {
+  it.each(["hitomi", "shizuku"] as const)(
+    "%sは必須クリップ名（Idle/Follow/Display）へ改名済みで、埋込画像だけを使う",
+    (kind) => {
+      const data = readFileSync(
+        `public/assets/buddy/${BUDDY_ASSETS[kind].file}`,
+      );
+      expect(data.readUInt32LE(0)).toBe(0x46546c67);
+      expect(data.readUInt32LE(8)).toBe(data.length);
+      const length = data.readUInt32LE(12);
+      expect(length % 4).toBe(0);
+      const json = JSON.parse(data.subarray(20, 20 + length).toString());
+      const clips = json.animations.map((a: { name: string }) => a.name);
+      expect(clips.sort()).toEqual(["Display", "Follow", "Idle", "attack"]);
+      expect(BUDDY_ASSETS[kind].display).toBe("Display");
+      expect(
+        json.images.every(
+          (image: { bufferView?: number; uri?: string }) =>
+            Number.isInteger(image.bufferView) && !image.uri,
+        ),
+      ).toBe(true);
+      expect(json.materials).toHaveLength(1);
+    },
+  );
 });
 
 function castingWorld(kind: keyof typeof BUDDY_ASSETS = "tatara") {
@@ -394,8 +422,8 @@ describe("バディ発動クリップと接地", () => {
     const { w, b } = castingWorld();
     delete b.skillStartedAt;
     delete b.skillImpactAt;
-    delete b.chargeStartedAt;
-    delete b.skillCharge;
+    delete b.chargeCycleStartedAt;
+    delete b.skillStage;
     b.displayUntil = 11;
     const v = new BuddyVisuals(new T.Scene(), async () => asset().gltf);
     v.update(w, appearances, 0.05, new Map());

@@ -292,14 +292,14 @@ exports[`step は同一seed・同一入力で毎tick同じ状態になる: 通�
 exports[`step は同一seed・同一入力で毎tick同じ状態になる: 通常・バディ同行 1`] = `
 {
   "enemies": "ant crawler",
-  "events": "acid:18 burst:20 hit:190 kill:21 shot:398",
+  "events": "acid:21 burst:20 hit:203 kill:21 shot:397",
   "kills": 21,
   "phase": "battle",
   "projectiles": "acid rocket",
   "reason": "",
-  "seed": 2994338545,
-  "serial": 64,
-  "sha256": "5c6c9ee5816787662093c45a8f2452fb95d10daa12cbf166b201a3ccb817381a",
+  "seed": 2762812001,
+  "serial": 65,
+  "sha256": "6335b34c29f55e07961d83c2d7f736805cfb1a6dd9295649375f100c20ad6b36",
   "ticks": 1000,
   "time": 49.9999999999993,
   "wave": 1,

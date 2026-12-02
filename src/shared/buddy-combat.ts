@@ -141,7 +141,7 @@ export interface BuddyCombatEntry extends BuddyPosition {
   level: number;
   attackReadyAt: number;
   skillHeld: boolean;
-  /** 現在のチャージ周回の開始（world time）。負値・欠損は次の戦闘tickで開始。 */
+  /** 現在のチャージ周回の開始（world time）。未設定（欠損・非有限）は次の戦闘tickで開始。 */
   chargeCycleStartedAt?: number;
   skillStartedAt?: number;
   skillImpactAt?: number;
@@ -185,7 +185,6 @@ export function equipBattleBuddy(
     z: owner.z,
     attackReadyAt: 0,
     skillHeld: false,
-    chargeCycleStartedAt: -1,
     skillStartedAt: -1,
     skillImpactAt: -1,
     skillStage: 0,
@@ -206,10 +205,10 @@ export function buddyChargeState(
   entry: Pick<BuddyCombatEntry, "chargeCycleStartedAt"> | undefined,
   time: number,
 ) {
-  const start = entry?.chargeCycleStartedAt ?? -1;
-  if (!Number.isFinite(start) || !Number.isFinite(time) || start < 0)
+  const start = entry?.chargeCycleStartedAt;
+  if (!Number.isFinite(start) || !Number.isFinite(time))
     return { stage: 0, progress: 0 };
-  const elapsed = Math.max(0, time - start) / BUDDY_COMBAT.stageSeconds;
+  const elapsed = Math.max(0, time - start!) / BUDDY_COMBAT.stageSeconds;
   const stage = Math.min(BUDDY_COMBAT.maxStage, Math.floor(elapsed));
   return {
     stage,
@@ -275,10 +274,7 @@ export function tickBuddyCombat(
       continue;
     }
     // 戦闘中は未使用の間ずっと溜まる。開始前の装備・旧snapshotはここで周回を始める。
-    if (
-      !Number.isFinite(b.chargeCycleStartedAt) ||
-      (b.chargeCycleStartedAt ?? -1) < 0
-    )
+    if (!Number.isFinite(b.chargeCycleStartedAt))
       b.chargeCycleStartedAt = w.time - delta;
     if (!alive(p)) {
       b.visible = false;

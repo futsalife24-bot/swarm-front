@@ -9,6 +9,7 @@ import {
   type World,
 } from "../src/shared/game";
 import {
+  BUDDY_COMBAT,
   createBuddyBattleState,
   equipBattleBuddy,
 } from "../src/shared/buddy-combat";
@@ -32,6 +33,9 @@ function setup(buddy?: BuddyId) {
   if (buddy) {
     world.buddies = createBuddyBattleState(world);
     equipBattleBuddy(world.buddies, world.players[0], buddy);
+    // 既存の効果検証は段階3（現行1回分）が溜まった状態から行う。
+    world.buddies.entries.owner.chargeCycleStartedAt =
+      world.time - BUDDY_COMBAT.stageSeconds * 3;
   }
   return world;
 }
@@ -60,12 +64,14 @@ describe("進撃バディの既存処理への接続", () => {
     advance(control, 0.05);
     expect(world.players[0].hp).toBe(40);
     expect(world.buddies!.entries.owner.visible).toBe(true);
-    advance(world, 6);
-    advance(control, 6);
+    // 効A換算の持続 5×1.15 秒で最大HPの25%。
+    advance(world, 6.5);
+    advance(control, 6.5);
     expect(control.players[0].hp).toBeGreaterThan(40); // 既存の自然回復
     expect(world.players[0].hp - control.players[0].hp).toBeCloseTo(40);
     expect(world.players[1].hp).toBeCloseTo(control.players[1].hp);
-    expect(world.buddies!.entries.owner.skillReadyAt).toBeCloseTo(25.05);
+    // 発動時刻からチャージを溜め直す。
+    expect(world.buddies!.entries.owner.chargeCycleStartedAt).toBeCloseTo(0.05);
   });
   it("stepで付いた防御支援をhurtPlayerが近くの味方にも適用し、終了後は元へ戻る", () => {
     const world = setup("tobari"),
@@ -115,7 +121,7 @@ describe("進撃バディの既存処理への接続", () => {
       control.players[0].x - baseline,
     );
   });
-  it("切断中は回復を解除し、再接続で重複生成や再使用時間リセットをしない", () => {
+  it("切断中は回復を解除し、再接続で重複生成やチャージのリセットをしない", () => {
     const world = setup("yosuga");
     const owner = world.players[0];
     owner.hp = 40;
@@ -123,7 +129,7 @@ describe("進撃バディの既存処理への接続", () => {
     advance(world, 0.05, { buddySkill: true });
     advance(world, 1);
     const healed = owner.hp;
-    const ready = world.buddies!.entries.owner.skillReadyAt;
+    const ready = world.buddies!.entries.owner.chargeCycleStartedAt;
     owner.connected = false;
     advance(world, 1, { buddySkill: true });
     expect(world.buddies!.entries.owner.visible).toBe(false);
@@ -132,14 +138,16 @@ describe("進撃バディの既存処理への接続", () => {
     advance(world, 1, { buddySkill: true });
     expect(owner.hp).toBeCloseTo(healed);
     expect(Object.keys(world.buddies!.entries)).toEqual(["owner"]);
-    expect(world.buddies!.entries.owner.skillReadyAt).toBe(ready);
+    expect(world.buddies!.entries.owner.chargeCycleStartedAt).toBe(ready);
     expect(world.buddies!.entries.owner.visible).toBe(true);
     world.time = 26;
     advance(world, 0.05, { buddySkill: true });
-    expect(world.buddies!.entries.owner.skillReadyAt).toBe(ready);
+    expect(world.buddies!.entries.owner.chargeCycleStartedAt).toBe(ready);
     advance(world, 0.05);
     advance(world, 0.05, { buddySkill: true });
-    expect(world.buddies!.entries.owner.skillReadyAt).toBeCloseTo(51.15);
+    expect(world.buddies!.entries.owner.chargeCycleStartedAt).toBeCloseTo(
+      26.15,
+    );
     world.players = world.players.filter((p) => p.id !== "owner");
     advance(world, 0.05);
     expect(world.buddies!.entries.owner).toBeUndefined();
