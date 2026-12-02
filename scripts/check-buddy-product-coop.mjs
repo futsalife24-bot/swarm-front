@@ -146,7 +146,10 @@ try {
   for (let i = 0; i < pages.length; i++)
     await pages[i].screenshot({ path: `${out}/two-${i}.png` });
   await a.bringToFront();
-  await expect(a.locator("#buddy")).toHaveAttribute("aria-disabled", "false");
+  // 自動チャージ：1段階（8秒）溜まるまで押せない。
+  await expect(a.locator("#buddy")).toHaveAttribute("aria-disabled", "false", {
+    timeout: 20000,
+  });
   await a.locator("#buddy").click();
   await expect
     .poll(
@@ -155,9 +158,13 @@ try {
     )
     .toBeGreaterThanOrEqual(0);
   const used = (await snap(b)).combat.entries[initial[0].localId];
+  // 未設定同士の一致で再接続確認が素通りしないよう、発動で周回が始まっていることを先に確かめる。
+  expect(Number.isFinite(used.chargeCycleStartedAt)).toBe(true);
+  expect(used.skillStage).toBeGreaterThanOrEqual(1);
   results.push({
     type: "button-skill-synced",
-    readyAt: used.skillReadyAt,
+    chargeCycleStartedAt: used.chargeCycleStartedAt,
+    skillStage: used.skillStage,
     lastSkillAt: used.lastSkillAt,
   });
   await a.reload();
@@ -173,11 +180,16 @@ try {
     .toBe(2);
   const restored = await snap(a);
   expect(restored.localId).toBe(initial[0].localId);
-  expect(restored.combat.entries[restored.localId].skillReadyAt).toBe(
-    used.skillReadyAt,
+  // 再接続でチャージ周回（発動時に始まった周回）がリセットされず保持される。
+  expect(restored.combat.entries[restored.localId].chargeCycleStartedAt).toBe(
+    used.chargeCycleStartedAt,
   );
   expect(new Set(restored.entries.map((e) => e.owner)).size).toBe(2);
-  results.push({ type: "product-reconnect", snapshot: restored });
+  results.push({
+    type: "product-reconnect",
+    chargeCycleKept: true,
+    snapshot: restored,
+  });
   await a.screenshot({ path: `${out}/reconnected.png` });
   await tap(a, "#pause");
   await tap(a, "#pause-leave");
