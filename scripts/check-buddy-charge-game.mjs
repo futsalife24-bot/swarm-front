@@ -88,24 +88,78 @@ try {
         window.testView?.buddies?.entries.get("solo")?.model,
     );
     await page.locator(".operation-cue").waitFor({ state: "detached" });
+    // 1. 入力なしで自動チャージが進む（chargeCycleStartedAt 起点に段階が上がる）。
+    const chargeOf = () =>
+      page.evaluate(async () => {
+        const { buddyChargeState } =
+          await import("/src/shared/buddy-combat.ts");
+        const w = window.testWorld,
+          b = w.buddies.entries.solo;
+        return {
+          time: w.time,
+          chargeCycleStartedAt: b.chargeCycleStartedAt,
+          ...buddyChargeState(b, w.time),
+          lastSkillAt: b.lastSkillAt,
+          skillPending: b.skillPending,
+          skillStartedAt: b.skillStartedAt,
+          skillStage: b.skillStage,
+          heldCharge: "skillCharge" in b || "skillReadyAt" in b,
+          label: document.querySelector(".bd-skill-btn .bd-skill-sec")
+            ?.textContent,
+        };
+      });
+    const autoStart = await chargeOf();
+    expect(Number.isFinite(autoStart.chargeCycleStartedAt)).toBe(true);
+    expect(autoStart.heldCharge).toBe(false);
+    await page.waitForFunction(
+      (t) => window.testWorld.time > t + 0.5,
+      autoStart.time,
+    );
+    const autoLater = await chargeOf();
+    expect(autoLater.chargeCycleStartedAt).toBe(autoStart.chargeCycleStartedAt);
+    expect(autoLater.stage + autoLater.progress).toBeGreaterThan(
+      autoStart.stage + autoStart.progress,
+    );
+    expect(autoLater.lastSkillAt).toBe(-1);
+    // 待ち時間短縮：2段階分（8秒×2＋α）を評価内で早送りする。
     const before = await page.evaluate(() => {
       const w = window.testWorld,
-        p = w.players[0];
+        p = w.players[0],
+        b = w.buddies.entries.solo;
       p.hp = 40;
       p.safe = 999;
-      return { hp: p.hp, time: w.time, kind: w.buddies.entries.solo.buddyId };
+      b.chargeCycleStartedAt = w.time - 16.1;
+      return { hp: p.hp, time: w.time, kind: b.buddyId };
     });
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".bd-skill-btn .bd-skill-sec")?.textContent ===
+        "2",
+    );
+    const charged = await chargeOf();
+    expect(charged.stage).toBe(2);
+    expect(charged.label).toBe("2");
+    // 2. 短押し（KeyG は keydown の瞬間に送られる）で溜まった段階を全部解放。
     await page.keyboard.down("KeyG");
     await page.waitForTimeout(80);
     await page.keyboard.up("KeyG");
     await page.waitForFunction(
-      () => window.testWorld.buddies.entries.solo.skillStartedAt >= 0,
+      (t) =>
+        window.testWorld.buddies.entries.solo.skillPending === true &&
+        window.testWorld.buddies.entries.solo.skillStartedAt >= t,
+      before.time,
     );
     const windup = await page.evaluate(() => ({
       ...window.testWorld.buddies.entries.solo,
     }));
-    expect(windup.skillCharge).toBe(0);
+    expect(windup.skillPending).toBe(true);
+    expect(windup.skillStage).toBe(2);
+    expect(windup.chargeCycleStartedAt).toBe(windup.skillStartedAt);
     expect(windup.lastSkillAt).toBe(-1);
+    // 5. 発動直後（段階0）の再押下では二重発動しない。
+    await page.keyboard.down("KeyG");
+    await page.waitForTimeout(80);
+    await page.keyboard.up("KeyG");
     await page.waitForFunction(
       () => window.testWorld.buddies.entries.solo.lastSkillAt >= 0,
     );
@@ -116,7 +170,14 @@ try {
         motion: window.testView.buddies.entries.get("solo").motion,
       };
     });
-    expect(active.buddy.entries.solo.buddyId).toBe(kind);
+    const cast = active.buddy.entries.solo;
+    expect(cast.buddyId).toBe(kind);
+    expect(cast.skillStartedAt).toBe(windup.skillStartedAt);
+    expect(cast.chargeCycleStartedAt).toBe(windup.chargeCycleStartedAt);
+    expect(cast.lastSkillAt).toBeGreaterThanOrEqual(windup.skillImpactAt);
+    expect(cast.lastSkillAt - cast.skillStartedAt).toBeGreaterThanOrEqual(
+      kind === "tatara" ? 0.64 : 0.34,
+    );
     for (const [width, height] of [
       [844, 390],
       [640, 360],
@@ -133,49 +194,70 @@ try {
       const hp = await page.evaluate(() => window.testWorld.players[0].hp);
       expect(hp).toBeGreaterThan(40);
     }
-    const charged = await page.evaluate(() => {
-      const w = window.testWorld,
-        b = w.buddies.entries.solo;
-      b.skillReadyAt = w.time;
-      w.players[0].hp = 40;
-      return b.lastSkillAt;
-    });
-    await page.waitForTimeout(100);
-    const skill = page.locator(".bd-skill-btn");
-    const box = await skill.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.waitForTimeout(2100);
-    expect(
-      await page.evaluate(
-        () => window.testWorld.buddies.entries.solo.lastSkillAt,
-      ),
-    ).toBe(charged);
-    await page.mouse.up();
-    await page.waitForFunction(
-      (t) => window.testWorld.buddies.entries.solo.lastSkillAt > t,
-      charged,
-    );
-    const longCast = await page.evaluate(() => ({
-      ...window.testWorld.buddies.entries.solo,
-    }));
-    expect(longCast.skillCharge).toBe(1);
-    expect(
-      longCast.lastSkillAt - longCast.skillStartedAt,
-    ).toBeGreaterThanOrEqual(kind === "tatara" ? 0.64 : 0.34);
     const retryTime = await page.evaluate(() => {
+      const w = window.testWorld;
+      w.players[0].hp = 40;
+      w.buddies.entries.solo.chargeCycleStartedAt = w.time; // 段階0から
       window.testControls.activateBuddySkill();
-      return window.testWorld.time;
+      return w.time;
     });
     await page.waitForFunction(
       (t) => window.testWorld.time > t + 0.1,
       retryTime,
     );
-    const last = await page.evaluate(
-      () => window.testWorld.buddies.entries.solo.lastSkillAt,
+    const retry = await chargeOf();
+    expect(retry.lastSkillAt).toBe(cast.lastSkillAt);
+    expect(retry.skillStartedAt).toBe(cast.skillStartedAt);
+    expect(retry.skillPending).toBe(false);
+    // 3. 長押ししても何も溜まらない・発動しない（保持チャージは存在しない）。
+    const skill = page.locator(".bd-skill-btn");
+    const box = await skill.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const holdStart = await chargeOf();
+    await page.mouse.down();
+    await page.waitForTimeout(2100);
+    const holding = await chargeOf();
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    const released = await chargeOf();
+    for (const s of [holding, released]) {
+      expect(s.lastSkillAt).toBe(cast.lastSkillAt);
+      expect(s.skillStartedAt).toBe(cast.skillStartedAt);
+      expect(s.skillPending).toBe(false);
+      expect(s.heldCharge).toBe(false);
+      expect(s.chargeCycleStartedAt).toBe(holdStart.chargeCycleStartedAt);
+      expect(s.stage).toBe(0);
+    }
+    // 段階が溜まった状態の長押し：押した瞬間に1回だけ発動し、押し続けても増えない。
+    const stagedTime = await page.evaluate(() => {
+      const w = window.testWorld;
+      w.players[0].hp = 40;
+      w.buddies.entries.solo.chargeCycleStartedAt = w.time - 16.1;
+      return w.time;
+    });
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector(".bd-skill-btn")
+          ?.getAttribute("aria-disabled") === "false",
     );
-    expect(last).toBe(longCast.lastSkillAt);
+    await page.mouse.down();
+    await page.waitForFunction(
+      (t) => window.testWorld.buddies.entries.solo.lastSkillAt > t,
+      cast.lastSkillAt,
+    );
+    await page.waitForTimeout(2100);
+    const longHold = await chargeOf();
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    const longCast = await chargeOf();
+    expect(longHold.skillStage).toBe(2);
+    expect(longHold.skillStartedAt).toBeGreaterThanOrEqual(stagedTime);
+    expect(longCast.skillStartedAt).toBe(longHold.skillStartedAt);
+    expect(longCast.lastSkillAt).toBe(longHold.lastSkillAt);
+    expect(longCast.chargeCycleStartedAt).toBe(longHold.skillStartedAt);
+    expect(longCast.heldCharge).toBe(false);
     await tap("#pause");
     await tap("#pt-retire");
     await tap("#pt-confirm");
@@ -185,8 +267,15 @@ try {
     results.push({
       kind,
       before,
+      autoStart,
+      autoLater,
+      charged,
       windup,
       active,
+      retry,
+      holding,
+      released,
+      longHold,
       longCast,
       retireCleared: true,
     });
