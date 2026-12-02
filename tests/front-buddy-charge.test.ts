@@ -5,12 +5,16 @@ import {
   hurtEnemy,
   neutral,
   spawn,
+  step,
   validInput,
 } from "../src/shared/game";
+import { BUDDY_RANKS, buddyRanksProblem } from "../src/shared/buddy-roster";
 import {
   activateBuddySkill,
   BUDDY_COMBAT,
   buddyChargeState,
+  buddySkillNumbers,
+  buddyTauntTarget,
   createBuddyBattleState,
   equipBattleBuddy,
   sealBuddy,
@@ -142,6 +146,7 @@ describe("バディの自動チャージ・段階解放・発動モーション"
     "oriha",
     "hitomi",
     "shizuku",
+    "tsugiho",
   ] as BuddyId[])(
     "%s: 発動前ダウン・切断で遅延効果を残さず、消費した段階は戻らない",
     (kind) => {
@@ -309,5 +314,124 @@ describe("敵デバフ（ヒトミ・シズク）", () => {
       );
       expect(enemy.hp).toBeCloseTo(1000 - (12 * stage) / 3);
     }
+  });
+});
+
+describe("ツギホ（巨大叩き潰し）", () => {
+  it("配分は攻S・移D・範B・効Bで規約内、段階ごとの巨大化倍率は1.6/1.8/2.0", () => {
+    expect(BUDDY_RANKS.tsugiho).toEqual({
+      attack: "S",
+      move: "D",
+      range: "B",
+      effect: "B",
+    });
+    expect(buddyRanksProblem(BUDDY_RANKS.tsugiho)).toBeNull();
+    const rows = [1, 2, 3].map((stage) => buddySkillNumbers("tsugiho", stage));
+    expect(rows.map((n) => n.kind)).toEqual(["smash", "smash", "smash"]);
+    expect(rows.map((n) => n.scale)).toEqual([1.6, 1.8, 2.0]);
+    // 範B（×1.0）・段階半径 1.0/1.25/1.5 を段階3で基礎4mへ正規化。
+    expect(rows.map((n) => n.radius)).toEqual([4 / 1.5, 4 * (1.25 / 1.5), 4]);
+    // 効B（×1.0）の引きつけ4秒を段階比例。
+    rows.forEach((n, i) => expect(n.duration).toBeCloseTo((4 * (i + 1)) / 3));
+    expect(rows.map((n) => n.power)).toEqual([1 / 3, 2 / 3, 1]);
+    // 他の個体は常に等倍。
+    expect(buddySkillNumbers("tatara", 3).scale).toBe(1);
+  });
+  it.each([1, 2, 3])(
+    "段階%iの叩き潰しは着弾で一度だけ範囲内へ攻S換算の威力を与え、巨大化の間その場に留まる",
+    (stage) => {
+      const f = setup("tsugiho");
+      const n = buddySkillNumbers("tsugiho", stage);
+      const near = spawn(f.w, "hornet", 0, -2)!;
+      const far = spawn(f.w, "hornet", 0, -(n.radius + 1))!;
+      Object.assign(near, { x: 0, y: 0, z: -2, hp: 1000 });
+      Object.assign(far, { x: 0, y: 0, z: -(n.radius + 1), hp: 1000 });
+      f.charge(stage);
+      f.tick({ buddySkill: true });
+      const start = f.b.skillStartedAt!;
+      expect(f.b.skillStage).toBe(stage);
+      expect(f.b.skillImpactAt! - start).toBeCloseTo(0.8);
+      const giantUntil =
+        start + 0.8 + BUDDY_COMBAT.recoveryDuration + n.duration;
+      expect(f.b.giantUntil).toBeCloseTo(giantUntil);
+      expect(f.b.displayUntil).toBe(f.b.giantUntil);
+      // 着弾前は無害で、引きつけもまだ始まらない。
+      f.tick({}, 0.7);
+      expect(near.hp).toBe(1000);
+      expect(f.b.tauntUntil ?? 0).toBe(0);
+      f.tick({}, 0.15);
+      expect(near.hp).toBeCloseTo(1000 - 80 * n.power);
+      expect(far.hp).toBe(1000);
+      expect(f.b.tauntUntil).toBe(f.b.giantUntil);
+      const ring = f.w.events.find(
+        (e) => e.type === "burst" && e.buddyEffect === "none",
+      )!;
+      expect(ring.radius).toBeCloseTo(n.radius);
+      // 持ち主が離れても、巨大化の間は叩き潰した地点に留まる。
+      const anchored = { x: f.b.x, z: f.b.z };
+      f.w.players[0].x = 6;
+      f.tick({}, 0.5);
+      expect({ x: f.b.x, z: f.b.z }).toEqual(anchored);
+      expect(near.hp).toBeCloseTo(1000 - 80 * n.power);
+      f.w.time = f.b.giantUntil!;
+      f.tick();
+      expect(f.b.x).toBe(6);
+    },
+  );
+  it("巨大化中は範囲内の敵の狙いを持ち主へ寄せ、範囲外・期限後・持ち主ダウンでは寄せない", () => {
+    const f = setup("tsugiho");
+    addPlayer(f.w, "ally");
+    Object.assign(f.w.players[1], { x: 20, y: 0, z: 0, hp: 100 });
+    f.charge(3);
+    f.tick({ buddySkill: true });
+    f.tick({}, 0.85);
+    const living = f.w.players;
+    // 味方の隣（ツギホから11m）にいる敵も持ち主を狙う。
+    expect(buddyTauntTarget(f.w, f.state, { x: 11, z: 0 }, living)?.id).toBe(
+      "owner",
+    );
+    // 引きつけ範囲（12m）の外は対象外。
+    expect(buddyTauntTarget(f.w, f.state, { x: 13, z: 0 }, living)).toBe(
+      undefined,
+    );
+    const until = f.b.tauntUntil!;
+    f.w.time = until;
+    expect(buddyTauntTarget(f.w, f.state, { x: 1, z: 0 }, living)).toBe(
+      undefined,
+    );
+    f.w.time = until - 1;
+    f.w.players[0].hp = 0;
+    f.tick();
+    expect(f.b.tauntUntil).toBe(0);
+    expect(f.b.giantUntil).toBe(0);
+    expect(buddyTauntTarget(f.w, f.state, { x: 1, z: 0 }, living)).toBe(
+      undefined,
+    );
+  });
+  it("実stepの敵の狙い決定へ反映され、通常は最寄りの味方を狙う敵が持ち主へ向く", () => {
+    const run = (taunt: boolean) => {
+      const w = createWorld("taunt-step", 71, 1);
+      addPlayer(w, "owner");
+      addPlayer(w, "ally");
+      w.phase = "battle";
+      Object.assign(w.players[0], { x: 0, y: 0, z: 0 });
+      Object.assign(w.players[1], { x: 10, y: 0, z: 0 });
+      w.buddies = createBuddyBattleState(w);
+      equipBattleBuddy(w.buddies, w.players[0], "tsugiho");
+      const b = w.buddies.entries.owner;
+      w.wave = 1;
+      w.enemies = [];
+      const enemy = spawn(w, "ant", 10, 2)!;
+      Object.assign(enemy, { x: 10, z: 2, active: true });
+      if (taunt) {
+        Object.assign(b, { x: 0, y: 0, z: 0, visible: true });
+        b.tauntUntil = w.time + 5;
+        b.giantUntil = w.time + 5;
+      }
+      step(w, { owner: neutral(), ally: neutral() }, 0.05);
+      return enemy.targetId;
+    };
+    expect(run(false)).toBe("ally");
+    expect(run(true)).toBe("owner");
   });
 });

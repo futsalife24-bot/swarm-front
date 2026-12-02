@@ -18,6 +18,7 @@ const rest = {
   jump: 0,
   scaleY: 1,
   scaleXZ: 1,
+  giant: 1,
 };
 
 describe("バディ発動の絶対時刻モーション", () => {
@@ -133,5 +134,50 @@ describe("バディ発動の絶対時刻モーション", () => {
       }
       expect(sampleBuddySkillPose(kind, state, 11)).toEqual(rest);
     }
+  });
+});
+
+describe("ツギホの巨大化（描画スケール）", () => {
+  const smash = (stage: number) => ({
+    skillStartedAt: 10,
+    skillImpactAt: 10.8,
+    skillStage: stage,
+    giantUntil: 10.8 + BUDDY_SKILL_RECOVERY + (4 * stage) / 3,
+  });
+  it.each([
+    [1, 1.6],
+    [2, 1.8],
+    [3, 2.0],
+  ])(
+    "段階%iは叩き潰しまでに%s倍へ大きくなり、終わりで等倍へ戻る",
+    (stage, scale) => {
+      const s = smash(stage);
+      expect(sampleBuddySkillPose("tsugiho", s, 9.99).giant).toBe(1);
+      expect(sampleBuddySkillPose("tsugiho", s, 10).giant).toBe(1);
+      const mid = sampleBuddySkillPose("tsugiho", s, 10.4).giant;
+      expect(mid).toBeGreaterThan(1);
+      expect(mid).toBeLessThan(scale);
+      expect(sampleBuddySkillPose("tsugiho", s, 10.8).giant).toBeCloseTo(scale);
+      // 着弾後の casting が終わっても巨大化は保持する。
+      const held = sampleBuddySkillPose("tsugiho", s, 11.2);
+      expect(held.casting).toBe(false);
+      expect(held.giant).toBeCloseTo(scale);
+      const shrinking = sampleBuddySkillPose("tsugiho", s, s.giantUntil - 0.1);
+      expect(shrinking.giant).toBeGreaterThan(1);
+      expect(shrinking.giant).toBeLessThan(scale);
+      expect(sampleBuddySkillPose("tsugiho", s, s.giantUntil).giant).toBe(1);
+    },
+  );
+  it("他の個体・欠損値・未発動では巨大化しない", () => {
+    expect(sampleBuddySkillPose("tatara", smash(3), 11).giant).toBe(1);
+    expect(
+      sampleBuddySkillPose("tsugiho", { ...smash(3), giantUntil: NaN }, 11)
+        .giant,
+    ).toBe(1);
+    expect(
+      sampleBuddySkillPose("tsugiho", { ...smash(3), skillStartedAt: -1 }, 11)
+        .giant,
+    ).toBe(1);
+    expect(sampleBuddySkillPose("tsugiho", undefined, 11).giant).toBe(1);
   });
 });

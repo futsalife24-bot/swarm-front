@@ -72,7 +72,15 @@ it.each(BUDDY_IDS)(
     expect(view.stageProgress).toBeCloseTo(0.5);
     expect(view.stageSeconds).toBe(8);
     expect(view.activeRemaining).toBe(
-      { tatara: 0, yosuga: 4, tobari: 6, oriha: 5, hitomi: 0, shizuku: 0 }[id],
+      {
+        tatara: 0,
+        yosuga: 4,
+        tobari: 6,
+        oriha: 5,
+        hitomi: 0,
+        shizuku: 0,
+        tsugiho: 0,
+      }[id],
     );
     expect(view.unavailable).toBeNull();
     if (id === "yosuga") expect(view.skillText).toContain("持ち主だけ");
@@ -99,4 +107,23 @@ it("欠損数値をNaNや仮レベルで埋めず、接続/体力の事実を反
   });
   w.players[0].connected = false;
   expect(getAdvanceBuddyView(w, "solo").unavailable).toBe("接続待ち");
+});
+
+it("ツギホは引きつけ（巨大化）の残りを効果中として出し、文面は巨大化と叩き潰しを説明する", () => {
+  const w = battle();
+  equipBattleBuddy(w.buddies!, w.players[0], "tsugiho");
+  w.time = 10;
+  Object.assign(w.buddies!.entries.solo, {
+    chargeCycleStartedAt: 10,
+    tauntUntil: 12.5,
+  });
+  const view = getAdvanceBuddyView(w, "solo");
+  expect(view.activeRemaining).toBeCloseTo(2.5);
+  expect(view.elementLabel).toBe("無");
+  expect(view.skillName).toBe("巨大叩き潰し");
+  expect(view.skillText).toContain("2倍に巨大化");
+  expect(view.skillText).toContain("1.6倍");
+  expect(view.skillText).toContain("1.8倍");
+  expect(view.skillText).toContain("引きつける");
+  expect(getBuddySkillView(w, "solo", true)!.activeRemaining).toBeCloseTo(2.5);
 });
