@@ -158,9 +158,10 @@ export class ControlVoicePacks {
         return stored.headers.get(VOICE_PACK_HASH) === entry.sha256
           ? "ready"
           : "outdated";
-      const previous = entry.previous;
-      if (previous && (await cache?.match(this.io.resolve(previous.url))))
-        return "outdated";
+      for (const asset of [entry.replaced, entry.previous]) {
+        if (asset && (await cache?.match(this.io.resolve(asset.url))))
+          return "outdated";
+      }
       return "missing";
     } catch {
       return "missing";
@@ -222,9 +223,9 @@ export class ControlVoicePacks {
     this.loaded.delete(voice);
     try {
       const cache = await this.io.open();
-      if (entry) await cache?.delete(this.io.resolve(entry.url));
-      if (entry?.previous)
-        await cache?.delete(this.io.resolve(entry.previous.url));
+      for (const asset of [entry, entry?.replaced, entry?.previous]) {
+        if (asset) await cache?.delete(this.io.resolve(asset.url));
+      }
     } finally {
       this.emit(voice);
     }
@@ -255,17 +256,20 @@ export class ControlVoicePacks {
     if (!entry) return undefined;
     try {
       const cache = await this.io.open();
-      // 追加前と内容が同じと確認した既存台詞だけ、更新前のパックからも読める。
-      for (const asset of [entry, entry.previous]) {
+      // 更新前のパックからは、内容が一致する台詞だけを読める。
+      for (const asset of [entry, entry.replaced, entry.previous]) {
         if (!asset) continue;
         const stored = await cache?.match(this.io.resolve(asset.url));
         if (!stored || stored.headers.get(VOICE_PACK_HASH) !== asset.sha256)
           continue;
         const data = await stored.arrayBuffer();
+        const clips = parseVoicePack(data, entry.voice);
+        if (asset === entry.replaced && entry.replaced)
+          clips.delete(entry.replaced.excludedKey);
         return {
           sha256: asset.sha256,
           data,
-          clips: parseVoicePack(data, entry.voice),
+          clips,
         };
       }
     } catch {

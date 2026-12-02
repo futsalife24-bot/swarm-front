@@ -12,6 +12,7 @@ export type ControlVoicePackEntry = (
   clips: number;
   sets: Record<string, number>;
   previous?: { url: string; sha256: string };
+  replaced?: { url: string; sha256: string; excludedKey: string };
 };
 export type VoicePackRole = ControlVoicePackEntry["role"];
 export const CONTROL_VOICE_PACK_FORMAT = 1;
@@ -131,15 +132,21 @@ export const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [
   {
     role: "control",
     voice: "raseru",
-    url: "assets/voice-packs/control-voice-raseru-v2.bin",
-    bytes: 25941327,
-    sha256: "b05c0bfcea67a2642c3e5b8fa947ed58d2af43149a29eea6d99bb8599b1fee24",
+    url: "assets/voice-packs/control-voice-raseru-v3.bin",
+    bytes: 25941719,
+    sha256: "1bd2a7e758b29a1da5f003f230c04e1bdedf57d12a6a161251058f41c07bbeac",
     clips: 652,
     sets: { "voice-control-raseru-v1": 652 },
     previous: {
       url: "assets/voice-packs/control-voice-raseru-v1.bin",
       sha256:
         "0b68f06319729687e3ba8a1a7ccc61b70725ea066240c454f4a13e45402148d3",
+    },
+    replaced: {
+      url: "assets/voice-packs/control-voice-raseru-v2.bin",
+      sha256:
+        "b05c0bfcea67a2642c3e5b8fa947ed58d2af43149a29eea6d99bb8599b1fee24",
+      excludedKey: "voice-control-raseru-v1/enemy-report-calyx",
     },
   },
   {
@@ -159,15 +166,21 @@ export const CONTROL_VOICE_PACKS: readonly ControlVoicePackEntry[] = [
   {
     role: "control",
     voice: "nikorasu",
-    url: "assets/voice-packs/control-voice-nikorasu-v2.bin",
-    bytes: 21776945,
-    sha256: "97bbbbcb42968bdde59f4671afbdb56fd9ec62b7a219fc7e291dc0e29e399395",
+    url: "assets/voice-packs/control-voice-nikorasu-v3.bin",
+    bytes: 21776318,
+    sha256: "0a060521c3632b5de9257b84d362a0c08f95a88df029aece66f33ad258638cc8",
     clips: 652,
     sets: { "voice-control-nikorasu-v1": 652 },
     previous: {
-      url: "assets/voice-packs/control-voice-nikorasu-v1.bin",
+      url: "assets/voice-packs/control-voice-nikorasu-v2.bin",
       sha256:
-        "aa7df1ba0c9ed6f110643d130f67517a961a9ab4c4b24464327eb378a2fe4abc",
+        "97bbbbcb42968bdde59f4671afbdb56fd9ec62b7a219fc7e291dc0e29e399395",
+    },
+    replaced: {
+      url: "assets/voice-packs/control-voice-nikorasu-v2.bin",
+      sha256:
+        "97bbbbcb42968bdde59f4671afbdb56fd9ec62b7a219fc7e291dc0e29e399395",
+      excludedKey: "voice-control-nikorasu-v1/report-calyx-form-a-short",
     },
   },
   {
