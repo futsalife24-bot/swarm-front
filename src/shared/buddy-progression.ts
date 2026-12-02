@@ -7,6 +7,7 @@ export const BUDDY_IDS = [
   "oriha",
   "hitomi",
   "shizuku",
+  "tsugiho",
 ] as const;
 export type BuddyId = (typeof BUDDY_IDS)[number];
 /** 初期調整値。攻撃成長は最大19.5%。支援量・時間には適用しない。 */

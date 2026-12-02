@@ -37,6 +37,7 @@ export const BUDDY_RANKS: Record<BuddyId, BuddyRanks> = {
   oriha: { attack: "B", move: "S", range: "C", effect: "C" },
   hitomi: { attack: "C", move: "A", range: "C", effect: "A" },
   shizuku: { attack: "D", move: "C", range: "A", effect: "S" },
+  tsugiho: { attack: "S", move: "D", range: "B", effect: "B" },
 };
 
 /** 合計12点・Sは1つまで・オールB禁止。違反理由を返し、適合なら null。 */

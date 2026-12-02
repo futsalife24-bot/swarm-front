@@ -70,6 +70,7 @@ export function getAdvanceBuddyView(
   const buff = state.buffs?.[ownerId];
   const kind = BUDDY_SKILL_KIND[entry.buddyId];
   // 敵へのデバフ（弱点・減速）は複数の敵に散るため、持ち主側の効果中表示は出さない。
+  // ツギホは引きつけ（巨大化）の残りを効果中として出す。
   const until =
     kind === "heal"
       ? entry.healUntil
@@ -81,7 +82,9 @@ export function getAdvanceBuddyView(
           ? state.buffs
             ? (buff?.boostUntil ?? 0)
             : undefined
-          : 0;
+          : kind === "smash"
+            ? (entry.tauntUntil ?? 0)
+            : 0;
   const charge =
     Number.isFinite(entry.chargeCycleStartedAt) && Number.isFinite(world.time)
       ? buddyChargeState(entry, world.time)
@@ -123,11 +126,13 @@ const identity = {
   oriha: { element: "lightning", elementLabel: "電撃", role: "身体強化" },
   hitomi: { element: "lightning", elementLabel: "電撃", role: "弱点露出" },
   shizuku: { element: "ice", elementLabel: "氷結", role: "足止め" },
+  tsugiho: { element: "neutral", elementLabel: "無", role: "引きつけ" },
 } as const;
 /** 試作2体の技名。既存4体は従来どおり役割名をスキル名に使う。 */
 const skillNames: Partial<Record<BuddyId, string>> = {
   hitomi: "大目玉の閃光",
   shizuku: "足元凍結",
+  tsugiho: "巨大叩き潰し",
 };
 const meters = (n: number) => `${Math.round(n * 10) / 10}m`;
 const secs = (n: number) => `${Math.round(n * 10) / 10}秒`;
@@ -142,6 +147,7 @@ function catalogItem(id: BuddyId): BuddyCatalogItem {
     oriha: `持ち主と${meters(n.radius)}内の味方を${secs(n.duration)}、移動速度${percent(c.moveMultiplier - 1)}%増・回避再使用${percent(1 - c.evadeCooldownMultiplier)}%短縮。`,
     hitomi: `バディ中心${meters(n.radius)}の敵を${secs(n.duration)}弱点露出（被ダメージ${percent(c.weakMultiplier - 1)}%増）。`,
     shizuku: `バディ中心${meters(n.radius)}の敵を${secs(n.duration)}減速（移動${percent(1 - c.slowFactor)}%減）し、軽いダメージ。`,
+    tsugiho: `${n.scale}倍に巨大化してバディ中心${meters(n.radius)}の敵を叩き潰す。そのまま${secs(n.duration)}その場に残り、${meters(c.tauntRadius)}内の敵の狙いを持ち主へ引きつける。巨大化は段階1で${c.giantScale[1]}倍、段階2で${c.giantScale[2]}倍。`,
   }[id];
   return {
     id,
@@ -233,7 +239,9 @@ export function getBuddySkillView(
         ? (buff?.guardUntil ?? 0)
         : kind === "boost"
           ? (buff?.boostUntil ?? 0)
-          : 0;
+          : kind === "smash"
+            ? (entry.tauntUntil ?? 0)
+            : 0;
   // Displayは見た目の再生期限であり持続効果ではない。タタラの瞬間攻撃は0。
   const activeRemaining = alive ? Math.max(0, until - world.time) : 0;
   const unavailable = !owner.connected

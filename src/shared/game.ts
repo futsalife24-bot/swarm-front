@@ -11,6 +11,7 @@ import {
   buddyDamageMultiplier,
   buddyMoveMultiplier,
   buddyEvadeCooldownMultiplier,
+  buddyTauntTarget,
   type BuddyBattleState,
 } from "./buddy-combat";
 import { buddyFollowTarget } from "./buddy-follow";
@@ -3063,9 +3064,11 @@ function stepEnemy(
   if (frontEnemyFrozen(w, e)) return;
   const anomalyId = w.anomalyTest ? anomalyTestEnemyId(w, e) : undefined;
   if (anomalyId && w.anomalyTest!.enemies[anomalyId].action === "wait") return;
+  // 巨大化中のツギホの近くにいる敵は、その持ち主を優先して狙う（同行なしでは常に未該当）。
   const t = w.defense
     ? defenseTarget(w, e, w.players)
-    : selectStructureTarget(e, living, (p) => visible(e, p, mapFor(w).blocks));
+    : (buddyTauntTarget(w, w.buddies, e, living) ??
+      selectStructureTarget(e, living, (p) => visible(e, p, mapFor(w).blocks)));
   // An earlier enemy can down the last target in this same tick.
   if (!t) return;
   if (e.wind <= 0) e.targetId = t.id;
@@ -3462,6 +3465,7 @@ export function step(w: World, inputs: Record<string, Input>, dt = 0.05) {
           oriha: 0.88,
           hitomi: 0.35,
           shizuku: 0.45,
+          tsugiho: 0.4,
         }[b.buddyId],
         mapFor(w).blocks,
         b.visible ? b : undefined,

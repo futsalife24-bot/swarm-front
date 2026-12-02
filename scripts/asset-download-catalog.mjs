@@ -44,7 +44,7 @@ export function collectCurrentAssetPacks(root) {
     source("src/client/buddy-assets.ts"),
     /file: "([a-z0-9-]+\.glb)"/g,
   ).map((file) => `assets/buddy/${file}`);
-  // 2026-12-02 試作2体（ヒトミ／シズク）は肖像webpが未配置。登録だけの肖像は
+  // 2026-12-02 試作3体（ヒトミ／シズク／ツギホ）は肖像webpが未配置。登録だけの肖像は
   // 事前保存に含めない（配置されれば自動で入る）。GLBは必ず実在を要求する。
   const buddyPortraits = matches(
     source("src/client/buddy-assets.ts"),
@@ -52,7 +52,7 @@ export function collectCurrentAssetPacks(root) {
   )
     .map((file) => `assets/buddy/portraits/${file}`)
     .filter((file) => fs.existsSync(path.join(root, "public", file)));
-  if (buddies.length !== 6 || unique(buddies).length !== 6)
+  if (buddies.length !== 7 || unique(buddies).length !== 7)
     throw new Error("Buddy asset catalog changed; review adopted models");
   const originalWeapons = ["rifle", "shotgun", "rocket"];
   const uniqueWeapons = [

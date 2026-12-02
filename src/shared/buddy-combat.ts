@@ -51,6 +51,8 @@ export const BUDDY_COMBAT = {
     oriha: 0.35,
     hitomi: 0.35,
     shizuku: 0.35,
+    /** 巨大化してから叩き潰すまで。描画側はこの間に段階倍率まで大きくなる。 */
+    tsugiho: 0.8,
   },
   recoveryDuration: 0.2,
   /** 通常攻撃の基礎（B換算）。個体値は buddy-roster の換算表から。 */
@@ -74,6 +76,15 @@ export const BUDDY_COMBAT = {
   slowDurationCap: 8,
   slowFactor: 0.5,
   slowDamage: 12,
+  /** ツギホの叩き潰し。60（タタラと同じ基礎）を攻撃S（16/12）で換算した段階3の威力。 */
+  smashDamage: 80,
+  smashRadius: 4,
+  /** 叩き潰し後も巨大化したまま、その場で敵の狙いを持ち主へ引きつける基礎持続（効果軸B）。 */
+  tauntDuration: 4,
+  /** 引きつけが届く範囲（ツギホからの水平距離、段階で伸ばさない）。 */
+  tauntRadius: 12,
+  /** 見た目の巨大化倍率（段階1〜3）。本人の確定仕様。 */
+  giantScale: [1, 1.6, 1.8, 2.0],
   /** 封じが解けた後、再封じを受け付けない猶予。 */
   sealGrace: 3,
 } as const;
@@ -83,7 +94,7 @@ export const BUDDY_COMBAT = {
  * blast: 威力と半径／heal: 回復総量（持続は効果軸）／support・debuff: 半径と持続。
  */
 export type BuddySkillKind =
-  "blast" | "heal" | "guard" | "boost" | "weak" | "slow";
+  "blast" | "heal" | "guard" | "boost" | "weak" | "slow" | "smash";
 export const BUDDY_SKILL_KIND: Record<BuddyId, BuddySkillKind> = {
   tatara: "blast",
   yosuga: "heal",
@@ -91,6 +102,8 @@ export const BUDDY_SKILL_KIND: Record<BuddyId, BuddySkillKind> = {
   oriha: "boost",
   hitomi: "weak",
   shizuku: "slow",
+  /** 範囲攻撃（blast系）＋巨大化中の引きつけ。 */
+  tsugiho: "smash",
 };
 /** 段階3での半径と持続（効果軸・範囲軸の換算込み）。表示と効果適用で共用。 */
 export function buddySkillNumbers(id: BuddyId, stage: number) {
@@ -99,13 +112,15 @@ export function buddySkillNumbers(id: BuddyId, stage: number) {
   const baseRadius =
     kind === "blast"
       ? c.blastRadius
-      : kind === "weak"
-        ? c.weakRadius
-        : kind === "slow"
-          ? c.slowRadius
-          : kind === "heal"
-            ? 0
-            : c.supportRadius;
+      : kind === "smash"
+        ? c.smashRadius
+        : kind === "weak"
+          ? c.weakRadius
+          : kind === "slow"
+            ? c.slowRadius
+            : kind === "heal"
+              ? 0
+              : c.supportRadius;
   const baseDuration =
     kind === "heal"
       ? c.healDuration
@@ -113,9 +128,11 @@ export function buddySkillNumbers(id: BuddyId, stage: number) {
         ? c.weakDuration
         : kind === "slow"
           ? c.slowDuration
-          : kind === "blast"
-            ? 0
-            : c.supportDuration;
+          : kind === "smash"
+            ? c.tauntDuration
+            : kind === "blast"
+              ? 0
+              : c.supportDuration;
   const effect = buddyEffectDuration(id, baseDuration);
   const duration =
     kind === "heal"
@@ -123,11 +140,16 @@ export function buddySkillNumbers(id: BuddyId, stage: number) {
       : kind === "slow"
         ? Math.min(c.slowDurationCap, effect * stageDuration(stage))
         : effect * stageDuration(stage);
+  const s = Number.isFinite(stage)
+    ? Math.max(0, Math.min(c.maxStage, Math.floor(stage)))
+    : 0;
   return {
     kind,
     radius: buddySkillRadius(id, baseRadius, stage),
     duration,
     power: stagePower(stage),
+    /** 見た目の巨大化倍率。smash 以外は常に1。 */
+    scale: kind === "smash" ? c.giantScale[s] : 1,
   };
 }
 
@@ -152,6 +174,13 @@ export interface BuddyCombatEntry extends BuddyPosition {
   /** 封じの期限と、復帰後に再封じを受け付けない猶予の期限。 */
   sealedUntil?: number;
   sealGraceUntil?: number;
+  /**
+   * ツギホの巨大化の終わり（world time）。発動時に displayUntil と同じ値で決め、
+   * skillStartedAt〜giantUntil の間は描画で拡大し、その場に留まる。
+   */
+  giantUntil?: number;
+  /** 引きつけの期限。叩き潰しの着弾で始まり giantUntil で終わる。 */
+  tauntUntil?: number;
   displayUntil: number;
   lastAttackAt: number;
   lastSkillAt: number;
@@ -285,13 +314,17 @@ export function tickBuddyCombat(
       b.skillPending = false;
       b.skillStartedAt = -1;
       b.skillImpactAt = -1;
+      b.giantUntil = 0;
+      b.tauntUntil = 0;
       delete state.buffs[id];
       continue;
     }
     // Cast stays at the release point instead of sliding after its owner.
+    // 巨大化中のツギホも叩き潰した地点に留まる（引きつけの目印）。
     const casting =
-      (b.skillStartedAt ?? -1) >= 0 &&
-      w.time <= (b.skillImpactAt ?? -1) + BUDDY_COMBAT.recoveryDuration;
+      ((b.skillStartedAt ?? -1) >= 0 &&
+        w.time <= (b.skillImpactAt ?? -1) + BUDDY_COMBAT.recoveryDuration) ||
+      w.time < (b.giantUntil ?? 0);
     const position = casting
       ? { x: b.x, y: b.y, z: b.z }
       : resolvePosition
@@ -395,6 +428,12 @@ export function activateBuddySkill(
   // 発動でチャージは0に戻り、そこから溜め直す。
   b.chargeCycleStartedAt = w.time;
   b.displayUntil = b.skillImpactAt + BUDDY_COMBAT.recoveryDuration;
+  if (kind === "smash") {
+    // 巨大化は発動から叩き潰し後の引きつけ終了まで。描画はこの区間で拡大する。
+    b.giantUntil =
+      b.displayUntil + buddySkillNumbers(b.buddyId, stage).duration;
+    b.displayUntil = b.giantUntil;
+  }
   return true;
 }
 function enemiesInBlast(w: World, origin: BuddyPosition, radius: number) {
@@ -445,6 +484,24 @@ function applyBuddySkill(w: World, state: BuddyBattleState, ownerId: string) {
       ...center,
       radius: n.radius,
     });
+  } else if (n.kind === "smash") {
+    for (const enemy of enemiesInBlast(w, center, n.radius))
+      hurtEnemy(
+        w,
+        enemy,
+        BUDDY_COMBAT.smashDamage * buddyGrowthFactor(b.level) * n.power,
+        ownerId,
+      );
+    // 着弾から巨大化の終わりまで、周囲の敵の狙いを持ち主へ寄せる。
+    b.tauntUntil = b.giantUntil ?? w.time + n.duration;
+    event(w, {
+      type: "burst",
+      buddyEffect: "none",
+      silent: true,
+      owner: ownerId,
+      ...center,
+      radius: n.radius,
+    });
   } else if (n.kind === "weak" || n.kind === "slow") {
     const until = w.time + n.duration;
     for (const enemy of enemiesInBlast(w, center, n.radius)) {
@@ -488,6 +545,32 @@ function applyBuddySkill(w: World, state: BuddyBattleState, ownerId: string) {
     });
   }
   b.lastSkillAt = w.time;
+}
+
+/**
+ * 引きつけ（ツギホ）。巨大化中のバディから tauntRadius 内にいる敵は、その持ち主を
+ * 狙う。複数いれば近いバディ、同距離は持ち主IDの若い方。該当なしは undefined で、
+ * 呼び出し側は通常の狙い決定を使う。敵の狙いは「プレイヤー」単位のため、
+ * バディ本体ではなく持ち主へ寄せる。
+ */
+export function buddyTauntTarget(
+  w: World,
+  state: BuddyBattleState | undefined,
+  enemy: { x: number; z: number },
+  living: readonly Player[],
+): Player | undefined {
+  if (!state || !active(w, state)) return undefined;
+  let best: { owner: Player; d: number } | undefined;
+  for (const [id, b] of Object.entries(state.entries)) {
+    if (!(w.time < (b.tauntUntil ?? 0)) || !b.visible) continue;
+    const owner = living.find((p) => p.id === id);
+    if (!owner || !alive(owner)) continue;
+    const d = Math.hypot(enemy.x - b.x, enemy.z - b.z);
+    if (d > BUDDY_COMBAT.tauntRadius) continue;
+    if (!best || d < best.d || (d === best.d && id < best.owner.id))
+      best = { owner, d };
+  }
+  return best?.owner;
 }
 
 function buffActive(

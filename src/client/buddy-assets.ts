@@ -49,6 +49,17 @@ export const BUDDY_ASSETS = {
     radius: 0.45,
     locomotion: "float",
   },
+  // 2026-12-02 試作収録。凍結GLBは原点がモデル中心（足元は約0.5m下）のため、
+  // lift で足元を接地させる。肖像webpは未配置（登録のみ）。
+  tsugiho: {
+    name: "ツギホ",
+    file: "tsugiho.glb",
+    portrait: "tsugiho.webp",
+    display: "Display",
+    radius: 0.4,
+    locomotion: "walk",
+    lift: 0.5,
+  },
 } as const;
 export type BuddyKind = keyof typeof BUDDY_ASSETS;
 export type BuddyMotion = "Idle" | "Follow" | "Display" | "Coil";

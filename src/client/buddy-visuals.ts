@@ -11,6 +11,11 @@ import { sampleBuddySkillPose } from "./buddy-skill-motion";
 import { mapFor } from "../shared/stages";
 import type { World } from "../shared/game";
 
+/** 素材の原点から足元までの高さ（m）。既存の採用GLBは足元原点なので0。 */
+export function buddyModelLift(kind: BuddyKind) {
+  const def = BUDDY_ASSETS[kind];
+  return "lift" in def ? def.lift : 0;
+}
 /** 各loadの所有物だけを解放。別の兵士・敵・バディへ共有しない。 */
 export function disposeBuddyModel(model: T.Object3D) {
   const geometries = new Set<T.BufferGeometry>(),
@@ -112,6 +117,8 @@ export class BuddyVisuals {
           throw new Error("採用GLBの動作が不足しています");
         // Blender→glTFの座標変換済み。等倍、素材の前方+Z。浮遊高も骨に含まれる。
         e.root.add(e.model);
+        // 原点がモデル中心の素材は足元が地面に来るよう持ち上げる（root は足元基準のまま）。
+        e.model.position.y += buddyModelLift(e.kind);
         e.model.traverse((o) => {
           if (o instanceof T.Mesh) {
             o.castShadow = this.shadows;
@@ -286,7 +293,12 @@ export class BuddyVisuals {
           : 0;
       e.position = position;
       e.root.position.set(position.x, position.y + skill.jump, position.z);
-      e.root.scale.set(skill.scaleXZ, skill.scaleY, skill.scaleXZ);
+      // 巨大化は足元（root原点）を基点に全体を拡大する。
+      e.root.scale.set(
+        skill.scaleXZ * skill.giant,
+        skill.scaleY * skill.giant,
+        skill.scaleXZ * skill.giant,
+      );
       const yaw =
         speed > 0.15 && before
           ? Math.atan2(position.x - before.x, -(position.z - before.z))
