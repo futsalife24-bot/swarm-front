@@ -140,7 +140,7 @@ try {
                 ? { buddyId: "unknown" }
                 : {
                     level: NaN,
-                    skillReadyAt: undefined,
+                    chargeCycleStartedAt: undefined,
                     healUntil: undefined,
                   }),
             };
