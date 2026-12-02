@@ -297,6 +297,11 @@ export interface Enemy extends WormNode {
   pollenReadyAt?: number;
   defenseAggroUntil?: number;
   size?: number; // Fixed at spawn and replicated in authoritative snapshots.
+  /** バディ由来の弱点露出の期限（world time）。期限内は被ダメ×1.15。 */
+  weakUntil?: number;
+  /** バディ由来の減速の期限と倍率。期限内は追跡移動の速度へ倍率を掛ける。 */
+  slowUntil?: number;
+  slowFactor?: number;
   foundryTriggered?: boolean;
   foundrySource?: number;
   targetId?: string;
@@ -360,7 +365,7 @@ export interface Event {
   frontShotVisual?: FrontShotVisual;
   frontWallImpact?: true;
   /** バディの発射点/足元の表示。生存の属性状態とは分離する。 */
-  buddyEffect?: "attack" | "fire" | "wind" | "ice" | "lightning";
+  buddyEffect?: "attack" | "fire" | "none" | "ice" | "lightning";
   /** Keep the visual event without a combat sound (ANOMALY arrival cues). */
   silent?: boolean;
   frontEffect?:
@@ -1657,6 +1662,17 @@ function advanceFastEnemyProjectile(
     q.life = -1;
   }
 }
+/** バディの弱点露出（ヒトミ）。倍率は固定。 */
+export const ENEMY_WEAK_MULTIPLIER = 1.15;
+export function enemySlowFactor(w: World, e: Enemy) {
+  const factor = e.slowFactor;
+  return w.time < (e.slowUntil ?? 0) &&
+    Number.isFinite(factor) &&
+    factor! > 0 &&
+    factor! < 1
+    ? factor!
+    : 1;
+}
 export function hurtEnemy(
   w: World,
   e: Enemy,
@@ -1673,6 +1689,7 @@ export function hurtEnemy(
   e.active = true;
   // 全ての武器・爆風・副次効果がここを通る。軽減と硬化の加算は bastion.ts。
   if (e.bastion) damage = bastionDamage(w, e, damage);
+  if (w.time < (e.weakUntil ?? 0)) damage *= ENEMY_WEAK_MULTIPLIER;
   let impact = { x: e.x, y: eye(e), z: e.z };
   if (e.segments) {
     initWorm(e);
@@ -3059,7 +3076,10 @@ function stepEnemy(
   const d = Math.hypot(t.x - e.x, t.z - e.z),
     def = {
       ...ENEMIES[e.kind],
-      speed: ENEMIES[e.kind].speed * enemySpeedFactor(e),
+      // 減速は追跡移動（advanceEnemy の def.speed）に効く。ワームの経路移動や
+      // enemy-motion.ts の特殊移動・跳躍は独自の速度を使うため今回は対象外。
+      speed:
+        ENEMIES[e.kind].speed * enemySpeedFactor(e) * enemySlowFactor(w, e),
       damage: ENEMIES[e.kind].damage * enemyStatSize(e),
     };
   const movement = anomalyTestMovement(w, e);
@@ -3435,7 +3455,14 @@ export function step(w: World, inputs: Record<string, Input>, dt = 0.05) {
     tickBuddyCombat(w, w.buddies, inputs, dt, (p, b) =>
       buddyFollowTarget(
         { x: p.x, y: p.y ?? 0, z: p.z, yaw: p.yaw },
-        { tatara: 0.93, yosuga: 0.52, tobari: 0.43, oriha: 0.88 }[b.buddyId],
+        {
+          tatara: 0.93,
+          yosuga: 0.52,
+          tobari: 0.43,
+          oriha: 0.88,
+          hitomi: 0.35,
+          shizuku: 0.45,
+        }[b.buddyId],
         mapFor(w).blocks,
         b.visible ? b : undefined,
       ),

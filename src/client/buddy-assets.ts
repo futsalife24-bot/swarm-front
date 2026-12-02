@@ -32,6 +32,23 @@ export const BUDDY_ASSETS = {
     radius: 0.88,
     locomotion: "float",
   },
+  // 2026-12-02 試作収録。肖像webpは未配置（登録のみ）。
+  hitomi: {
+    name: "ヒトミ",
+    file: "hitomi.glb",
+    portrait: "hitomi.webp",
+    display: "Display",
+    radius: 0.35,
+    locomotion: "walk",
+  },
+  shizuku: {
+    name: "シズク",
+    file: "shizuku.glb",
+    portrait: "shizuku.webp",
+    display: "Display",
+    radius: 0.45,
+    locomotion: "float",
+  },
 } as const;
 export type BuddyKind = keyof typeof BUDDY_ASSETS;
 export type BuddyMotion = "Idle" | "Follow" | "Display" | "Coil";

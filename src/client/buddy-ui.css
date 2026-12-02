@@ -25,7 +25,7 @@
   --el: #ff9a5c;
   --el-deep: #4a1d0e;
 }
-:is(.bd-root [data-element="wind"], .bd-skill-btn[data-element="wind"]) {
+:is(.bd-root [data-element="neutral"], .bd-skill-btn[data-element="neutral"]) {
   --el: #93e8b6;
   --el-deep: #0e3326;
 }

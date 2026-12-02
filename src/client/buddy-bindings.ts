@@ -98,14 +98,16 @@ export function attachBuddySkill(
 ) {
   const skill = createBuddySkillButton({
     keyHint: "G",
+    // 自動チャージ方式：押した瞬間に送る。離した時は何もしない（長押し強化は廃止）。
     onActivate: () => controls.activateBuddySkill(),
-    onHoldStart: () => controls.beginBuddySkill(),
-    onHoldEnd: (activate) => controls.endBuddySkill(activate),
+    onHoldStart: () => controls.activateBuddySkill(),
+    onHoldEnd: () => {},
     sound: (cue) => sound.play(cue),
   });
   skill.element.id = "buddy";
   skill.element.hidden = true;
-  skill.element.title = "固有スキル（G）：短押しで発動・長押しで強化";
+  skill.element.title =
+    "固有スキル（G）：自動でチャージ（8秒で1段階・最大3段階）。押すと溜まった段階を全部使って発動";
   skill.element.dataset.buddyActive = "false";
   const placeholder = document.getElementById("buddy");
   if (placeholder) placeholder.replaceWith(skill.element);

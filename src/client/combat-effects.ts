@@ -482,7 +482,8 @@ export class CombatEffects {
     if (e.buddyEffect && e.buddyEffect !== "attack") {
       const color = {
         fire: 0xff993e,
-        wind: 0x8eeac9,
+        // ヨスガの回復（無属性）。柔らかい若葉色。
+        none: 0xc8f0b4,
         ice: 0x8fd7ff,
         lightning: 0xd4bbff,
       }[e.buddyEffect];

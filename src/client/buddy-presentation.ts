@@ -7,8 +7,11 @@ import type {
 } from "./buddy-ui";
 import {
   BUDDY_COMBAT,
-  buddyChargeFraction,
+  BUDDY_SKILL_KIND,
+  buddyChargeState,
   buddyMode,
+  buddySealed,
+  buddySkillNumbers,
 } from "../shared/buddy-combat";
 import {
   BUDDY_IDS,
@@ -34,8 +37,12 @@ export interface AdvanceBuddyView {
   elementLabel?: string;
   skillName?: string;
   skillText?: string;
-  cooldown?: number;
-  remaining?: number | null;
+  /** 1段階に要する秒と最大段階（自動チャージ）。 */
+  stageSeconds?: number;
+  maxStage?: number;
+  /** 現在の段階（0〜maxStage）と次の段階までの進み。読めない時は null。 */
+  stage?: number | null;
+  stageProgress?: number | null;
   activeRemaining?: number | null;
   unavailable?: string | null;
 }
@@ -61,18 +68,24 @@ export function getAdvanceBuddyView(
       ? Math.max(0, until! - world.time)
       : null;
   const buff = state.buffs?.[ownerId];
+  const kind = BUDDY_SKILL_KIND[entry.buddyId];
+  // 敵へのデバフ（弱点・減速）は複数の敵に散るため、持ち主側の効果中表示は出さない。
   const until =
-    entry.buddyId === "yosuga"
+    kind === "heal"
       ? entry.healUntil
-      : entry.buddyId === "tobari"
+      : kind === "guard"
         ? state.buffs
           ? (buff?.guardUntil ?? 0)
           : undefined
-        : entry.buddyId === "oriha"
+        : kind === "boost"
           ? state.buffs
             ? (buff?.boostUntil ?? 0)
             : undefined
           : 0;
+  const charge =
+    Number.isFinite(entry.chargeCycleStartedAt) && Number.isFinite(world.time)
+      ? buddyChargeState(entry, world.time)
+      : null;
   return {
     status: "present",
     name: item.name,
@@ -83,48 +96,62 @@ export function getAdvanceBuddyView(
     elementLabel: item.elementLabel,
     skillName: item.skillName,
     skillText: item.skillText,
-    cooldown: item.cooldown,
-    remaining: seconds(entry.skillReadyAt),
+    stageSeconds: item.stageSeconds,
+    maxStage: item.maxStage,
+    stage: charge?.stage ?? null,
+    stageProgress: charge?.progress ?? null,
     activeRemaining:
-      !owner.connected || owner.hp <= 0
-        ? 0
-        : entry.buddyId === "tatara"
-          ? 0
-          : seconds(until),
+      !owner.connected || owner.hp <= 0 ? 0 : until === 0 ? 0 : seconds(until),
     unavailable: !owner.connected
       ? "接続待ち"
       : owner.hp <= 0
         ? "戦闘不能"
         : entry.visible === false
           ? "バディが移動中です"
-          : entry.buddyId === "yosuga" && owner.hp >= maxHp(world)
-            ? "HPが満タンです"
-            : null,
+          : buddySealed(entry, world.time)
+            ? "封じられています"
+            : entry.buddyId === "yosuga" && owner.hp >= maxHp(world)
+              ? "HPが満タンです"
+              : null,
   };
 }
-/** 本人の役割・属性指定。外観色からの推測ではない。 */
+/** 本人の役割・属性指定。外観色からの推測ではない。ヨスガは2026-12-02に無属性へ。 */
 const identity = {
   tatara: { element: "fire", elementLabel: "火炎", role: "範囲攻撃" },
-  yosuga: { element: "wind", elementLabel: "風", role: "自己回復" },
+  yosuga: { element: "neutral", elementLabel: "無", role: "自己回復" },
   tobari: { element: "ice", elementLabel: "氷結", role: "防御支援" },
   oriha: { element: "lightning", elementLabel: "電撃", role: "身体強化" },
+  hitomi: { element: "lightning", elementLabel: "電撃", role: "弱点露出" },
+  shizuku: { element: "ice", elementLabel: "氷結", role: "足止め" },
 } as const;
+/** 試作2体の技名。既存4体は従来どおり役割名をスキル名に使う。 */
+const skillNames: Partial<Record<BuddyId, string>> = {
+  hitomi: "大目玉の閃光",
+  shizuku: "足元凍結",
+};
+const meters = (n: number) => `${Math.round(n * 10) / 10}m`;
+const secs = (n: number) => `${Math.round(n * 10) / 10}秒`;
 function catalogItem(id: BuddyId): BuddyCatalogItem {
   const c = BUDDY_COMBAT;
+  // 説明は最大段階（段階3＝従来の1回分）の実数値。段階が低いほど範囲・持続・威力が下がる。
+  const n = buddySkillNumbers(id, c.maxStage);
   const skillText = {
-    tatara: `バディ中心${c.blastRadius}mの敵へ火炎攻撃。`,
-    yosuga: `持ち主だけを${c.healDuration}秒で最大HPの${percent(c.healFraction)}%回復。`,
-    tobari: `持ち主と${c.supportRadius}m内の味方を${c.supportDuration}秒、被ダメージ${percent(c.guardReduction)}%軽減。`,
-    oriha: `持ち主と${c.supportRadius}m内の味方を${c.supportDuration}秒、移動速度${percent(c.moveMultiplier - 1)}%増・回避再使用${percent(1 - c.evadeCooldownMultiplier)}%短縮。`,
+    tatara: `バディ中心${meters(n.radius)}の敵へ火炎攻撃。`,
+    yosuga: `持ち主だけを${secs(n.duration)}で最大HPの${percent(c.healFraction)}%回復。`,
+    tobari: `持ち主と${meters(n.radius)}内の味方を${secs(n.duration)}、被ダメージ${percent(c.guardReduction)}%軽減。`,
+    oriha: `持ち主と${meters(n.radius)}内の味方を${secs(n.duration)}、移動速度${percent(c.moveMultiplier - 1)}%増・回避再使用${percent(1 - c.evadeCooldownMultiplier)}%短縮。`,
+    hitomi: `バディ中心${meters(n.radius)}の敵を${secs(n.duration)}弱点露出（被ダメージ${percent(c.weakMultiplier - 1)}%増）。`,
+    shizuku: `バディ中心${meters(n.radius)}の敵を${secs(n.duration)}減速（移動${percent(1 - c.slowFactor)}%減）し、軽いダメージ。`,
   }[id];
   return {
     id,
     name: BUDDY_ASSETS[id].name,
     portrait: `${import.meta.env.BASE_URL}assets/buddy/portraits/${BUDDY_ASSETS[id].portrait}`,
     ...identity[id],
-    skillName: identity[id].role,
-    skillText,
-    cooldown: c.cooldown[id],
+    skillName: skillNames[id] ?? identity[id].role,
+    skillText: `${skillText}最大${c.maxStage}段階時。`,
+    stageSeconds: c.stageSeconds,
+    maxStage: c.maxStage,
   };
 }
 /** 表示専用。旧保存へ書き込まず、壊れたデータを空の所持に見せない。 */
@@ -198,12 +225,13 @@ export function getBuddySkillView(
   const item = catalogItem(entry.buddyId);
   const alive = owner.connected && owner.hp > 0;
   const buff = world.buddies.buffs?.[ownerId];
+  const kind = BUDDY_SKILL_KIND[entry.buddyId];
   const until =
-    entry.buddyId === "yosuga"
+    kind === "heal"
       ? entry.healUntil
-      : entry.buddyId === "tobari"
+      : kind === "guard"
         ? (buff?.guardUntil ?? 0)
-        : entry.buddyId === "oriha"
+        : kind === "boost"
           ? (buff?.boostUntil ?? 0)
           : 0;
   // Displayは見た目の再生期限であり持続効果ではない。タタラの瞬間攻撃は0。
@@ -216,22 +244,23 @@ export function getBuddySkillView(
         ? "操作できません"
         : !entry.visible
           ? "バディが移動中です"
-          : entry.buddyId === "yosuga" && owner.hp >= maxHp(world)
-            ? "HPが満タンです"
-            : null;
+          : buddySealed(entry, world.time)
+            ? "封じられています"
+            : entry.buddyId === "yosuga" && owner.hp >= maxHp(world)
+              ? "HPが満タンです"
+              : null;
+  // 戦闘不能・封じ中でもチャージ表示は権威の周回から出す（溜まり続ける）。
+  const { stage, progress } = buddyChargeState(entry, world.time);
   return {
     id: item.id,
     name: item.name,
     element: item.element,
     skillName: item.skillName,
-    cooldown: item.cooldown,
-    remaining: Math.max(0, entry.skillReadyAt - world.time),
+    stage,
+    maxStage: item.maxStage,
+    stageProgress: progress,
     activeRemaining,
     unavailable,
-    charge:
-      !unavailable && !entry.skillPending && (entry.chargeStartedAt ?? -1) >= 0
-        ? buddyChargeFraction(world.time - entry.chargeStartedAt!)
-        : undefined,
     casting: !unavailable && entry.skillPending === true,
   };
 }
