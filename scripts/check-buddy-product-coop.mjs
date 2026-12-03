@@ -67,17 +67,21 @@ try {
       if (!ws.url().includes(":8821/rooms/")) return;
       const item = { buddyId, opened: Date.now(), events: [] };
       connections.push(item);
-      ws.on("framereceived", ({ payload }) => {
+      const recordFrame = (direction) => ({ payload }) => {
+        const event = {
+          at: Date.now(),
+          direction,
+          type: Buffer.isBuffer(payload) ? "binary" : "non-json",
+        };
         try {
-          const m = JSON.parse(String(payload));
-          if (["error", "welcome", "pong"].includes(m.type))
-            item.events.push({
-              at: Date.now(),
-              type: m.type,
-              reason: m.reason,
-            });
+          const message = JSON.parse(String(payload));
+          event.type = typeof message?.type === "string" ? message.type : "json";
+          if (typeof message?.reason === "string") event.reason = message.reason;
         } catch {}
-      });
+        item.events.push(event);
+      };
+      ws.on("framereceived", recordFrame("received"));
+      ws.on("framesent", recordFrame("sent"));
       ws.on("close", () =>
         item.events.push({ at: Date.now(), type: "closed" }),
       );
