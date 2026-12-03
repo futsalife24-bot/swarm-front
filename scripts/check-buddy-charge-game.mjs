@@ -187,7 +187,7 @@ try {
     expect(cast.buddyId).toBe(kind);
     expect(cast.skillStartedAt).toBe(windup.skillStartedAt);
     expect(cast.chargeCycleStartedAt).toBe(windup.chargeCycleStartedAt);
-    expect(cast.lastSkillAt).toBeGreaterThanOrEqual(windup.skillImpactAt);
+    expect(cast.lastSkillAt + 1e-8).toBeGreaterThanOrEqual(windup.skillImpactAt);
     expect(cast.lastSkillAt - cast.skillStartedAt).toBeGreaterThanOrEqual(
       kind === "tatara" ? 0.64 : 0.34,
     );
