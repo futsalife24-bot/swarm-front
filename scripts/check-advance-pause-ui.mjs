@@ -72,6 +72,12 @@ try {
     await tap("#solo");
     await tap('[data-operation="advance"]');
     if (await page.locator("#pt-confirm").count()) await tap("#pt-confirm");
+    await page
+      .locator("#pt-offer-later:visible, #pt-start:visible")
+      .first()
+      .waitFor();
+    if (await page.locator("#pt-offer-later").isVisible())
+      await tap("#pt-offer-later");
     await tap("#pt-start");
     await page
       .getByRole("button", { name: "タップで戦場へ" })
