@@ -13,6 +13,7 @@ import { BuddySkillEffects } from "./buddy-skill-effects";
 const sphere = new T.IcosahedronGeometry(1, 1);
 const blastSphere = new T.SphereGeometry(1, 32, 20);
 const ring = new T.RingGeometry(0.97, 1, 64);
+const tataraWave = new T.RingGeometry(0.925, 1, 48);
 // Slim but long: reads as a fast round without covering the target.
 const slugRadius = 0.04;
 const slug = new T.CapsuleGeometry(slugRadius, 0.82, 2, 6);
@@ -213,6 +214,7 @@ type Effect = {
     | "smoke"
     | "ring"
     | "tatara-crack"
+    | "tatara-wave"
     | "spark"
     | "impact"
     | "muzzle"
@@ -314,7 +316,8 @@ export class CombatEffects {
       if (farthest < 0) return;
       this.recycle(this.items.splice(farthest, 1)[0]);
     }
-    const flat = kind === "ring" || kind === "tatara-crack";
+    const flat =
+      kind === "ring" || kind === "tatara-crack" || kind === "tatara-wave";
     const soft =
       kind === "fire" ||
       kind === "smoke" ||
@@ -343,7 +346,9 @@ export class CombatEffects {
               : flat
                 ? kind === "tatara-crack"
                   ? tataraCracks
-                  : ring
+                  : kind === "tatara-wave"
+                    ? tataraWave
+                    : ring
                 : kind === "shell"
                   ? blastSphere
                   : kind === "arc"
@@ -562,9 +567,9 @@ export class CombatEffects {
         0xffffff,
       );
       crack?.mesh.rotateZ(angle);
-      this.add("flash", x, y + 0.32, z, 0.8, 0.26, 0xffbd62);
-      this.add("spark", x, y + 0.24, z, 0.23, 0.18, 0xffedc8);
-      this.add("ring", x, y + 0.1, z, 2.45, 0.42, 0xffbd76);
+      this.add("flash", x, y + 0.67, z, 0.88, 0.26, 0xffbd62);
+      this.add("spark", x, y + 0.78, z, 0.17, 0.18, 0xffedc8);
+      this.add("tatara-wave", x, y + 0.1, z, 2.45, 0.42, 0xffbd76);
       this.add("ring", x, y + 0.16, z, 1.75, 0.3, 0xffe0a0);
       const puffs = this.detail < 0.9 ? 3 : 5;
       for (let i = 0; i < puffs; i++) {
@@ -573,21 +578,40 @@ export class CombatEffects {
           dz = Math.sin(a);
         this.add(
           "pixel-smoke",
-          x + dx * 0.33,
-          y + 0.24,
-          z + dz * 0.33,
-          0.34,
+          x + dx * 0.91,
+          y + 0.31,
+          z + dz * 0.91,
+          0.4,
           0.54,
-          0xa47763,
-          new T.Vector3(dx * 1.6, 0.64, dz * 1.6),
+          0xc39b83,
+          new T.Vector3(dx * 1.6, 0.85, dz * 1.6),
         );
       }
       return;
     }
     if (
       e.type === "burst" &&
-      ((buddySkill?.kind === "hitomi" && e.buddyEffect === "lightning") ||
-        (buddySkill?.kind === "shizuku" && e.buddyEffect === "ice"))
+      buddySkill?.kind === "hitomi" &&
+      e.buddyEffect === "lightning"
+    ) {
+      this.add(
+        "muzzle",
+        e.x,
+        e.y + 1.47,
+        e.z,
+        0.39,
+        0.21,
+        0xffffff,
+        undefined,
+        undefined,
+        "lightning",
+      );
+      return;
+    }
+    if (
+      e.type === "burst" &&
+      buddySkill?.kind === "shizuku" &&
+      e.buddyEffect === "ice"
     )
       return;
     if (e.buddyEffect && e.buddyEffect !== "attack") {
@@ -920,7 +944,7 @@ export class CombatEffects {
           ? expand(e.age)
           : e.kind === "billow" || e.kind === "pixel-billow"
             ? 0.4 + 0.6 * expand(e.age)
-            : e.kind === "ring"
+            : e.kind === "ring" || e.kind === "tatara-wave"
               ? Math.min(1, t * 4)
               : e.kind === "smoke" || e.kind === "pixel-smoke"
                 ? 0.5 + t * 2.5
