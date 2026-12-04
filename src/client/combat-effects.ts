@@ -3,10 +3,12 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { FrontElement } from "../shared/front-elements";
 import type { FrontShotVisual } from "../shared/front-combat";
-import type { Event, Projectile } from "../shared/game";
+import type { Event, Projectile, World } from "../shared/game";
 import { pixelImpactTextures } from "./pixel-impact";
 import { pixelDustTexture, pixelFireTexture } from "./pixel-particles";
 import { pixelFxFrame } from "./pixelfx-atlas";
+import type { BuddyVisuals } from "./buddy-visuals";
+import { BuddySkillEffects } from "./buddy-skill-effects";
 
 const sphere = new T.IcosahedronGeometry(1, 1);
 const blastSphere = new T.SphereGeometry(1, 32, 20);
@@ -226,6 +228,7 @@ type Effect = {
 /** Short-lived, bounded visual effects; combat damage remains in shared/game. */
 export class CombatEffects {
   items: Effect[] = [];
+  private buddySkills?: BuddySkillEffects;
   private spare: Effect[] = [];
   private impactCount = 0;
   budget = 180;
@@ -463,7 +466,10 @@ export class CombatEffects {
     e: Event,
     renderedBody?: T.Vector3,
     renderedMuzzle?: (out: T.Vector3) => T.Vector3 | null,
-    tataraImpact?: { x: number; y: number; z: number },
+    buddySkill?: {
+      kind: "tatara" | "hitomi" | "shizuku";
+      landing?: { x: number; y: number; z: number };
+    },
   ) {
     if (e.frontEffect === "burn") {
       this.add(
@@ -538,8 +544,12 @@ export class CombatEffects {
     if (e.type === "hit" && primary && (e.amount ?? 0) > 0) {
       this.elementImpact(e.x, e.y, e.z, primary.element);
     }
-    if (tataraImpact && e.type === "burst" && e.buddyEffect === "fire") {
-      const { x, y, z } = tataraImpact;
+    if (
+      buddySkill?.kind === "tatara" &&
+      e.type === "burst" &&
+      e.buddyEffect === "fire"
+    ) {
+      const { x, y, z } = buddySkill.landing ?? e;
       const shift = Math.hypot(x - e.x, z - e.z);
       const angle = shift > 0.05 ? Math.atan2(e.z - z, x - e.x) : 0.2;
       const crack = this.add(
@@ -574,6 +584,12 @@ export class CombatEffects {
       }
       return;
     }
+    if (
+      e.type === "burst" &&
+      ((buddySkill?.kind === "hitomi" && e.buddyEffect === "lightning") ||
+        (buddySkill?.kind === "shizuku" && e.buddyEffect === "ice"))
+    )
+      return;
     if (e.buddyEffect && e.buddyEffect !== "attack") {
       const color = {
         fire: 0xff993e,
@@ -976,7 +992,17 @@ export class CombatEffects {
         element,
       );
   }
+  updateBuddySkills(
+    world: World | null,
+    buddies: BuddyVisuals | undefined,
+    positions: ReadonlyMap<string, T.Vector3>,
+    camera: T.Camera,
+  ) {
+    if (world?.buddies) this.buddySkills ??= new BuddySkillEffects(this.scene);
+    this.buddySkills?.update(world, buddies, positions, camera);
+  }
   clear() {
+    this.buddySkills?.clear();
     for (const effect of this.firstDraw.keys()) this.cancelFirstDraw(effect);
     for (const e of [...this.items, ...this.spare]) {
       this.scene.remove(e.mesh);
