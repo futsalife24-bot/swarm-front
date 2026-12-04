@@ -6,14 +6,12 @@ export class Controls {
   /** 基礎訓練で入力を空にした直後は、押しっぱなしのキーを拾い直さない。 */
   ignoreUnstartedKeyRepeats = false;
   private active = false;
-  private buddyHolds = new Set<string>();
   get enabled() {
     return this.active;
   }
   set enabled(enabled: boolean) {
     this.active = enabled;
     if (!enabled) {
-      this.buddyHolds.clear();
       this.queued.delete("buddySkill");
     }
   }
@@ -46,7 +44,6 @@ export class Controls {
       this.motionAt = 0;
       this.keys.clear();
       this.queued.clear();
-      this.buddyHolds.clear();
       this.touches.clear();
       const yaw = this.input.yaw,
         pitch = this.input.pitch;
@@ -132,7 +129,7 @@ export class Controls {
       this.keys.add(e.code);
       if (!e.repeat) {
         if (e.code === "KeyZ") this.toggleScope();
-        if (e.code === "KeyG") this.beginBuddySkill("keyboard");
+        if (e.code === "KeyG") this.activateBuddySkill();
         const action = (
           {
             KeyR: "reload",
@@ -146,7 +143,6 @@ export class Controls {
     });
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
-      if (e.code === "KeyG") this.endBuddySkill(true, "keyboard");
     });
     window.addEventListener("pointerdown", (e) => {
       if (!this.enabled || e.pointerType !== "mouse") return;
@@ -307,16 +303,9 @@ export class Controls {
     }
     return i;
   }
-  /** ClaudeのHUDボタンから呼ぶ。レイアウトと入力の責務を分離。 */
+  /** HUDボタン・Gキーの押下で呼ぶ。自動チャージ方式では押した瞬間に1回送る。 */
   activateBuddySkill() {
-    if (this.enabled && !this.buddyHolds.size) this.queued.add("buddySkill");
-  }
-  beginBuddySkill(source = "hud") {
-    if (this.enabled) this.buddyHolds.add(source);
-  }
-  endBuddySkill(activate: boolean, source = "hud") {
-    const held = this.buddyHolds.delete(source);
-    if (held && activate) this.activateBuddySkill();
+    if (this.enabled) this.queued.add("buddySkill");
   }
   read(): Input {
     if (document.hidden || !document.hasFocus()) this.resetInput();
@@ -327,7 +316,8 @@ export class Controls {
     i.dodge = this.queued.has("dodge");
     i.jump = this.queued.has("jump");
     i.buddySkill = this.queued.has("buddySkill");
-    i.buddyCharge = this.enabled && this.buddyHolds.size > 0;
+    // 長押しチャージは廃止。型は旧サーバー互換のため残し、常にfalseを送る。
+    i.buddyCharge = false;
     this.queued.clear();
     i.revive ||= this.keys.has("KeyE");
     i.seq = ++this.input.seq;

@@ -19,7 +19,7 @@
 .ap-buddy[data-element="fire"] {
   --el: #ff9a5c;
 }
-.ap-buddy[data-element="wind"] {
+.ap-buddy[data-element="neutral"] {
   --el: #93e8b6;
 }
 .ap-buddy[data-element="ice"] {

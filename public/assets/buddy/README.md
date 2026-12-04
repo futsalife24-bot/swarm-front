@@ -20,3 +20,11 @@
 同行上限は2026-11-05の本人相談で1人1体に確定。属性・能力・入手方法・選択方法は未決。色や外観動作から推測しない。モデルと属性エフェクトは別管理とし、今回のGLBにはゲーム上の属性処理を接続していない。
 
 コピー元と同一であること、容量とSHAは [統合の照合記録](../../../docs/evidence/buddy-integration-20261105/assets.json) を参照。実ゲームの状態・制約は [統合記録](../../../docs/evidence/buddy-integration-20261105/README.md) が正本。
+
+# 2026-12-02 試作収録（ヒトミ／シズク）
+
+`hitomi.glb` / `shizuku.glb` はバディビューア用の凍結GLB（`05-hitomi.glb` / `06-shizuku.glb`）から、アニメーション名だけをゲーム側の必須名へ改名したコピー（idle→Idle、move→Follow、skill→Display。attack は残す）。メッシュ・骨・動作のバイト列は変更していない。再生成は `node scripts/rename-glb-animations.mjs <元GLB> <出力> idle=Idle move=Follow skill=Display`。肖像webp（`portraits/hitomi.webp` / `portraits/shizuku.webp`）は未配置。シズクの水溜まり形態（`06-shizuku-puddle.glb`）は今回は組み込まない。
+
+# 2026-12-02 試作収録（ツギホ）
+
+`tsugiho.glb` はバディビューア用の凍結GLB（`tsugiho.glb`、SHA256 `e999c578fb086ef6921a105d72e81e905c3f301ad92c0cc87d71df11876cf8d2`、2,311,608バイト）から、ヒトミ／シズクと同じ手順でアニメーション名だけを改名したコピー（idle→Idle、move→Follow、skill→Display。attack は残す）。再生成は `node scripts/rename-glb-animations.mjs <元GLB> public/assets/buddy/tsugiho.glb idle=Idle move=Follow skill=Display`。この素材は原点がモデル中心で足元が約0.5m下にあるため、ゲーム側は `BUDDY_ASSETS.tsugiho.lift`（0.5m）でモデルを持ち上げて接地させる（GLBのバイト列は改名以外変更しない）。肖像webp（`portraits/tsugiho.webp`）は未配置。

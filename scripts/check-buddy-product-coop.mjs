@@ -5,13 +5,6 @@ const origin = process.env.ORIGIN ?? "http://127.0.0.1:5196";
 const endpoint = process.env.ENDPOINT ?? "http://127.0.0.1:8821";
 const out = "dist-validation/buddy-product-coop";
 fs.mkdirSync(out, { recursive: true });
-const response = await fetch(`${endpoint}/rooms`, {
-  method: "POST",
-  headers: { "X-Room-Creation-Key": localCreationKey() },
-  body: JSON.stringify({ name: "バディ製品導線の隔離検査", listed: false }),
-});
-expect(response.status).toBe(200);
-const { code } = await response.json();
 const browser = await chromium.launch({
   channel: "msedge",
   args: ["--use-angle=d3d11"],
@@ -20,11 +13,47 @@ const pages = [],
   results = [],
   errors = [],
   connections = [];
-const tap = async (p, selector) => {
-  await p.waitForFunction(
-    () => !document.querySelector(".split-shutter,.menu-route-shutter"),
-  );
-  await p.locator(selector).click();
+let step = "two-product-buddies";
+const missionFailed = (p) =>
+  p.getByRole("heading", { name: "MISSION FAILED", exact: true });
+const battleControls = (p) => p.locator('body[data-screen="battle"] #controls');
+const screenState = (p) =>
+  p.evaluate(() => ({
+    screen: document.body.dataset.screen ?? "boot",
+    heading: document.querySelector("#ui h1")?.textContent?.trim(),
+    time:
+      document.querySelector(".result-summary .stats b")?.textContent ??
+      window.testWorld?.time ?? null,
+  }));
+const requireBattle = async (p) => {
+  if (!(await battleControls(p).isVisible())) {
+    throw new Error(
+      `戦闘画面と #controls が必要です。${JSON.stringify(await screenState(p))}`,
+    );
+  }
+};
+const waitForBattle = async (p) => {
+  await battleControls(p).or(missionFailed(p)).waitFor({ timeout: 120000 });
+  await requireBattle(p);
+};
+const tap = async (p, target, screen) => {
+  const locator = typeof target === "string" ? p.locator(target) : target;
+  const checkTarget = async () => {
+    const current = await screenState(p);
+    if ((screen && current.screen !== screen) || !(await locator.isVisible())) {
+      throw new Error(`${locator} を操作できません。${JSON.stringify(current)}`);
+    }
+  };
+  await checkTarget();
+  if (await p.locator(".split-shutter,.menu-route-shutter").count()) {
+    await p.waitForFunction(
+      () => !document.querySelector(".split-shutter,.menu-route-shutter"),
+      null,
+      { timeout: 5000 },
+    );
+    await checkTarget();
+  }
+  await locator.click({ timeout: 3000 });
 };
 const snap = (p) =>
   p.evaluate(() => ({
@@ -51,7 +80,14 @@ const snap = (p) =>
       }),
     ),
   }));
-try {
+const startSortie = async () => {
+  const response = await fetch(`${endpoint}/rooms`, {
+    method: "POST",
+    headers: { "X-Room-Creation-Key": localCreationKey() },
+    body: JSON.stringify({ name: "バディ製品導線の隔離検査", listed: false }),
+  });
+  expect(response.status).toBe(200);
+  const { code } = await response.json();
   for (const [width, height, buddyId] of [
     [844, 390, "tatara"],
     [640, 360, "tobari"],
@@ -67,17 +103,21 @@ try {
       if (!ws.url().includes(":8821/rooms/")) return;
       const item = { buddyId, opened: Date.now(), events: [] };
       connections.push(item);
-      ws.on("framereceived", ({ payload }) => {
+      const recordFrame = (direction) => ({ payload }) => {
+        const event = {
+          at: Date.now(),
+          direction,
+          type: Buffer.isBuffer(payload) ? "binary" : "non-json",
+        };
         try {
-          const m = JSON.parse(String(payload));
-          if (["error", "welcome", "pong"].includes(m.type))
-            item.events.push({
-              at: Date.now(),
-              type: m.type,
-              reason: m.reason,
-            });
+          const message = JSON.parse(String(payload));
+          event.type = typeof message?.type === "string" ? message.type : "json";
+          if (typeof message?.reason === "string") event.reason = message.reason;
         } catch {}
-      });
+        item.events.push(event);
+      };
+      ws.on("framereceived", recordFrame("received"));
+      ws.on("framesent", recordFrame("sent"));
       ws.on("close", () =>
         item.events.push({ at: Date.now(), type: "closed" }),
       );
@@ -112,21 +152,34 @@ try {
     });
     await p.goto(origin + "/?coop=1", { timeout: 120000 });
     await p.locator("#room-join").waitFor();
-    await tap(p, ".coop-advanced summary");
+    const joinScreen = (await screenState(p)).screen;
+    await tap(p, ".coop-advanced summary", joinScreen);
     await p.locator("#endpoint").fill(endpoint);
     await p.locator("#endpoint").dispatchEvent("change");
     await p.locator("#room-id").fill(code);
-    await tap(p, "#room-join");
+    await tap(p, "#room-join", joinScreen);
     await p.locator("#begin").waitFor({ timeout: 120000 });
     if (pages.length === 1)
       await expect(p.locator("#begin")).toBeEnabled({ timeout: 120000 });
     console.log(`参加と実素材の準備 ${width} ${buddyId}`);
   }
-  const [a, b] = pages;
-  await expect(a.locator("#begin")).toBeEnabled({ timeout: 120000 });
-  await tap(a, "#begin");
+  const [host] = pages;
+  await Promise.all(
+    pages.map((p) =>
+      expect(p.locator(".squad-member .member-status.is-ready")).toHaveCount(2, {
+        timeout: 120000,
+      }),
+    ),
+  );
+  await expect(host.locator("#begin")).toBeEnabled({ timeout: 120000 });
+  await host.bringToFront();
+  await tap(host, "#begin", "lobby");
+  await Promise.all(pages.map(waitForBattle));
+  return pages;
+};
+try {
+  const [a, b] = await startSortie();
   for (const p of pages) {
-    await expect(p.locator("#controls")).toBeVisible({ timeout: 120000 });
     await expect
       .poll(
         async () => (await snap(p)).entries.filter((e) => e.loaded).length,
@@ -143,11 +196,16 @@ try {
     "tobari",
   ]);
   results.push({ type: "two-product-buddies", snapshots: initial });
-  for (let i = 0; i < pages.length; i++)
-    await pages[i].screenshot({ path: `${out}/two-${i}.png` });
+  await Promise.all(
+    pages.map((p, i) => p.screenshot({ path: `${out}/two-${i}.png` })),
+  );
   await a.bringToFront();
-  await expect(a.locator("#buddy")).toHaveAttribute("aria-disabled", "false");
-  await a.locator("#buddy").click();
+  step = "button-skill-synced";
+  // 自動チャージ：1段階（8秒）溜まるまで押せない。
+  await expect(a.locator("#buddy")).toHaveAttribute("aria-disabled", "false", {
+    timeout: 20000,
+  });
+  await tap(a, "#buddy", "battle");
   await expect
     .poll(
       async () =>
@@ -155,17 +213,21 @@ try {
     )
     .toBeGreaterThanOrEqual(0);
   const used = (await snap(b)).combat.entries[initial[0].localId];
+  // 未設定同士の一致で再接続確認が素通りしないよう、発動で周回が始まっていることを先に確かめる。
+  expect(Number.isFinite(used.chargeCycleStartedAt)).toBe(true);
+  expect(used.skillStage).toBeGreaterThanOrEqual(1);
   results.push({
     type: "button-skill-synced",
-    readyAt: used.skillReadyAt,
+    chargeCycleStartedAt: used.chargeCycleStartedAt,
+    skillStage: used.skillStage,
     lastSkillAt: used.lastSkillAt,
   });
+  step = "product-reconnect";
   await a.reload();
-  await expect(
-    a.getByRole("button", { name: "進行中の部隊へ戻る" }),
-  ).toBeVisible();
-  await a.getByRole("button", { name: "進行中の部隊へ戻る" }).click();
-  await expect(a.locator("#controls")).toBeVisible({ timeout: 120000 });
+  const resume = a.getByRole("button", { name: "進行中の部隊へ戻る" });
+  await expect(resume).toBeVisible();
+  await tap(a, resume);
+  await waitForBattle(a);
   await expect
     .poll(async () => (await snap(a)).entries.filter((e) => e.loaded).length, {
       timeout: 60000,
@@ -173,31 +235,76 @@ try {
     .toBe(2);
   const restored = await snap(a);
   expect(restored.localId).toBe(initial[0].localId);
-  expect(restored.combat.entries[restored.localId].skillReadyAt).toBe(
-    used.skillReadyAt,
+  // 再接続でチャージ周回（発動時に始まった周回）がリセットされず保持される。
+  expect(restored.combat.entries[restored.localId].chargeCycleStartedAt).toBe(
+    used.chargeCycleStartedAt,
   );
   expect(new Set(restored.entries.map((e) => e.owner)).size).toBe(2);
-  results.push({ type: "product-reconnect", snapshot: restored });
+  results.push({
+    type: "product-reconnect",
+    chargeCycleKept: true,
+    snapshot: restored,
+  });
   await a.screenshot({ path: `${out}/reconnected.png` });
-  await tap(a, "#pause");
-  await tap(a, "#pause-leave");
-  await tap(a, "#pause-quit");
-  await expect.poll(async () => (await snap(a)).entries.length).toBe(0);
-  await expect.poll(async () => (await snap(b)).entries.length).toBe(1);
+
+  step = "product-leave-result-return";
+  await Promise.all(
+    pages.map((p) => expect(missionFailed(p)).toBeVisible({ timeout: 60000 })),
+  );
+  await a.screenshot({ path: `${out}/mission-failed.png` });
+  const failed = await screenState(a);
+  // 共通ヘッダーの「戻る」は元の #regear のクリックを引き継ぐ。
+  const regear = a.locator(".result-summary #regear");
+  await expect(regear).toHaveText("同じ部隊のロビーへ戻る ↗");
+  const lobbyMembers = a.locator(".lobby [data-fx-member]").filter({
+    hasNot: a.getByText("切断中", { exact: true }),
+  });
+  const back = (await regear.isVisible())
+    ? regear
+    : a.locator(".result-summary [data-menu-back]");
+  await tap(a, back, "result");
+  await expect(a.locator(".lobby")).toBeVisible();
+  await expect(lobbyMembers).toHaveCount(2);
+  const memberIds = await lobbyMembers.evaluateAll((members) =>
+    members.map((member) => member.dataset.fxMember).sort(),
+  );
+  expect(memberIds).toEqual(initial.map((snapshot) => snapshot.localId).sort());
+  await a.screenshot({ path: `${out}/result-return.png` });
+  results.push({ type: "product-leave-result-return", failed, memberIds });
+
+  await Promise.all(pages.map((p) => p.close()));
+  pages.length = 0;
+  step = "product-leave";
+  const [leaver, remaining] = await startSortie();
+  await tap(leaver, "#pause", "battle");
+  await tap(leaver, "#pause-leave", "battle");
+  await tap(leaver, "#pause-quit", "battle");
+  await expect.poll(async () => (await snap(leaver)).entries.length).toBe(0);
+  await expect.poll(async () => (await snap(remaining)).entries.length).toBe(1);
   results.push({
     type: "product-leave",
     snapshots: await Promise.all(pages.map(snap)),
   });
+  await Promise.all(
+    pages.map((p, i) => p.screenshot({ path: `${out}/leave-${i}.png` })),
+  );
+  step = "page-errors";
   expect(errors).toEqual([]);
   console.log(JSON.stringify({ conditions: results.length, errors }));
 } catch (error) {
-  errors.push(String(error));
-  for (let i = 0; i < pages.length; i++) {
-    await pages[i]
-      .screenshot({ path: `${out}/failure-${i}.png` })
-      .catch(() => {});
-    console.log((await pages[i].locator("body").innerText()).slice(0, 600));
-  }
+  errors.push(`${step}: ${error}`);
+  await Promise.all(
+    pages.map(async (p, i) => {
+      const state = await screenState(p).catch(String);
+      const screenshot = `${out}/failure-${i}.png`;
+      const diagnostic = `${step} player ${i}: ${JSON.stringify(state)} (${screenshot})`;
+      errors.push(diagnostic);
+      console.error(diagnostic);
+      await p.screenshot({ path: screenshot, timeout: 5000 }).catch((failure) => {
+        errors.push(`${screenshot}: ${failure}`);
+      });
+    }),
+  );
   throw error;
 } finally {
   fs.writeFileSync(

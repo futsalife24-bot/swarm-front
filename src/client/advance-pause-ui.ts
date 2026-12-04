@@ -12,8 +12,11 @@ export interface AdvanceBuddyMarkupView {
   elementLabel?: string;
   skillName?: string;
   skillText?: string;
-  cooldown?: number;
-  remaining?: number | null;
+  /** 自動チャージ：1段階の秒・最大段階・現在段階・次段階までの進み。 */
+  stageSeconds?: number;
+  maxStage?: number;
+  stage?: number | null;
+  stageProgress?: number | null;
   activeRemaining?: number | null;
   unavailable?: string | null;
 }
@@ -39,16 +42,16 @@ const finite = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
 const seconds = (v: number) => `${Math.max(0, Math.ceil(v))}秒`;
 
-/** 属性名は本人指定の4種。色だけでなく字形と文字でも示す。 */
+/** 属性名は本人指定（ヨスガは2026-12-02に風→無）。色だけでなく字形と文字でも示す。 */
 const ELEMENTS: Record<string, { key: string; glyph: string }> = {
   火炎: {
     key: "fire",
     glyph:
       '<path d="M12 3c1 3.2 4.6 5 4.6 9.4A4.6 4.6 0 0 1 7.4 12.4c0-2 .9-3.3 2.1-4.3-.1 1.7.6 2.9 1.7 3.4C11 8.4 11.3 5.6 12 3z"/>',
   },
-  風: {
-    key: "wind",
-    glyph: '<path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7"/>',
+  無: {
+    key: "neutral",
+    glyph: '<circle cx="12" cy="12" r="7"/><path d="M12 8v8M8 12h8"/>',
   },
   氷結: {
     key: "ice",
@@ -87,29 +90,37 @@ export function advanceBuddyMarkup(
   const element = elementOf(elementLabel);
   const skillName = text(buddy!.skillName);
   const skillText = text(buddy!.skillText);
-  const cooldown = finite(buddy!.cooldown);
-  const remaining = finite(buddy!.remaining);
+  const stageSeconds = finite(buddy!.stageSeconds);
+  const maxStage = finite(buddy!.maxStage);
+  const stage = finite(buddy!.stage);
+  const stageProgress = finite(buddy!.stageProgress);
   const active = finite(buddy!.activeRemaining);
   const blocked = text(buddy!.unavailable);
+  const max = maxStage !== null && maxStage >= 1 ? Math.floor(maxStage) : 3;
 
-  // 再開後の状態（効果中 / 再使用まで / 使用可能）。停止中の操作不可は下の注記で別に示す。
+  // 再開後の状態（効果中 / チャージ中 / 使用可能）。停止中の操作不可は下の注記で別に示す。
   let state: { key: string; label: string; value: string } | null = null;
   if (active !== null && active > 0)
     state = { key: "active", label: "効果中", value: `残り${seconds(active)}` };
-  else if (remaining !== null && remaining > 0)
-    state = { key: "cooldown", label: "再使用まで", value: seconds(remaining) };
-  else if (remaining !== null)
-    state = blocked
-      ? { key: "blocked", label: "今は使えません", value: blocked }
-      : { key: "ready", label: "再開後に使用可能", value: "" };
   else if (blocked)
     state = { key: "blocked", label: "今は使えません", value: blocked };
+  else if (stage !== null && stage >= 1)
+    state = {
+      key: "ready",
+      label: "再開後に使用可能",
+      value: `段階${Math.min(max, Math.floor(stage))}/${max}`,
+    };
+  else if (stage !== null)
+    state = { key: "cooldown", label: "チャージ中", value: `段階0/${max}` };
   const meter =
-    state?.key === "cooldown" && cooldown !== null && cooldown > 0
-      ? `<span class="ap-meter" aria-hidden="true"><i style="--p:${Math.min(1, Math.max(0, 1 - remaining! / cooldown)).toFixed(3)}"></i></span>`
+    (state?.key === "cooldown" || state?.key === "ready") &&
+    stage !== null &&
+    stage < max &&
+    stageProgress !== null
+      ? `<span class="ap-meter" aria-hidden="true"><i style="--p:${Math.min(1, Math.max(0, stageProgress)).toFixed(3)}"></i></span>`
       : "";
 
-  return `<section class="ap-buddy" data-status="present" data-element="${element.key}" aria-label="同行バディ ${esc(name)}"><div class="ap-buddy-head"><p class="ap-buddy-kicker">同行バディ</p><h3 class="ap-buddy-name">${esc(name)}</h3>${level !== null ? `<span class="ap-buddy-lv">Lv<b>${Math.floor(level)}</b></span>` : ""}${elementLabel ? `<span class="ap-element">${glyph(element.glyph)}${esc(elementLabel)}</span>` : ""}</div><div class="ap-skill"><p class="ap-skill-title"><span class="ap-skill-kicker">固有スキル</span><b>${skillName ? esc(skillName) : "スキル情報なし"}</b>${cooldown !== null && cooldown > 0 ? `<small>再使用 ${seconds(cooldown)}</small>` : ""}</p>${skillText ? `<p class="ap-skill-text">${esc(skillText)}</p>` : ""}${state ? `<p class="ap-skill-state" data-state="${state.key}"><span>${state.label}</span>${state.value ? `<b>${esc(state.value)}</b>` : ""}${meter}</p>` : ""}<p class="ap-skill-paused">停止中は時間が止まり、スキルは使えません。</p></div></section>`;
+  return `<section class="ap-buddy" data-status="present" data-element="${element.key}" aria-label="同行バディ ${esc(name)}"><div class="ap-buddy-head"><p class="ap-buddy-kicker">同行バディ</p><h3 class="ap-buddy-name">${esc(name)}</h3>${level !== null ? `<span class="ap-buddy-lv">Lv<b>${Math.floor(level)}</b></span>` : ""}${elementLabel ? `<span class="ap-element">${glyph(element.glyph)}${esc(elementLabel)}</span>` : ""}</div><div class="ap-skill"><p class="ap-skill-title"><span class="ap-skill-kicker">固有スキル</span><b>${skillName ? esc(skillName) : "スキル情報なし"}</b>${stageSeconds !== null && stageSeconds > 0 ? `<small>${seconds(stageSeconds)}で1段階</small>` : ""}</p>${skillText ? `<p class="ap-skill-text">${esc(skillText)}</p>` : ""}${state ? `<p class="ap-skill-state" data-state="${state.key}"><span>${state.label}</span>${state.value ? `<b>${esc(state.value)}</b>` : ""}${meter}</p>` : ""}<p class="ap-skill-paused">停止中は時間が止まり、スキルは使えません。</p></div></section>`;
 }
 
 /**

@@ -3,14 +3,17 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { FrontElement } from "../shared/front-elements";
 import type { FrontShotVisual } from "../shared/front-combat";
-import type { Event, Projectile } from "../shared/game";
+import type { Event, Projectile, World } from "../shared/game";
 import { pixelImpactTextures } from "./pixel-impact";
 import { pixelDustTexture, pixelFireTexture } from "./pixel-particles";
 import { pixelFxFrame } from "./pixelfx-atlas";
+import type { BuddyVisuals } from "./buddy-visuals";
+import { BuddySkillEffects } from "./buddy-skill-effects";
 
 const sphere = new T.IcosahedronGeometry(1, 1);
 const blastSphere = new T.SphereGeometry(1, 32, 20);
 const ring = new T.RingGeometry(0.97, 1, 64);
+const tataraWave = new T.RingGeometry(0.925, 1, 48);
 // Slim but long: reads as a fast round without covering the target.
 const slugRadius = 0.04;
 const slug = new T.CapsuleGeometry(slugRadius, 0.82, 2, 6);
@@ -110,6 +113,60 @@ const elementMuzzle = {
   lightning: muzzleStar("lightning", 5, 0.14, Math.PI / 4),
 };
 
+// 細い発光芯と割れた路面色を、面を埋めず一枚にまとめる。
+const tataraCracks = mergeGeometries(
+  [
+    [
+      [-0.22, 0.05],
+      [-0.65, -0.13],
+      [-0.98, 0.04],
+      [-1.34, -0.19],
+      [-1.7, -0.12],
+    ],
+    [
+      [-0.98, 0.04],
+      [-1.12, 0.32],
+      [-1.43, 0.45],
+    ],
+    [
+      [-0.22, 0.05],
+      [0.26, -0.11],
+      [0.69, 0.07],
+      [1.1, -0.18],
+      [1.62, -0.09],
+    ],
+    [
+      [0.26, -0.11],
+      [0.38, -0.46],
+      [0.81, -0.65],
+    ],
+    [
+      [0.69, 0.07],
+      [0.74, 0.34],
+      [1.16, 0.52],
+    ],
+    [
+      [-0.22, 0.05],
+      [-0.09, 0.36],
+      [-0.31, 0.68],
+    ],
+  ].flatMap((points) => {
+    const shape = (width: number, z: number) => {
+      const line = new T.Shape();
+      points.forEach(([x, y], i) =>
+        i ? line.lineTo(x, y - width) : line.moveTo(x, y - width),
+      );
+      for (const [x, y] of points.slice().reverse()) line.lineTo(x, y + width);
+      line.closePath();
+      return new T.ShapeGeometry(line).translate(0, 0, z);
+    };
+    return [
+      coloredGeometry(shape(0.09, 0), 0x31142a),
+      coloredGeometry(shape(0.032, 0.003), 0xffa33f),
+    ];
+  }),
+);
+
 // Procedural billowing alpha: soft edges and mottled density without asset downloads.
 const texels = new Uint8Array(64 * 64 * 4);
 for (let y = 0; y < 64; y++)
@@ -156,6 +213,8 @@ type Effect = {
     | "fire"
     | "smoke"
     | "ring"
+    | "tatara-crack"
+    | "tatara-wave"
     | "spark"
     | "impact"
     | "muzzle"
@@ -171,6 +230,7 @@ type Effect = {
 /** Short-lived, bounded visual effects; combat damage remains in shared/game. */
 export class CombatEffects {
   items: Effect[] = [];
+  private buddySkills?: BuddySkillEffects;
   private spare: Effect[] = [];
   private impactCount = 0;
   budget = 180;
@@ -256,7 +316,8 @@ export class CombatEffects {
       if (farthest < 0) return;
       this.recycle(this.items.splice(farthest, 1)[0]);
     }
-    const flat = kind === "ring";
+    const flat =
+      kind === "ring" || kind === "tatara-crack" || kind === "tatara-wave";
     const soft =
       kind === "fire" ||
       kind === "smoke" ||
@@ -283,7 +344,11 @@ export class CombatEffects {
             : soft || pixel
               ? cloud
               : flat
-                ? ring
+                ? kind === "tatara-crack"
+                  ? tataraCracks
+                  : kind === "tatara-wave"
+                    ? tataraWave
+                    : ring
                 : kind === "shell"
                   ? blastSphere
                   : kind === "arc"
@@ -321,7 +386,9 @@ export class CombatEffects {
           : soft && !(element && kind === "muzzle")
             ? cloudTexture
             : null;
-    const vertexColors = !!element && (kind === "bullet" || kind === "muzzle");
+    const vertexColors =
+      kind === "tatara-crack" ||
+      (!!element && (kind === "bullet" || kind === "muzzle"));
     if (
       !!mesh.material.map !== !!map ||
       mesh.material.vertexColors !== vertexColors
@@ -404,6 +471,10 @@ export class CombatEffects {
     e: Event,
     renderedBody?: T.Vector3,
     renderedMuzzle?: (out: T.Vector3) => T.Vector3 | null,
+    buddySkill?: {
+      kind: "tatara" | "hitomi" | "shizuku";
+      landing?: { x: number; y: number; z: number };
+    },
   ) {
     if (e.frontEffect === "burn") {
       this.add(
@@ -478,11 +549,76 @@ export class CombatEffects {
     if (e.type === "hit" && primary && (e.amount ?? 0) > 0) {
       this.elementImpact(e.x, e.y, e.z, primary.element);
     }
-    // 足元の細い輪だけに留め、兵士・照準・敵の予告を煙で隠さない。
+    if (
+      buddySkill?.kind === "tatara" &&
+      e.type === "burst" &&
+      e.buddyEffect === "fire"
+    ) {
+      const { x, y, z } = buddySkill.landing ?? e;
+      const shift = Math.hypot(x - e.x, z - e.z);
+      const angle = shift > 0.05 ? Math.atan2(e.z - z, x - e.x) : 0.2;
+      const crack = this.add(
+        "tatara-crack",
+        x,
+        y + 0.065,
+        z,
+        1.15,
+        1.25,
+        0xffffff,
+      );
+      crack?.mesh.rotateZ(angle);
+      this.add("flash", x, y + 0.67, z, 0.88, 0.26, 0xffbd62);
+      this.add("spark", x, y + 0.78, z, 0.17, 0.18, 0xffedc8);
+      this.add("tatara-wave", x, y + 0.1, z, 2.45, 0.42, 0xffbd76);
+      this.add("ring", x, y + 0.16, z, 1.75, 0.3, 0xffe0a0);
+      const puffs = this.detail < 0.9 ? 3 : 5;
+      for (let i = 0; i < puffs; i++) {
+        const a = angle + i * 2.4;
+        const dx = Math.cos(a),
+          dz = Math.sin(a);
+        this.add(
+          "pixel-smoke",
+          x + dx * 0.91,
+          y + 0.31,
+          z + dz * 0.91,
+          0.4,
+          0.54,
+          0xc39b83,
+          new T.Vector3(dx * 1.6, 0.85, dz * 1.6),
+        );
+      }
+      return;
+    }
+    if (
+      e.type === "burst" &&
+      buddySkill?.kind === "hitomi" &&
+      e.buddyEffect === "lightning"
+    ) {
+      this.add(
+        "muzzle",
+        e.x,
+        e.y + 1.47,
+        e.z,
+        0.39,
+        0.21,
+        0xffffff,
+        undefined,
+        undefined,
+        "lightning",
+      );
+      return;
+    }
+    if (
+      e.type === "burst" &&
+      buddySkill?.kind === "shizuku" &&
+      e.buddyEffect === "ice"
+    )
+      return;
     if (e.buddyEffect && e.buddyEffect !== "attack") {
       const color = {
         fire: 0xff993e,
-        wind: 0x8eeac9,
+        // ヨスガの回復（無属性）。柔らかい若葉色。
+        none: 0xc8f0b4,
         ice: 0x8fd7ff,
         lightning: 0xd4bbff,
       }[e.buddyEffect];
@@ -808,7 +944,7 @@ export class CombatEffects {
           ? expand(e.age)
           : e.kind === "billow" || e.kind === "pixel-billow"
             ? 0.4 + 0.6 * expand(e.age)
-            : e.kind === "ring"
+            : e.kind === "ring" || e.kind === "tatara-wave"
               ? Math.min(1, t * 4)
               : e.kind === "smoke" || e.kind === "pixel-smoke"
                 ? 0.5 + t * 2.5
@@ -880,7 +1016,17 @@ export class CombatEffects {
         element,
       );
   }
+  updateBuddySkills(
+    world: World | null,
+    buddies: BuddyVisuals | undefined,
+    positions: ReadonlyMap<string, T.Vector3>,
+    camera: T.Camera,
+  ) {
+    if (world?.buddies) this.buddySkills ??= new BuddySkillEffects(this.scene);
+    this.buddySkills?.update(world, buddies, positions, camera);
+  }
   clear() {
+    this.buddySkills?.clear();
     for (const effect of this.firstDraw.keys()) this.cancelFirstDraw(effect);
     for (const e of [...this.items, ...this.spare]) {
       this.scene.remove(e.mesh);

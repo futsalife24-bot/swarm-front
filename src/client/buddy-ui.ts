@@ -19,7 +19,8 @@ import {
   type BuddySkillInputActions,
 } from "./buddy-skill-input";
 
-export type BuddyElement = "fire" | "wind" | "ice" | "lightning";
+/** neutral は無属性（ヨスガ）。 */
+export type BuddyElement = "fire" | "neutral" | "ice" | "lightning";
 
 /** 図鑑の1体。名前・役割・スキル文は主担当の定義から渡す。 */
 export interface BuddyCatalogItem {
@@ -33,8 +34,9 @@ export interface BuddyCatalogItem {
   skillName: string;
   /** 効果の短い説明。数値は呼出側の定義から作る。 */
   skillText: string;
-  /** 固有スキルの再使用秒 */
-  cooldown: number;
+  /** 自動チャージの1段階の秒と最大段階。クールダウンは2026-12-02に廃止。 */
+  stageSeconds: number;
+  maxStage: number;
   /** 立ち絵。無い・読めない場合は属性の紋章を表示する。 */
   portrait?: string | null;
 }
@@ -129,10 +131,14 @@ const esc = (s: unknown) =>
 const num = (n: number) =>
   Number.isFinite(n) ? Math.max(0, Math.trunc(n)).toLocaleString("ja-JP") : "—";
 
+/** 自動チャージの短い説明（図鑑・最初の1体の選択で共用）。 */
+const chargeNote = (c: BuddyCatalogItem) =>
+  `自動チャージ ${num(c.stageSeconds)}秒で1段階・最大${num(c.maxStage)}段階`;
+
 /** 属性の紋章（色に頼らず形でも区別する）。 */
 const GLYPH: Record<BuddyElement, string> = {
   fire: '<path d="M16 3c1 5 6 7 6 13a6 6 0 0 1-12 0c0-3 2-5 3-7 0 3 1 4 3 5-1-4 0-8 0-11Z"/>',
-  wind: '<path d="M4 11h15a4 4 0 1 0-4-4M4 17h21a4 4 0 1 1-4 4M4 23h10"/>',
+  neutral: '<circle cx="16" cy="16" r="9"/><path d="M16 11v10M11 16h10"/>',
   ice: '<path d="M16 3v26M5 9.5l22 13M27 9.5l-22 13M12 5l4 3 4-3M12 27l4-3 4 3"/>',
   lightning: '<path d="M18 3 7 18h8l-2 11 12-16h-8Z"/>',
 };
@@ -363,7 +369,7 @@ export function mountBuddyMenu(
       <div class="bd-starter-grid" role="radiogroup" aria-label="初回のバディ">${state.catalog
         .map(
           (c) =>
-            `<button type="button" class="bd-starter-card" role="radio" aria-checked="${starterPick === c.id}" data-bd="starter-pick" data-id="${esc(c.id)}" data-element="${esc(c.element)}">${portrait(c, "m")}<span class="bd-starter-name"><strong>${esc(c.name)}</strong>${elementChip(c)}</span><span class="bd-role">${esc(c.role)}</span><span class="bd-skill-line"><b>${esc(c.skillName)}</b>${esc(c.skillText)}</span><small class="bd-cooldown">再使用 ${num(c.cooldown)}秒</small></button>`,
+            `<button type="button" class="bd-starter-card" role="radio" aria-checked="${starterPick === c.id}" data-bd="starter-pick" data-id="${esc(c.id)}" data-element="${esc(c.element)}">${portrait(c, "m")}<span class="bd-starter-name"><strong>${esc(c.name)}</strong>${elementChip(c)}</span><span class="bd-role">${esc(c.role)}</span><span class="bd-skill-line"><b>${esc(c.skillName)}</b>${esc(c.skillText)}</span><small class="bd-cooldown">${chargeNote(c)}</small></button>`,
         )
         .join("")}</div>
       ${failureBox()}${lockedNote()}
@@ -426,7 +432,7 @@ export function mountBuddyMenu(
         ? `<button type="button" data-bd="equip" data-id="" ${locked || busy ? "disabled" : ""} ${equipBusy ? 'aria-busy="true"' : ""}>同行を外す</button>`
         : `<button type="button" class="primary" data-bd="equip" data-id="${esc(c.id)}" ${locked || busy ? "disabled" : ""} ${equipBusy ? 'aria-busy="true"' : ""}>${equipBusy ? "保存中…" : "同行させる"}</button>`;
     return `<section class="bd-detail" data-element="${esc(c.element)}" aria-labelledby="bd-detail-name">
-      <div class="bd-detail-head">${portrait(c, "l")}<div class="bd-detail-id"><div class="bd-detail-title"><h2 id="bd-detail-name">${esc(c.name)}${escort ? '<span class="bd-tag is-escort">同行中</span>' : ""}</h2>${equipBtn}</div><p>${elementChip(c)}<span class="bd-role">${esc(c.role)}</span></p><div class="bd-skill"><span class="bd-label">固有スキル</span><strong>${esc(c.skillName)}</strong><p>${esc(c.skillText)}</p><small class="bd-cooldown">再使用 ${num(c.cooldown)}秒・通常攻撃は自動</small></div></div></div>
+      <div class="bd-detail-head">${portrait(c, "l")}<div class="bd-detail-id"><div class="bd-detail-title"><h2 id="bd-detail-name">${esc(c.name)}${escort ? '<span class="bd-tag is-escort">同行中</span>' : ""}</h2>${equipBtn}</div><p>${elementChip(c)}<span class="bd-role">${esc(c.role)}</span></p><div class="bd-skill"><span class="bd-label">固有スキル</span><strong>${esc(c.skillName)}</strong><p>${esc(c.skillText)}</p><small class="bd-cooldown">${chargeNote(c)}・通常攻撃は自動</small></div></div></div>
       ${growth}
     </section>`;
   }
@@ -664,13 +670,13 @@ export interface BuddySkillView {
   name: string;
   element: BuddyElement;
   skillName: string;
-  /** 再使用の全体秒と残り秒。残り0で使用可能。 */
-  cooldown: number;
-  remaining: number;
+  /** 自動チャージの現在段階（0〜maxStage）。1以上で発動できる。 */
+  stage: number;
+  maxStage: number;
+  /** 次の段階までの進み（0〜1、MAXでは1）。権威の周回開始時刻から算出。 */
+  stageProgress: number;
   /** 効果の持続中（残り秒）。表示だけで、効果判定は主担当側。 */
   activeRemaining?: number;
-  /** サーバーの保持時間から算出。undefinedはチャージ操作なし。 */
-  charge?: number;
   /** 解放後、効果が出るまでの発動モーション中。 */
   casting?: boolean;
   /** 戦闘不能・表示不可などで押せない理由 */
@@ -709,6 +715,7 @@ export function createBuddySkillButton(
     button.setAttribute("aria-keyshortcuts", options.keyHint);
   let view: BuddySkillView | null = null;
   let wasReady = false;
+  let lastStage = -1;
   // 出撃直後に使用可能でも鳴らさない。待ち時間を経て使えるようになった時だけ知らせる。
   let initialized = false;
   let lastKey = "";
@@ -718,17 +725,15 @@ export function createBuddySkillButton(
   const name = button.querySelector<HTMLElement>(".bd-skill-name")!;
   let element: string | null = null;
 
-  const input = bindBuddySkillInput(
-    button,
-    () => !!view && !view.unavailable && view.remaining <= 0,
-    options,
-  );
+  const usable = (v: BuddySkillView | null) =>
+    !!v && !v.unavailable && !v.casting && v.stage >= 1;
+  const input = bindBuddySkillInput(button, () => usable(view), options);
 
   return {
     element: button,
     update(next: BuddySkillView | null) {
       view = next;
-      if (!next || next.unavailable || next.remaining > 0) input.cancel();
+      if (!usable(next)) input.cancel();
       button.hidden = !next;
       if (!next) return;
       if (element !== next.element) {
@@ -736,57 +741,51 @@ export function createBuddySkillButton(
         icon.innerHTML = buddyGlyph(next.element);
         button.dataset.element = next.element;
       }
-      const total = Math.max(0.001, next.cooldown);
-      const remaining = Math.max(0, next.remaining);
-      const ready = remaining <= 0 && !next.unavailable && !next.casting;
-      const charge =
-        next.charge === undefined
-          ? undefined
-          : Math.max(0, Math.min(1, next.charge));
+      const max = Math.max(1, Math.floor(next.maxStage));
+      const stage = Math.max(0, Math.min(max, Math.floor(next.stage)));
+      const full = stage >= max;
+      const ready = usable(next);
       const state = next.unavailable
         ? "unavailable"
-        : next.casting ||
-            charge !== undefined ||
-            (next.activeRemaining ?? 0) > 0
+        : next.casting || (next.activeRemaining ?? 0) > 0
           ? "active"
           : ready
             ? "ready"
             : "cooldown";
-      const seconds = next.unavailable
+      // 輪は「次の段階までの進み」、中央は溜まっている段階（MAXで満杯）。
+      const label = next.unavailable
         ? "—"
         : next.casting
           ? "発動"
-          : charge !== undefined
-            ? charge >= 1
-              ? "MAX"
-              : `${Math.floor(charge * 100)}%`
-            : ready
-              ? ""
-              : String(Math.ceil(remaining));
-      const progress = (charge ?? 1 - Math.min(1, remaining / total)).toFixed(
-        2,
-      );
-      // 毎フレーム呼ばれる。輪の進み（1%刻み）・秒・状態が変わった時だけDOMを書き換える。
-      const key = `${state}|${seconds}|${progress}|${next.name}|${next.skillName}|${next.unavailable ?? ""}`;
+          : full
+            ? "MAX"
+            : String(stage);
+      const progress = (
+        full ? 1 : Math.max(0, Math.min(1, next.stageProgress))
+      ).toFixed(2);
+      // 毎フレーム呼ばれる。輪の進み（1%刻み）・段階・状態が変わった時だけDOMを書き換える。
+      const key = `${state}|${label}|${stage}|${progress}|${next.name}|${next.skillName}|${next.unavailable ?? ""}`;
       if (key !== lastKey) {
         lastKey = key;
         button.style.setProperty("--p", progress);
         button.dataset.state = state;
-        sec.textContent = seconds;
+        button.dataset.stage = String(stage);
+        sec.textContent = label;
         name.textContent = next.skillName;
         button.setAttribute("aria-disabled", String(!ready));
         button.setAttribute(
           "aria-label",
-          `${next.name}の固有スキル ${next.skillName}${next.unavailable ? ` ${next.unavailable}` : next.casting ? " 発動中" : charge !== undefined ? ` チャージ${Math.floor(charge * 100)}%。離すと発動` : ready ? " 短押しで発動、長押しで強化して離すと発動" : ` 再使用まで${seconds}秒`}`,
+          `${next.name}の固有スキル ${next.skillName} 段階${stage}/${max}${next.unavailable ? ` ${next.unavailable}` : next.casting ? " 発動中" : ready ? "。押すと溜まった段階を全部使って発動" : "。自動でチャージ中"}`,
         );
       }
-      if (ready && !wasReady && initialized) {
-        // 使用可能になった瞬間だけ1回知らせる（常時の点滅はしない）。
+      if (initialized && !next.unavailable && stage > lastStage && stage >= 1) {
+        // 段階が上がった瞬間だけ1回知らせる（常時の点滅はしない）。音は使えるようになった時だけ。
         button.classList.remove("is-ready-flash");
         void button.offsetWidth;
         button.classList.add("is-ready-flash");
-        options.sound?.("ready");
+        if (ready && !wasReady) options.sound?.("ready");
       }
+      lastStage = stage;
       wasReady = ready;
       initialized = true;
       void ring;

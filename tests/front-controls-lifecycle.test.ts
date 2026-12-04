@@ -58,23 +58,19 @@ function fixture() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("戦闘入力の独立した解放と中断", () => {
-  it("Gは長押しを連続採取し、離した時だけ一度発動する", () => {
+  it("Gは押した瞬間に一度だけ送り、押しっぱなし・解放では送らない", () => {
     const { controls, view, fire } = fixture();
     fire(view, "keydown", { code: "KeyG", repeat: false });
-    expect(controls.read()).toMatchObject({
-      buddyCharge: true,
-      buddySkill: false,
-    });
-    fire(view, "keydown", { code: "KeyG", repeat: true });
-    expect(controls.read()).toMatchObject({
-      buddyCharge: true,
-      buddySkill: false,
-    });
-    fire(view, "keyup", { code: "KeyG" });
     expect(controls.read()).toMatchObject({
       buddyCharge: false,
       buddySkill: true,
     });
+    fire(view, "keydown", { code: "KeyG", repeat: true });
+    expect(controls.read()).toMatchObject({
+      buddyCharge: false,
+      buddySkill: false,
+    });
+    fire(view, "keyup", { code: "KeyG" });
     expect(controls.read()).toMatchObject({
       buddyCharge: false,
       buddySkill: false,
@@ -95,25 +91,26 @@ describe("戦闘入力の独立した解放と中断", () => {
   });
 
   it.each(["blur", "disabled", "reset"])(
-    "%s後の古いG/HUD解放は発動せず、新規押下だけを受け付ける",
+    "%s後もGの押下は押した瞬間に1回だけ送り、キーリピートと解放では送らない",
     (mode) => {
       const { controls, view, fire } = fixture();
       fire(view, "keydown", { code: "KeyG", repeat: false });
-      controls.beginBuddySkill();
-      expect(controls.read().buddyCharge).toBe(true);
       if (mode === "blur") fire(view, "blur");
       else if (mode === "disabled") controls.enabled = false;
       else controls.reset();
       controls.enabled = true;
-      fire(view, "keydown", { code: "KeyG", repeat: true });
-      fire(view, "keyup", { code: "KeyG" });
-      controls.endBuddySkill(true);
+      // 中断前の押下は持ち越さない。
       expect(controls.read()).toMatchObject({
         buddyCharge: false,
         buddySkill: false,
       });
-      controls.beginBuddySkill();
-      controls.endBuddySkill(true);
+      fire(view, "keydown", { code: "KeyG", repeat: true });
+      fire(view, "keyup", { code: "KeyG" });
+      expect(controls.read()).toMatchObject({
+        buddyCharge: false,
+        buddySkill: false,
+      });
+      fire(view, "keydown", { code: "KeyG", repeat: false });
       expect(controls.read()).toMatchObject({
         buddyCharge: false,
         buddySkill: true,
@@ -121,25 +118,19 @@ describe("戦闘入力の独立した解放と中断", () => {
     },
   );
 
-  it("GとHUDの同時押しは最後の解放で発動し、取消は発動しない", () => {
+  it("GとHUDの押下はどちらも押した瞬間に送り、長押しチャージは送らない", () => {
     const { controls, view, fire } = fixture();
     fire(view, "keydown", { code: "KeyG", repeat: false });
-    controls.beginBuddySkill();
-    fire(view, "keyup", { code: "KeyG" });
-    expect(controls.read()).toMatchObject({
-      buddyCharge: true,
-      buddySkill: false,
-    });
-    controls.endBuddySkill(true);
     expect(controls.read()).toMatchObject({
       buddyCharge: false,
       buddySkill: true,
     });
-    controls.beginBuddySkill();
-    controls.endBuddySkill(false);
+    fire(view, "keyup", { code: "KeyG" });
+    expect(controls.read().buddySkill).toBe(false);
+    controls.activateBuddySkill();
     expect(controls.read()).toMatchObject({
       buddyCharge: false,
-      buddySkill: false,
+      buddySkill: true,
     });
   });
 

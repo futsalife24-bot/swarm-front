@@ -1,12 +1,20 @@
 import type { BuddyKind } from "./buddy-assets";
-import { BUDDY_COMBAT, buddyChargeFraction } from "../shared/buddy-combat";
+import {
+  BUDDY_COMBAT,
+  buddyChargeState,
+  buddySkillNumbers,
+} from "../shared/buddy-combat";
 
 /** 表示専用。旧snapshotでは未定義のまま通常姿勢へ戻す。 */
 export interface BuddySkillMotionState {
-  chargeStartedAt?: number;
+  /** 自動チャージの周回開始（world time）。 */
+  chargeCycleStartedAt?: number;
   skillStartedAt?: number;
   skillImpactAt?: number;
-  skillCharge?: number;
+  /** 発動時に解放した段階（1〜3）。 */
+  skillStage?: number;
+  /** ツギホの巨大化の終わり（権威側で displayUntil と同時に決まる）。 */
+  giantUntil?: number;
 }
 export interface BuddySkillPose {
   casting: boolean;
@@ -15,7 +23,11 @@ export interface BuddySkillPose {
   jump: number;
   scaleY: number;
   scaleXZ: number;
+  /** 足元を基点にした全体の拡大（ツギホの巨大化）。通常は1。 */
+  giant: number;
 }
+/** 巨大化の戻り（縮小）にかける秒。 */
+export const BUDDY_GIANT_SHRINK = 0.25;
 export const BUDDY_SKILL_RECOVERY = BUDDY_COMBAT.recoveryDuration;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => n * n * (3 - 2 * n);
@@ -37,10 +49,13 @@ export function sampleBuddySkillPose(
     jump: 0,
     scaleY: 1,
     scaleXZ: 1,
+    giant: 1,
   };
   if (!state || !Number.isFinite(time)) return pose;
-  const charge = Number.isFinite(state.skillCharge)
-    ? clamp(state.skillCharge!)
+  pose.giant = sampleGiant(kind, state, time);
+  // 解放段階1→0、段階3→1。跳躍の高さだけに使う（効果量とは無関係の見た目）。
+  const charge = Number.isFinite(state.skillStage)
+    ? clamp((state.skillStage! - 1) / (BUDDY_COMBAT.maxStage - 1))
     : 0;
   const start = state.skillStartedAt ?? -1;
   const impact = state.skillImpactAt ?? -1;
@@ -87,16 +102,53 @@ export function sampleBuddySkillPose(
     }
     return pose;
   }
-  const chargingAt = state.chargeStartedAt ?? -1;
-  if (Number.isFinite(chargingAt) && chargingAt >= 0 && time >= chargingAt) {
-    pose.charging = true;
-    const elapsed = time - chargingAt;
-    const pulse = reducedMotion ? 0 : Math.sin(elapsed * Math.PI * 6) * 0.012;
-    const crouch =
-      (0.025 + 0.055 * buddyChargeFraction(elapsed) + pulse) *
-      clamp(elapsed / 0.12);
-    pose.scaleY -= crouch * strength;
-    pose.scaleXZ += crouch * strength * 0.4;
+  // 自動チャージ：段階が1つ以上溜まっている間だけ、段階に応じて少しずつ構える。
+  // 段階が上がった瞬間は0.12秒で滑らかに沈み、MAXでは小さく脈打つ。
+  const cycle = state.chargeCycleStartedAt;
+  if (Number.isFinite(cycle) && time >= cycle!) {
+    const { stage } = buddyChargeState(state, time);
+    if (stage >= 1) {
+      pose.charging = true;
+      const since = time - cycle! - stage * BUDDY_COMBAT.stageSeconds;
+      const ramp = clamp(since / 0.12);
+      const full = stage >= BUDDY_COMBAT.maxStage;
+      const pulse =
+        full && !reducedMotion
+          ? Math.sin(since * Math.PI * 6) * 0.012 * ramp
+          : 0;
+      const crouch = 0.018 * (stage - 1 + ramp) + pulse;
+      pose.scaleY -= crouch * strength;
+      pose.scaleXZ += crouch * strength * 0.4;
+    }
   }
   return pose;
+}
+
+/**
+ * ツギホの巨大化。発動〜叩き潰し（skillImpactAt）で段階倍率まで大きくなり、
+ * giantUntil の手前 BUDDY_GIANT_SHRINK 秒で元へ戻る。権威時刻から直接求める。
+ */
+function sampleGiant(
+  kind: BuddyKind,
+  state: BuddySkillMotionState,
+  time: number,
+) {
+  if (kind !== "tsugiho") return 1;
+  const start = state.skillStartedAt ?? -1;
+  const impact = state.skillImpactAt ?? -1;
+  const until = state.giantUntil ?? 0;
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(impact) ||
+    !Number.isFinite(until) ||
+    start < 0 ||
+    impact <= start ||
+    time < start ||
+    time >= until
+  )
+    return 1;
+  const scale = buddySkillNumbers("tsugiho", state.skillStage ?? 1).scale;
+  const grow = smooth(clamp((time - start) / (impact - start)));
+  const shrink = smooth(clamp((until - time) / BUDDY_GIANT_SHRINK));
+  return 1 + (scale - 1) * Math.min(grow, shrink);
 }

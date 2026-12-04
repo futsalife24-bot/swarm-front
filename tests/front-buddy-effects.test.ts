@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import * as T from "three";
 import { CombatEffects } from "../src/client/combat-effects";
-import type { Event } from "../src/shared/game";
+import { createWorld, spawn, type Event } from "../src/shared/game";
+import { createBuddyBattleState } from "../src/shared/buddy-combat";
 
 it("バディの弾は兵士の銃口へ補正せず、指定された始点から敵へ進む", () => {
   const scene = new T.Scene(),
@@ -47,16 +48,16 @@ it("4属性の固有スキルは足元の輪だけを出し、寿命後に再利
     fx = new CombatEffects(scene);
   const colors = {
     fire: 0xff993e,
-    wind: 0x8eeac9,
+    none: 0xc8f0b4,
     ice: 0x8fd7ff,
     lightning: 0xd4bbff,
   };
   let previous: T.Mesh | undefined;
   let material: T.Material | undefined;
-  for (const buddyEffect of ["fire", "wind", "ice", "lightning"] as const) {
+  for (const buddyEffect of ["fire", "none", "ice", "lightning"] as const) {
     fx.event({
       id: 1,
-      type: buddyEffect === "wind" ? "heal" : "burst",
+      type: buddyEffect === "none" ? "heal" : "burst",
       buddyEffect,
       x: 2,
       y: 3,
@@ -82,4 +83,36 @@ it("4属性の固有スキルは足元の輪だけを出し、寿命後に再利
   fx.clear();
   expect(disposed).toHaveBeenCalledOnce();
   expect(scene.children).toHaveLength(0);
+});
+
+it("弱点の印と減速場は別々の期限を使い、現在の敵の表示位置に追従する", () => {
+  const scene = new T.Scene();
+  const fx = new CombatEffects(scene);
+  const world = createWorld("buddy-vfx");
+  world.phase = "battle";
+  world.buddies = createBuddyBattleState(world);
+  const enemy = spawn(world, "ant", 3, 5)!;
+  enemy.weakUntil = 3;
+  enemy.slowUntil = 4;
+  const drawn = new T.Vector3(enemy.x + 0.3, enemy.y, enemy.z - 0.2);
+  const positions = new Map([[String(enemy.id), drawn]]);
+  const camera = new T.PerspectiveCamera();
+  const update = () =>
+    fx.updateBuddySkills(world, undefined, positions, camera);
+
+  world.time = 2;
+  update();
+  const [eyes, ice] = scene.children as T.InstancedMesh[];
+  expect([eyes.count, ice.count]).toEqual([1, 1]);
+  world.time = 3;
+  drawn.x += 0.4;
+  update();
+  expect([eyes.count, ice.count]).toEqual([0, 1]);
+  const matrix = new T.Matrix4();
+  ice.getMatrixAt(0, matrix);
+  expect(matrix.elements[12]).toBeCloseTo(drawn.x);
+  expect(matrix.elements[14]).toBeCloseTo(drawn.z);
+  world.time = 4;
+  update();
+  expect([eyes.count, ice.count]).toEqual([0, 0]);
 });

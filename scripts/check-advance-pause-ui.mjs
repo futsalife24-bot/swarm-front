@@ -1,4 +1,4 @@
-import { chromium, expect } from "@playwright/test";
+import { chromium, errors as playwrightErrors, expect } from "@playwright/test";
 import fs from "node:fs";
 const out = process.env.OUT ?? "dist-validation/advance-pause-ui/before";
 const origin = process.env.ORIGIN ?? "http://127.0.0.1:5198";
@@ -72,13 +72,26 @@ try {
     await tap("#solo");
     await tap('[data-operation="advance"]');
     if (await page.locator("#pt-confirm").count()) await tap("#pt-confirm");
+    await page
+      .locator("#pt-offer-later:visible, #pt-start:visible")
+      .first()
+      .waitFor();
+    if (await page.locator("#pt-offer-later").isVisible())
+      await tap("#pt-offer-later");
     await tap("#pt-start");
     await page
       .getByRole("button", { name: "タップで戦場へ" })
       .click({ timeout: 120000 });
-    if (await page.locator("#pt-tutorial-skip").count())
-      await tap("#pt-tutorial-skip");
     await expect(page.locator("#controls")).toBeVisible();
+    const combatGuideAppeared = await page
+      .locator("#pt-tutorial-skip")
+      .waitFor({ state: "visible", timeout: 30000 })
+      .then(() => true)
+      .catch((error) => {
+        if (error instanceof playwrightErrors.TimeoutError) return false;
+        throw error;
+      });
+    if (combatGuideAppeared) await tap("#pt-tutorial-skip");
     await page.waitForFunction(() => window.qaWorld?.phase === "battle");
     await page.locator(".operation-cue").waitFor({ state: "detached" });
     await capture({ path: `${out}/battle-${width}.png` });
@@ -140,7 +153,7 @@ try {
                 ? { buddyId: "unknown" }
                 : {
                     level: NaN,
-                    skillReadyAt: undefined,
+                    chargeCycleStartedAt: undefined,
                     healUntil: undefined,
                   }),
             };

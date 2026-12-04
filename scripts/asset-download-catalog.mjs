@@ -23,8 +23,11 @@ export function collectCurrentAssetPacks(root) {
   const motion = source("src/client/enemy-motion-assets.ts");
   const trooper = source("src/client/standard-trooper.ts");
   const weapon = source("src/client/weapon-model-url.ts");
-  if (!weapon.includes('"realism-v2"') || !weapon.includes('"unique-v1"') ||
-      !weapon.includes("assets/weapons/${directory}/${model}_${rarity}.glb"))
+  if (
+    !weapon.includes('"realism-v2"') ||
+    !weapon.includes('"unique-v1"') ||
+    !weapon.includes("assets/weapons/${directory}/${model}_${rarity}.glb")
+  )
     throw new Error("Weapon loader layout changed");
   const actors = [
     `assets/characters/${one(trooper, /(swarm-soldier\.glb\?v=[a-f0-9]+)/g, "soldier")}`,
@@ -41,18 +44,33 @@ export function collectCurrentAssetPacks(root) {
     source("src/client/buddy-assets.ts"),
     /file: "([a-z0-9-]+\.glb)"/g,
   ).map((file) => `assets/buddy/${file}`);
+  // 2026-12-02 試作3体（ヒトミ／シズク／ツギホ）は肖像webpが未配置。登録だけの肖像は
+  // 事前保存に含めない（配置されれば自動で入る）。GLBは必ず実在を要求する。
   const buddyPortraits = matches(
     source("src/client/buddy-assets.ts"),
     /portrait: "([^"\n]+\.webp)"/g,
-  ).map((file) => `assets/buddy/portraits/${file}`);
-  if (buddies.length !== 4 || unique(buddies).length !== 4)
+  )
+    .map((file) => `assets/buddy/portraits/${file}`)
+    .filter((file) => fs.existsSync(path.join(root, "public", file)));
+  if (buddies.length !== 7 || unique(buddies).length !== 7)
     throw new Error("Buddy asset catalog changed; review adopted models");
   const originalWeapons = ["rifle", "shotgun", "rocket"];
-  const uniqueWeapons = ["smg", "slug", "heavy", "sniper", "laser", "grenade", "sticky", "kick", "medic"];
+  const uniqueWeapons = [
+    "smg",
+    "slug",
+    "heavy",
+    "sniper",
+    "laser",
+    "grenade",
+    "sticky",
+    "kick",
+    "medic",
+  ];
   const weapons = [...originalWeapons, ...uniqueWeapons].flatMap((kind) =>
     Array.from(
       { length: 5 },
-      (_, rarity) => `assets/weapons/${originalWeapons.includes(kind) ? "realism-v2" : "unique-v1"}/${kind}_${rarity}.glb`,
+      (_, rarity) =>
+        `assets/weapons/${originalWeapons.includes(kind) ? "realism-v2" : "unique-v1"}/${kind}_${rarity}.glb`,
     ),
   );
   const audio = source("src/client/audio.ts");
@@ -194,7 +212,10 @@ export function collectCurrentAssetPacks(root) {
     "map template",
   );
   const mapFiles = JSON.parse(source("src/client/assets/map-files.json"));
-  if (mapFiles.distant.length !== names.length - 1 || mapFiles.defense.length !== names.length)
+  if (
+    mapFiles.distant.length !== names.length - 1 ||
+    mapFiles.defense.length !== names.length
+  )
     throw new Error("Map count differs from the downloadable map catalog");
   const maps = names.map((label, index) => ({
     id: `map-${index}`,

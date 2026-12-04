@@ -29,9 +29,9 @@ describe("バディの収集と育成", () => {
     expect(validBuddyProgress(p)).toBe(true);
     expect(validBuddyProgress(undefined)).toBe(false);
   });
-  it("通常抽選の区間は4個体で均等、入力不正では消費しない", () => {
+  it("通常抽選の区間は全個体で均等、入力不正では消費しない", () => {
     const p = { ...starter(), tickets: 1 };
-    [0, 0.25, 0.5, 0.75].forEach((random, i) =>
+    BUDDY_IDS.map((_, i) => i / BUDDY_IDS.length).forEach((random, i) =>
       expect(
         drawBuddy(p, `draw-${i}`, () => random, policy).receipt.buddyId,
       ).toBe(BUDDY_IDS[i]),
@@ -47,12 +47,15 @@ describe("バディの収集と育成", () => {
       p = drawBuddy(p, `duplicate-${n}`, () => 0, policy).progress;
     expect(p.pity).toBe(4);
     expect(p.fragments).toBe(4);
-    [0, 1 / 3, 2 / 3].forEach((random, i) => {
-      const result = drawBuddy(p, "guarantee", () => random, policy);
-      expect(result.receipt.buddyId).toBe(BUDDY_IDS[i + 1]);
-      expect(result.receipt.guaranteed).toBe(true);
-      expect(result.progress.pity).toBe(0);
-    });
+    const missing = BUDDY_IDS.length - 1;
+    Array.from({ length: missing }, (_, i) => i / missing).forEach(
+      (random, i) => {
+        const result = drawBuddy(p, "guarantee", () => random, policy);
+        expect(result.receipt.buddyId).toBe(BUDDY_IDS[i + 1]);
+        expect(result.receipt.guaranteed).toBe(true);
+        expect(result.progress.pity).toBe(0);
+      },
+    );
   });
   it("抽選要求の再送は乱数もチケットも再消費しない", () => {
     const first = drawBuddy(
@@ -75,8 +78,10 @@ describe("バディの収集と育成", () => {
   });
   it("全所持後は共通素材へ変換し、全所持カウント方針を明示する", () => {
     let p = { ...starter(), tickets: 10 };
-    for (let i = 1; i < 4; i++)
-      p = drawBuddy(p, `new-${i}`, () => i / 4, policy).progress;
+    // 未所持だけの保証抽選にならないよう、毎回その時点の未所持の先頭を引く。
+    for (let i = 1; i < BUDDY_IDS.length; i++)
+      p = drawBuddy(p, `new-${i}`, () => i / BUDDY_IDS.length, policy).progress;
+    expect(Object.keys(p.owned)).toHaveLength(BUDDY_IDS.length);
     p.pity = 3;
     const reset = drawBuddy(p, "reset", () => 0, policy);
     const freeze = drawBuddy(p, "freeze", () => 0, { allOwnedPity: "freeze" });

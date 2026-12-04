@@ -1888,11 +1888,25 @@ export class Renderer {
         const shooter = e.owner ? this.players.get(e.owner) : undefined;
         const trooper = shooter?.userData.trooper as
           StandardTrooper | undefined;
+        const buddy =
+          e.owner && e.type === "burst" && e.buddyEffect
+            ? w.buddies?.entries[e.owner]
+            : undefined;
+        const kind = buddy?.buddyId;
         this.combat.event(
           e,
           shooter?.position,
           // Real soldier model: tracer and flash leave the drawn muzzle.
           trooper ? (out) => trooper.muzzle(out) : undefined,
+          kind === "tatara" || kind === "hitomi" || kind === "shizuku"
+            ? {
+                kind,
+                landing:
+                  kind === "tatara" && e.owner
+                    ? this.buddies?.tataraImpact(e.owner, buddy?.skillStartedAt)
+                    : undefined,
+              }
+            : undefined,
         );
         if (e.type === "kill") {
           for (let n = 0; n < 4 && this.effects.length < 100; n++)
@@ -2056,6 +2070,7 @@ export class Renderer {
         !!w && w.run === this.buddyPreparationRun,
       );
     }
+    this.combat.updateBuddySkills(w, this.buddies, this.visual, this.camera);
     this.buddyReview?.update(w, id, animate ? dt : 0);
     if (draw) {
       const began = this.buddyReview ? performance.now() : 0;

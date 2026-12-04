@@ -1,6 +1,14 @@
 import { campaignNumber, SOLO_STAGE_IDS, validSoloStage } from "./campaign";
 
-export const BUDDY_IDS = ["tatara", "yosuga", "tobari", "oriha"] as const;
+export const BUDDY_IDS = [
+  "tatara",
+  "yosuga",
+  "tobari",
+  "oriha",
+  "hitomi",
+  "shizuku",
+  "tsugiho",
+] as const;
 export type BuddyId = (typeof BUDDY_IDS)[number];
 /** 初期調整値。攻撃成長は最大19.5%。支援量・時間には適用しない。 */
 export const BUDDY_LEVEL_CAPS = [10, 20, 30, 40] as const;

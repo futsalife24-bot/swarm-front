@@ -245,13 +245,16 @@ describe("事前保存manifestの生成", () => {
     expect(
       common.filter((url: string) => url.startsWith("assets/buddy/")),
     ).toEqual([
+      "assets/buddy/hitomi.glb",
       "assets/buddy/oriha-textured-20261107.glb",
       "assets/buddy/portraits/oriha.webp",
       "assets/buddy/portraits/tatara.webp",
       "assets/buddy/portraits/tobari.webp",
       "assets/buddy/portraits/yosuga.webp",
+      "assets/buddy/shizuku.glb",
       "assets/buddy/tatara-textured-20261107.glb",
       "assets/buddy/tobari-textured-20261107.glb",
+      "assets/buddy/tsugiho.glb",
       "assets/buddy/yosuga-textured-20261107.glb",
     ]);
     for (const id of [
