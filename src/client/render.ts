@@ -1888,11 +1888,18 @@ export class Renderer {
         const shooter = e.owner ? this.players.get(e.owner) : undefined;
         const trooper = shooter?.userData.trooper as
           StandardTrooper | undefined;
+        const buddy =
+          e.owner && e.buddyEffect === "fire"
+            ? w.buddies?.entries[e.owner]
+            : undefined;
         this.combat.event(
           e,
           shooter?.position,
           // Real soldier model: tracer and flash leave the drawn muzzle.
           trooper ? (out) => trooper.muzzle(out) : undefined,
+          buddy?.buddyId === "tatara" && e.owner
+            ? (this.buddies?.tataraImpact(e.owner, buddy.skillStartedAt) ?? e)
+            : undefined,
         );
         if (e.type === "kill") {
           for (let n = 0; n < 4 && this.effects.length < 100; n++)

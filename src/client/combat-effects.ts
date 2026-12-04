@@ -110,6 +110,60 @@ const elementMuzzle = {
   lightning: muzzleStar("lightning", 5, 0.14, Math.PI / 4),
 };
 
+// 細い発光芯と割れた路面色を、面を埋めず一枚にまとめる。
+const tataraCracks = mergeGeometries(
+  [
+    [
+      [-0.22, 0.05],
+      [-0.65, -0.13],
+      [-0.98, 0.04],
+      [-1.34, -0.19],
+      [-1.7, -0.12],
+    ],
+    [
+      [-0.98, 0.04],
+      [-1.12, 0.32],
+      [-1.43, 0.45],
+    ],
+    [
+      [-0.22, 0.05],
+      [0.26, -0.11],
+      [0.69, 0.07],
+      [1.1, -0.18],
+      [1.62, -0.09],
+    ],
+    [
+      [0.26, -0.11],
+      [0.38, -0.46],
+      [0.81, -0.65],
+    ],
+    [
+      [0.69, 0.07],
+      [0.74, 0.34],
+      [1.16, 0.52],
+    ],
+    [
+      [-0.22, 0.05],
+      [-0.09, 0.36],
+      [-0.31, 0.68],
+    ],
+  ].flatMap((points) => {
+    const shape = (width: number, z: number) => {
+      const line = new T.Shape();
+      points.forEach(([x, y], i) =>
+        i ? line.lineTo(x, y - width) : line.moveTo(x, y - width),
+      );
+      for (const [x, y] of points.slice().reverse()) line.lineTo(x, y + width);
+      line.closePath();
+      return new T.ShapeGeometry(line).translate(0, 0, z);
+    };
+    return [
+      coloredGeometry(shape(0.09, 0), 0x31142a),
+      coloredGeometry(shape(0.032, 0.003), 0xffa33f),
+    ];
+  }),
+);
+
 // Procedural billowing alpha: soft edges and mottled density without asset downloads.
 const texels = new Uint8Array(64 * 64 * 4);
 for (let y = 0; y < 64; y++)
@@ -156,6 +210,7 @@ type Effect = {
     | "fire"
     | "smoke"
     | "ring"
+    | "tatara-crack"
     | "spark"
     | "impact"
     | "muzzle"
@@ -256,7 +311,7 @@ export class CombatEffects {
       if (farthest < 0) return;
       this.recycle(this.items.splice(farthest, 1)[0]);
     }
-    const flat = kind === "ring";
+    const flat = kind === "ring" || kind === "tatara-crack";
     const soft =
       kind === "fire" ||
       kind === "smoke" ||
@@ -283,7 +338,9 @@ export class CombatEffects {
             : soft || pixel
               ? cloud
               : flat
-                ? ring
+                ? kind === "tatara-crack"
+                  ? tataraCracks
+                  : ring
                 : kind === "shell"
                   ? blastSphere
                   : kind === "arc"
@@ -321,7 +378,9 @@ export class CombatEffects {
           : soft && !(element && kind === "muzzle")
             ? cloudTexture
             : null;
-    const vertexColors = !!element && (kind === "bullet" || kind === "muzzle");
+    const vertexColors =
+      kind === "tatara-crack" ||
+      (!!element && (kind === "bullet" || kind === "muzzle"));
     if (
       !!mesh.material.map !== !!map ||
       mesh.material.vertexColors !== vertexColors
@@ -404,6 +463,7 @@ export class CombatEffects {
     e: Event,
     renderedBody?: T.Vector3,
     renderedMuzzle?: (out: T.Vector3) => T.Vector3 | null,
+    tataraImpact?: { x: number; y: number; z: number },
   ) {
     if (e.frontEffect === "burn") {
       this.add(
@@ -478,7 +538,42 @@ export class CombatEffects {
     if (e.type === "hit" && primary && (e.amount ?? 0) > 0) {
       this.elementImpact(e.x, e.y, e.z, primary.element);
     }
-    // 足元の細い輪だけに留め、兵士・照準・敵の予告を煙で隠さない。
+    if (tataraImpact && e.type === "burst" && e.buddyEffect === "fire") {
+      const { x, y, z } = tataraImpact;
+      const shift = Math.hypot(x - e.x, z - e.z);
+      const angle = shift > 0.05 ? Math.atan2(e.z - z, x - e.x) : 0.2;
+      const crack = this.add(
+        "tatara-crack",
+        x,
+        y + 0.065,
+        z,
+        1.15,
+        1.25,
+        0xffffff,
+      );
+      crack?.mesh.rotateZ(angle);
+      this.add("flash", x, y + 0.32, z, 0.8, 0.26, 0xffbd62);
+      this.add("spark", x, y + 0.24, z, 0.23, 0.18, 0xffedc8);
+      this.add("ring", x, y + 0.1, z, 2.45, 0.42, 0xffbd76);
+      this.add("ring", x, y + 0.16, z, 1.75, 0.3, 0xffe0a0);
+      const puffs = this.detail < 0.9 ? 3 : 5;
+      for (let i = 0; i < puffs; i++) {
+        const a = angle + i * 2.4;
+        const dx = Math.cos(a),
+          dz = Math.sin(a);
+        this.add(
+          "pixel-smoke",
+          x + dx * 0.33,
+          y + 0.24,
+          z + dz * 0.33,
+          0.34,
+          0.54,
+          0xa47763,
+          new T.Vector3(dx * 1.6, 0.64, dz * 1.6),
+        );
+      }
+      return;
+    }
     if (e.buddyEffect && e.buddyEffect !== "attack") {
       const color = {
         fire: 0xff993e,

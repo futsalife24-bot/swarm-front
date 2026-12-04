@@ -6,10 +6,19 @@ import {
   type BuddyKind,
   type BuddyMotion,
 } from "./buddy-assets";
-import { buddyFollowTarget, type BuddyPoint } from "./buddy-follow";
+import {
+  buddyFollowTarget,
+  buddyPathClear,
+  type BuddyPoint,
+} from "./buddy-follow";
 import { sampleBuddySkillPose } from "./buddy-skill-motion";
+import {
+  buddySkillNumbers,
+  type BuddyCombatEntry,
+} from "../shared/buddy-combat";
 import { mapFor } from "../shared/stages";
-import type { World } from "../shared/game";
+import { eye, visible, type World } from "../shared/game";
+import { supportHeight } from "../shared/terrain";
 
 /** 素材の原点から足元までの高さ（m）。既存の採用GLBは足元原点なので0。 */
 export function buddyModelLift(kind: BuddyKind) {
@@ -43,9 +52,43 @@ interface Entry extends BuddyAppearance {
   actions?: Map<string, T.AnimationAction>;
   motion?: string;
   skillPlaybackAt?: number;
+  tataraLeap?: { startedAt: number; landing: BuddyPoint };
   position?: BuddyPoint;
   error?: string;
   loading?: Promise<void>;
+}
+
+function tataraLanding(
+  world: World,
+  buddy: BuddyCombatEntry,
+  reducedMotion: boolean,
+) {
+  const origin = buddy.skillOrigin ?? buddy;
+  const blocks = mapFor(world).blocks;
+  let closest = buddySkillNumbers("tatara", buddy.skillStage ?? 1).radius;
+  let landing = origin;
+  for (const enemy of world.enemies) {
+    const dx = enemy.x - origin.x,
+      dz = enemy.z - origin.z;
+    const distance = Math.hypot(dx, enemy.y - origin.y, dz);
+    if (enemy.hp <= 0 || distance < 0.1 || distance > closest) continue;
+    if (
+      !visible(origin, { x: enemy.x, y: eye(enemy) - 1.2, z: enemy.z }, blocks)
+    )
+      continue;
+    // 敵の手前へ跳ぶ。着地と復帰は外観だけで、権威側の着弾中心は動かさない。
+    const travel = Math.min(2.25, Math.max(0, Math.hypot(dx, dz) - 0.65));
+    const fraction =
+      (travel / Math.max(0.1, Math.hypot(dx, dz))) * (reducedMotion ? 0.25 : 1);
+    const x = origin.x + dx * fraction,
+      z = origin.z + dz * fraction;
+    const target = { x, y: supportHeight(x, z, blocks, origin.y + 0.05), z };
+    if (!buddyPathClear(origin, target, BUDDY_ASSETS.tatara.radius, blocks))
+      continue;
+    closest = distance;
+    landing = target;
+  }
+  return { x: landing.x, y: landing.y, z: landing.z };
 }
 function reducedMotionReader() {
   const query =
@@ -91,6 +134,11 @@ export class BuddyVisuals {
   dispose() {
     this.disposed = true;
     this.clear();
+  }
+
+  tataraImpact(owner: string, startedAt?: number) {
+    const leap = this.entries.get(owner)?.tataraLeap;
+    return leap && leap.startedAt === startedAt ? leap.landing : undefined;
   }
 
   private add(appearance: BuddyAppearance) {
@@ -293,6 +341,30 @@ export class BuddyVisuals {
           : 0;
       e.position = position;
       e.root.position.set(position.x, position.y + skill.jump, position.z);
+      if (skill.casting && e.kind === "tatara" && authoritative) {
+        const start = authoritative.skillStartedAt!;
+        const impact = authoritative.skillImpactAt!;
+        if (e.tataraLeap?.startedAt !== start)
+          e.tataraLeap = {
+            startedAt: start,
+            landing: tataraLanding(world, authoritative, reducedMotion),
+          };
+        const { landing } = e.tataraLeap;
+        const windup = T.MathUtils.clamp(
+          (world.time - start) / (impact - start),
+          0,
+          1,
+        );
+        const flight = T.MathUtils.smoothstep(windup, 0.24, 1);
+        const recovery = T.MathUtils.smoothstep(world.time - impact, 0.06, 0.2);
+        const travel = flight * (1 - recovery);
+        e.root.position.x += (landing.x - position.x) * travel;
+        e.root.position.y += (landing.y - position.y) * travel;
+        e.root.position.z += (landing.z - position.z) * travel;
+        const dx = landing.x - position.x,
+          dz = landing.z - position.z;
+        if (Math.hypot(dx, dz) > 0.05) e.root.rotation.y = Math.atan2(dx, dz);
+      }
       // 巨大化は足元（root原点）を基点に全体を拡大する。
       e.root.scale.set(
         skill.scaleXZ * skill.giant,
