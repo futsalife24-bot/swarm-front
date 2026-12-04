@@ -10,6 +10,7 @@ import {
 } from "../shared/progression";
 import { freshProgress, validateProgress } from "./progression-save";
 import { REPORTLESS_ENEMIES } from "../shared/enemy-identity";
+import { BUDDY_IDS, freshBuddyProgress } from "../shared/buddy-progression";
 
 /** Disposable local sandbox. Never reads or writes normal/test player saves. */
 export function developerProgress() {
@@ -48,5 +49,11 @@ export function developerProgress() {
         locked: false,
         testData: true,
       });
+  // 全バディ所持（成長値・招集まわりは初期値のまま）。
+  const buddies = freshBuddyProgress();
+  for (const id of BUDDY_IDS) buddies.owned[id] = { xp: 0, breakthrough: 0 };
+  buddies.selected = BUDDY_IDS[0];
+  buddies.starterChosen = true;
+  save.buddies = buddies;
   return validateProgress(save);
 }
