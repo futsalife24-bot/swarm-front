@@ -3,6 +3,11 @@ import { ENEMIES } from "../src/shared/defs";
 import { REPORTLESS_ENEMIES } from "../src/shared/enemy-identity";
 import { developerProgress } from "../src/client/developer-mode";
 import { freshProgress } from "../src/client/progression-save";
+import {
+  BUDDY_IDS,
+  freshBuddyProgress,
+  validBuddyProgress,
+} from "../src/shared/buddy-progression";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,6 +20,21 @@ it("unlocks CALYX and every report enemy in the developer sandbox", () => {
         ? undefined
         : "solo",
     );
+});
+
+it("owns every buddy at initial growth in the developer sandbox", () => {
+  const buddies = developerProgress().buddies!;
+  expect(validBuddyProgress(buddies)).toBe(true);
+  expect(Object.keys(buddies.owned).sort()).toEqual([...BUDDY_IDS].sort());
+  for (const id of BUDDY_IDS)
+    expect(buddies.owned[id], id).toEqual({ xp: 0, breakthrough: 0 });
+  expect(buddies.starterChosen).toBe(true);
+  expect(buddies.selected).toBe(BUDDY_IDS[0]);
+  const fresh = freshBuddyProgress();
+  expect({ ...buddies, owned: {}, selected: null, starterChosen: false }).toEqual(
+    fresh,
+  );
+  expect(freshProgress("normal").buddies?.owned ?? {}).toEqual({});
 });
 
 it("keeps developer encounters disposable and normal progress locked", () => {
