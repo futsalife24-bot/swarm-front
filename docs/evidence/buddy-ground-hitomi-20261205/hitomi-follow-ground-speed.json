@@ -1,0 +1,18 @@
+{
+  "clip": "Follow",
+  "duration": 2,
+  "fps": 120,
+  "vertices": 16027,
+  "height": 0.6958022218612432,
+  "floor": -0.0009166809170860893,
+  "contactThreshold": 0.010437033327918647,
+  "contactRatio": 1,
+  "intervals": 539,
+  "meanLateralSlip": 0.0017146716723120273,
+  "groundSpeed": -0.0011891761860650257,
+  "groundSpeedH": -0.0017090721309915148,
+  "cyclePeriod": 1,
+  "advancePerCycle": -0.0011891761860650257,
+  "stepsPerCycle": 0,
+  "strideLength": -0.0011891761860650257
+}
