@@ -16,7 +16,8 @@ import {
   buddyTauntTarget,
   type BuddyBattleState,
 } from "./buddy-combat";
-import { buddyFollowTarget } from "./buddy-follow";
+import { BUDDY_BODY_RADIUS, buddyFollowTarget } from "./buddy-follow";
+import { buddyUsesGroundMovement } from "./buddy-locomotion";
 import { buddyLevel, type BuddyId } from "./buddy-progression";
 import type { Block } from "./map-blocks";
 import { cancelOmega } from "./catena-omega";
@@ -636,7 +637,12 @@ export function createAnomalyTestWorld(
   player.y = supportHeight(player.x, player.z, mapFor(w).blocks);
   if (config.buddyId) {
     w.buddies = createBuddyBattleState(w);
-    equipBattleBuddy(w.buddies, player, config.buddyId, buddyLevel({ xp: 0, breakthrough: 0 }));
+    equipBattleBuddy(
+      w.buddies,
+      player,
+      config.buddyId,
+      buddyLevel({ xp: 0, breakthrough: 0 }),
+    );
   }
   return w;
 }
@@ -3471,17 +3477,11 @@ export function step(w: World, inputs: Record<string, Input>, dt = 0.05) {
     tickBuddyCombat(w, w.buddies, inputs, dt, (p, b) =>
       buddyFollowTarget(
         { x: p.x, y: p.y ?? 0, z: p.z, yaw: p.yaw },
-        {
-          tatara: 0.93,
-          yosuga: 0.52,
-          tobari: 0.43,
-          oriha: 0.88,
-          hitomi: 0.35,
-          shizuku: 0.45,
-          tsugiho: 0.4,
-        }[b.buddyId],
+        BUDDY_BODY_RADIUS[b.buddyId],
         mapFor(w).blocks,
-        b.visible ? b : undefined,
+        // 接地移動の個体は立ち位置を「歩いて向かう目標」として使うだけなので、
+        // 現在地からの直線到達性では絞らない（壁は移動側の衝突で扱う）。
+        b.visible && !buddyUsesGroundMovement(b.buddyId) ? b : undefined,
       ),
     );
   if (w.front) tickFrontEffects(w);

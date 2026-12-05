@@ -19,6 +19,17 @@ import {
   stageDuration,
   stagePower,
 } from "./buddy-roster";
+import { BUDDY_BODY_RADIUS } from "./buddy-follow";
+import {
+  BUDDY_RELOCATE,
+  buddyLocomotion,
+  buddyOffscreen,
+  buddyUsesGroundMovement,
+  stepBuddyGround,
+  stopBuddyGround,
+  type BuddyGroundState,
+  type BuddyRelocateReason,
+} from "./buddy-locomotion";
 
 export interface BuddyEquipment {
   id: BuddyId;
@@ -87,6 +98,13 @@ export const BUDDY_COMBAT = {
   giantScale: [1, 1.6, 1.8, 2.0],
   /** 封じが解けた後、再封じを受け付けない猶予。 */
   sealGrace: 3,
+  /**
+   * 接地移動の個体のスキル接近（決定4、2026-12-05 試作）。射程 = 段階込みのスキル半径
+   * × reachFraction（着弾までの0.35秒で敵が動いても範囲に収まる余裕）。
+   * 接近が approachTimeout 秒を超える／引っかかった時は、その場で発動する（不発にしない）。
+   */
+  approachReachFraction: 0.75,
+  approachTimeout: 10,
 } as const;
 
 /**
@@ -158,7 +176,7 @@ export interface BuddyPosition {
   y: number;
   z: number;
 }
-export interface BuddyCombatEntry extends BuddyPosition {
+export interface BuddyCombatEntry extends BuddyPosition, BuddyGroundState {
   buddyId: BuddyId;
   level: number;
   attackReadyAt: number;
@@ -181,6 +199,18 @@ export interface BuddyCombatEntry extends BuddyPosition {
   giantUntil?: number;
   /** 引きつけの期限。叩き潰しの着弾で始まり giantUntil で終わる。 */
   tauntUntil?: number;
+  /**
+   * 接地移動の個体だけ: スキル発動を受け付け、最寄りの敵へ歩いて近づいている。
+   * 段階は受付時に skillStage へ確定・消費済み。射程に入った tick で発動する。
+   */
+  skillApproach?: boolean;
+  skillApproachSince?: number;
+  /** 接地移動の個体だけ: 前tickの持ち主の位置（持ち主の瞬間移動の検出）。 */
+  ownerX?: number;
+  ownerZ?: number;
+  /** 接地移動の個体だけ: 最後に寄せ直した時刻と理由（検証・表示補間の切り替え用）。 */
+  relocatedAt?: number;
+  relocateReason?: BuddyRelocateReason;
   displayUntil: number;
   lastAttackAt: number;
   lastSkillAt: number;
@@ -316,6 +346,9 @@ export function tickBuddyCombat(
       b.skillImpactAt = -1;
       b.giantUntil = 0;
       b.tauntUntil = 0;
+      // 接地移動: 接近中のスキルは消費済みのまま取り消す（ダウン時の発動待ちと同じ扱い）。
+      if (b.skillApproach) b.skillApproach = false;
+      if (buddyUsesGroundMovement(b.buddyId)) stopBuddyGround(b);
       delete state.buffs[id];
       continue;
     }
@@ -325,13 +358,18 @@ export function tickBuddyCombat(
       ((b.skillStartedAt ?? -1) >= 0 &&
         w.time <= (b.skillImpactAt ?? -1) + BUDDY_COMBAT.recoveryDuration) ||
       w.time < (b.giantUntil ?? 0);
-    const position = casting
-      ? { x: b.x, y: b.y, z: b.z }
-      : resolvePosition
-        ? resolvePosition(p, b)
-        : feet(p);
-    b.visible = position !== null;
-    if (position) Object.assign(b, position);
+    if (buddyUsesGroundMovement(b.buddyId))
+      tickGroundBuddy(w, b, p, delta, casting, resolvePosition);
+    else {
+      // 従来（直接代入）。接地移動を有効化していない個体はここを一切変えない。
+      const position = casting
+        ? { x: b.x, y: b.y, z: b.z }
+        : resolvePosition
+          ? resolvePosition(p, b)
+          : feet(p);
+      b.visible = position !== null;
+      if (position) Object.assign(b, position);
+    }
     const healTime = Math.max(
       0,
       Math.min(w.time, b.healUntil) - (w.time - delta),
@@ -397,7 +435,143 @@ export function tickBuddyCombat(
   }
 }
 
-/** 溜まっている段階を全部解放する。段階0・封じ中・発動中は不可。 */
+/** 寄せ直し（安全弁）。発動条件は buddy-locomotion の BUDDY_RELOCATE を参照。 */
+function relocateBuddy(
+  w: World,
+  b: BuddyCombatEntry,
+  to: BuddyPosition,
+  reason: BuddyRelocateReason,
+) {
+  b.x = to.x;
+  b.y = to.y;
+  b.z = to.z;
+  stopBuddyGround(b);
+  b.relocatedAt = w.time;
+  b.relocateReason = reason;
+}
+/** 敵へ作用し、効果の中心がバディ位置の技（接近の対象）。 */
+function approachesForSkill(b: BuddyCombatEntry) {
+  const kind = BUDDY_SKILL_KIND[b.buddyId];
+  return (
+    buddyUsesGroundMovement(b.buddyId) &&
+    (kind === "blast" || kind === "weak" || kind === "slow")
+  );
+}
+/** スキルの射程（段階込みのスキル半径 × approachReachFraction）。 */
+export function buddySkillReach(id: BuddyId, stage: number) {
+  return (
+    buddySkillNumbers(id, stage).radius * BUDDY_COMBAT.approachReachFraction
+  );
+}
+/** 接近の対象: 生存している敵のうち水平距離が最も近いもの（同距離はid順）。 */
+function nearestEnemy(w: World, from: BuddyPosition) {
+  let best: { e: World["enemies"][number]; d: number } | undefined;
+  for (const e of w.enemies) {
+    if (e.hp <= 0) continue;
+    const d = Math.hypot(e.x - from.x, e.z - from.z);
+    if (!best || d < best.d || (d === best.d && e.id < best.e.id))
+      best = { e, d };
+  }
+  return best?.e;
+}
+
+/**
+ * 接地移動の1tick（有効化した個体だけ）。
+ * - 発動中（キャスト〜硬直）・封じ中はその場で停止する。
+ * - スキル接近中は最寄りの敵へ巡航速度で歩き、射程に入ったら発動する。
+ * - それ以外は兵士まわりの立ち位置（resolvePosition）へ歩いて向かう。
+ * - 寄せ直し（瞬間移動）は安全弁の4条件だけ: 非表示からの復帰／持ち主の瞬間移動／
+ *   画面外かつ leash 超え／引っかかり（BUDDY_RELOCATE）。
+ */
+function tickGroundBuddy(
+  w: World,
+  b: BuddyCombatEntry,
+  p: Player,
+  delta: number,
+  casting: boolean,
+  resolvePosition?: (p: Player, b: BuddyCombatEntry) => BuddyPosition | null,
+) {
+  const owner = feet(p);
+  const slot = () => (resolvePosition ? resolvePosition(p, b) : owner);
+  const ownerJumped =
+    Number.isFinite(b.ownerX) &&
+    Number.isFinite(b.ownerZ) &&
+    Math.hypot(p.x - b.ownerX!, p.z - b.ownerZ!) > BUDDY_RELOCATE.ownerJump;
+  b.ownerX = p.x;
+  b.ownerZ = p.z;
+  // 安全弁: 持ち主のダウン/切断からの復帰（非表示だった）。足では追えないので寄せる。
+  if (!b.visible) {
+    b.visible = true;
+    relocateBuddy(w, b, slot() ?? owner, "return");
+    return;
+  }
+  if (casting || buddySealed(b, w.time)) {
+    // 封じ中はその場で停止（チャージは止めない）。接近中なら保留して解除後に再開し、
+    // 封じられていた時間は接近の時間切れに数えない。
+    stopBuddyGround(b);
+    if (b.skillApproach && !casting)
+      b.skillApproachSince = (b.skillApproachSince ?? w.time) + delta;
+    return;
+  }
+  // 安全弁: 持ち主のワープ・復帰地点への移動など、1tickで足では追えない距離。
+  // スキル接近中は敵のそばにいるので寄せない。
+  if (ownerJumped && !b.skillApproach) {
+    relocateBuddy(w, b, slot() ?? owner, "ownerJump");
+    return;
+  }
+  const blocks = mapFor(w).blocks;
+  const params = buddyLocomotion(b.buddyId);
+  const radius = BUDDY_BODY_RADIUS[b.buddyId];
+  if (b.skillApproach) {
+    const stage = Math.max(1, b.skillStage ?? 1);
+    const reach = buddySkillReach(b.buddyId, stage);
+    const enemy = nearestEnemy(w, b);
+    if (
+      !enemy ||
+      enemiesInBlast(w, b, reach).length > 0 ||
+      w.time - (b.skillApproachSince ?? w.time) >= BUDDY_COMBAT.approachTimeout
+    ) {
+      // 射程に入った（または敵が全滅・時間切れ）: ここで発動する。
+      stopBuddyGround(b);
+      beginBuddyCast(w, b, p, stage);
+      return;
+    }
+    const result = stepBuddyGround(b, {
+      target: { x: enemy.x, y: enemy.y, z: enemy.z },
+      params,
+      radius,
+      blocks,
+      dt: delta,
+      approach: true,
+    });
+    if (result.stuck || enemiesInBlast(w, b, reach).length > 0) {
+      // 引っかかったら寄せ直さず、その場で発動する（不発にしない）。
+      stopBuddyGround(b);
+      beginBuddyCast(w, b, p, stage);
+    }
+    return;
+  }
+  // 安全弁: 持ち主から leash 以上離れ、かつ持ち主カメラの視野外。画面内では寄せない。
+  if (
+    Math.hypot(b.x - p.x, b.z - p.z) > BUDDY_RELOCATE.leash &&
+    buddyOffscreen(p, b)
+  ) {
+    relocateBuddy(w, b, slot() ?? owner, "offscreen");
+    return;
+  }
+  const target = slot();
+  const result = stepBuddyGround(b, {
+    target,
+    params,
+    radius,
+    blocks,
+    dt: delta,
+  });
+  // 安全弁: 動きたいのに stuckSeconds 進めない。目標（立ち位置）が無い時は持ち主の足元。
+  if (result.stuck) relocateBuddy(w, b, target ?? owner, "stuck");
+}
+
+/** 溜まっている段階を全部解放する。段階0・封じ中・発動中・接近中は不可。 */
 export function activateBuddySkill(
   w: World,
   state: BuddyBattleState,
@@ -411,10 +585,40 @@ export function activateBuddySkill(
     stage < 1 ||
     !b.visible ||
     b.skillPending ||
+    b.skillApproach ||
     buddySealed(b, w.time) ||
     (b.buddyId === "yosuga" && p.hp >= maxHp(w))
   )
     return false;
+  if (approachesForSkill(b)) {
+    const living = w.enemies.some((e) => e.hp > 0);
+    // 敵が1体もいなければ、現行どおりその場で発動する（効果は空振りでよい）。
+    // 射程内に敵がいれば即発動。射程外なら段階を確定・消費して最寄りの敵へ歩いて近づく。
+    if (
+      living &&
+      enemiesInBlast(w, b, buddySkillReach(b.buddyId, stage)).length === 0
+    ) {
+      b.skillStage = stage;
+      b.skillApproach = true;
+      b.skillApproachSince = w.time;
+      // 受付でチャージは0に戻る（接近中も次の周回は溜まる）。
+      b.chargeCycleStartedAt = w.time;
+      return true;
+    }
+  }
+  beginBuddyCast(w, b, p, stage);
+  return true;
+}
+/** 発動（キャスト開始）。段階の消費・着弾時刻・効果の中心を確定する。 */
+function beginBuddyCast(
+  w: World,
+  b: BuddyCombatEntry,
+  p: Player,
+  stage: number,
+) {
+  // 接近を経た発動は受付時にチャージを消費済み。接近中に溜まった分は消さない。
+  const approached = b.skillApproach === true;
+  if (approached) b.skillApproach = false;
   b.skillStage = stage;
   b.skillStartedAt = w.time;
   b.skillImpactAt = w.time + BUDDY_COMBAT.castDuration[b.buddyId];
@@ -426,7 +630,7 @@ export function activateBuddySkill(
       ? { x: b.x, y: b.y, z: b.z }
       : feet(p);
   // 発動でチャージは0に戻り、そこから溜め直す。
-  b.chargeCycleStartedAt = w.time;
+  if (!approached) b.chargeCycleStartedAt = w.time;
   b.displayUntil = b.skillImpactAt + BUDDY_COMBAT.recoveryDuration;
   if (kind === "smash") {
     // 巨大化は発動から叩き潰し後の引きつけ終了まで。描画はこの区間で拡大する。
@@ -434,7 +638,6 @@ export function activateBuddySkill(
       b.displayUntil + buddySkillNumbers(b.buddyId, stage).duration;
     b.displayUntil = b.giantUntil;
   }
-  return true;
 }
 function enemiesInBlast(w: World, origin: BuddyPosition, radius: number) {
   return w.enemies.filter(
