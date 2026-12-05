@@ -20,23 +20,6 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Matrix4, Quaternion, Vector3 } from "three";
 
-const args = process.argv.slice(2);
-const json = args.includes("--json");
-const positional = args.filter((a) => !a.startsWith("--"));
-const option = (name, fallback) => {
-  const hit = args.find((a) => a.startsWith(`--${name}=`));
-  return hit ? Number(hit.split("=")[1]) : fallback;
-};
-const [file, clipName = "Follow"] = positional;
-if (!file) {
-  console.error(
-    "使い方: node scripts/measure-buddy-ground-speed.mjs <GLB> [クリップ名] [--json] [--fps=120] [--contact=0.015]",
-  );
-  process.exit(2);
-}
-const FPS = option("fps", 120);
-const CONTACT = option("contact", 0.015); // 体高比
-
 export function readGlb(buffer) {
   if (buffer.readUInt32LE(0) !== 0x46546c67) throw Error("GLBではありません");
   const jsonLength = buffer.readUInt32LE(12);
@@ -348,6 +331,22 @@ const isMain =
   !!process.argv[1] &&
   resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1]);
 if (isMain) {
+  const args = process.argv.slice(2);
+  const json = args.includes("--json");
+  const positional = args.filter((a) => !a.startsWith("--"));
+  const option = (name, fallback) => {
+    const hit = args.find((a) => a.startsWith(`--${name}=`));
+    return hit ? Number(hit.split("=")[1]) : fallback;
+  };
+  const [file, clipName = "Follow"] = positional;
+  if (!file) {
+    console.error(
+      "使い方: node scripts/measure-buddy-ground-speed.mjs <GLB> [クリップ名] [--json] [--fps=120] [--contact=0.015]",
+    );
+    process.exit(2);
+  }
+  const FPS = option("fps", 120);
+  const CONTACT = option("contact", 0.015); // 体高比
   const result = measureGroundSpeed(readFileSync(file), clipName, FPS, CONTACT);
   if (json) console.log(JSON.stringify(result, null, 2));
   else
