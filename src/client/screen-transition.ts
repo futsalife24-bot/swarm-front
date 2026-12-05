@@ -9,6 +9,14 @@ import {
 } from "./menu-card-transition";
 import { isMenuCardRoutePending } from "./menu-route";
 import { animateShutterStrip } from "./split-shutter-motion";
+import {
+  playTitleMenuCutin,
+  TITLE_CUTIN_DURATION,
+  TITLE_CUTIN_PREROLL,
+  titleCutinRoute,
+  type TitleCutinRoute,
+  warmTitleMenuCutin,
+} from "./title-menu-cutin";
 
 const mounted = new WeakSet<HTMLElement>();
 let prepareDialogShutter: (() => (() => boolean) | undefined) | undefined;
@@ -181,7 +189,10 @@ export function mountScreenTransitions(root: HTMLElement) {
   if (!supported) return;
   // Prepare shared CSS while the accepted title entry is idle, before a tap.
   setTimeout(() => {
-    if (!reduced() && !document.hidden) snapshotStyles();
+    if (reduced() || document.hidden) return;
+    snapshotStyles();
+    // 初回のカットインの描画コスト（粒子・文字面・フォント）も同じ待機中に先に払う。
+    warmTitleMenuCutin();
   }, 0);
   let overlay: HTMLElement | undefined;
   const inputGuard = guardMenuTransitionInput(() => !!overlay);
@@ -191,6 +202,7 @@ export function mountScreenTransitions(root: HTMLElement) {
   let pendingExpiry: ReturnType<typeof setTimeout> | undefined;
   let animations: Animation[] = [];
   let stopCard: (() => void) | undefined;
+  let stopRaise: (() => void) | undefined;
   let genreOrigin: string | undefined;
   const cardScroll = new Map<string, number>();
   const queuedRisers: (() => void)[] = [];
@@ -212,6 +224,8 @@ export function mountScreenTransitions(root: HTMLElement) {
     animations = [];
     overlay?.remove();
     overlay = undefined;
+    stopRaise?.();
+    stopRaise = undefined;
     stopCard?.();
     revealRisers();
   };
@@ -299,6 +313,123 @@ export function mountScreenTransitions(root: HTMLElement) {
     active.observe(root, { childList: true });
     expiry = setTimeout(clear, 550);
   };
+  // R7: タイトル→メニューの遷移だけ、シャッターの代わりにカットインを1回再生する。
+  // 押したタイトルのボタンで決まる。次の遷移へは持ち越さない。
+  let titleRoute: TitleCutinRoute | undefined;
+  const destinationName = () => {
+    const heading =
+      currentDialog()?.querySelector("h2") ?? root.querySelector("h1");
+    return heading?.textContent?.trim() ?? "";
+  };
+  // タイトル経路: 遷移先の戻る・☰ が帯より先にタイトルの上へ出ないよう、帯が画面を覆い切るまで隠す
+  // （CSS の html[data-title-cutin-pending]）。画面型ダイアログの戻る・☰ は top layer のポップオーバーで、
+  // カットインの層より後に最前面へ出ることがある（層の出し直しは非同期の toggle イベント）。
+  // 最後に隠した側だけが戻せる（前の遷移の後始末で、次の遷移の非表示を外さない）。
+  let navHold: object | undefined;
+  const hideNav = () => {
+    const token = {};
+    navHold = token;
+    document.documentElement.setAttribute("data-title-cutin-pending", "");
+    return () => {
+      if (navHold !== token) return;
+      navHold = undefined;
+      document.documentElement.removeAttribute("data-title-cutin-pending");
+    };
+  };
+  const playCutin = (
+    sheet: CSSStyleSheet,
+    scene: HTMLElement,
+    route: TitleCutinRoute,
+    behind?: HTMLElement,
+  ) => {
+    const hiddenNav = hideNav();
+    const layer = document.createElement("div");
+    layer.setAttribute("aria-hidden", "true");
+    layer.inert = true;
+    layer.setAttribute("popover", "manual");
+    document.body.append(layer);
+    overlay = layer;
+    inputGuard.captureHeld();
+    // 層より前に最前面へ出ていたもの（開いた直後の画面型ダイアログなど）は、もともと層の下にある。
+    let under = new Set<Element>();
+    try {
+      under = new Set(document.querySelectorAll(":popover-open, dialog:modal"));
+    } catch {
+      /* Older selector support: treat everything as possibly above. */
+    }
+    const restack = () => {
+      try {
+        layer.hidePopover();
+        layer.showPopover();
+      } catch {
+        /* Fixed stacking on older browsers. */
+      }
+    };
+    try {
+      layer.showPopover();
+    } catch {
+      /* Fixed stacking on older browsers. */
+    }
+    // 遷移先のダイアログの角ボタン（戻る・☰）は後から最前面に出る。
+    // カットイン中はその上へ出し直し、帯が抜けるときに自然に見せる。
+    // 出し直しは層全体を描き直すので、滑り込み中には行わない: 戻る・☰ は帯が覆い切るまで
+    // 隠れている（hideNav）ので、ホールド開始で出し直す。層の下にあるものの通知では出し直さない。
+    let covered = false;
+    let restackOnCover = false;
+    const raise = (event: Event) => {
+      const target = event.target;
+      if (
+        target === layer ||
+        (event as ToggleEvent).newState !== "open" ||
+        !(target instanceof Element) ||
+        under.has(target)
+      )
+        return;
+      if (
+        !covered &&
+        target.querySelector("[data-menu-back],[data-menu-toggle]") &&
+        !target.querySelector(
+          ":scope > :not([data-menu-back],[data-menu-toggle])",
+        )
+      ) {
+        restackOnCover = true;
+        return;
+      }
+      restack();
+    };
+    document.addEventListener("toggle", raise, true);
+    stopRaise = () => document.removeEventListener("toggle", raise, true);
+    const showNav = () => {
+      covered = true;
+      if (restackOnCover && overlay === layer) restack();
+      hiddenNav();
+    };
+    const freezeHost = document.createElement("div");
+    mountFrozenScene(freezeHost, sheet, scene);
+    animations = playTitleMenuCutin(
+      layer,
+      freezeHost,
+      route,
+      route.name || destinationName(),
+      behind,
+      showNav,
+    );
+    void animations[0]!.finished.then(
+      () => {
+        if (overlay === layer) clear();
+      },
+      () => {},
+    );
+    active = new MutationObserver(() => {
+      if (!root.querySelector(menuSelector)) clear();
+    });
+    active.observe(root, { childList: true });
+    // 通常は帯の終了で外す。これは保険（初回描画で開始がずれた分も見込む）。
+    expiry = setTimeout(
+      clear,
+      TITLE_CUTIN_PREROLL + TITLE_CUTIN_DURATION + 750,
+    );
+  };
   const capture = (event: Event) => {
     // The outgoing picture still covers the destination: never let another
     // activation hit a button the player cannot yet see.
@@ -308,6 +439,7 @@ export function mountScreenTransitions(root: HTMLElement) {
       return;
     }
     clear();
+    titleRoute = undefined;
     if (
       document.hidden ||
       isMenuCardRoutePending() ||
@@ -363,6 +495,9 @@ export function mountScreenTransitions(root: HTMLElement) {
       document.querySelectorAll('dialog[data-motion="shutter"]'),
     );
     const frozen = lessMotion ? undefined : buildScene(dialog);
+    // 動きを減らす設定では選ばない（通常の遷移に落とす）。
+    if (frozen && !dialog && !goBack)
+      titleRoute = titleCutinRoute(root, button);
     const start = () => {
       const nextDialog = currentDialog();
       // R7 B: 画面型ダイアログは開く側が明示的にシャッターを1回だけ再生する（R7-3）。
@@ -377,6 +512,30 @@ export function mountScreenTransitions(root: HTMLElement) {
         return;
       }
       if (identity() === before && nextDialog === dialog) return;
+      if (titleRoute) {
+        const route = titleRoute;
+        titleRoute = undefined;
+        // R7 C の確認（せり上がり）と戦闘への移行はカットインにしない。
+        const riser =
+          identity() === before && nextDialog?.dataset.motion === "riser";
+        if (!riser && frozen && root.querySelector(menuSelector)) {
+          stopWatching();
+          revealRisers();
+          // 新しく開いたダイアログ（エネミーレポートなど）や差し替わった画面（基地など）は、
+          // 凍結したタイトルの下で見えないので、帯が覆い切るまで描かない。
+          playCutin(
+            frozen.sheet,
+            frozen.scene,
+            route,
+            nextDialog !== dialog
+              ? nextDialog
+              : identity() !== before
+                ? root
+                : undefined,
+          );
+          return;
+        }
+      }
       const nextFirst = root.firstElementChild;
       const nextCard = nextFirst?.getAttribute("data-menu-card-destination");
       const returningToGenres = !!root.querySelector(".pt-armory-genres");
@@ -473,7 +632,10 @@ export function mountScreenTransitions(root: HTMLElement) {
       .forEach((node) =>
         pending?.observe(node, { attributes: true, attributeFilter: ["open"] }),
       );
-    pendingExpiry = setTimeout(clear, 900);
+    pendingExpiry = setTimeout(() => {
+      titleRoute = undefined;
+      clear();
+    }, 900);
   };
   // R7 B: 画面型ダイアログを開く側が呼ぶ。開く前の画面を撮り、開いた時点で再生する。
   prepareDialogShutter = () => {
@@ -490,10 +652,30 @@ export function mountScreenTransitions(root: HTMLElement) {
       ),
     ).at(-1);
     const { sheet, scene } = buildScene(outgoing);
+    // タイトルのボタンから開く画面型ダイアログ（作戦選択・設定）もカットインに差し替える。
+    const route = outgoing ? undefined : titleRoute;
+    titleRoute = undefined;
+    // タイトル経路: ダイアログは呼び出し側がこの後に開くので、層を出す前から戻る・☰ を隠しておく
+    // （カットインの再生中は playCutin が引き継ぐ）。再生されなかった場合はすぐ、開かれなかった場合も時間で戻す。
+    let restoreNav = () => {};
+    if (route) {
+      const showNav = hideNav();
+      const fallback = setTimeout(showNav, 2000);
+      restoreNav = () => {
+        clearTimeout(fallback);
+        showNav();
+      };
+    }
     return () => {
-      if (reduced() || document.hidden) return false;
+      if (reduced() || document.hidden) {
+        restoreNav();
+        return false;
+      }
       clear();
-      playShutter(sheet, scene);
+      // 裏で開いた画面型ダイアログは、帯が覆い切るまで描かない（初回の描画で滑り込みが飛ばないように）。
+      if (route) playCutin(sheet, scene, route, currentDialog());
+      else playShutter(sheet, scene);
+      restoreNav();
       return true;
     };
   };
