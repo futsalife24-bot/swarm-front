@@ -188,7 +188,9 @@ export function stepBuddyGround(
     } else if (!state.moving) {
       // 停止中: 不感帯の中では動かない。
       if (dist > params.deadZone) state.moving = true;
-    } else if (dist <= params.stopRadius && speed < 0.05) {
+    } else if (dist <= params.stopRadius) {
+      // 停止半径に入ったら止まる（残りの速度は減速度で落とす）。止まった後は
+      // 不感帯の外へ目標が出るまで動き直さない（小さな動き直し・足踏みの防止）。
       state.moving = false;
     }
     if (state.moving && !approach)
