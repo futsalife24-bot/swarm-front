@@ -1,4 +1,6 @@
 import "./anomaly-test.css";
+import { BUDDY_IDS, isBuddyId } from "../shared/buddy-progression";
+import { BUDDY_ASSETS } from "./buddy-assets";
 import {
   ANOMALY_ACTION_NAMES,
   ANOMALY_BOSS_IDS,
@@ -329,6 +331,9 @@ export function openAnomalyTestPreparation(
   const stage = config?.stage ?? 1;
   const difficulty = config?.difficulty ?? "normal";
   const loadout = config?.loadout ?? "standard";
+  const buddyOptions = BUDDY_IDS.map(
+    (id) => `<option value="${id}" ${id === config?.buddyId ? "selected" : ""}>${esc(BUDDY_ASSETS[id].name)}</option>`,
+  ).join("");
   const stages = anomalyStageIds();
   const stageOptions = stages
     .map(
@@ -337,13 +342,14 @@ export function openAnomalyTestPreparation(
     )
     .join("");
   container.innerHTML = `<section class="panel menu-screen pt-screen anomaly-test-preparation">
-    <header class="menu-header"><div><div class="eyebrow">DEVELOPER TEST</div><h1>ANOMALYテスト</h1></div></header>
+    <header class="menu-header"><div><div class="eyebrow">DEVELOPER TEST</div><h1>テスト出撃</h1></div></header>
     <div class="anomaly-test-content" role="region" aria-label="設定と説明" tabindex="0">
       <div class="anomaly-test-controls">
         <label>モード<select id="pt-anomaly-mode"><option value="observe" ${mode === "observe" ? "selected" : ""}>観察</option><option value="live" ${mode === "live" ? "selected" : ""}>実戦</option></select></label>
         <label>強さの基準<select id="pt-anomaly-stage">${stageOptions}</select></label>
         <label>難易度<select id="pt-anomaly-difficulty"><option value="normal" ${difficulty === "normal" ? "selected" : ""}>通常</option><option value="hard" ${difficulty === "hard" ? "selected" : ""}>ハード</option></select></label>
         <label>装備<select id="pt-anomaly-loadout"><option value="standard" ${loadout === "standard" ? "selected" : ""}>基準装備</option><option value="armory" ${loadout === "armory" ? "selected" : ""} ${options.armory ? "" : "disabled"}>開発者兵舎の装備</option></select></label>
+        <label>バディ<select id="pt-anomaly-buddy"><option value="">なし</option>${buddyOptions}</select></label>
       </div>
       <div class="anomaly-test-roster-heading"><span>ANOMALY</span><span>体数</span><span>行動</span></div>
       <div class="anomaly-test-enemy-list">${enemyIds.map((id) => enemyRow(id, drafts[id])).join("")}</div>
@@ -352,7 +358,7 @@ export function openAnomalyTestPreparation(
     <footer class="anomaly-test-actions">
       <p id="pt-anomaly-message" class="pt-status" role="status"></p>
       <b id="pt-anomaly-summary">${esc(draftSummary(drafts))}</b>
-      <button id="pt-anomaly-back">開発者ホームへ戻る</button><button id="pt-anomaly-start" class="primary">ANOMALYテスト出撃 ↗</button>
+      <button id="pt-anomaly-back">開発者ホームへ戻る</button><button id="pt-anomaly-start" class="primary">テスト出撃 ↗</button>
     </footer>
   </section>`;
   const message = container.querySelector<HTMLElement>("#pt-anomaly-message")!;
@@ -374,7 +380,9 @@ export function openAnomalyTestPreparation(
       )!.value as AnomalyTestLoadout;
       const selectedStage =
         container.querySelector<HTMLSelectElement>("#pt-anomaly-stage")!.value;
+      const selectedBuddy = container.querySelector<HTMLSelectElement>("#pt-anomaly-buddy")!.value;
       const config: AnomalyTestConfig = {
+        buddyId: isBuddyId(selectedBuddy) ? selectedBuddy : undefined,
         mode: container.querySelector<HTMLSelectElement>("#pt-anomaly-mode")!
           .value as AnomalyTestConfig["mode"],
         stage: stages.find((id) => String(id) === selectedStage),
@@ -413,7 +421,7 @@ export function openAnomalyTestSettings(
   const summary = () =>
     `${draftSummary(drafts)} · 実出現 ${anomalyTestTotalCount(world)}体 · ボス ${anomalyTestBossCount(world)}体`;
   const d = dialog(
-    "ANOMALY設定",
+    "テスト出撃設定",
     `<div class="anomaly-test-setting-grid"><article class="anomaly-test-summary"><small>編成</small><b id="pt-anomaly-draft-summary">${esc(summary())}</b><small>計測</small><b>${esc(metricSummary(world))}</b></article><div class="anomaly-test-enemy-list">${enemyIds
       .map((id) => enemyRow(id, drafts[id], anomalyTestCurrentCount(world, id)))
       .join(
@@ -497,7 +505,7 @@ const comparisonMarkup = (world: World) => {
   const comparison = anomalyTestCompare(world);
   if (!comparison) return "<p>比較できる直前の試行がありません。</p>";
   if (!comparison.sameConditions)
-    return "<p>条件変更あり：編成・行動・装備・難易度が揃っていないため数値差を表示しません。</p>";
+    return "<p>条件変更あり：編成・行動・装備・バディ・難易度が揃っていないため数値差を表示しません。</p>";
   const row = (label: string, before: number, after: number, unit: string) =>
     `<tr><th>${esc(label)}</th><td>${before.toFixed(1)}${unit}</td><td>${after.toFixed(1)}${unit}</td><td>${(after - before >= 0 ? "+" : "") + (after - before).toFixed(1)}${unit}</td></tr>`;
   const damage = damageMeasure(world);

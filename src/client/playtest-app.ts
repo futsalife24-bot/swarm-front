@@ -466,7 +466,7 @@ async function launchAnomalyTest(
       );
   ui.innerHTML = battleLoadingMarkup(true);
   ui.querySelector(".pt-loading p")!.textContent =
-    "ANOMALYテストは保存に影響しません。";
+    "テスト出撃は保存に影響しません。";
   const progress = (n: number, status: BattleLoadingStatus) => {
     if (generation !== loadingGeneration) return;
     ($("pt-progress") as HTMLProgressElement).value = n;
@@ -543,7 +543,7 @@ function showAnomalyTestResult() {
   if (!w?.anomalyTest || !anomalyTestUi) return;
   setScreen("anomaly-result");
   header(
-    w.phase === "victory" ? "ANOMALYテスト完了" : "ANOMALYテスト結果",
+    w.phase === "victory" ? "テスト出撃完了" : "テスト出撃結果",
     anomalyTestUi.anomalyTestResultMarkup(w),
     false,
   );
@@ -587,8 +587,8 @@ function pauseAnomalyTest() {
   controls.reset();
   let openingSettings = false;
   const d = dialog(
-    "ANOMALYテスト",
-    '<button id="pt-resume" class="primary">再開</button><button id="pt-anomaly-settings">ANOMALY設定</button><button id="pt-anomaly-exit">テストを終了</button>',
+    "テスト出撃",
+    '<button id="pt-resume" class="primary">再開</button><button id="pt-anomaly-settings">テスト出撃設定</button><button id="pt-anomaly-exit">テストを終了</button>',
   );
   d.querySelector<HTMLButtonElement>("#pt-resume")!.onclick = () => d.close();
   d.querySelector<HTMLButtonElement>("#pt-anomaly-settings")!.onclick = () => {
@@ -737,7 +737,7 @@ function battleUI(next: "battle" | "collection" = "battle") {
     const settings = document.createElement("button");
     settings.id = "pt-anomaly-settings";
     settings.className = "pt-battle-button";
-    settings.textContent = "ANOMALY設定";
+    settings.textContent = "テスト出撃設定";
     settings.onclick = () => openAnomalyTestSettings();
     document.body.append(settings);
   }
@@ -1786,7 +1786,7 @@ function frame(now: number) {
           : Infinity;
     const anomalyLabels = world.anomalyTest
       ? {
-          mission: "ANOMALYテスト",
+          mission: "テスト出撃",
           detail:
             anomalyTestUi?.anomalyTestHudDetail(
               world,
@@ -2599,7 +2599,7 @@ function showHome(initialized: boolean) {
   if (developerMode)
     ui.querySelector(".home-utilities")!.insertAdjacentHTML(
       "beforeend",
-      '<button id="pt-anomaly-test">ANOMALYテスト</button><button id="pt-menu-sample">武器48丁で表示を試す</button>',
+      '<button id="pt-anomaly-test">テスト出撃</button><button id="pt-menu-sample">武器48丁で表示を試す</button>',
     );
   if (developerMode)
     bind("pt-menu-sample", () => {

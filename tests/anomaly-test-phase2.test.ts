@@ -24,6 +24,8 @@ import {
   step,
 } from "../src/shared/game";
 import { anomalyStageInternal } from "../src/shared/anomaly-test";
+import { BUDDY_IDS } from "../src/shared/buddy-progression";
+import { buddyChargeState, buddyTauntTarget, sealBuddy } from "../src/shared/buddy-combat";
 import { initSolo } from "../src/shared/solo-progression";
 import { DEFENSE_MAPS, STAGES, mapFor, stageFor } from "../src/shared/stages";
 
@@ -35,6 +37,49 @@ const advance = (
 };
 
 describe("ANOMALYテスト フェーズ2", () => {
+  it.each(["observe", "live"] as const)("未選択の %s 出撃と再戦はバディなし", (mode) => {
+    const world = createAnomalyTestWorld(30, { mode });
+    expect(world.buddies).toBeUndefined();
+    expect(restartAnomalyTestWorld(world).buddies).toBeUndefined();
+  });
+
+  it.each(BUDDY_IDS)("%s が初期レベルで同行し、観察・実戦とも同条件で再戦できる", (buddyId) => {
+    for (const mode of ["observe", "live"] as const) {
+      const world = createAnomalyTestWorld(31, { mode, buddyId });
+      const buddy = world.buddies!.entries.solo;
+      expect(buddy).toMatchObject({ buddyId, level: 1, visible: true });
+      expect(world.buddies!.run).toBe(world.run);
+      const retry = restartAnomalyTestWorld(world);
+      expect(retry.buddies!.entries.solo).toMatchObject({ buddyId, level: 1 });
+      expect(anomalyTestSignature(retry)).toBe(anomalyTestSignature(world));
+      expect(anomalyTestSignature(world)).not.toBe(anomalyTestSignature(createAnomalyTestWorld(31, { mode })));
+    }
+  });
+
+  it("待機指定の敵を保ったままツギホがチャージし、封じの解除後の短押しで引きつける", () => {
+    const world = createAnomalyTestWorld(32, {
+      buddyId: "tsugiho",
+      enemies: { crawler: { count: 2, action: "wait" } },
+    });
+    start(world);
+    advance(world, 165);
+    const buddy = world.buddies!.entries.solo;
+    expect(buddyChargeState(buddy, world.time).stage).toBe(1);
+    expect(anomalyTestCurrentCount(world, "crawler")).toBe(2);
+    expect(world.anomalyTest!.enemies.crawler.action).toBe("wait");
+    const enemy = world.enemies[0];
+    const position = [enemy.x, enemy.z];
+    expect(sealBuddy(world.buddies!, "solo", 0.2, world.time)).toBe(true);
+    step(world, { solo: { ...neutral(), buddySkill: true } });
+    expect(buddy.lastSkillAt).toBe(-1);
+    advance(world, 5);
+    step(world, { solo: { ...neutral(), buddySkill: true } });
+    advance(world, 18);
+    expect([enemy.x, enemy.z]).toEqual(position);
+    expect(buddy.tauntUntil).toBeGreaterThan(world.time);
+    expect(buddyTauntTarget(world, world.buddies, buddy, world.players)).toBe(world.players[0]);
+  });
+
   it("合計120体とボス3体の上限を超える入力を丸めず拒否する", () => {
     const world = createAnomalyTestWorld(1, {
       enemies: { crawler: { count: 119 }, boss: { count: 0 } },
