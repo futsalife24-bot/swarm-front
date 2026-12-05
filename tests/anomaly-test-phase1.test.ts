@@ -13,6 +13,18 @@ import {
 import { mapFor } from "../src/shared/stages";
 
 describe("ANOMALYテスト フェーズ1", () => {
+  it("準備・開始・ホーム・設定・結果にテスト出撃の表示名を使う", () => {
+    const ui = readFileSync(new URL("../src/client/anomaly-test.ts", import.meta.url), "utf8");
+    const app = readFileSync(new URL("../src/client/playtest-app.ts", import.meta.url), "utf8");
+    expect(ui).toContain("<h1>テスト出撃</h1>");
+    expect(ui).toContain(">テスト出撃 ↗</button>");
+    expect(ui).toContain('"テスト出撃設定"');
+    expect(app).toContain('id="pt-anomaly-test">テスト出撃</button>');
+    expect(app).toContain(">テスト出撃設定</button>");
+    expect(app).toContain('"テスト出撃完了"');
+    expect(app).toContain('"テスト出撃結果"');
+  });
+
   it("Phase1のfooterはtitle画面用の全般footer規則と非表示規則に負けない", () => {
     const css = readFileSync(new URL("../src/client/anomaly-test.css", import.meta.url), "utf8");
     const selector = [
