@@ -135,16 +135,37 @@ html[data-title-cutin-pending] :is([data-menu-back], [data-menu-toggle]) {
   color: var(--cutin-ink);
   font-family:
     ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  /* 見本バーの左余白・幅・傾きによる上下端の横ずれ（tan14° × 半分の高さ ≈ 12.5dvh）。 */
+  --cutin-pad: max(18px, env(safe-area-inset-left));
+  --cutin-bar-w: clamp(78px, 11vw, 132px);
+  --cutin-bar-lean: 12.5dvh;
+  /* 右下の注記（最長 約14文字幅）とその余白。名前はこの手前で止める。 */
+  --cutin-spec-size: clamp(9px, 2.8dvh, 13px);
+  --cutin-title-left: calc(
+    var(--cutin-pad) + var(--cutin-bar-lean) + var(--cutin-bar-w) + 8vw
+  );
+  --cutin-title-right: calc(
+    max(22px, env(safe-area-inset-right)) + 15 * var(--cutin-spec-size) + 4vw
+  );
 }
+/*
+ * 見本バーは帯と同じ -14° の / 型。下端が画面の左端より内側に残るよう、傾きのずれの分だけ右へ寄せる。
+ * 高さは帯と同じ全高なので、傾けても上下に隙間・切れは出ない。
+ */
 .title-cutin-stops {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: max(18px, env(safe-area-inset-left));
-  width: clamp(78px, 11vw, 132px);
+  left: calc(var(--cutin-pad) + var(--cutin-bar-lean));
+  width: var(--cutin-bar-w);
   display: flex;
   flex-direction: column;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  transform: skewX(-14deg);
+}
+/* % と色コードは逆スキューで水平に戻す。 */
+.title-cutin-stop > span {
+  transform: skewX(14deg);
 }
 .title-cutin-stop {
   flex: 1;
@@ -162,8 +183,9 @@ html[data-title-cutin-pending] :is([data-menu-back], [data-menu-toggle]) {
 .title-cutin-head {
   position: absolute;
   top: clamp(10px, 4dvh, 20px);
+  /* 傾いた見本バーの上端（右へずれる）より右に置く。 */
   left: calc(
-    max(18px, env(safe-area-inset-left)) + clamp(78px, 11vw, 132px) + 18px
+    var(--cutin-pad) + 2 * var(--cutin-bar-lean) + var(--cutin-bar-w) + 18px
   );
   right: max(22px, env(safe-area-inset-right));
   display: flex;
@@ -183,17 +205,39 @@ html[data-title-cutin-pending] :is([data-menu-back], [data-menu-toggle]) {
   font-size: 0.78em;
   opacity: 0.9;
 }
-.title-cutin-name {
+/*
+ * 英字ラベル＋名前は左下に左揃え。基準位置（左・下）は固定し、長い名前は字を小さくして
+ * 見本バーと右下の注記の間（--cutin-title-left〜--cutin-title-right）に収める。
+ * ブロック全体が帯の下半分に収まるので、/ 型のバー（下ほど左へ寄る）とは重ならない。
+ */
+.title-cutin-title {
   position: absolute;
-  top: 50%;
-  left: calc(
-    max(18px, env(safe-area-inset-left)) + clamp(78px, 11vw, 132px) + 4vw
-  );
-  right: 4vw;
-  translate: 0 -55%;
+  left: var(--cutin-title-left);
+  right: var(--cutin-title-right);
+  bottom: clamp(18px, 11dvh, 56px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(4px, 1.6dvh, 10px);
+}
+.title-cutin-label {
+  padding-left: 0.2em;
+  font-size: clamp(9px, 3.4dvh, 15px);
+  line-height: 1;
+  letter-spacing: 0.32em;
+  white-space: nowrap;
+  opacity: 0.86;
+}
+.title-cutin-name {
   font-family: var(--menu-heading, "Segoe UI"), "Yu Gothic UI", sans-serif;
   font-weight: 800;
-  font-size: calc(var(--cutin-name-size, 1) * min(24dvh, 12.5vw));
+  font-size: min(
+    calc(var(--cutin-name-size, 1) * min(24dvh, 12.5vw)),
+    calc(
+      (100vw - var(--cutin-title-left) - var(--cutin-title-right)) /
+        (var(--cutin-name-chars, 1) * 1.04)
+    )
+  );
   line-height: 1;
   letter-spacing: 0.02em;
   white-space: nowrap;
