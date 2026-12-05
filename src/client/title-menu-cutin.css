@@ -1,0 +1,207 @@
+/* タイトル→メニュー専用カットイン。DOM/CSS のオーバーレイだけで描く（canvas 不使用）。 */
+.title-cutin {
+  --cutin-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+.title-cutin::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.title-cutin *,
+.title-cutin *::before,
+.title-cutin *::after {
+  pointer-events: none !important;
+}
+.title-cutin-freeze {
+  position: absolute;
+  inset: 0;
+}
+.title-cutin-band,
+.title-cutin-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  will-change: transform;
+  transform: translateX(-170vw) skewX(-14deg);
+}
+.title-cutin-band {
+  left: -30vw;
+  width: 160vw;
+  overflow: hidden;
+  background: linear-gradient(
+    172deg,
+    var(--cutin-0) 0%,
+    var(--cutin-1) 25%,
+    var(--cutin-2) 50%,
+    var(--cutin-3) 75%,
+    var(--cutin-4) 100%
+  );
+  box-shadow:
+    -18px 0 36px rgb(0 0 0 / 0.35),
+    18px 0 36px rgb(0 0 0 / 0.35);
+  isolation: isolate;
+}
+/* ハッチング（12px 周期の斜線）。 */
+.title-cutin-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: repeating-linear-gradient(
+    -58deg,
+    rgb(255 255 255 / 0.17) 0 1px,
+    transparent 1px 12px
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+}
+.title-cutin-band[data-effect="hatching"]::before {
+  opacity: 1;
+}
+/* 粒子（SVG feTurbulence ノイズ）。ハッチングの帯にも薄く掛ける。 */
+.title-cutin-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: var(--cutin-grain);
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+  opacity: 0.22;
+}
+.title-cutin-band[data-effect="grain"]::after {
+  opacity: 0.55;
+}
+.title-cutin-edge {
+  left: -6vw;
+  width: 5vw;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.5) 45%,
+    rgb(255 255 255 / 0.85) 50%,
+    rgb(255 255 255 / 0.5) 55%,
+    transparent
+  );
+  mix-blend-mode: screen;
+  opacity: 0.75;
+}
+.title-cutin-face {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 30vw;
+  width: 100vw;
+  color: var(--cutin-ink);
+  font-family:
+    ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+}
+.title-cutin-stops {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: max(18px, env(safe-area-inset-left));
+  width: clamp(78px, 11vw, 132px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.title-cutin-stop {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  font-size: clamp(8px, 2.2dvh, 11px);
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+}
+.title-cutin-stop + .title-cutin-stop {
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+}
+.title-cutin-head {
+  position: absolute;
+  top: clamp(10px, 4dvh, 20px);
+  left: calc(
+    max(18px, env(safe-area-inset-left)) + clamp(78px, 11vw, 132px) + 18px
+  );
+  right: max(22px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: rgb(250 248 242 / 0.92);
+  font-size: clamp(11px, 3.4dvh, 16px);
+  letter-spacing: 0.06em;
+}
+.title-cutin-count b {
+  font-weight: 700;
+}
+.title-cutin-tag {
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.78em;
+  opacity: 0.9;
+}
+.title-cutin-name {
+  position: absolute;
+  top: 50%;
+  left: calc(
+    max(18px, env(safe-area-inset-left)) + clamp(78px, 11vw, 132px) + 4vw
+  );
+  right: 4vw;
+  translate: 0 -55%;
+  font-family: var(--menu-heading, "Segoe UI"), "Yu Gothic UI", sans-serif;
+  font-weight: 800;
+  font-size: calc(var(--cutin-name-size, 1) * min(24dvh, 12.5vw));
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.18);
+}
+.title-cutin-spec {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: clamp(10px, 4dvh, 20px);
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 22px;
+  row-gap: 1px;
+  color: rgb(16 18 22 / 0.86);
+  font-size: clamp(9px, 2.8dvh, 13px);
+  letter-spacing: 0.04em;
+}
+.title-cutin-spec dt,
+.title-cutin-spec dd {
+  margin: 0;
+}
+.title-cutin-spec dt {
+  opacity: 0.72;
+}
+.title-cutin-spec .title-cutin-var {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-cutin {
+    display: none;
+  }
+}
+html[data-menu-reduced-motion="true"] .title-cutin {
+  display: none;
+}

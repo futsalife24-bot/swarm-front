@@ -16,7 +16,9 @@ async function click(page: Page, target: Locator) {
       }),
   );
   await expect(
-    page.locator(".split-shutter, .menu-route-shutter, .menu-card-transition"),
+    page.locator(
+      ".split-shutter, .menu-route-shutter, .menu-card-transition, .title-cutin",
+    ),
   ).toHaveCount(0);
   await target.click();
 }
