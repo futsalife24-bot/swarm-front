@@ -7,8 +7,10 @@ import "./title-menu-cutin.css";
  */
 export type TitleCutinEffect = "hatching" | "film grain";
 export type TitleCutinRoute = {
-  /** 遷移先メニュー名（帯の中央に大きく出す）。 */
+  /** 遷移先メニュー名（帯の左下に左揃えで大きく出す）。 */
   name: string;
+  /** 名前の上に添えるコード風の英字表記。 */
+  label: string;
   /** 仕様風の英字ラベル。 */
   code: string;
   /** 暗→明の5停止点（0/25/50/75/100%）。 */
@@ -20,16 +22,18 @@ export type TitleCutinRoute = {
 
 const route = (
   name: string,
+  label: string,
   code: string,
   stops: TitleCutinRoute["stops"],
   ink: string,
   effect: TitleCutinEffect,
-): TitleCutinRoute => ({ name, code, stops, ink, effect });
+): TitleCutinRoute => ({ name, label, code, stops, ink, effect });
 
 /** タイトルのボタン → 遷移先。出撃は橙系、基地（編成）は藍系。 */
 const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   solo: route(
     "ソロ出撃",
+    "SOLO SORTIE",
     "sortie-ember",
     ["#1c0d06", "#6e2a0e", "#d4601f", "#f5a052", "#ffe2b8"],
     "#fff6ea",
@@ -37,6 +41,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   coop: route(
     "協力出撃",
+    "COOP SORTIE",
     "sortie-flare",
     ["#200a0a", "#7a2216", "#e0502e", "#f79a6a", "#ffe0cc"],
     "#fff4ee",
@@ -44,6 +49,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "open-armory": route(
     "基地",
+    "ARMORY",
     "base-indigo",
     ["#0e1033", "#272f78", "#4b5cc0", "#93a0ea", "#dfe4ff"],
     "#f3f5ff",
@@ -51,6 +57,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "open-bestiary": route(
     "エネミーレポート",
+    "BESTIARY",
     "report-haze",
     ["#15181d", "#3a4049", "#868c94", "#c8c4b8", "#ece7da"],
     "#0f1216",
@@ -58,6 +65,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "home-settings": route(
     "設定・操作",
+    "SETTINGS",
     "settings-slate",
     ["#0a161b", "#1c3a44", "#3d6e7c", "#8bbcc6", "#dcf1f1"],
     "#f1fbfb",
@@ -65,6 +73,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "home-tutorial": route(
     "チュートリアル",
+    "TUTORIAL",
     "guide-violet",
     ["#140c22", "#3a2464", "#7050b0", "#b9a0e6", "#efe6ff"],
     "#fbf8ff",
@@ -72,6 +81,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "pt-daily-defense": route(
     "日替わり防衛",
+    "DAILY DEFENSE",
     "defense-crimson",
     ["#1a080c", "#5a1220", "#a82638", "#e66e78", "#ffd6d0"],
     "#fff3f2",
@@ -79,6 +89,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "pt-buddy-care": route(
     "お世話",
+    "BUDDY CARE",
     "buddy-moss",
     ["#0c160d", "#22422a", "#4c8a52", "#a4d29a", "#ecf7dc"],
     "#f5fcef",
@@ -86,6 +97,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "pt-weekly-missions": route(
     "週間ミッション",
+    "WEEKLY MISSIONS",
     "weekly-gold",
     ["#1a1305", "#584010", "#a87e1c", "#e4c058", "#fff2c4"],
     "#1a1305",
@@ -93,6 +105,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   "pt-supply-box": route(
     "支給ボックス",
+    "SUPPLY BOX",
     "supply-cyan",
     ["#05171b", "#0c424e", "#1d8898", "#6ccedb", "#dafbff"],
     "#f0feff",
@@ -100,6 +113,7 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
   ),
   changelog: route(
     "更新履歴",
+    "CHANGELOG",
     "log-sand",
     ["#17140f", "#40382b", "#8a7c62", "#cfc2a2", "#f3ecdb"],
     "#17140f",
@@ -124,7 +138,9 @@ export function titleCutinRoute(
     !button.closest(".home-command,.home-footer")
   )
     return undefined;
-  return ROUTES[button.id] ?? { ...FALLBACK, name: "", code: "menu" };
+  return (
+    ROUTES[button.id] ?? { ...FALLBACK, name: "", label: "MENU", code: "menu" }
+  );
 }
 
 const BEAT = { enter: 300, hold: 320, exit: 300 } as const;
@@ -162,7 +178,23 @@ const setGrain = (layer: HTMLElement) =>
 const nameSize = (name: string) =>
   `${Math.max(0.55, Math.min(1, 5 / Math.max(1, [...name].length)))}`;
 
-/** 帯の中身（停止点の列・番号・効果名・大きな名前・コード風の注記）。 */
+/**
+ * 左下に左揃えで置く「英字ラベル＋大きな名前」。名前の文字数を CSS へ渡し、
+ * 決まった幅（見本バーと右下の注記の間）に収まる大きさまで下げる（本番と事前描画で共通）。
+ */
+function titleBlock(label: string, name: string) {
+  const block = element("div", "title-cutin-title");
+  const title = element("div", "title-cutin-name", name);
+  title.style.setProperty("--cutin-name-size", nameSize(name));
+  title.style.setProperty(
+    "--cutin-name-chars",
+    String(Math.max(1, [...name].length)),
+  );
+  block.append(element("div", "title-cutin-label", label), title);
+  return block;
+}
+
+/** 帯の中身（停止点の列・番号・効果名・英字ラベルと大きな名前・コード風の注記）。 */
 function drawBand(band: HTMLElement, route: TitleCutinRoute, name: string) {
   const id = ROUTE_IDS.findIndex((key) => ROUTES[key] === route);
   const index = id < 0 ? ROUTE_IDS.length : id + 1;
@@ -191,8 +223,7 @@ function drawBand(band: HTMLElement, route: TitleCutinRoute, name: string) {
     document.createTextNode(`/${String(ROUTE_IDS.length).padStart(2, "0")}`),
   );
   head.append(count, element("span", "title-cutin-tag", route.effect));
-  const title = element("div", "title-cutin-name", name);
-  title.style.setProperty("--cutin-name-size", nameSize(name));
+  const title = titleBlock(route.label, name);
   const spec = element("dl", "title-cutin-spec");
   const rows: [string, string][] =
     route.effect === "hatching"
@@ -234,7 +265,7 @@ export function warmTitleMenuCutin() {
     fonts?.load(`800 64px ${heading}, "Yu Gothic UI", sans-serif`, names),
     fonts?.load(
       '16px ui-monospace, "Cascadia Mono", Consolas, monospace',
-      "0123456789%#/-ABCDEFabcdefghijklmnopqrstuvwxyz",
+      "0123456789%#/-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
     ),
   ]).then(() => {
     if (document.hidden) {
@@ -261,10 +292,8 @@ export function warmTitleMenuCutin() {
       // 遷移先ごとに字と大きさが違うので、ほかの名前も本番と同じ大きさで重ねて描く。
       if (key === "solo")
         for (const other of ROUTE_IDS) {
-          const name = ROUTES[other]!.name;
-          const node = element("div", "title-cutin-name", name);
-          node.style.setProperty("--cutin-name-size", nameSize(name));
-          face.append(node);
+          const { label, name } = ROUTES[other]!;
+          face.append(titleBlock(label, name));
         }
     }
     document.body.append(layer);
