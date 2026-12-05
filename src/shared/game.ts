@@ -7,6 +7,8 @@ import {
   hasFrontTradeoff,
 } from "./front-tradeoffs";
 import {
+  createBuddyBattleState,
+  equipBattleBuddy,
   tickBuddyCombat,
   buddyDamageMultiplier,
   buddyMoveMultiplier,
@@ -15,6 +17,7 @@ import {
   type BuddyBattleState,
 } from "./buddy-combat";
 import { buddyFollowTarget } from "./buddy-follow";
+import { buddyLevel, type BuddyId } from "./buddy-progression";
 import type { Block } from "./map-blocks";
 import { cancelOmega } from "./catena-omega";
 import {
@@ -495,6 +498,7 @@ export interface AnomalyTestResult {
   reason: string;
 }
 export interface AnomalyTestState {
+  buddyId?: BuddyId;
   mode: AnomalyTestMode;
   stage: AnomalyStageId;
   difficulty: AnomalyTestDifficulty;
@@ -513,6 +517,7 @@ export interface AnomalyTestState {
   previousResult?: AnomalyTestResult;
 }
 export interface AnomalyTestConfig {
+  buddyId?: BuddyId;
   mode?: AnomalyTestMode;
   stage?: AnomalyStageId;
   difficulty?: AnomalyTestDifficulty;
@@ -586,6 +591,7 @@ export function initAnomalyTest(w: World, config: AnomalyTestConfig = {}) {
   w.seed = normalized.seed;
   w.anomalyTest = {
     ...normalized,
+    buddyId: config.buddyId,
     baseSeed: normalized.seed,
     initialized: false,
     enemies: createAnomalyTestSettings(config),
@@ -628,6 +634,10 @@ export function createAnomalyTestWorld(
   player.x = 0;
   player.z = 8;
   player.y = supportHeight(player.x, player.z, mapFor(w).blocks);
+  if (config.buddyId) {
+    w.buddies = createBuddyBattleState(w);
+    equipBattleBuddy(w.buddies, player, config.buddyId, buddyLevel({ xp: 0, breakthrough: 0 }));
+  }
   return w;
 }
 
@@ -917,6 +927,7 @@ export function anomalyTestSignature(w: World): string {
   if (!test) throw Error("ANOMALYテストではありません");
   return JSON.stringify({
     mode: test.mode,
+    buddyId: test.buddyId,
     stage: test.stage,
     difficulty: test.difficulty,
     loadout: test.loadout,
@@ -944,6 +955,7 @@ export function anomalyTestConditions(w: World) {
   if (!test) throw Error("ANOMALYテストではありません");
   return {
     mode: test.mode,
+    buddyId: test.buddyId,
     stage: test.stage,
     difficulty: test.difficulty,
     loadout: test.loadout,
@@ -997,6 +1009,7 @@ export function anomalyTestConfig(w: World): AnomalyTestConfig {
   if (!test) throw Error("ANOMALYテストではありません");
   return {
     mode: test.mode,
+    buddyId: test.buddyId,
     stage: test.stage,
     difficulty: test.difficulty,
     loadout: test.loadout,
