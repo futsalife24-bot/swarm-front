@@ -129,6 +129,9 @@ export function titleCutinRoute(
 
 const BEAT = { enter: 300, hold: 320, exit: 300 } as const;
 export const TITLE_CUTIN_DURATION = BEAT.enter + BEAT.hold + BEAT.exit;
+/** 帯を先に描いてから滑り込みの時計を始めるまでの待ち（ビートの外）。 */
+export const TITLE_CUTIN_PREROLL = 50;
+const PREROLL = TITLE_CUTIN_PREROLL;
 
 const luminance = (hex: string) => {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -145,6 +148,19 @@ const element = (tag: string, className: string, text?: string) => {
   if (text !== undefined) node.textContent = text;
   return node;
 };
+
+/**
+ * 粒子（SVG feTurbulence ノイズ）の 180px タイル。CSS の `--cutin-grain` へ渡す。
+ * ブレンドなしで重ねられるよう、明るい粒は白・暗い粒は黒にし、中間からの離れ具合を透明度にする。
+ */
+const GRAIN_SRC =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 .66 .66 .66 0 -.5'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 1'/%3E%3CfeFuncG type='discrete' tableValues='0 1'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='1 0 1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E";
+const setGrain = (layer: HTMLElement) =>
+  layer.style.setProperty("--cutin-grain", `url("${GRAIN_SRC}")`);
+
+/** 長い名前ほど小さくする（本番と事前描画で同じ大きさにする）。 */
+const nameSize = (name: string) =>
+  `${Math.max(0.55, Math.min(1, 5 / Math.max(1, [...name].length)))}`;
 
 /** 帯の中身（停止点の列・番号・効果名・大きな名前・コード風の注記）。 */
 function drawBand(band: HTMLElement, route: TitleCutinRoute, name: string) {
@@ -176,10 +192,7 @@ function drawBand(band: HTMLElement, route: TitleCutinRoute, name: string) {
   );
   head.append(count, element("span", "title-cutin-tag", route.effect));
   const title = element("div", "title-cutin-name", name);
-  title.style.setProperty(
-    "--cutin-name-size",
-    `${Math.max(0.55, Math.min(1, 5 / Math.max(1, [...name].length)))}`,
-  );
+  title.style.setProperty("--cutin-name-size", nameSize(name));
   const spec = element("dl", "title-cutin-spec");
   const rows: [string, string][] =
     route.effect === "hatching"
@@ -199,6 +212,74 @@ function drawBand(band: HTMLElement, route: TitleCutinRoute, name: string) {
   band.append(face);
 }
 
+let warmed = false;
+/**
+ * 初回のカットインで滑り込みが飛ばないよう、待機中に帯を1回だけ描いて外す。
+ * 粒子のデコード・等幅/見出しフォントの読み込み・全メニュー名の大きな文字面を、
+ * 本番と同じ構成（帯と文字面はそれぞれ合成レイヤー）でほぼ透明（opacity .01）に描く。
+ */
+export function warmTitleMenuCutin() {
+  if (warmed || typeof document === "undefined") return;
+  warmed = true;
+  const image = new Image();
+  image.src = GRAIN_SRC;
+  const names = ROUTE_IDS.map((key) => ROUTES[key]!.name).join("");
+  const heading =
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--menu-heading")
+      .trim() || '"Segoe UI"';
+  const fonts = document.fonts;
+  void Promise.allSettled([
+    image.decode(),
+    fonts?.load(`800 64px ${heading}, "Yu Gothic UI", sans-serif`, names),
+    fonts?.load(
+      '16px ui-monospace, "Cascadia Mono", Consolas, monospace',
+      "0123456789%#/-ABCDEFabcdefghijklmnopqrstuvwxyz",
+    ),
+  ]).then(() => {
+    if (document.hidden) {
+      warmed = false;
+      return;
+    }
+    const layer = element("div", "title-cutin-warm");
+    layer.setAttribute("aria-hidden", "true");
+    layer.inert = true;
+    layer.setAttribute("popover", "manual");
+    setGrain(layer);
+    const edge = element("div", "title-cutin-edge");
+    edge.style.transform = "translateX(0) skewX(-14deg)";
+    layer.append(edge);
+    // ハッチングと粒子の両方の帯を、ホールド位置で描く。
+    for (const key of ["solo", "open-bestiary"]) {
+      const route = ROUTES[key]!;
+      const band = element("div", "title-cutin-band");
+      layer.append(band);
+      drawBand(band, route, route.name);
+      band.style.transform = "translateX(0) skewX(-14deg)";
+      const face = band.querySelector<HTMLElement>(".title-cutin-face")!;
+      face.style.transform = "skewX(14deg)";
+      // 遷移先ごとに字と大きさが違うので、ほかの名前も本番と同じ大きさで重ねて描く。
+      if (key === "solo")
+        for (const other of ROUTE_IDS) {
+          const name = ROUTES[other]!.name;
+          const node = element("div", "title-cutin-name", name);
+          node.style.setProperty("--cutin-name-size", nameSize(name));
+          face.append(node);
+        }
+    }
+    document.body.append(layer);
+    try {
+      layer.showPopover();
+    } catch {
+      /* Fixed stacking on older browsers. */
+    }
+    // 描画（ラスタライズ）が済むまで数フレーム残してから外す。
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setTimeout(() => layer.remove(), 150)),
+    );
+  });
+}
+
 /**
  * 滑り込み約300ms → 中央ホールド320ms（この間に凍結したタイトルを外し、裏の遷移先を見せる準備）
  * → 同じ方向へ通過して退出約300ms。返す Animation は呼び出し側が取り消す。
@@ -208,8 +289,13 @@ export function playTitleMenuCutin(
   freeze: HTMLElement,
   route: TitleCutinRoute,
   name: string,
+  /** 裏で開いた遷移先（画面型ダイアログ）。滑り込み中は凍結したタイトルの下で見えないので描かない。 */
+  behind?: HTMLElement,
+  /** 帯が画面を覆い切ったホールド開始（または取り消し・終了）で1回呼ぶ。 */
+  onCovered?: () => void,
 ): Animation[] {
   layer.classList.add("title-cutin");
+  setGrain(layer);
   freeze.classList.add("title-cutin-freeze");
   const band = element("div", "title-cutin-band");
   const edge = element("div", "title-cutin-edge");
@@ -229,15 +315,22 @@ export function playTitleMenuCutin(
     },
     { offset: 1, transform: to },
   ];
+  // 帯が最初に描かれてから時計を始める: 最初の数フレームは帯を定位置にほぼ透明で置いて
+  // ラスタライズを先に済ませ（凍結したタイトルの上なので見えない）、その後に滑り込みを始める。
+  // 合成の変形だけで動かすので、ここで描いたタイルは滑り込み中もそのまま使われる。
+  // ビート（滑り込み・ホールド・退出）の長さは変えない。
+  band.style.transform = "translateX(0) skewX(-14deg)";
+  band.style.opacity = "0.01";
   const options: KeyframeAnimationOptions = {
     duration: total,
+    delay: PREROLL,
     fill: "forwards",
   };
   const bandMotion = band.animate(
     slide(
       "translateX(-170vw) skewX(-14deg)",
       "translateX(170vw) skewX(-14deg)",
-    ),
+    ).map((frame) => ({ ...frame, opacity: 1 })),
     options,
   );
   // 先行する細い光の帯で進行方向を読ませる。
@@ -250,6 +343,7 @@ export function playTitleMenuCutin(
   );
   // 文字だけ少し遅れて止まり、抜ける時は先に流れる（帯の中の奥行き）。
   const face = band.querySelector<HTMLElement>(".title-cutin-face")!;
+  face.style.transform = "skewX(14deg)";
   const faceMotion = face.animate(
     [
       {
@@ -273,5 +367,44 @@ export function playTitleMenuCutin(
     ],
     options,
   );
-  return [bandMotion, edgeMotion, faceMotion, freezeMotion];
+  const motions = [bandMotion, edgeMotion, faceMotion, freezeMotion];
+  // 最初のフレームの描画が先描きの時間より長くかかった場合（初回の描画コスト）は、
+  // その分だけ滑り込みの開始を後ろへずらす。それまでのフレームは先描き（帯はほぼ透明）なので戻りは見えない。
+  // 取り消し・一時停止されたものには触れない。
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (!motions.every((motion) => motion.playState === "running")) return;
+      const late = Number(bandMotion.currentTime ?? 0) - PREROLL;
+      if (late > 0)
+        for (const motion of motions)
+          motion.effect?.updateTiming({ delay: PREROLL + late });
+    }),
+  );
+  // 遷移先ダイアログの初回描画（影・切り抜きなどの初回コスト）が滑り込みと重なると、帯の入りが飛ぶ。
+  // 滑り込み中は凍結したタイトルが全面を覆っていて遷移先は見えないので、描く面積を 0 にしておき
+  // （CSS の [data-title-cutin-behind]。フォーカスには影響しない）、ホールド開始で戻す。
+  behind?.setAttribute("data-title-cutin-behind", "");
+  if (behind || onCovered)
+    untilHold(bandMotion, () => {
+      behind?.removeAttribute("data-title-cutin-behind");
+      onCovered?.();
+    });
+  return motions;
+}
+
+/** 先描き（delay）を除いた、滑り込みの開始からの経過時間。 */
+const activeTime = (motion: Animation) =>
+  Number(motion.currentTime ?? 0) -
+  Number(motion.effect?.getTiming().delay ?? 0);
+
+/** 帯が画面を覆い切るホールド開始で `done` を呼ぶ。取り消し・一時停止・終了のときもすぐ呼ぶ。 */
+function untilHold(motion: Animation, done: () => void) {
+  const watch = () => {
+    if (motion.playState === "running" && activeTime(motion) < BEAT.enter) {
+      requestAnimationFrame(watch);
+      return;
+    }
+    done();
+  };
+  requestAnimationFrame(watch);
 }

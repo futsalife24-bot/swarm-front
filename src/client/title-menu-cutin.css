@@ -1,6 +1,7 @@
 /* タイトル→メニュー専用カットイン。DOM/CSS のオーバーレイだけで描く（canvas 不使用）。 */
-.title-cutin {
-  --cutin-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* 粒子の data URI（--cutin-grain）は title-menu-cutin.ts が層に設定する（事前デコードと共通）。 */
+.title-cutin,
+.title-cutin-warm {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -15,14 +16,37 @@
   pointer-events: none;
   z-index: 2147483647;
 }
-.title-cutin::backdrop {
+.title-cutin::backdrop,
+.title-cutin-warm::backdrop {
   background: transparent;
   pointer-events: none;
 }
 .title-cutin *,
 .title-cutin *::before,
-.title-cutin *::after {
+.title-cutin *::after,
+.title-cutin-warm * {
   pointer-events: none !important;
+}
+/* 待機中に1回だけ描いて外す事前描画（初回の描画コストを先に払う）。ほぼ見えない。 */
+.title-cutin-warm {
+  opacity: 0.01;
+}
+/*
+ * タイトル→メニュー: 帯が画面を覆い切るまで、遷移先の戻る・☰ をタイトルの上に出さない。
+ * フォーカスを奪わないよう visibility ではなく opacity で隠す。
+ */
+html[data-title-cutin-pending] :is([data-menu-back], [data-menu-toggle]) {
+  opacity: 0 !important;
+}
+/*
+ * 滑り込み中、凍結したタイトルの下で開いた遷移先ダイアログと背景幕は見えないので描かない
+ * （初回の描画コストを、画面が静止して見えるホールドへ回す）。clip-path はフォーカスに影響しない。
+ */
+[data-title-cutin-behind] {
+  clip-path: inset(50%) !important;
+}
+[data-title-cutin-behind]::backdrop {
+  display: none !important;
 }
 .title-cutin-freeze {
   position: absolute;
@@ -53,6 +77,10 @@
     18px 0 36px rgb(0 0 0 / 0.35);
   isolation: isolate;
 }
+/*
+ * 質感は通常の重ね合わせ（mix-blend-mode なし）で描く。160vw の帯全体にブレンドを掛けると
+ * 初回のラスタライズが重く、初回の滑り込みが飛ぶため。
+ */
 /* ハッチング（12px 周期の斜線）。 */
 .title-cutin-band::before {
   content: "";
@@ -61,16 +89,15 @@
   z-index: 0;
   background: repeating-linear-gradient(
     -58deg,
-    rgb(255 255 255 / 0.17) 0 1px,
+    rgb(255 255 255 / 0.09) 0 1px,
     transparent 1px 12px
   );
-  mix-blend-mode: soft-light;
   opacity: 0;
 }
 .title-cutin-band[data-effect="hatching"]::before {
   opacity: 1;
 }
-/* 粒子（SVG feTurbulence ノイズ）。ハッチングの帯にも薄く掛ける。 */
+/* 粒子（SVG feTurbulence ノイズ。明暗の粒を透明度付きで持つタイル）。ハッチングの帯にも薄く掛ける。 */
 .title-cutin-band::after {
   content: "";
   position: absolute;
@@ -78,11 +105,10 @@
   z-index: 0;
   background-image: var(--cutin-grain);
   background-size: 180px 180px;
-  mix-blend-mode: overlay;
-  opacity: 0.22;
+  opacity: 0.35;
 }
 .title-cutin-band[data-effect="grain"]::after {
-  opacity: 0.55;
+  opacity: 0.85;
 }
 .title-cutin-edge {
   left: -6vw;
@@ -95,8 +121,7 @@
     rgb(255 255 255 / 0.5) 55%,
     transparent
   );
-  mix-blend-mode: screen;
-  opacity: 0.75;
+  opacity: 0.55;
 }
 .title-cutin-face {
   position: absolute;
@@ -105,6 +130,8 @@
   bottom: 0;
   left: 30vw;
   width: 100vw;
+  /* 文字面は常に独立したレイヤー（事前描画・一時停止中・再生中でラスタライズを共通にする）。 */
+  will-change: transform;
   color: var(--cutin-ink);
   font-family:
     ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
@@ -198,10 +225,11 @@
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  .title-cutin {
+  .title-cutin,
+  .title-cutin-warm {
     display: none;
   }
 }
-html[data-menu-reduced-motion="true"] .title-cutin {
+html[data-menu-reduced-motion="true"] :is(.title-cutin, .title-cutin-warm) {
   display: none;
 }
