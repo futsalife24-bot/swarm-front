@@ -206,16 +206,17 @@ export async function playerVault(
     } & Record<string, unknown>;
     let earned = 0,
       clearDay: string | undefined;
+    const day = japanDay(now);
     for (const run of (pending ?? []) as string[]) {
-      const before =
-        initial.weekly?.week === week ? initial.weekly.campaign.length : 0;
+      if (initial.weekly?.campaign.includes(run)) continue;
+      const before = initial.weekly?.campaign.length ?? 0;
       initial = recordWeekly(initial, "campaign", run, now);
       if ((initial.weekly?.campaign.length ?? 0) > before) {
         earned += SUPPLY_GRANTS.weeklyClear;
-        if (clearDay !== japanDay(now)) {
-          earned += SUPPLY_GRANTS.dailyFirstClear;
-          clearDay = japanDay(now);
-        }
+      }
+      if (clearDay !== day) {
+        earned += SUPPLY_GRANTS.dailyFirstClear;
+        clearDay = day;
       }
     }
     initial.weeklyPending = [];
@@ -398,6 +399,7 @@ export async function playerVault(
     coins: number;
     weekly?: WeeklyProgress;
   } & Record<string, unknown>;
+  const day = japanDay(now);
   for (const run of (pending ?? []) as string[]) {
     if (!(state.save.receipts as unknown[]).includes(run)) {
       const before =
@@ -408,10 +410,11 @@ export async function playerVault(
       if ((incoming.weekly?.campaign.length ?? 0) > before) {
         state.supplyEarned =
           (state.supplyEarned ?? 0) + SUPPLY_GRANTS.weeklyClear;
-        if (state.supplyClearDay !== japanDay(now)) {
-          state.supplyEarned += SUPPLY_GRANTS.dailyFirstClear;
-          state.supplyClearDay = japanDay(now);
-        }
+      }
+      if (state.supplyClearDay !== day) {
+        state.supplyEarned =
+          (state.supplyEarned ?? 0) + SUPPLY_GRANTS.dailyFirstClear;
+        state.supplyClearDay = day;
       }
     }
   }

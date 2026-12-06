@@ -43,10 +43,12 @@ describe("バディの収集と育成", () => {
   });
   it("4回被った次は未所持から均等抽選し、新規で保証をリセットする", () => {
     let p = { ...starter(), tickets: 10 };
-    for (let n = 0; n < 4; n++)
+    for (let n = 0; n < 4; n++) {
+      const fragments = p.fragments;
       p = drawBuddy(p, `duplicate-${n}`, () => 0, policy).progress;
+      expect(p.fragments).toBe(fragments + 1);
+    }
     expect(p.pity).toBe(4);
-    expect(p.fragments).toBe(4);
     const missing = BUDDY_IDS.length - 1;
     Array.from({ length: missing }, (_, i) => i / missing).forEach(
       (random, i) => {

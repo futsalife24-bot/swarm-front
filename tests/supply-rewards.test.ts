@@ -64,11 +64,11 @@ describe("サーバー確定した補給の受領", () => {
     ]);
     const next = applySupplyReceipt(before, r);
     expect(next.buddies!.owned.oriha).toEqual({ xp: 0, breakthrough: 0 });
-    expect(next.buddies!.fragments).toBe(1);
+    expect(next.buddies!.fragments).toBe(5);
     expect(next.buddies!.tickets).toBe(0);
     expect(next.buddies!.pity).toBe(0);
     expect(next.powder).toBe(80);
-    expect(applySupplyReceipt(next, r).powder).toBe(80);
+    expect(applySupplyReceipt(next, r)).toBe(next);
   });
 
   it("初回バディの無料選択を、補給の入手で消費・自動選択しない", () => {

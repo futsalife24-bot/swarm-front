@@ -18,6 +18,7 @@ export const SUPPLY_RULES = {
   singleCost: 1,
   tenCost: 10,
   shardAmount: 10,
+  duplicateBuddyFragments: 5,
   weights: {
     N: 0.469,
     R: 0.312,
