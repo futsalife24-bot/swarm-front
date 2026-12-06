@@ -7,6 +7,7 @@ import {
   parseSave,
 } from "../src/client/save";
 import { STARTERS } from "../src/shared/defs";
+import { makeWeapon, weaponYield } from "../src/shared/progression";
 
 describe("persistent armory", () => {
   const full = () => ({
@@ -55,6 +56,17 @@ describe("persistent armory", () => {
 });
 
 describe("dismantling powder", () => {
+  it("adds the level to the rarity yield for current and legacy weapons", () => {
+    const variance = { power: 0, reload: 0, range: 0, rate: 0 };
+    const ssr = makeWeapon("ssr", "rifle", 3, variance, false, 0);
+    const normal = makeWeapon("normal", "rifle", 0, variance, false, 0);
+    const { level: _, ...legacy } = STARTERS[0];
+    expect(weaponYield({ ...ssr, level: 40 })).toBe(50);
+    expect(weaponYield({ ...normal, level: 1 })).toBe(2);
+    expect(weaponYield({ ...legacy, rarity: 2, level: 40 })).toBe(50);
+    expect(weaponYield({ ...legacy, rarity: 0 })).toBe(2);
+  });
+
   it("awards each rarity once, removes inventory and pending together, and reloads", () => {
     const save = fresh();
     const loot = [0, 1, 2, 3].map((rarity) => ({
@@ -66,10 +78,10 @@ describe("dismantling powder", () => {
     save.pendingWeapons = loot.slice(2);
     const before = structuredClone(save);
     const next = dismantleWeapons(save, [...loot.map((w) => w.id), loot[0].id]);
-    expect(next.powder).toBe(44);
+    expect(next.powder).toBe(48);
     expect(next.inventory).toEqual(STARTERS);
     expect(next.pendingWeapons).toEqual([]);
-    expect(parseSave(JSON.stringify(next)).powder).toBe(44);
+    expect(parseSave(JSON.stringify(next)).powder).toBe(48);
     expect(save).toEqual(before);
     expect(() => dismantleWeapons(next, [loot[0].id])).toThrow();
   });

@@ -11,7 +11,11 @@ import {
 } from "./defs";
 import { STAGES, HARROW_BRANCH, troopCount, type StagePlan } from "./stages";
 import { BRANCH_15, campaignNumber } from "./campaign";
-import { applyWeaponGrowth, validWeaponGrowth } from "./weapon-growth";
+import {
+  applyWeaponGrowth,
+  validWeaponGrowth,
+  weaponLevel,
+} from "./weapon-growth";
 
 export type Difficulty = "normal" | "medium";
 export type Skill = "hp" | "aim" | "move" | "swap";
@@ -67,7 +71,8 @@ export const weaponVisualTier = (w: Weapon) => {
   return Number.isInteger(tier) ? Math.max(0, Math.min(4, tier)) : 0;
 };
 export const weaponYield = (w: Weapon) =>
-  ("format" in w && w.format === 2 ? YIELDS : [1, 3, 10, 30])[w.rarity];
+  ("format" in w && w.format === 2 ? YIELDS : [1, 3, 10, 30])[w.rarity] +
+  weaponLevel(w);
 
 /** Strict saved/network format validation; callers decide whether test data is allowed. */
 export function validNewWeapon(value: unknown): value is NewWeapon {
