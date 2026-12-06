@@ -73,7 +73,7 @@ export function mountSupplyMenu(
         .join(
           "／",
         )}になります。SR以上の1個を最後に配置します。武器はLv1でLRは対象外。同じ区分内は均等です。</small>
-      <small>所持済みバディは突破素材1個になります。確定演出やタップ・長押し・スキップで抽選結果は変わりません。</small>
+      <small>所持済みバディは突破素材${SUPPLY_RULES.duplicateBuddyFragments}個になります。確定演出やタップ・長押し・スキップで抽選結果は変わりません。</small>
     </section></div>`;
   const $ = <T extends HTMLElement>(selector: string) =>
     host.querySelector<T>(selector)!;
