@@ -3,6 +3,7 @@ import {
   rollVariance,
   COSTS,
   SKILLS,
+  makeWeapon,
   victoryCoins,
 } from "../src/shared/progression";
 import {
@@ -54,6 +55,21 @@ it("ST4 supplies exactly the fourth token; repeat wins fund respec and weapon sa
   const coins = s.coins;
   s = allocate(s, s.selectedSoldier, { hp: 0, aim: 0, move: 0, swap: 0 });
   expect(s.coins).toBe(coins - 500);
+});
+it("returns the SSR rarity yield and weapon level as powder when dismantling", () => {
+  const save = freshProgress("normal");
+  const weapon = makeWeapon(
+    "level-40",
+    "rifle",
+    3,
+    { power: 0, reload: 0, range: 0, rate: 0 },
+    false,
+    0,
+  );
+  save.inventory.push({ ...weapon, level: 40 });
+  const next = dismantle(save, [weapon.id]);
+  expect(next.powder).toBe(save.powder + 50);
+  expect(next.inventory.some((item) => item.id === weapon.id)).toBe(false);
 });
 it("seeded variance draws respect all five probability bands", () => {
   let seed = 937;

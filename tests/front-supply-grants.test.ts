@@ -7,6 +7,7 @@ import {
   type SupplyProgress,
 } from "../src/shared/supply-grants";
 import { SOLO_STAGE_IDS } from "../src/shared/campaign";
+import { japanWeek } from "../src/shared/calendar";
 import { recordWeekly } from "../src/shared/weekly-missions";
 import { freshProgress } from "../src/client/progression-save";
 import { validSupplyCredit } from "../src/shared/supply-contract";
@@ -78,7 +79,7 @@ function fixture() {
     async save(run: string, missions?: Record<string, boolean[]>) {
       const state = structuredClone(rows.get("vault")) as any;
       const save = state.save;
-      save.receipts.push(run);
+      if (!save.receipts.includes(run)) save.receipts.push(run);
       save.weeklyPending = [run];
       if (missions) save.missions = missions;
       return playerVault(
@@ -177,6 +178,57 @@ describe("進行からの券の集計", () => {
     expect((await f.supply()).tickets).toBe(12);
     expect((f.rows.get("vault") as any).save.supplyEarned).toBeUndefined();
   });
+  it("週10回到達後の同期では当日初クリア分だけ付与する", async () => {
+    const f = fixture();
+    const monday = start + 120000;
+    f.setNow(monday);
+    await f.init();
+    for (let n = 0; n < 10; n++) {
+      expect((await f.save(`monday-${n}`)).status).toBe(200);
+    }
+    expect((await f.supply()).tickets).toBe(21);
+
+    f.setNow(monday + 86400000);
+    expect((await f.save("tuesday-first")).status).toBe(200);
+    expect((await f.supply()).tickets).toBe(22);
+    expect((await f.save("tuesday-second")).status).toBe(200);
+    expect((await f.supply()).tickets).toBe(22);
+    expect((f.rows.get("vault") as any).save.weekly.campaign).toHaveLength(10);
+
+    f.setNow(monday + 2 * 86400000);
+    expect((await f.save("tuesday-first")).status).toBe(200);
+    expect((await f.supply()).tickets).toBe(22);
+    expect((await f.save("wednesday-first")).status).toBe(200);
+    expect((await f.supply()).tickets).toBe(23);
+  });
+  it.each([false, true])(
+    "週10回到達済みの初期化で新規の保留クリアがある場合だけ当日券を付与する（新規あり: %s）",
+    async (hasNewClear) => {
+      const f = fixture();
+      const save = freshProgress("normal");
+      const campaign = Array.from({ length: 10 }, (_, n) => `clear-${n}`);
+      save.weekly = {
+        week: japanWeek(start),
+        campaign,
+        defense: [],
+        claimed: [],
+      };
+      const pending = hasNewClear ? ["offline-first", "offline-second"] : [];
+      save.receipts = [...campaign, ...pending];
+      save.weeklyPending = [campaign[0], ...pending];
+      await f.init(save);
+
+      const tickets = hasNewClear ? 11 : 10;
+      expect((await f.supply()).tickets).toBe(tickets);
+      expect((f.rows.get("vault") as any).save.weekly.campaign).toEqual(
+        campaign,
+      );
+      if (hasNewClear) {
+        expect((await f.save("same-day")).status).toBe(200);
+        expect((await f.supply()).tickets).toBe(tickets);
+      }
+    },
+  );
   it("内部呼出し失敗・口座書込失敗でも減額せず再試行で追いつく", async () => {
     const f = fixture();
     await f.init();

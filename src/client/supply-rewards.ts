@@ -1,8 +1,6 @@
 import { bank, validateProgress, type ProgressSave } from "./progression-save";
-import {
-  freshBuddyProgress,
-  BUDDY_RECRUIT_RULES,
-} from "../shared/buddy-progression";
+import { freshBuddyProgress } from "../shared/buddy-progression";
+import { SUPPLY_RULES } from "../shared/supply-policy";
 import {
   validSupplyReceipt,
   supplyReceiptKey,
@@ -36,7 +34,7 @@ export function applySupplyReceipt(save: ProgressSave, receipt: SupplyReceipt) {
     } else {
       const buddies = next.buddies ?? (next.buddies = freshBuddyProgress());
       if (buddies.owned[reward.buddyId]) {
-        buddies.fragments += BUDDY_RECRUIT_RULES.duplicateFragments;
+        buddies.fragments += SUPPLY_RULES.duplicateBuddyFragments;
       } else {
         buddies.owned[reward.buddyId] = { xp: 0, breakthrough: 0 };
       }
