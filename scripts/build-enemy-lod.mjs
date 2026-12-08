@@ -16,11 +16,11 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { parseGlb } from "./inspect-enemy-glb.mjs";
 
 // 対象と段の比率（元の三角形数に対する目標）。決定根拠は計測記録を参照。
+// HARROW はモデルの作り直し中で造形が未確定のため対象外（常に元のモデル）。
 export const LOD_TARGETS = {
   pleat: [0.3],
   leaper: [0.3],
   hound: [0.4],
-  harrow: [0.3],
 };
 const OUTPUT = "src/client/enemy-lod-data.ts";
 const motionSource = readFileSync("src/client/enemy-motion-assets.ts", "utf8");

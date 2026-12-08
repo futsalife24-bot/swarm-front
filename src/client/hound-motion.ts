@@ -6,7 +6,7 @@ import { enemyIdleClip } from "./enemy-idle-clip";
 import { enemyWindupClip } from "./enemy-windup-clip";
 import { polishHarrowFlight } from "./harrow-motion-polish";
 import { trsPalette, TRS_PALETTE_GLSL } from "./motion-trs";
-import { enemyLodIndices, mergeLodIndices } from "./enemy-lod";
+import { enemyLodIndices } from "./enemy-lod";
 import {
   ENEMY_MOTION_FILES,
   type EnemyMotionName,
@@ -269,12 +269,13 @@ export function loadEnemyMotion(
         console.warn("Enemy LOD unavailable", name, error);
         return null;
       });
-      let drawLod = lod ?? undefined;
+      // HARROW は LOD の対象外（モデル作り直し中）。下の材質結合で部位の対応も変わるため、
+      // 遠距離組を持たせず常に元のモデルで描く。
+      const drawLod = name === "harrow" ? undefined : (lod ?? undefined);
       // Identical skin bindings permit material batches without changing vertices,
       // weights or authored animation. Keep the source scene intact for inspection.
       let drawMeshes = meshes;
       if (name === "harrow") {
-        const lodGroups: (T.BufferAttribute | null)[] = [];
         const groups = new Map<T.Material, T.SkinnedMesh[]>();
         for (const mesh of meshes) {
           if (Array.isArray(mesh.material))
@@ -286,21 +287,12 @@ export function loadEnemyMotion(
         drawMeshes = [...groups].map(([material, group]) => {
           const geometry = mergeGeometries(group.map((mesh) => mesh.geometry));
           if (!geometry) throw new Error("HARROW geometry batch mismatch");
-          lodGroups.push(
-            lod
-              ? mergeLodIndices(
-                  group.map((mesh) => mesh.geometry),
-                  group.map((mesh) => lod[meshes.indexOf(mesh)]),
-                )
-              : null,
-          );
           const mesh = new T.SkinnedMesh(geometry, material);
           mesh.name = `HARROW / ${material.name}`;
           mesh.bind(skeleton, meshes[0].bindMatrix);
           mesh.matrixWorld.copy(meshes[0].matrixWorld);
           return mesh;
         });
-        drawLod = lod ? lodGroups : undefined;
       }
       return {
         model,

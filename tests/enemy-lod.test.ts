@@ -10,7 +10,6 @@ import {
   ENEMY_LOD_RETURN,
   enemyLodIndices,
   lodDistanceScale,
-  mergeLodIndices,
 } from "../src/client/enemy-lod";
 import { ENEMY_LOD_DATA } from "../src/client/enemy-lod-data";
 import {
@@ -92,18 +91,17 @@ describe("遠距離用インデックスの生成物", () => {
     expect(await enemyLodIndices("prism", [meshes[0].geometry])).toBeNull();
   });
 
-  it("結合した部位は結合後の頂点番号へずらして連結する", () => {
-    const a = new T.BufferGeometry();
-    a.setAttribute("position", new T.Float32BufferAttribute(new Array(9), 3));
-    a.setIndex([0, 1, 2]);
-    const b = new T.BufferGeometry();
-    b.setAttribute("position", new T.Float32BufferAttribute(new Array(12), 3));
-    b.setIndex([0, 1, 2, 1, 2, 3]);
-    const merged = mergeLodIndices(
-      [a, b],
-      [null, new T.BufferAttribute(new Uint16Array([1, 2, 3]), 1)],
-    );
-    expect([...(merged.array as Uint16Array)]).toEqual([0, 1, 2, 4, 5, 6]);
+  it("HARROW は対象外（作り直し中のため、どの距離でも元のモデル）", async () => {
+    expect([...TARGETS].sort()).toEqual(["hound", "leaper", "pleat"]);
+    expect(ENEMY_LOD_DISTANCE.harrow).toBeUndefined();
+    expect(ENEMY_LOD_DATA.harrow).toBeUndefined();
+    const { meshes } = await skinnedMeshes("harrow");
+    expect(
+      await enemyLodIndices(
+        "harrow",
+        meshes.map((m) => m.geometry),
+      ),
+    ).toBeNull();
   });
 
   it("画角を絞ると同じ距離でも遠い扱いを近くへ寄せる", () => {

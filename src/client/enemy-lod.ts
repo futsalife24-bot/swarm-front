@@ -9,13 +9,13 @@ import {
 /**
  * 遠距離で低ポリ側へ切り替える距離（カメラからの m、通常画角換算）。
  * 対象と距離は実測と見た目比較で決めた（scripts/measure-render-load.mjs）。
- * 載っていない種族は常に元のモデルで描く。
+ * 載っていない種族は常に元のモデルで描く。HARROW はモデルの作り直し中で
+ * 造形が未確定のため対象外。
  */
 export const ENEMY_LOD_DISTANCE: Partial<Record<EnemyMotionName, number>> = {
   pleat: 45,
   leaper: 45,
   hound: 45,
-  harrow: 50,
 };
 /** 近づく時は少し手前まで低ポリを保ち、境目での往復切り替えを防ぐ。 */
 export const ENEMY_LOD_RETURN = 0.88;
@@ -75,30 +75,6 @@ export async function enemyLodIndices(
     return new T.BufferAttribute(indices, 1);
   });
   return result.some(Boolean) ? result : null;
-}
-
-/** HARROW のように材質ごとに結合する場合、結合後の頂点番号へずらして連結する。 */
-export function mergeLodIndices(
-  geometries: readonly T.BufferGeometry[],
-  lods: readonly (T.BufferAttribute | null)[],
-): T.BufferAttribute {
-  const parts = geometries.map((g, i) => lods[i] ?? g.index!);
-  const total = parts.reduce((n, p) => n + p.count, 0);
-  const vertices = geometries.reduce(
-    (n, g) => n + g.getAttribute("position").count,
-    0,
-  );
-  const out =
-    vertices > 65535 ? new Uint32Array(total) : new Uint16Array(total);
-  let offset = 0,
-    base = 0;
-  geometries.forEach((g, i) => {
-    const p = parts[i];
-    for (let k = 0; k < p.count; k++) out[offset + k] = p.getX(k) + base;
-    offset += p.count;
-    base += g.getAttribute("position").count;
-  });
-  return new T.BufferAttribute(out, 1);
 }
 
 /** 画角を絞ると遠くの敵も大きく映るため、画面上の大きさで距離を換算する。 */
