@@ -1,10 +1,15 @@
 // 定点計測: 実Rendererに毎回同じ密集場面を描かせ、同じ指標を同じ形式で記録し、前回と比較する。
 // PCの実Chromeでの相対比較であり、スマホ実機の性能・発熱の保証ではない。ゲーム本体は変更しない。
+// 固定の描画ベンチであり、本番の60fps制御（FramePacer の間引き）を再現する計測ではない。
+// rAF ごとに固定の 1/60 秒ぶんを描くので、rAF の回数は表示の更新頻度に縛られる。
 //
 // 実行例:
 //   node scripts/perf-baseline.mjs
 //   node scripts/perf-baseline.mjs --trials=3 --out=D:/perf-baseline
 // 出力: <out>/<UTC時刻>-<HEAD7桁>.json と <out>/history.jsonl（既定 out は dist-validation/perf-baseline、Git管理外）
+// history.jsonl に入るのは正式な記録だけ。未コミット差分あり・素材の読み込み不備・実行エラーの回は
+// 個別の JSON に理由付きで残し、履歴には入れない。
+// 検証用: --fail-asset=<URLの一部> を付けると、その素材だけ 404 を返す（履歴が更新されないことの確認用）。
 import { build } from "esbuild";
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -16,7 +21,10 @@ import fs from "node:fs";
 import {
   compareSummaries,
   conditionsKey,
+  DIRTY_REASON,
+  exclusionReasons,
   findPrevious,
+  refreshHz,
   summarizeTrial,
   summarizeTrials,
 } from "./perf-baseline-stats.mjs";
@@ -41,19 +49,35 @@ const warmup = integer("warmup", 180, 0);
 const samples = integer("samples", 600, 10);
 const trialCount = integer("trials", 3, 1);
 const timeout = integer("timeout", 240000, 1000);
+// 素材の読み込み待ちの上限(ms)。このPCでは数秒で落ち着く（旧方式の記録では 16〜27 秒待っていた）。
+const assetWait = integer("asset-wait", 60000, 1000);
+const failAsset = options["fail-asset"] || null;
 const out = path.resolve(options.out ?? "dist-validation/perf-baseline");
 fs.mkdirSync(out, { recursive: true });
 
 const SCENARIO = "dense-crawler-97";
+// 場面の作り方（配置・演出の出し方・カメラ）を変えたら上げる。上げると過去の記録とは比較しない。
+const SCENARIO_VERSION = 1;
 const VIEWPORT = [844, 390];
 const SEED = 4520;
 const ENEMIES = 97;
+const EFFECTS_PER_FRAME = 12;
 const QUALITY = 1;
-const FRAME_RATE = 60;
+// Renderer へ渡す設定値。このベンチは rAF ごとに描くので、60Hz を超える表示では上限として働かない。
+const RENDERER_FRAME_RATE = 60;
+// 読み込み中の素材が0件のフレームがこの回数続いたら、読み込み完了とみなす。
+const QUIET_FRAMES = 30;
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const head = git("rev-parse", "HEAD");
-const dirty = git("status", "--porcelain", "--", "src", "public").length > 0;
+// 計測対象（src・public）と計測スクリプト自身に未コミットの差分があれば dirty。
+const DIRTY_PATHS = [
+  "src",
+  "public",
+  "scripts/perf-baseline.mjs",
+  "scripts/perf-baseline-stats.mjs",
+];
+const dirty = git("status", "--porcelain", "--", ...DIRTY_PATHS).length > 0;
 
 const bundle = await build({
   stdin: {
@@ -63,16 +87,23 @@ const bundle = await build({
     import {Renderer} from './src/client/render';
     import {createFrontRun} from './src/shared/front-run';
     import {spawn} from './src/shared/game';
-    window.measure = async ({warmup,samples,seed,enemies,quality,frameRate}) => {
+    window.measure = async ({warmup,samples,seed,enemies,effectsPerFrame,quality,rendererFrameRate,assetWait,quietFrames}) => {
       let randomSeed=seed;
       Math.random=()=>{randomSeed=(Math.imul(randomSeed,1664525)+1013904223)>>>0;return randomSeed/4294967296;};
-      let pendingAssets=0;
+      performance.setResourceTimingBufferSize(4000);
+      const raf=()=>new Promise(requestAnimationFrame);
+      // 表示の更新頻度: 何も描かずに rAF の間隔を取る（最初の30回は捨てる）。
+      const idle=[];let idlePrev=performance.now();
+      for(let i=0;i<120;i++){await raf();const now=performance.now();if(i>=30)idle.push(now-idlePrev);idlePrev=now;}
+      let pending=0,pendingMax=0,measuring=false;
       const assetErrors=[];
-      T.DefaultLoadingManager.onStart=(_u,loaded,total)=>{pendingAssets=total-loaded;};
-      T.DefaultLoadingManager.onProgress=(_u,loaded,total)=>{pendingAssets=total-loaded;};
-      T.DefaultLoadingManager.onError=url=>assetErrors.push(url);
+      const track=(loaded,total)=>{pending=total-loaded;if(measuring)pendingMax=Math.max(pendingMax,pending);};
+      T.DefaultLoadingManager.onStart=(_u,loaded,total)=>track(loaded,total);
+      T.DefaultLoadingManager.onProgress=(_u,loaded,total)=>track(loaded,total);
+      T.DefaultLoadingManager.onError=url=>assetErrors.push(String(url));
+      const fetched=()=>performance.getEntriesByType('resource').length;
       const view=new Renderer(document.querySelector('canvas'),enemies+23);
-      view.quality=quality;view.frameRate=frameRate;view.mapAssets.setQuality(quality);view.resize();
+      view.quality=quality;view.frameRate=rendererFrameRate;view.mapAssets.setQuality(quality);view.resize();
       const world=createFrontRun({runId:'perf-baseline',seed,players:[{id:'p0'}]},0).world;
       world.phase='battle';world.enemies=[];world.events=[];
       Object.assign(world.players[0],{x:0,y:0,z:20});
@@ -81,20 +112,30 @@ const bundle = await build({
       const gpuRenderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null;
       const draw=(frame)=>{
         world.time=frame/60;
-        for(let i=0;i<12;i++)view.combat.add(i%2?'spark':'bullet',(i%6)*3-8,1,(frame%12)-6,.3,.25,0xff9944,new T.Vector3(0,0,-2));
+        for(let i=0;i<effectsPerFrame;i++)view.combat.add(i%2?'spark':'bullet',(i%6)*3-8,1,(frame%12)-6,.3,.25,0xff9944,new T.Vector3(0,0,-2));
         view.render(world,'p0',1/60,0,-.15,undefined,true,false,false,true);
       };
-      // 素材の読込待ち（最大30秒）。待ち切れなければ記録に残す。
-      const loadStart=performance.now();let frame=0;
-      while(pendingAssets>0&&performance.now()-loadStart<30000){await new Promise(requestAnimationFrame);draw(frame++);}
-      const frames=[],cpu=[];let previous=performance.now();
-      for(let i=0;i<warmup+samples;i++){
-        await new Promise(requestAnimationFrame);
-        const now=performance.now();if(i>=warmup)frames.push(now-previous);previous=now;
-        const begin=performance.now();draw(frame++);
-        if(i>=warmup)cpu.push(performance.now()-begin);
+      // 素材の読み込み待ち。読み込み中が0件で、新しい取得も無いフレームが quietFrames 回続くまで描き続ける。
+      const loadStart=performance.now();let frame=0,quiet=0,seen=fetched();
+      while(quiet<quietFrames&&performance.now()-loadStart<assetWait){
+        await raf();draw(frame++);
+        const now=fetched();quiet=pending>0||now!==seen?0:quiet+1;seen=now;
       }
-      return {frames,cpu,gpuRenderer,pendingAssets,assetErrors,loadWaitMs:performance.now()-loadStart,
+      const loadWaitMs=performance.now()-loadStart,settled=quiet>=quietFrames;
+      const intervals=[],work=[];let previous=performance.now();
+      let pendingAtStart=0,fetchedAtStart=0,errorsAtStart=0,trianglesAtStart=0;
+      for(let i=0;i<warmup+samples;i++){
+        await raf();
+        if(i===warmup){pendingAtStart=pending;pendingMax=pending;measuring=true;fetchedAtStart=fetched();errorsAtStart=assetErrors.length;}
+        const now=performance.now();if(i>=warmup)intervals.push(now-previous);previous=now;
+        const begin=performance.now();draw(frame++);
+        if(i>=warmup)work.push(performance.now()-begin);
+        if(i===warmup)trianglesAtStart=view.renderer.info.render.triangles;
+      }
+      const names=performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname);
+      const during=names.slice(fetchedAtStart);
+      return {intervals,work,idle,gpuRenderer,loadWaitMs,fetchedNames:names.slice(0,fetchedAtStart),
+        assets:{settled,pendingAtStart,pendingMax,errors:assetErrors,errorsAtStart,fetchedAtStart,fetchedDuringMeasure:during,trianglesAtStart},
         drawCalls:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles,
         geometries:view.renderer.info.memory.geometries,textures:view.renderer.info.memory.textures,
         enemies:world.enemies.length,effects:view.combat.items.length};
@@ -126,6 +167,7 @@ const server = createServer((req, res) => {
     "." + decodeURIComponent(new URL(req.url, "http://localhost").pathname),
   );
   if (
+    (failAsset && req.url.includes(failAsset)) ||
     !file.startsWith(root + path.sep) ||
     !fs.existsSync(file) ||
     !fs.statSync(file).isFile()
@@ -154,9 +196,13 @@ const conditions = {
   trials: trialCount,
   gpu,
   quality: QUALITY,
-  frameRate: FRAME_RATE,
+  rendererFrameRate: RENDERER_FRAME_RATE,
+  scenarioVersion: SCENARIO_VERSION,
   seed: SEED,
   enemies: ENEMIES,
+  effectsPerFrame: EFFECTS_PER_FRAME,
+  // 1フレームぶんとして描画へ渡す時間（秒）。実時間ではなく固定値。
+  renderStepSeconds: 1 / 60,
 };
 const cpuModel = os.cpus()[0]?.model ?? "unknown";
 const machineId = createHash("sha256")
@@ -164,7 +210,7 @@ const machineId = createHash("sha256")
   .digest("hex")
   .slice(0, 12);
 const record = {
-  format: "swarm-perf-baseline/1",
+  format: "swarm-perf-baseline/2",
   scenario: SCENARIO,
   conditionsKey: conditionsKey(conditions),
   recordedAt: new Date().toISOString(),
@@ -178,14 +224,23 @@ const record = {
     node: process.version,
     browser: browser.version(),
     gpuRenderer: null,
+    // 何も描かない rAF の間隔から見積もった表示の更新頻度（試行間の中央値）。
+    refreshHz: null,
   },
   conditions,
   trials: [],
   summary: null,
+  // 1回目の試行が計測開始までに取得した素材のパス。
+  assetList: [],
+  // 正式な記録か。false のときは excluded に理由が入り、history.jsonl には入れない。
+  official: false,
+  excluded: [],
   previous: null,
+  comparison: null,
   delta: null,
   errors: [],
 };
+const refreshSamples = [];
 let failure = null;
 try {
   for (let t = 0; t < trialCount; t++) {
@@ -195,6 +250,17 @@ try {
       serviceWorkers: "block",
     });
     page.on("pageerror", (e) => record.errors.push(e.message));
+    // 取得に失敗した素材（404 など）は、読み込み管理を通らないものも含めてここで拾う。
+    const failedRequests = [];
+    page.on("requestfailed", (r) =>
+      failedRequests.push(
+        `${new URL(r.url()).pathname} ${r.failure()?.errorText ?? ""}`.trim(),
+      ),
+    );
+    page.on("response", (r) => {
+      if (r.status() >= 400)
+        failedRequests.push(`${new URL(r.url()).pathname} ${r.status()}`);
+    });
     await page.goto("http://127.0.0.1:" + server.address().port);
     await page.addScriptTag({
       content: bundle.outputFiles.find((f) => f.path.endsWith(".js")).text,
@@ -210,8 +276,11 @@ try {
         samples,
         seed: SEED,
         enemies: ENEMIES,
+        effectsPerFrame: EFFECTS_PER_FRAME,
         quality: QUALITY,
-        frameRate: FRAME_RATE,
+        rendererFrameRate: RENDERER_FRAME_RATE,
+        assetWait,
+        quietFrames: QUIET_FRAMES,
       }),
       new Promise((_, reject) => {
         timer = setTimeout(
@@ -225,8 +294,10 @@ try {
     if (t === 0)
       await page.screenshot({ path: path.join(out, "last-scene.png") });
     record.machine.gpuRenderer ??= value.gpuRenderer;
+    refreshSamples.push(refreshHz(value.idle));
+    if (t === 0) record.assetList = value.fetchedNames;
     record.trials.push({
-      ...summarizeTrial(value.frames, value.cpu),
+      ...summarizeTrial(value.intervals, value.work),
       drawCalls: value.drawCalls,
       triangles: value.triangles,
       geometries: value.geometries,
@@ -235,13 +306,30 @@ try {
         metrics.metrics.find((x) => x.name === "JSHeapUsedSize")?.value ?? null,
       enemies: value.enemies,
       effects: value.effects,
-      pendingAssets: value.pendingAssets,
-      assetErrors: value.assetErrors.length,
+      refreshHz: refreshHz(value.idle),
       loadWaitMs: Math.round(value.loadWaitMs),
+      assets: {
+        // 読み込み待ちが上限までに落ち着いたか。
+        settled: value.assets.settled,
+        pendingAtStart: value.assets.pendingAtStart,
+        pendingMax: value.assets.pendingMax,
+        errors: value.assets.errors,
+        fetchedAtStart: value.assets.fetchedAtStart,
+        fetchedDuringMeasure: value.assets.fetchedDuringMeasure,
+        failedRequests,
+        // 計測の最初と最後のフレームの三角形数（参考）。演出の増減で数百の幅は毎回揺れるので、
+        // 正式かどうかの判定には使わない。モデルが途中で差し替わると桁の違う差になる。
+        trianglesAtStart: value.assets.trianglesAtStart,
+        trianglesAtEnd: value.triangles,
+      },
     });
     await page.close();
   }
   record.summary = summarizeTrials(record.trials);
+  const rates = refreshSamples.filter((x) => Number.isFinite(x));
+  record.machine.refreshHz = rates.length
+    ? rates.sort((a, b) => a - b)[rates.length >> 1]
+    : null;
 } catch (error) {
   failure = error;
   record.errors.push(String(error?.stack ?? error));
@@ -254,44 +342,92 @@ const historyFile = path.join(out, "history.jsonl");
 const history = fs.existsSync(historyFile)
   ? fs.readFileSync(historyFile, "utf8").split("\n").filter(Boolean)
   : [];
-const previous = findPrevious(history, record.conditionsKey, machineId);
-if (previous && record.summary) {
+record.excluded = exclusionReasons({
+  dirty,
+  errors: record.errors,
+  trials: record.trials,
+  expectedTrials: trialCount,
+});
+record.official = !!record.summary && record.excluded.length === 0;
+// 素材の不備・実行エラーの回は比較しない。未コミット差分だけの回は、参考として直前の正式記録と比べる。
+const measurable =
+  !!record.summary &&
+  record.excluded.every((reason) => reason === DIRTY_REASON);
+const found = measurable
+  ? findPrevious(history, {
+      conditionsKey: record.conditionsKey,
+      machineId,
+      gpuRenderer: record.machine.gpuRenderer,
+      refreshHz: record.machine.refreshHz,
+      browser: record.machine.browser,
+    })
+  : { row: null, notes: [], skipped: {} };
+const previous = found.row;
+if (previous) {
   record.previous = {
     recordedAt: previous.recordedAt,
     head: previous.head,
+    browser: previous.browser,
+    refreshHz: previous.refreshHz,
     summary: previous.summary,
   };
   record.delta = compareSummaries(previous.summary, record.summary);
 }
+record.comparison = {
+  compared: !!previous,
+  // true のときは参考比較（今回が正式な記録ではない）。
+  reference: !!previous && !record.official,
+  notes: found.notes,
+  // 条件とマシンは同じだが前回値に使わなかった履歴の、理由ごとの件数。
+  skipped: found.skipped,
+};
 const stamp = record.recordedAt.replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
 const file = path.join(out, `${stamp}-${head.slice(0, 7)}.json`);
 fs.writeFileSync(file, JSON.stringify(record, null, 2));
-if (record.summary && !record.errors.length)
+if (record.official)
   fs.appendFileSync(
     historyFile,
     JSON.stringify({
+      format: record.format,
+      official: true,
       recordedAt: record.recordedAt,
       head,
       dirty,
       conditionsKey: record.conditionsKey,
       machineId,
       gpuRenderer: record.machine.gpuRenderer,
+      refreshHz: record.machine.refreshHz,
+      browser: record.machine.browser,
       summary: record.summary,
       file: path.basename(file),
     }) + "\n",
   );
-
 const s = record.summary ?? {};
 console.log(`記録: ${file}`);
 console.log(
-  `fps平均 ${s.fpsAvg} / 下位5% ${s.fpsLow5} / 下位1% ${s.fpsLow1} · フレームp95 ${s["frameMs.p95"]}ms p99 ${s["frameMs.p99"]}ms · CPU p95 ${s["cpuMs.p95"]}ms · drawCalls ${s.drawCalls} · 三角形 ${s.triangles} · ヒープ ${s.heapBytes}`,
+  `rAF回数/秒 平均 ${s.rafFpsAvg} / 下位5% ${s.rafFpsLow5} / 下位1% ${s.rafFpsLow1} · rAF間隔 p95 ${s["rafIntervalMs.p95"]}ms p99 ${s["rafIntervalMs.p99"]}ms · 1フレームの処理 p95 ${s["frameWorkMs.p95"]}ms · drawCalls ${s.drawCalls} · 三角形 ${s.triangles} · ヒープ ${s.heapBytes}（最後の3つは各試行の終了時点の値）`,
 );
-if (record.delta)
+console.log(
+  `表示の更新頻度 約${record.machine.refreshHz}Hz · ${record.machine.gpuRenderer}`,
+);
+if (record.official) console.log("正式な記録として履歴に追加しました");
+else
   console.log(
-    `前回(${record.previous.recordedAt} ${record.previous.head.slice(0, 7)})との差: ${JSON.stringify(record.delta)}`,
+    `正式な記録ではありません（履歴には追加しません）: ${record.excluded.join(" / ") || "計測が完了していません"}`,
   );
-else console.log("同条件・同マシンの前回記録なし（今回が基準）");
-if (failure || record.errors.length) {
-  console.error(record.errors.join("\n"));
+for (const [reason, count] of Object.entries(record.comparison.skipped))
+  console.log(`前回値に使わなかった履歴: ${reason} ${count}件`);
+if (record.delta) {
+  console.log(
+    `${record.comparison.reference ? "参考比較 " : ""}前回(${record.previous.recordedAt} ${record.previous.head.slice(0, 7)})との差: ${JSON.stringify(record.delta)}`,
+  );
+  for (const note of record.comparison.notes) console.log(`注意: ${note}`);
+} else if (measurable)
+  console.log(
+    "比較できる前回の正式な記録なし（同じ条件・マシン・実GPU・更新頻度）",
+  );
+// 未コミット差分だけの回（参考計測）は成功として終える。素材の不備・実行エラーの回は失敗。
+if (failure || record.errors.length || (!record.official && !measurable)) {
+  if (record.errors.length) console.error(record.errors.join("\n"));
   process.exit(1);
 }
