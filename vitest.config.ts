@@ -87,6 +87,7 @@ export default defineConfig({
       "tests/turn-in-place.test.ts",
       "tests/hound-motion.test.ts",
       "tests/structure-motion.test.ts",
+      "tests/enemy-lod.test.ts",
       "tests/enemy-report-motion.test.ts",
       "tests/anomaly-consistency.test.ts",
       "tests/maps.test.ts",

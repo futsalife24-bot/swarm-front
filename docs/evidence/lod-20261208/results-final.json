@@ -1,0 +1,4278 @@
+{
+  "origin": "http://127.0.0.1:5190",
+  "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "scenes": [
+    {
+      "scene": "lobby",
+      "lod": false,
+      "calls": 358,
+      "triangles": 896374,
+      "frameMs": {
+        "median": 26.1,
+        "p90": 33.2,
+        "min": 17.5
+      },
+      "enemies": 0,
+      "cameraDistance": null,
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        22.4,
+        24.8,
+        25.7,
+        26.1,
+        27.2,
+        32.9,
+        33.6
+      ]
+    },
+    {
+      "scene": "lobby",
+      "lod": true,
+      "calls": 358,
+      "triangles": 896374,
+      "frameMs": {
+        "median": 27.4,
+        "p90": 36.3,
+        "min": 17.3
+      },
+      "enemies": 0,
+      "cameraDistance": null,
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        18.5,
+        19.4,
+        19.8,
+        27.4,
+        27.5,
+        27.9,
+        30
+      ]
+    },
+    {
+      "scene": "normal",
+      "lod": false,
+      "calls": 378,
+      "triangles": 998900,
+      "frameMs": {
+        "median": 31,
+        "p90": 44.7,
+        "min": 16.3
+      },
+      "enemies": 12,
+      "cameraDistance": {
+        "min": 20.1,
+        "max": 55
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 45216,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 25432,
+          "draws": 4,
+          "instances": 2
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 20512,
+          "draws": 4,
+          "instances": 4
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 7838,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 3528,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 4,
+          "far": 0
+        },
+        "ant": {
+          "near": 4,
+          "far": 0
+        },
+        "spider": {
+          "near": 2,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        28.2,
+        28.9,
+        29.9,
+        31,
+        31.6,
+        40.6,
+        43.5
+      ]
+    },
+    {
+      "scene": "normal",
+      "lod": true,
+      "calls": 378,
+      "triangles": 998900,
+      "frameMs": {
+        "median": 28.5,
+        "p90": 45.8,
+        "min": 18.9
+      },
+      "enemies": 12,
+      "cameraDistance": {
+        "min": 20.1,
+        "max": 55
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 45216,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 25432,
+          "draws": 4,
+          "instances": 2
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 20512,
+          "draws": 4,
+          "instances": 4
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 7838,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 3528,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 4,
+          "far": 0
+        },
+        "ant": {
+          "near": 4,
+          "far": 0
+        },
+        "spider": {
+          "near": 2,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        24.6,
+        25,
+        26.7,
+        28.5,
+        32.6,
+        35.8,
+        37.2
+      ]
+    },
+    {
+      "scene": "heavy",
+      "lod": false,
+      "calls": 378,
+      "triangles": 1237926,
+      "frameMs": {
+        "median": 25.3,
+        "p90": 29.9,
+        "min": 20.8
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 100.4
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 158256,
+          "draws": 4,
+          "instances": 14
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 76296,
+          "draws": 4,
+          "instances": 6
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 61536,
+          "draws": 4,
+          "instances": 12
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 31352,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 14112,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 14,
+          "far": 0
+        },
+        "ant": {
+          "near": 12,
+          "far": 0
+        },
+        "spider": {
+          "near": 6,
+          "far": 0
+        },
+        "spitter": {
+          "near": 4,
+          "far": 0
+        },
+        "hornet": {
+          "near": 4,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        23.2,
+        23.6,
+        24,
+        25.3,
+        28.8,
+        43.6,
+        45.9
+      ]
+    },
+    {
+      "scene": "heavy",
+      "lod": true,
+      "calls": 390,
+      "triangles": 1105310,
+      "frameMs": {
+        "median": 29,
+        "p90": 36.8,
+        "min": 19.5
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 100.4
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 85968,
+          "draws": 8,
+          "instances": 9
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 40672,
+          "draws": 8,
+          "instances": 4
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 36832,
+          "draws": 8,
+          "instances": 8
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 31352,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 14112,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 5,
+          "far": 9
+        },
+        "ant": {
+          "near": 4,
+          "far": 8
+        },
+        "spider": {
+          "near": 2,
+          "far": 4
+        },
+        "spitter": {
+          "near": 4,
+          "far": 0
+        },
+        "hornet": {
+          "near": 4,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        24.3,
+        24.5,
+        25.1,
+        29,
+        29.9,
+        37,
+        46.1
+      ]
+    },
+    {
+      "scene": "pleat40",
+      "lod": false,
+      "calls": 362,
+      "triangles": 1348534,
+      "frameMs": {
+        "median": 39.5,
+        "p90": 49.2,
+        "min": 31.9
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 105
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 452160,
+          "draws": 4,
+          "instances": 40
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 40,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        19.5,
+        26.1,
+        28,
+        39.5,
+        42.2,
+        43.1,
+        43.7
+      ]
+    },
+    {
+      "scene": "pleat40",
+      "lod": true,
+      "calls": 366,
+      "triangles": 1139702,
+      "frameMs": {
+        "median": 33.4,
+        "p90": 36.6,
+        "min": 25.8
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 105
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 243328,
+          "draws": 8,
+          "instances": 26
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 14,
+          "far": 26
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        18.7,
+        24.3,
+        32.5,
+        33.4,
+        36.2,
+        40.3,
+        40.7
+      ]
+    },
+    {
+      "scene": "bosses",
+      "lod": false,
+      "calls": 375,
+      "triangles": 1097405,
+      "frameMs": {
+        "median": 39.9,
+        "p90": 41.3,
+        "min": 35.6
+      },
+      "enemies": 9,
+      "cameraDistance": {
+        "min": 22.7,
+        "max": 50
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 100537,
+          "draws": 3,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 67824,
+          "draws": 4,
+          "instances": 6
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "FOUNDRY_ZERO_PRODUCTION": {
+          "triangles": 18680,
+          "draws": 5,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "CALYX_PRODUCTION": {
+          "triangles": 13990,
+          "draws": 5,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 1,
+          "far": 0
+        },
+        "crawler": {
+          "near": 6,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 1,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        31.3,
+        38.9,
+        39.6,
+        39.9,
+        40.2,
+        40.5,
+        41.5
+      ]
+    },
+    {
+      "scene": "bosses",
+      "lod": true,
+      "calls": 375,
+      "triangles": 1097405,
+      "frameMs": {
+        "median": 40.2,
+        "p90": 42,
+        "min": 31.1
+      },
+      "enemies": 9,
+      "cameraDistance": {
+        "min": 22.7,
+        "max": 50
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 100537,
+          "draws": 3,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 67824,
+          "draws": 4,
+          "instances": 6
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "FOUNDRY_ZERO_PRODUCTION": {
+          "triangles": 18680,
+          "draws": 5,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "CALYX_PRODUCTION": {
+          "triangles": 13990,
+          "draws": 5,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 1,
+          "far": 0
+        },
+        "crawler": {
+          "near": 6,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 1,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        30.7,
+        40,
+        40.1,
+        40.2,
+        40.2,
+        40.6,
+        41.6
+      ]
+    },
+    {
+      "scene": "harrowFar",
+      "lod": false,
+      "calls": 361,
+      "triangles": 1197985,
+      "frameMs": {
+        "median": 38.2,
+        "p90": 40.7,
+        "min": 27.5
+      },
+      "enemies": 3,
+      "cameraDistance": {
+        "min": 55.9,
+        "max": 91.1
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 301611,
+          "draws": 3,
+          "instances": 3
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 3,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        37.9,
+        38.1,
+        38.2,
+        38.2,
+        38.4,
+        38.4,
+        38.4
+      ]
+    },
+    {
+      "scene": "harrowFar",
+      "lod": true,
+      "calls": 361,
+      "triangles": 987406,
+      "frameMs": {
+        "median": 36.9,
+        "p90": 38.8,
+        "min": 27.1
+      },
+      "enemies": 3,
+      "cameraDistance": {
+        "min": 55.9,
+        "max": 91.1
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 91032,
+          "draws": 3,
+          "instances": 3
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 3
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        36.5,
+        36.8,
+        36.9,
+        36.9,
+        36.9,
+        37,
+        37.2
+      ]
+    }
+  ],
+  "looks": [
+    {
+      "file": "look-08m",
+      "variant": "off",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 26,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-08m",
+      "variant": "on",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 26,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-08m",
+      "variant": "forced",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 26,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 26,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-16m",
+      "variant": "off",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 18,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-16m",
+      "variant": "on",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 18,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-16m",
+      "variant": "forced",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 18,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 18,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-25m",
+      "variant": "off",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 9,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-25m",
+      "variant": "on",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 9,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-25m",
+      "variant": "forced",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": 9,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": 9,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-35m",
+      "variant": "off",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -1,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-35m",
+      "variant": "on",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -1,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-35m",
+      "variant": "forced",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -1,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -1,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-45m",
+      "variant": "off",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -11,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-45m",
+      "variant": "on",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -11,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-45m",
+      "variant": "forced",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -11,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -11,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-60m",
+      "variant": "off",
+      "calls": 378,
+      "triangles": 936888,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 1,
+          "far": 0
+        },
+        "ant": {
+          "near": 1,
+          "far": 0
+        },
+        "spider": {
+          "near": 1,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -26,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-60m",
+      "variant": "on",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -26,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "look-60m",
+      "variant": "forced",
+      "calls": 378,
+      "triangles": 916862,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 1
+        },
+        "ant": {
+          "near": 0,
+          "far": 1
+        },
+        "spider": {
+          "near": 0,
+          "far": 1
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "crawler",
+          "x": -6.4,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "ant",
+          "x": -3.2,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "spider",
+          "x": 0,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "spitter",
+          "x": 3.2,
+          "y": 0,
+          "z": -26,
+          "airborne": null
+        },
+        {
+          "kind": "hornet",
+          "x": 6.4,
+          "y": 6.5,
+          "z": -26,
+          "airborne": null
+        }
+      ]
+    },
+    {
+      "file": "harrow-30m",
+      "variant": "off",
+      "calls": 361,
+      "triangles": 996911,
+      "lod": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": 4,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-30m",
+      "variant": "on",
+      "calls": 361,
+      "triangles": 996911,
+      "lod": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": 4,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-30m",
+      "variant": "forced",
+      "calls": 361,
+      "triangles": 926718,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 1
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": 4,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-45m",
+      "variant": "off",
+      "calls": 361,
+      "triangles": 996911,
+      "lod": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -11,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-45m",
+      "variant": "on",
+      "calls": 361,
+      "triangles": 926718,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 1
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -11,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-45m",
+      "variant": "forced",
+      "calls": 361,
+      "triangles": 926718,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 1
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -11,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-60m",
+      "variant": "off",
+      "calls": 361,
+      "triangles": 996911,
+      "lod": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -26,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-60m",
+      "variant": "on",
+      "calls": 361,
+      "triangles": 926718,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 1
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -26,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-60m",
+      "variant": "forced",
+      "calls": 361,
+      "triangles": 926718,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 1
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -26,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-80m",
+      "variant": "off",
+      "calls": 361,
+      "triangles": 996911,
+      "lod": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -46,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-80m",
+      "variant": "on",
+      "calls": 361,
+      "triangles": 926718,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 1
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -46,
+          "airborne": false
+        }
+      ]
+    },
+    {
+      "file": "harrow-80m",
+      "variant": "forced",
+      "calls": 361,
+      "triangles": 926718,
+      "lod": {
+        "harrow": {
+          "near": 0,
+          "far": 1
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "enemies": [
+        {
+          "kind": "harrow",
+          "x": 0,
+          "y": 0,
+          "z": -46,
+          "airborne": false
+        }
+      ]
+    }
+  ],
+  "isolated": {
+    "normal": {
+      "off": {
+        "calls": 30,
+        "triangles": 102526,
+        "medianMs": 10,
+        "rounds": [
+          9.2,
+          9.9,
+          9.9,
+          10,
+          10,
+          10.1,
+          10.3,
+          10.6,
+          11.2
+        ]
+      },
+      "on": {
+        "calls": 30,
+        "triangles": 102526,
+        "medianMs": 10.3,
+        "rounds": [
+          9.8,
+          10,
+          10.1,
+          10.3,
+          10.3,
+          10.4,
+          10.5,
+          10.7,
+          10.8
+        ]
+      }
+    },
+    "heavy": {
+      "off": {
+        "calls": 30,
+        "triangles": 341552,
+        "medianMs": 13.8,
+        "rounds": [
+          13.4,
+          13.7,
+          13.7,
+          13.8,
+          13.8,
+          13.8,
+          13.9,
+          13.9,
+          13.9
+        ]
+      },
+      "on": {
+        "calls": 42,
+        "triangles": 208936,
+        "medianMs": 13.1,
+        "rounds": [
+          11.4,
+          12.9,
+          13,
+          13,
+          13.1,
+          13.1,
+          13.1,
+          13.1,
+          13.1
+        ]
+      }
+    },
+    "pleat40": {
+      "off": {
+        "calls": 14,
+        "triangles": 452160,
+        "medianMs": 14.4,
+        "rounds": [
+          14.2,
+          14.3,
+          14.4,
+          14.4,
+          14.4,
+          14.4,
+          14.4,
+          14.6,
+          14.7
+        ]
+      },
+      "on": {
+        "calls": 18,
+        "triangles": 243328,
+        "medianMs": 11.7,
+        "rounds": [
+          11.1,
+          11.4,
+          11.7,
+          11.7,
+          11.7,
+          11.7,
+          11.8,
+          11.8,
+          11.8
+        ]
+      }
+    },
+    "harrowFar": {
+      "off": {
+        "calls": 13,
+        "triangles": 301611,
+        "medianMs": 8.2,
+        "rounds": [
+          7.4,
+          7.6,
+          8,
+          8.2,
+          8.2,
+          8.4,
+          8.4,
+          8.6,
+          8.8
+        ]
+      },
+      "on": {
+        "calls": 13,
+        "triangles": 91032,
+        "medianMs": 5.8,
+        "rounds": [
+          4.9,
+          5.6,
+          5.8,
+          5.8,
+          5.8,
+          6.1,
+          6.2,
+          6.4,
+          6.5
+        ]
+      }
+    }
+  },
+  "encounter": {
+    "before": {
+      "harrow": {
+        "near": 0,
+        "far": 0
+      },
+      "calyx": {
+        "near": 0,
+        "far": 0
+      },
+      "crawler": {
+        "near": 0,
+        "far": 5
+      },
+      "ant": {
+        "near": 0,
+        "far": 1
+      },
+      "spider": {
+        "near": 0,
+        "far": 1
+      },
+      "spitter": {
+        "near": 1,
+        "far": 0
+      },
+      "hornet": {
+        "near": 1,
+        "far": 0
+      },
+      "boss": {
+        "near": 0,
+        "far": 0
+      }
+    },
+    "after": {
+      "harrow": {
+        "near": 0,
+        "far": 0
+      },
+      "calyx": {
+        "near": 0,
+        "far": 0
+      },
+      "crawler": {
+        "near": 5,
+        "far": 0
+      },
+      "ant": {
+        "near": 1,
+        "far": 0
+      },
+      "spider": {
+        "near": 1,
+        "far": 0
+      },
+      "spitter": {
+        "near": 1,
+        "far": 0
+      },
+      "hornet": {
+        "near": 1,
+        "far": 0
+      },
+      "boss": {
+        "near": 0,
+        "far": 0
+      }
+    }
+  },
+  "motionSame": true,
+  "errors": []
+}

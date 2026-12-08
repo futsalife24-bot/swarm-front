@@ -1,0 +1,402 @@
+{
+  "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "harrowSweep": {
+    "frames": 482,
+    "framesWithFar": 0,
+    "hasLod": false,
+    "farParts": 0,
+    "nearAlways1": true,
+    "distinctTriangles": 1,
+    "minTri": 996911,
+    "maxTri": 996911,
+    "sample": [
+      {
+        "i": 0,
+        "target": 30,
+        "distance": 34.16,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 56,
+        "target": 44,
+        "distance": 42.871,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 80,
+        "target": 50,
+        "distance": 48.871,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 120,
+        "target": 60,
+        "distance": 58.871,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 240,
+        "target": 90,
+        "distance": 88.871,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 241,
+        "target": 90,
+        "distance": 89.076,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 361,
+        "target": 60,
+        "distance": 61.129,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 401,
+        "target": 50,
+        "distance": 51.129,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 425,
+        "target": 44,
+        "distance": 45.129,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      },
+      {
+        "i": 481,
+        "target": 30,
+        "distance": 31.129,
+        "near": 1,
+        "far": 0,
+        "triangles": 996911,
+        "calls": 361
+      }
+    ]
+  },
+  "harrowSamePose": [
+    {
+      "d": 30,
+      "distance": 35.08,
+      "pixels": 740610,
+      "diffOnOff": 0,
+      "diffForcedOff": 0,
+      "tris": {
+        "off": 996911,
+        "on": 996911,
+        "forced": 996911
+      },
+      "far": {
+        "off": 0,
+        "on": 0,
+        "forced": 0
+      }
+    },
+    {
+      "d": 44,
+      "distance": 49.05,
+      "pixels": 740610,
+      "diffOnOff": 0,
+      "diffForcedOff": 0,
+      "tris": {
+        "off": 996911,
+        "on": 996911,
+        "forced": 996911
+      },
+      "far": {
+        "off": 0,
+        "on": 0,
+        "forced": 0
+      }
+    },
+    {
+      "d": 50,
+      "distance": 55.04,
+      "pixels": 740610,
+      "diffOnOff": 0,
+      "diffForcedOff": 0,
+      "tris": {
+        "off": 996911,
+        "on": 996911,
+        "forced": 996911
+      },
+      "far": {
+        "off": 0,
+        "on": 0,
+        "forced": 0
+      }
+    },
+    {
+      "d": 60,
+      "distance": 65.02,
+      "pixels": 740610,
+      "diffOnOff": 0,
+      "diffForcedOff": 0,
+      "tris": {
+        "off": 996911,
+        "on": 996911,
+        "forced": 996911
+      },
+      "far": {
+        "off": 0,
+        "on": 0,
+        "forced": 0
+      }
+    },
+    {
+      "d": 80,
+      "distance": 85.01,
+      "pixels": 740610,
+      "diffOnOff": 0,
+      "diffForcedOff": 0,
+      "tris": {
+        "off": 996911,
+        "on": 996911,
+        "forced": 996911
+      },
+      "far": {
+        "off": 0,
+        "on": 0,
+        "forced": 0
+      }
+    }
+  ],
+  "harrowFlight": [
+    {
+      "d": 48,
+      "y": 34.5,
+      "airborne": true,
+      "distance": 62.74,
+      "diffOnOff": 0,
+      "tris": {
+        "off": 1015351,
+        "on": 1015351
+      },
+      "far": {
+        "off": 0,
+        "on": 0
+      }
+    },
+    {
+      "d": 70,
+      "y": 34.5,
+      "airborne": true,
+      "distance": 81.97,
+      "diffOnOff": 0,
+      "tris": {
+        "off": 1010847,
+        "on": 1010847
+      },
+      "far": {
+        "off": 0,
+        "on": 0
+      }
+    }
+  ],
+  "small": [
+    {
+      "kind": "crawler",
+      "rows": [
+        {
+          "d": 44.9,
+          "distance": 44.9,
+          "near": 1,
+          "far": 0,
+          "triangles": 907678
+        },
+        {
+          "d": 45.1,
+          "distance": 45.1,
+          "near": 0,
+          "far": 1,
+          "triangles": 899646
+        },
+        {
+          "d": 44.9,
+          "distance": 44.9,
+          "near": 0,
+          "far": 1,
+          "triangles": 899646
+        },
+        {
+          "d": 39.7,
+          "distance": 39.7,
+          "near": 0,
+          "far": 1,
+          "triangles": 899646
+        },
+        {
+          "d": 39.5,
+          "distance": 39.5,
+          "near": 1,
+          "far": 0,
+          "triangles": 907678
+        },
+        {
+          "d": 45.1,
+          "distance": 45.1,
+          "near": 0,
+          "far": 1,
+          "triangles": 899646
+        }
+      ]
+    },
+    {
+      "kind": "ant",
+      "rows": [
+        {
+          "d": 44.9,
+          "distance": 44.9,
+          "near": 1,
+          "far": 0,
+          "triangles": 901502
+        },
+        {
+          "d": 45.1,
+          "distance": 45.1,
+          "near": 0,
+          "far": 1,
+          "triangles": 898414
+        },
+        {
+          "d": 44.9,
+          "distance": 44.9,
+          "near": 0,
+          "far": 1,
+          "triangles": 898414
+        },
+        {
+          "d": 39.7,
+          "distance": 39.7,
+          "near": 0,
+          "far": 1,
+          "triangles": 898414
+        },
+        {
+          "d": 39.5,
+          "distance": 39.5,
+          "near": 1,
+          "far": 0,
+          "triangles": 901502
+        },
+        {
+          "d": 45.1,
+          "distance": 45.1,
+          "near": 0,
+          "far": 1,
+          "triangles": 898414
+        }
+      ]
+    },
+    {
+      "kind": "spider",
+      "rows": [
+        {
+          "d": 44.9,
+          "distance": 44.9,
+          "near": 1,
+          "far": 0,
+          "triangles": 909090
+        },
+        {
+          "d": 45.1,
+          "distance": 45.1,
+          "near": 0,
+          "far": 1,
+          "triangles": 900184
+        },
+        {
+          "d": 44.9,
+          "distance": 44.9,
+          "near": 0,
+          "far": 1,
+          "triangles": 900184
+        },
+        {
+          "d": 39.7,
+          "distance": 39.7,
+          "near": 0,
+          "far": 1,
+          "triangles": 900184
+        },
+        {
+          "d": 39.5,
+          "distance": 39.5,
+          "near": 1,
+          "far": 0,
+          "triangles": 909090
+        },
+        {
+          "d": 45.1,
+          "distance": 45.1,
+          "near": 0,
+          "far": 1,
+          "triangles": 900184
+        }
+      ]
+    }
+  ],
+  "mixed60": {
+    "harrow": {
+      "near": 1,
+      "far": 0
+    },
+    "calyx": {
+      "near": 0,
+      "far": 0
+    },
+    "crawler": {
+      "near": 0,
+      "far": 1
+    },
+    "ant": {
+      "near": 0,
+      "far": 1
+    },
+    "spider": {
+      "near": 0,
+      "far": 1
+    },
+    "spitter": {
+      "near": 0,
+      "far": 0
+    },
+    "hornet": {
+      "near": 0,
+      "far": 0
+    },
+    "boss": {
+      "near": 0,
+      "far": 0
+    }
+  },
+  "errors": []
+}

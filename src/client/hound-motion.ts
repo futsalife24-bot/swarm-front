@@ -6,6 +6,7 @@ import { enemyIdleClip } from "./enemy-idle-clip";
 import { enemyWindupClip } from "./enemy-windup-clip";
 import { polishHarrowFlight } from "./harrow-motion-polish";
 import { trsPalette, TRS_PALETTE_GLSL } from "./motion-trs";
+import { enemyLodIndices } from "./enemy-lod";
 import {
   ENEMY_MOTION_FILES,
   type EnemyMotionName,
@@ -45,6 +46,8 @@ export type HoundMotionAsset = {
   trsPrefix?: T.Matrix4;
   ranges: Record<HoundClip, ClipRange>;
   meshes: T.SkinnedMesh[];
+  /** 遠距離用の低ポリ側インデックス（meshes と同じ順、頂点は共有）。 */
+  lod?: (T.BufferAttribute | null)[];
   bones: number;
   proceduralRest?: {
     names: string[];
@@ -71,7 +74,7 @@ export function loadEnemyMotion(
       // The service worker caches by URL. Version HARROW's path with its asset.
       `${import.meta.env.BASE_URL}${ENEMY_MOTION_FILES[name]}`,
     )
-    .then(({ scene: model, animations: clips }) => {
+    .then(async ({ scene: model, animations: clips }) => {
       // HARROW's authored forward is -X; production models face local -Z.
       if (name === "harrow") model.rotation.y = -Math.PI / 2;
       model.updateMatrixWorld(true);
@@ -258,6 +261,17 @@ export function loadEnemyMotion(
         trsAtlas.generateMipmaps = false;
         trsAtlas.needsUpdate = true;
       }
+      // 遠距離用インデックス。失敗しても元のモデルだけで描けるので、読み込みは止めない。
+      const lod = await enemyLodIndices(
+        name,
+        meshes.map((m) => m.geometry),
+      ).catch((error) => {
+        console.warn("Enemy LOD unavailable", name, error);
+        return null;
+      });
+      // HARROW は LOD の対象外（モデル作り直し中）。下の材質結合で部位の対応も変わるため、
+      // 遠距離組を持たせず常に元のモデルで描く。
+      const drawLod = name === "harrow" ? undefined : (lod ?? undefined);
       // Identical skin bindings permit material batches without changing vertices,
       // weights or authored animation. Keep the source scene intact for inspection.
       let drawMeshes = meshes;
@@ -287,6 +301,7 @@ export function loadEnemyMotion(
         trsAtlas,
         ranges,
         meshes: drawMeshes,
+        lod: drawLod,
         bones,
         proceduralRest,
         trsParents: trsAtlas
@@ -319,6 +334,19 @@ export class HoundMotionBatch {
   readonly poseA: T.InstancedBufferAttribute;
   readonly poseB: T.InstancedBufferAttribute;
   readonly blend: T.InstancedBufferAttribute;
+  /** 遠距離用の部位。頂点・材質は parts と共有し、インデックスと個体枠だけ別。 */
+  readonly farParts: T.InstancedMesh[] = [];
+  private farPose?: {
+    poseA: T.InstancedBufferAttribute;
+    poseB: T.InstancedBufferAttribute;
+    blend: T.InstancedBufferAttribute;
+  };
+  /** route() の結果。論理枠 → 近/遠の組と、その組の中の枠。 */
+  private readonly far: Uint8Array;
+  private readonly physical: Int32Array;
+  private routed = false;
+  private nearCount = 0;
+  private farCount = 0;
   private proceduralAtlas?: T.DataTexture;
   private proceduralStart = 0;
   private fullPaletteUpload = true;
@@ -369,7 +397,24 @@ export class HoundMotionBatch {
       new Float32Array(capacity),
       1,
     ).setUsage(T.DynamicDrawUsage);
-    for (const source of asset.meshes) {
+    this.far = new Uint8Array(capacity);
+    this.physical = Int32Array.from({ length: capacity }, (_, i) => i);
+    if (asset.lod?.some(Boolean))
+      this.farPose = {
+        poseA: new T.InstancedBufferAttribute(
+          new Float32Array(capacity * 3),
+          3,
+        ).setUsage(T.DynamicDrawUsage),
+        poseB: new T.InstancedBufferAttribute(
+          new Float32Array(capacity * 3),
+          3,
+        ).setUsage(T.DynamicDrawUsage),
+        blend: new T.InstancedBufferAttribute(
+          new Float32Array(capacity),
+          1,
+        ).setUsage(T.DynamicDrawUsage),
+      };
+    for (const [sourceIndex, source] of asset.meshes.entries()) {
       const geometry = source.geometry.clone();
       geometry.setAttribute("houndPoseA", this.poseA);
       geometry.setAttribute("houndPoseB", this.poseB);
@@ -462,7 +507,141 @@ objectNormal=mat3(houndSkin)*objectNormal;
       part.geometry.boundingSphere = bounds;
       this.parts.push(part);
       this.group.add(part);
+      const lod = asset.lod?.[sourceIndex];
+      if (!this.farPose) continue;
+      // 低ポリ側が無い部位は元のインデックスで遠距離組にも描き、部位の欠けを作らない。
+      const farGeometry = new T.BufferGeometry();
+      for (const [key, attribute] of Object.entries(geometry.attributes))
+        farGeometry.setAttribute(key, attribute);
+      farGeometry.setAttribute("houndPoseA", this.farPose.poseA);
+      farGeometry.setAttribute("houndPoseB", this.farPose.poseB);
+      farGeometry.setAttribute("houndBlend", this.farPose.blend);
+      // 読み込み結果は複数のバッチで共有されるため、インデックスは複製して持つ。
+      farGeometry.setIndex(lod ? lod.clone() : geometry.index);
+      farGeometry.boundingSphere = bounds.clone();
+      const farPart = new T.InstancedMesh(farGeometry, material, capacity);
+      farPart.name = `${source.name} LOD1`;
+      farPart.count = 0;
+      farPart.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      farPart.setColorAt(0, new T.Color(0xffffff));
+      farPart.instanceColor!.setUsage(T.DynamicDrawUsage);
+      this.farParts.push(farPart);
+      this.group.add(farPart);
     }
+  }
+  /** 遠距離用の部位を持つか（対象外の種族は常に元のモデル）。 */
+  get hasLod() {
+    return this.farParts.length > 0;
+  }
+  /**
+   * このフレームの近/遠の振り分け。setPose・setTransform より先に呼ぶ。
+   * 振り分けは次に route/clearRoute するまで保ち、描画を止めた演出中も
+   * 実際に描いている枠を指す。route しない利用者は全個体を元のモデルで描く。
+   */
+  route(farFlags: ArrayLike<boolean>) {
+    if (!this.hasLod || farFlags.length > this.capacity) return this.clearRoute();
+    this.routed = true;
+    this.nearCount = this.farCount = 0;
+    for (let slot = 0; slot < farFlags.length; slot++) {
+      const far = farFlags[slot];
+      this.far[slot] = far ? 1 : 0;
+      this.physical[slot] = far ? this.farCount++ : this.nearCount++;
+    }
+    for (let slot = farFlags.length; slot < this.capacity; slot++) {
+      this.far[slot] = 0;
+      this.physical[slot] = slot;
+    }
+  }
+  /** 振り分けをやめ、全個体を元のモデル・論理枠のまま描く。 */
+  clearRoute() {
+    if (!this.routed) return;
+    this.routed = false;
+    this.far.fill(0);
+    for (let i = 0; i < this.capacity; i++) this.physical[i] = i;
+  }
+  /** 個体の現在の描画行列（遠距離組なら低ポリ組の枠から読む）。 */
+  matrixAt(slot: number, target: T.Matrix4) {
+    this.target(slot).parts[0]?.getMatrixAt(this.physical[slot], target);
+    return target;
+  }
+  /** 個体の姿勢属性と、その組の中の枠（演出の保存・復元用）。 */
+  slotAttributes(slot: number) {
+    const t = this.target(slot);
+    return { attributes: [t.poseA, t.poseB, t.blend], at: this.physical[slot] };
+  }
+  /**
+   * 描画を止めたまま 1 体を元のモデルの組へ移す（初遭遇の接写で低ポリを見せない）。
+   * 抜けた遠距離組の枠には最後の個体を詰め、他の個体の見た目は変えない。
+   */
+  ensureNear(slot: number) {
+    const fp = this.farPose;
+    if (!this.routed || !this.far[slot] || !fp) return;
+    const from = this.physical[slot],
+      to = this.nearCount++,
+      last = --this.farCount;
+    const copy = (
+      a: T.InstancedBufferAttribute,
+      b: T.InstancedBufferAttribute,
+      src: number,
+      dst: number,
+    ) => {
+      b.array.set(
+        a.array.subarray(src * a.itemSize, (src + 1) * a.itemSize),
+        dst * b.itemSize,
+      );
+      b.needsUpdate = true;
+    };
+    const pairs: [T.InstancedBufferAttribute, T.InstancedBufferAttribute][] = [
+      [fp.poseA, this.poseA],
+      [fp.poseB, this.poseB],
+      [fp.blend, this.blend],
+    ];
+    for (const [a, b] of pairs) copy(a, b, from, to);
+    this.farParts.forEach((far, i) => {
+      const near = this.parts[i];
+      copy(far.instanceMatrix, near.instanceMatrix, from, to);
+      if (far.instanceColor && near.instanceColor)
+        copy(far.instanceColor, near.instanceColor, from, to);
+    });
+    if (from !== last) {
+      for (const [a] of pairs) copy(a, a, last, from);
+      for (const far of this.farParts) {
+        copy(far.instanceMatrix, far.instanceMatrix, last, from);
+        if (far.instanceColor) copy(far.instanceColor, far.instanceColor, last, from);
+      }
+      const moved = this.physical.findIndex(
+        (p, s) => this.far[s] === 1 && p === last,
+      );
+      if (moved >= 0) this.physical[moved] = from;
+    }
+    this.far[slot] = 0;
+    this.physical[slot] = to;
+    for (const p of this.parts) {
+      p.count = this.nearCount;
+      p.computeBoundingSphere();
+    }
+    for (const p of this.farParts) {
+      p.count = this.farCount;
+      p.visible = this.farCount > 0;
+      p.computeBoundingSphere();
+    }
+    this.group.visible = true;
+  }
+  /** 演出の接写用: 止めた画面のまま全個体を元のモデルの組へ移す。 */
+  ensureAllNear() {
+    if (!this.routed) return;
+    for (let slot = 0; slot < this.capacity; slot++)
+      if (this.far[slot]) this.ensureNear(slot);
+  }
+  private target(slot: number) {
+    return this.far[slot] && this.farPose
+      ? { ...this.farPose, parts: this.farParts }
+      : {
+          poseA: this.poseA,
+          poseB: this.poseB,
+          blend: this.blend,
+          parts: this.parts,
+        };
   }
   private sample(
     attribute: T.InstancedBufferAttribute,
@@ -496,14 +675,18 @@ objectNormal=mat3(houndSkin)*objectNormal;
       this.proceduralAtlas.clearUpdateRanges();
       this.proceduralAtlas.needsUpdate = true;
     }
-    this.sample(this.poseA, slot, from, fromTime);
-    this.sample(this.poseB, slot, clip, time);
-    this.blend.setX(slot, T.MathUtils.clamp(mix, 0, 1));
+    const target = this.target(slot),
+      at = this.physical[slot];
+    this.sample(target.poseA, at, from, fromTime);
+    this.sample(target.poseB, at, clip, time);
+    target.blend.setX(at, T.MathUtils.clamp(mix, 0, 1));
   }
   setTransform(slot: number, matrix: T.Matrix4, color?: T.Color) {
-    for (const p of this.parts) {
-      p.setMatrixAt(slot, matrix);
-      if (color) p.setColorAt(slot, color);
+    const target = this.target(slot),
+      at = this.physical[slot];
+    for (const p of target.parts) {
+      p.setMatrixAt(at, matrix);
+      if (color) p.setColorAt(at, color);
     }
   }
   setProceduralPose(slot: number, matrices: readonly T.Matrix4[]) {
@@ -519,9 +702,12 @@ objectNormal=mat3(houndSkin)*objectNormal;
     matrices.forEach((matrix, bone) =>
       matrix.toArray(data, (row * this.asset.bones + bone) * 16),
     );
-    this.poseA.setXYZ(slot, row, row, 0);
-    this.poseB.setXYZ(slot, row, row, 0);
-    this.blend.setX(slot, 1);
+    // 骨行列の行は論理枠のまま。描く組と枠だけを振り分ける。
+    const target = this.target(slot),
+      at = this.physical[slot];
+    target.poseA.setXYZ(at, row, row, 0);
+    target.poseB.setXYZ(at, row, row, 0);
+    target.blend.setX(at, 1);
     if (
       !this.fullPaletteUpload &&
       !this.proceduralAtlas.updateRanges.some(
@@ -537,19 +723,48 @@ objectNormal=mat3(houndSkin)*objectNormal;
   finish(count: number) {
     if (count > this.capacity) throw new RangeError("HOUND instance capacity");
     this.group.visible = count > 0;
+    if (this.routed && this.nearCount + this.farCount !== count)
+      this.clearRoute();
+    const near = this.routed ? this.nearCount : count,
+      far = this.routed ? this.farCount : 0;
     this.poseA.needsUpdate =
       this.poseB.needsUpdate =
       this.blend.needsUpdate =
         true;
     for (const p of this.parts) {
-      p.count = count;
+      p.count = near;
       p.instanceMatrix.needsUpdate = true;
       if (p.instanceColor) p.instanceColor.needsUpdate = true;
       p.computeBoundingSphere();
     }
+    if (this.farPose)
+      this.farPose.poseA.needsUpdate =
+        this.farPose.poseB.needsUpdate =
+        this.farPose.blend.needsUpdate =
+          far > 0;
+    for (const p of this.farParts) {
+      p.count = far;
+      p.visible = far > 0;
+      if (far > 0) {
+        p.instanceMatrix.needsUpdate = true;
+        if (p.instanceColor) p.instanceColor.needsUpdate = true;
+      }
+      p.computeBoundingSphere();
+    }
+  }
+  /** 近/遠それぞれの描画個体数（計測用）。 */
+  detailCounts() {
+    return {
+      near: this.parts[0]?.count ?? 0,
+      far: this.farParts[0]?.count ?? 0,
+    };
   }
   dispose() {
     this.proceduralAtlas?.dispose();
+    for (const p of this.farParts) {
+      p.geometry.dispose();
+      p.dispose();
+    }
     for (const p of this.parts) {
       p.geometry.dispose();
       (p.material as T.Material).dispose();

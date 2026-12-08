@@ -1,0 +1,112 @@
+[
+  {
+    "name": "look-08m",
+    "onVsOff": {
+      "mean": 0,
+      "changed": 0
+    },
+    "forcedVsOff": {
+      "mean": 0.628,
+      "changed": 0.72
+    }
+  },
+  {
+    "name": "look-16m",
+    "onVsOff": {
+      "mean": 0,
+      "changed": 0
+    },
+    "forcedVsOff": {
+      "mean": 0.515,
+      "changed": 0.57
+    }
+  },
+  {
+    "name": "look-25m",
+    "onVsOff": {
+      "mean": 0,
+      "changed": 0
+    },
+    "forcedVsOff": {
+      "mean": 0.604,
+      "changed": 0.65
+    }
+  },
+  {
+    "name": "look-35m",
+    "onVsOff": {
+      "mean": 0,
+      "changed": 0
+    },
+    "forcedVsOff": {
+      "mean": 0.518,
+      "changed": 0.54
+    }
+  },
+  {
+    "name": "look-45m",
+    "onVsOff": {
+      "mean": 0.516,
+      "changed": 0.55
+    },
+    "forcedVsOff": {
+      "mean": 0.516,
+      "changed": 0.55
+    }
+  },
+  {
+    "name": "look-60m",
+    "onVsOff": {
+      "mean": 0.541,
+      "changed": 0.55
+    },
+    "forcedVsOff": {
+      "mean": 0.541,
+      "changed": 0.55
+    }
+  },
+  {
+    "name": "harrow-30m",
+    "onVsOff": {
+      "mean": 0,
+      "changed": 0
+    },
+    "forcedVsOff": {
+      "mean": 1.749,
+      "changed": 1.86
+    }
+  },
+  {
+    "name": "harrow-45m",
+    "onVsOff": {
+      "mean": 1.489,
+      "changed": 1.4
+    },
+    "forcedVsOff": {
+      "mean": 1.489,
+      "changed": 1.4
+    }
+  },
+  {
+    "name": "harrow-60m",
+    "onVsOff": {
+      "mean": 1.496,
+      "changed": 1.43
+    },
+    "forcedVsOff": {
+      "mean": 1.496,
+      "changed": 1.43
+    }
+  },
+  {
+    "name": "harrow-80m",
+    "onVsOff": {
+      "mean": 1.087,
+      "changed": 0.94
+    },
+    "forcedVsOff": {
+      "mean": 1.087,
+      "changed": 0.94
+    }
+  }
+]

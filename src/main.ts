@@ -2248,6 +2248,7 @@ if (import.meta.env.DEV)
         pixelRatio: view.renderer.getPixelRatio(),
         triangles: view.renderer.info.render.triangles,
         effects: view.combat.items.length,
+        lod: view.lodStats(),
       },
       renderedLocal: (() => {
         const player = view.players.get(myId);

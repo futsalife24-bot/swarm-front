@@ -1,0 +1,4298 @@
+{
+  "origin": "http://127.0.0.1:5186",
+  "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "scenes": [
+    {
+      "scene": "lobby",
+      "lod": false,
+      "calls": 358,
+      "triangles": 896374,
+      "frameMs": {
+        "median": 42.6,
+        "p90": 55.7,
+        "min": 29.9
+      },
+      "enemies": 0,
+      "cameraDistance": null,
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        38.5,
+        39.6,
+        40.9,
+        42.6,
+        43.6,
+        43.6,
+        44.4
+      ]
+    },
+    {
+      "scene": "lobby",
+      "lod": true,
+      "calls": 358,
+      "triangles": 896374,
+      "frameMs": {
+        "median": 42.3,
+        "p90": 50.4,
+        "min": 28.4
+      },
+      "enemies": 0,
+      "cameraDistance": null,
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        30.4,
+        31.6,
+        42.2,
+        42.3,
+        43.3,
+        44.2,
+        45.1
+      ]
+    },
+    {
+      "scene": "normal",
+      "lod": false,
+      "calls": 378,
+      "triangles": 998900,
+      "frameMs": {
+        "median": 47.9,
+        "p90": 60.7,
+        "min": 31.2
+      },
+      "enemies": 12,
+      "cameraDistance": {
+        "min": 20.1,
+        "max": 55
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 45216,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 25432,
+          "draws": 4,
+          "instances": 2
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 20512,
+          "draws": 4,
+          "instances": 4
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 7838,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 3528,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 4,
+          "far": 0
+        },
+        "ant": {
+          "near": 4,
+          "far": 0
+        },
+        "spider": {
+          "near": 2,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        43.7,
+        45.1,
+        46.2,
+        47.9,
+        49.5,
+        51.9,
+        56
+      ]
+    },
+    {
+      "scene": "normal",
+      "lod": true,
+      "calls": 378,
+      "triangles": 998900,
+      "frameMs": {
+        "median": 47.9,
+        "p90": 63.8,
+        "min": 34.7
+      },
+      "enemies": 12,
+      "cameraDistance": {
+        "min": 20.1,
+        "max": 55
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 45216,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 25432,
+          "draws": 4,
+          "instances": 2
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 20512,
+          "draws": 4,
+          "instances": 4
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 7838,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 3528,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 4,
+          "far": 0
+        },
+        "ant": {
+          "near": 4,
+          "far": 0
+        },
+        "spider": {
+          "near": 2,
+          "far": 0
+        },
+        "spitter": {
+          "near": 1,
+          "far": 0
+        },
+        "hornet": {
+          "near": 1,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        42.6,
+        44.5,
+        45,
+        47.9,
+        47.9,
+        49.9,
+        50.6
+      ]
+    },
+    {
+      "scene": "heavy",
+      "lod": false,
+      "calls": 378,
+      "triangles": 1237926,
+      "frameMs": {
+        "median": 48.2,
+        "p90": 66.4,
+        "min": 24.9
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 100.4
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 158256,
+          "draws": 4,
+          "instances": 14
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 76296,
+          "draws": 4,
+          "instances": 6
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 61536,
+          "draws": 4,
+          "instances": 12
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 31352,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 14112,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 14,
+          "far": 0
+        },
+        "ant": {
+          "near": 12,
+          "far": 0
+        },
+        "spider": {
+          "near": 6,
+          "far": 0
+        },
+        "spitter": {
+          "near": 4,
+          "far": 0
+        },
+        "hornet": {
+          "near": 4,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        39.2,
+        41.2,
+        47.2,
+        48.2,
+        49.6,
+        49.9,
+        53.4
+      ]
+    },
+    {
+      "scene": "heavy",
+      "lod": true,
+      "calls": 390,
+      "triangles": 1105310,
+      "frameMs": {
+        "median": 49.6,
+        "p90": 65.9,
+        "min": 32.1
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 100.4
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 85968,
+          "draws": 8,
+          "instances": 9
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "LEAPER_PRODUCTION": {
+          "triangles": 40672,
+          "draws": 8,
+          "instances": 4
+        },
+        "HOUND_PRODUCTION": {
+          "triangles": 36832,
+          "draws": 8,
+          "instances": 8
+        },
+        "RAY_PRODUCTION": {
+          "triangles": 31352,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "PRISM_PRODUCTION": {
+          "triangles": 14112,
+          "draws": 4,
+          "instances": 4
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 5,
+          "far": 9
+        },
+        "ant": {
+          "near": 4,
+          "far": 8
+        },
+        "spider": {
+          "near": 2,
+          "far": 4
+        },
+        "spitter": {
+          "near": 4,
+          "far": 0
+        },
+        "hornet": {
+          "near": 4,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        36.8,
+        37.7,
+        47.6,
+        49.6,
+        50.8,
+        51.2,
+        51.8
+      ]
+    },
+    {
+      "scene": "pleat40",
+      "lod": false,
+      "calls": 362,
+      "triangles": 1348534,
+      "frameMs": {
+        "median": 48.6,
+        "p90": 59.9,
+        "min": 34.4
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 105
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 452160,
+          "draws": 4,
+          "instances": 40
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 40,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        33.7,
+        44.7,
+        46.2,
+        48.6,
+        52.9,
+        55.2,
+        57.6
+      ]
+    },
+    {
+      "scene": "pleat40",
+      "lod": true,
+      "calls": 366,
+      "triangles": 1139702,
+      "frameMs": {
+        "median": 42.7,
+        "p90": 54.7,
+        "min": 30.7
+      },
+      "enemies": 40,
+      "cameraDistance": {
+        "min": 16.8,
+        "max": 105
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 243328,
+          "draws": 8,
+          "instances": 26
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 0,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 14,
+          "far": 26
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        36.1,
+        36.4,
+        37.4,
+        42.7,
+        45.5,
+        48,
+        48.6
+      ]
+    },
+    {
+      "scene": "bosses",
+      "lod": false,
+      "calls": 375,
+      "triangles": 1097405,
+      "frameMs": {
+        "median": 38.1,
+        "p90": 52.6,
+        "min": 31
+      },
+      "enemies": 9,
+      "cameraDistance": {
+        "min": 22.7,
+        "max": 50
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 100537,
+          "draws": 3,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 67824,
+          "draws": 4,
+          "instances": 6
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "FOUNDRY_ZERO_PRODUCTION": {
+          "triangles": 18680,
+          "draws": 5,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "CALYX_PRODUCTION": {
+          "triangles": 13990,
+          "draws": 5,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 1,
+          "far": 0
+        },
+        "crawler": {
+          "near": 6,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 1,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        29.2,
+        30.6,
+        34.6,
+        38.1,
+        40.6,
+        45.5,
+        49.8
+      ]
+    },
+    {
+      "scene": "bosses",
+      "lod": true,
+      "calls": 375,
+      "triangles": 1097405,
+      "frameMs": {
+        "median": 46.5,
+        "p90": 55.3,
+        "min": 31.1
+      },
+      "enemies": 9,
+      "cameraDistance": {
+        "min": 22.7,
+        "max": 50
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 100537,
+          "draws": 3,
+          "instances": 1
+        },
+        "PLEAT_PRODUCTION": {
+          "triangles": 67824,
+          "draws": 4,
+          "instances": 6
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "FOUNDRY_ZERO_PRODUCTION": {
+          "triangles": 18680,
+          "draws": 5,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "CALYX_PRODUCTION": {
+          "triangles": 13990,
+          "draws": 5,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 1,
+          "far": 0
+        },
+        "calyx": {
+          "near": 1,
+          "far": 0
+        },
+        "crawler": {
+          "near": 6,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 1,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        32.7,
+        35.9,
+        44.1,
+        46.5,
+        48.2,
+        54.2,
+        54.8
+      ]
+    },
+    {
+      "scene": "harrowFar",
+      "lod": false,
+      "calls": 361,
+      "triangles": 1197985,
+      "frameMs": {
+        "median": 38.5,
+        "p90": 51.4,
+        "min": 30.9
+      },
+      "enemies": 3,
+      "cameraDistance": {
+        "min": 55.9,
+        "max": 91.1
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 301611,
+          "draws": 3,
+          "instances": 3
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 3,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        29.1,
+        32.2,
+        35.7,
+        38.5,
+        40.9,
+        45.1,
+        45.9
+      ]
+    },
+    {
+      "scene": "harrowFar",
+      "lod": true,
+      "calls": 361,
+      "triangles": 1197985,
+      "frameMs": {
+        "median": 38.8,
+        "p90": 48.1,
+        "min": 23.5
+      },
+      "enemies": 3,
+      "cameraDistance": {
+        "min": 55.9,
+        "max": 91.1
+      },
+      "breakdown": {
+        "MAP_0": {
+          "triangles": 1235800,
+          "draws": 570,
+          "instances": 1
+        },
+        "Mesh": {
+          "triangles": 411648,
+          "draws": 4,
+          "instances": 1
+        },
+        "HARROW_PRODUCTION": {
+          "triangles": 301611,
+          "draws": 3,
+          "instances": 3
+        },
+        "Trooper_Material_uniform": {
+          "triangles": 202100,
+          "draws": 4,
+          "instances": 1
+        },
+        "Trooper_Material_helmet": {
+          "triangles": 195108,
+          "draws": 4,
+          "instances": 1
+        },
+        "WeaponNeonCore": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "WeaponNeonHalo": {
+          "triangles": 51200,
+          "draws": 8,
+          "instances": 1
+        },
+        "SCAR_upper_5": {
+          "triangles": 29840,
+          "draws": 4,
+          "instances": 1
+        },
+        "DISTANT_MAP_0": {
+          "triangles": 21586,
+          "draws": 7,
+          "instances": 1
+        },
+        "590_receiver_1": {
+          "triangles": 18640,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_3": {
+          "triangles": 12096,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver": {
+          "triangles": 6944,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_2": {
+          "triangles": 3888,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper": {
+          "triangles": 2688,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_1": {
+          "triangles": 1792,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_5": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_6": {
+          "triangles": 864,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_4": {
+          "triangles": 528,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_3": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "590_receiver_4": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        },
+        "SCAR_upper_2": {
+          "triangles": 432,
+          "draws": 4,
+          "instances": 1
+        }
+      },
+      "lodStats": {
+        "harrow": {
+          "near": 3,
+          "far": 0
+        },
+        "calyx": {
+          "near": 0,
+          "far": 0
+        },
+        "crawler": {
+          "near": 0,
+          "far": 0
+        },
+        "ant": {
+          "near": 0,
+          "far": 0
+        },
+        "spider": {
+          "near": 0,
+          "far": 0
+        },
+        "spitter": {
+          "near": 0,
+          "far": 0
+        },
+        "hornet": {
+          "near": 0,
+          "far": 0
+        },
+        "boss": {
+          "near": 0,
+          "far": 0
+        }
+      },
+      "roundMedians": [
+        32.8,
+        33.6,
+        38.2,
+        38.8,
+        44.6,
+        45.5,
+        52.9
+      ]
+    }
+  ],
+  "looks": [],
+  "isolated": {
+    "normal": {
+      "off": {
+        "calls": 30,
+        "triangles": 102526,
+        "medianMs": 12.4,
+        "rounds": [
+          9.2,
+          9.9,
+          10.1,
+          12.2,
+          12.4,
+          12.7,
+          13,
+          13,
+          13
+        ]
+      },
+      "on": {
+        "calls": 30,
+        "triangles": 102526,
+        "medianMs": 11.7,
+        "rounds": [
+          8.9,
+          9.1,
+          10.5,
+          10.6,
+          11.7,
+          12.1,
+          12.1,
+          12.6,
+          13.2
+        ]
+      }
+    },
+    "heavy": {
+      "off": {
+        "calls": 30,
+        "triangles": 341552,
+        "medianMs": 12.6,
+        "rounds": [
+          10.2,
+          10.4,
+          10.8,
+          12.6,
+          12.6,
+          13.3,
+          13.7,
+          16.2,
+          19.3
+        ]
+      },
+      "on": {
+        "calls": 42,
+        "triangles": 208936,
+        "medianMs": 12.9,
+        "rounds": [
+          10.8,
+          12.1,
+          12.4,
+          12.6,
+          12.9,
+          13.2,
+          14.8,
+          15.4,
+          18.8
+        ]
+      }
+    },
+    "pleat40": {
+      "off": {
+        "calls": 14,
+        "triangles": 452160,
+        "medianMs": 13.1,
+        "rounds": [
+          11.7,
+          12.3,
+          12.7,
+          12.8,
+          13.1,
+          13.2,
+          15.5,
+          16,
+          19.4
+        ]
+      },
+      "on": {
+        "calls": 18,
+        "triangles": 243328,
+        "medianMs": 10.9,
+        "rounds": [
+          9.3,
+          9.4,
+          10,
+          10.7,
+          10.9,
+          11.4,
+          13.5,
+          17.6,
+          17.8
+        ]
+      }
+    },
+    "harrowFar": {
+      "off": {
+        "calls": 13,
+        "triangles": 301611,
+        "medianMs": 8.6,
+        "rounds": [
+          6.1,
+          6.4,
+          6.4,
+          7.1,
+          8.6,
+          10.4,
+          12.8,
+          13.2,
+          13.5
+        ]
+      },
+      "on": {
+        "calls": 13,
+        "triangles": 301611,
+        "medianMs": 8.7,
+        "rounds": [
+          6.1,
+          6.1,
+          7.6,
+          7.9,
+          8.7,
+          9.6,
+          9.9,
+          10.9,
+          13.2
+        ]
+      }
+    }
+  },
+  "attribution": {
+    "lobby-lod-off": {
+      "base": {
+        "calls": 358,
+        "triangles": 896374,
+        "frameMs": {
+          "median": 66.6,
+          "p90": 81.5,
+          "min": 27.3
+        },
+        "enemies": 0,
+        "cameraDistance": null,
+        "breakdown": {
+          "MAP_0": {
+            "triangles": 1235800,
+            "draws": 570,
+            "instances": 1
+          },
+          "Mesh": {
+            "triangles": 411648,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_uniform": {
+            "triangles": 202100,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_helmet": {
+            "triangles": 195108,
+            "draws": 4,
+            "instances": 1
+          },
+          "WeaponNeonCore": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "WeaponNeonHalo": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "SCAR_upper_5": {
+            "triangles": 29840,
+            "draws": 4,
+            "instances": 1
+          },
+          "DISTANT_MAP_0": {
+            "triangles": 21586,
+            "draws": 7,
+            "instances": 1
+          },
+          "590_receiver_1": {
+            "triangles": 18640,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_3": {
+            "triangles": 12096,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver": {
+            "triangles": 6944,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_2": {
+            "triangles": 3888,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper": {
+            "triangles": 2688,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_1": {
+            "triangles": 1792,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_5": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_6": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_4": {
+            "triangles": 528,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_3": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_4": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_2": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          }
+        },
+        "lodStats": {
+          "harrow": {
+            "near": 0,
+            "far": 0
+          },
+          "calyx": {
+            "near": 0,
+            "far": 0
+          },
+          "crawler": {
+            "near": 0,
+            "far": 0
+          },
+          "ant": {
+            "near": 0,
+            "far": 0
+          },
+          "spider": {
+            "near": 0,
+            "far": 0
+          },
+          "spitter": {
+            "near": 0,
+            "far": 0
+          },
+          "hornet": {
+            "near": 0,
+            "far": 0
+          },
+          "boss": {
+            "near": 0,
+            "far": 0
+          }
+        }
+      },
+      "rows": {
+        "map": {
+          "objects": 20,
+          "calls": 294,
+          "triangles": 332378,
+          "ms": 56.3
+        },
+        "distantMap": {
+          "objects": 20,
+          "calls": 7,
+          "triangles": 17892,
+          "ms": 15.3
+        },
+        "players": {
+          "objects": 4,
+          "calls": 47,
+          "triangles": 546104,
+          "ms": 32.9
+        },
+        "enemies": {
+          "objects": 8,
+          "calls": 0,
+          "triangles": 0,
+          "ms": 13
+        }
+      },
+      "top": [
+        {
+          "path": "MAP_0/Scene/aged_concrete_DETAIL/aged_concrete",
+          "tris": 887240,
+          "n": 1,
+          "total": 887240
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "MAP_0/Scene/smoked_glass_DETAIL/smoked_glass",
+          "tris": 114960,
+          "n": 1,
+          "total": 114960
+        },
+        {
+          "path": "MAP_0/Scene/galvanized_steel_DETAIL/galvanized_steel",
+          "tris": 88160,
+          "n": 1,
+          "total": 88160
+        },
+        {
+          "path": "MAP_0/Scene/road_asphalt_DETAIL/road_asphalt",
+          "tris": 74300,
+          "n": 1,
+          "total": 74300
+        },
+        {
+          "path": "MAP_0/Scene/worn_road_paint_DETAIL/worn_road_paint",
+          "tris": 64900,
+          "n": 1,
+          "total": 64900
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 53248,
+          "n": 1,
+          "total": 53248
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/HARROW_SPIN_PRESSURE/Mesh",
+          "tris": 32768,
+          "n": 1,
+          "total": 32768
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 30720,
+          "n": 1,
+          "total": 30720
+        },
+        {
+          "path": "DISTANT_MAP_0/Scene/DISTANT_window",
+          "tris": 11340,
+          "n": 1,
+          "total": 11340
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/WeaponNeonCore",
+          "tris": 7424,
+          "n": 1,
+          "total": 7424
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/WeaponNeonHalo",
+          "tris": 7424,
+          "n": 1,
+          "total": 7424
+        }
+      ]
+    },
+    "lobby-lod-on": {
+      "base": {
+        "calls": 358,
+        "triangles": 896374,
+        "frameMs": {
+          "median": 42.8,
+          "p90": 59.2,
+          "min": 30.8
+        },
+        "enemies": 0,
+        "cameraDistance": null,
+        "breakdown": {
+          "MAP_0": {
+            "triangles": 1235800,
+            "draws": 570,
+            "instances": 1
+          },
+          "Mesh": {
+            "triangles": 411648,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_uniform": {
+            "triangles": 202100,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_helmet": {
+            "triangles": 195108,
+            "draws": 4,
+            "instances": 1
+          },
+          "WeaponNeonCore": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "WeaponNeonHalo": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "SCAR_upper_5": {
+            "triangles": 29840,
+            "draws": 4,
+            "instances": 1
+          },
+          "DISTANT_MAP_0": {
+            "triangles": 21586,
+            "draws": 7,
+            "instances": 1
+          },
+          "590_receiver_1": {
+            "triangles": 18640,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_3": {
+            "triangles": 12096,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver": {
+            "triangles": 6944,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_2": {
+            "triangles": 3888,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper": {
+            "triangles": 2688,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_1": {
+            "triangles": 1792,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_5": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_6": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_4": {
+            "triangles": 528,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_3": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_4": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_2": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          }
+        },
+        "lodStats": {
+          "harrow": {
+            "near": 0,
+            "far": 0
+          },
+          "calyx": {
+            "near": 0,
+            "far": 0
+          },
+          "crawler": {
+            "near": 0,
+            "far": 0
+          },
+          "ant": {
+            "near": 0,
+            "far": 0
+          },
+          "spider": {
+            "near": 0,
+            "far": 0
+          },
+          "spitter": {
+            "near": 0,
+            "far": 0
+          },
+          "hornet": {
+            "near": 0,
+            "far": 0
+          },
+          "boss": {
+            "near": 0,
+            "far": 0
+          }
+        }
+      },
+      "rows": {
+        "map": {
+          "objects": 20,
+          "calls": 294,
+          "triangles": 332378,
+          "ms": 24.1
+        },
+        "distantMap": {
+          "objects": 20,
+          "calls": 7,
+          "triangles": 17892,
+          "ms": 6
+        },
+        "players": {
+          "objects": 4,
+          "calls": 47,
+          "triangles": 546104,
+          "ms": 8.4
+        },
+        "enemies": {
+          "objects": 8,
+          "calls": 0,
+          "triangles": 0,
+          "ms": -1.4
+        }
+      },
+      "top": [
+        {
+          "path": "MAP_0/Scene/aged_concrete_DETAIL/aged_concrete",
+          "tris": 887240,
+          "n": 1,
+          "total": 887240
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "MAP_0/Scene/smoked_glass_DETAIL/smoked_glass",
+          "tris": 114960,
+          "n": 1,
+          "total": 114960
+        },
+        {
+          "path": "MAP_0/Scene/galvanized_steel_DETAIL/galvanized_steel",
+          "tris": 88160,
+          "n": 1,
+          "total": 88160
+        },
+        {
+          "path": "MAP_0/Scene/road_asphalt_DETAIL/road_asphalt",
+          "tris": 74300,
+          "n": 1,
+          "total": 74300
+        },
+        {
+          "path": "MAP_0/Scene/worn_road_paint_DETAIL/worn_road_paint",
+          "tris": 64900,
+          "n": 1,
+          "total": 64900
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 53248,
+          "n": 1,
+          "total": 53248
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/HARROW_SPIN_PRESSURE/Mesh",
+          "tris": 32768,
+          "n": 1,
+          "total": 32768
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 30720,
+          "n": 1,
+          "total": 30720
+        },
+        {
+          "path": "DISTANT_MAP_0/Scene/DISTANT_window",
+          "tris": 11340,
+          "n": 1,
+          "total": 11340
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/Weapon_rifle_realism_v2/SCAR_upper_5",
+          "tris": 7460,
+          "n": 1,
+          "total": 7460
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/WeaponNeonCore",
+          "tris": 7424,
+          "n": 1,
+          "total": 7424
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Root/Pelvis/Spine/Chest/Clavicle_R/UpperArm_R/LowerArm_R/Hand_R/RightHandWeaponSocket/Scene/WeaponNeonHalo",
+          "tris": 7424,
+          "n": 1,
+          "total": 7424
+        }
+      ]
+    },
+    "heavy-lod-off": {
+      "base": {
+        "calls": 378,
+        "triangles": 1237926,
+        "frameMs": {
+          "median": 44.6,
+          "p90": 52.7,
+          "min": 29.9
+        },
+        "enemies": 40,
+        "cameraDistance": {
+          "min": 16.8,
+          "max": 100.4
+        },
+        "breakdown": {
+          "MAP_0": {
+            "triangles": 1235800,
+            "draws": 570,
+            "instances": 1
+          },
+          "Mesh": {
+            "triangles": 411648,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_uniform": {
+            "triangles": 202100,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_helmet": {
+            "triangles": 195108,
+            "draws": 4,
+            "instances": 1
+          },
+          "PLEAT_PRODUCTION": {
+            "triangles": 158256,
+            "draws": 4,
+            "instances": 14
+          },
+          "LEAPER_PRODUCTION": {
+            "triangles": 76296,
+            "draws": 4,
+            "instances": 6
+          },
+          "HOUND_PRODUCTION": {
+            "triangles": 61536,
+            "draws": 4,
+            "instances": 12
+          },
+          "WeaponNeonCore": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "WeaponNeonHalo": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "RAY_PRODUCTION": {
+            "triangles": 31352,
+            "draws": 4,
+            "instances": 4
+          },
+          "SCAR_upper_5": {
+            "triangles": 29840,
+            "draws": 4,
+            "instances": 1
+          },
+          "DISTANT_MAP_0": {
+            "triangles": 21586,
+            "draws": 7,
+            "instances": 1
+          },
+          "590_receiver_1": {
+            "triangles": 18640,
+            "draws": 4,
+            "instances": 1
+          },
+          "PRISM_PRODUCTION": {
+            "triangles": 14112,
+            "draws": 4,
+            "instances": 4
+          },
+          "SCAR_upper_3": {
+            "triangles": 12096,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver": {
+            "triangles": 6944,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_2": {
+            "triangles": 3888,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper": {
+            "triangles": 2688,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_1": {
+            "triangles": 1792,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_5": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_6": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_4": {
+            "triangles": 528,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_3": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_4": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_2": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          }
+        },
+        "lodStats": {
+          "harrow": {
+            "near": 0,
+            "far": 0
+          },
+          "calyx": {
+            "near": 0,
+            "far": 0
+          },
+          "crawler": {
+            "near": 14,
+            "far": 0
+          },
+          "ant": {
+            "near": 12,
+            "far": 0
+          },
+          "spider": {
+            "near": 6,
+            "far": 0
+          },
+          "spitter": {
+            "near": 4,
+            "far": 0
+          },
+          "hornet": {
+            "near": 4,
+            "far": 0
+          },
+          "boss": {
+            "near": 0,
+            "far": 0
+          }
+        }
+      },
+      "rows": {
+        "map": {
+          "objects": 20,
+          "calls": 294,
+          "triangles": 332378,
+          "ms": 24
+        },
+        "distantMap": {
+          "objects": 20,
+          "calls": 7,
+          "triangles": 17892,
+          "ms": -1.8
+        },
+        "players": {
+          "objects": 4,
+          "calls": 47,
+          "triangles": 546104,
+          "ms": -7.7
+        },
+        "enemies": {
+          "objects": 8,
+          "calls": 20,
+          "triangles": 341552,
+          "ms": 6.1
+        }
+      },
+      "top": [
+        {
+          "path": "MAP_0/Scene/aged_concrete_DETAIL/aged_concrete",
+          "tris": 887240,
+          "n": 1,
+          "total": 887240
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "MAP_0/Scene/smoked_glass_DETAIL/smoked_glass",
+          "tris": 114960,
+          "n": 1,
+          "total": 114960
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_grown_edge",
+          "tris": 6776,
+          "n": 14,
+          "total": 94864
+        },
+        {
+          "path": "MAP_0/Scene/galvanized_steel_DETAIL/galvanized_steel",
+          "tris": 88160,
+          "n": 1,
+          "total": 88160
+        },
+        {
+          "path": "MAP_0/Scene/road_asphalt_DETAIL/road_asphalt",
+          "tris": 74300,
+          "n": 1,
+          "total": 74300
+        },
+        {
+          "path": "MAP_0/Scene/worn_road_paint_DETAIL/worn_road_paint",
+          "tris": 64900,
+          "n": 1,
+          "total": 64900
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 53248,
+          "n": 1,
+          "total": 53248
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "LEAPER_PRODUCTION/HOUND_skin_HOUND_spine",
+          "tris": 7232,
+          "n": 6,
+          "total": 43392
+        },
+        {
+          "path": "Group/HARROW_SPIN_PRESSURE/Mesh",
+          "tris": 32768,
+          "n": 1,
+          "total": 32768
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_dry_felt",
+          "tris": 2328,
+          "n": 14,
+          "total": 32592
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 30720,
+          "n": 1,
+          "total": 30720
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_hardened_support",
+          "tris": 2032,
+          "n": 14,
+          "total": 28448
+        },
+        {
+          "path": "HOUND_PRODUCTION/HOUND_skin_HOUND_shell",
+          "tris": 1832,
+          "n": 12,
+          "total": 21984
+        },
+        {
+          "path": "HOUND_PRODUCTION/HOUND_skin_HOUND_edge_metal",
+          "tris": 1232,
+          "n": 12,
+          "total": 14784
+        },
+        {
+          "path": "HOUND_PRODUCTION/HOUND_skin_HOUND_ring_emission",
+          "tris": 1144,
+          "n": 12,
+          "total": 13728
+        }
+      ]
+    },
+    "heavy-lod-on": {
+      "base": {
+        "calls": 390,
+        "triangles": 1105310,
+        "frameMs": {
+          "median": 49.1,
+          "p90": 60.3,
+          "min": 32.3
+        },
+        "enemies": 40,
+        "cameraDistance": {
+          "min": 16.8,
+          "max": 100.4
+        },
+        "breakdown": {
+          "MAP_0": {
+            "triangles": 1235800,
+            "draws": 570,
+            "instances": 1
+          },
+          "Mesh": {
+            "triangles": 411648,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_uniform": {
+            "triangles": 202100,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_helmet": {
+            "triangles": 195108,
+            "draws": 4,
+            "instances": 1
+          },
+          "PLEAT_PRODUCTION": {
+            "triangles": 85968,
+            "draws": 8,
+            "instances": 9
+          },
+          "WeaponNeonCore": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "WeaponNeonHalo": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "LEAPER_PRODUCTION": {
+            "triangles": 40672,
+            "draws": 8,
+            "instances": 4
+          },
+          "HOUND_PRODUCTION": {
+            "triangles": 36832,
+            "draws": 8,
+            "instances": 8
+          },
+          "RAY_PRODUCTION": {
+            "triangles": 31352,
+            "draws": 4,
+            "instances": 4
+          },
+          "SCAR_upper_5": {
+            "triangles": 29840,
+            "draws": 4,
+            "instances": 1
+          },
+          "DISTANT_MAP_0": {
+            "triangles": 21586,
+            "draws": 7,
+            "instances": 1
+          },
+          "590_receiver_1": {
+            "triangles": 18640,
+            "draws": 4,
+            "instances": 1
+          },
+          "PRISM_PRODUCTION": {
+            "triangles": 14112,
+            "draws": 4,
+            "instances": 4
+          },
+          "SCAR_upper_3": {
+            "triangles": 12096,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver": {
+            "triangles": 6944,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_2": {
+            "triangles": 3888,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper": {
+            "triangles": 2688,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_1": {
+            "triangles": 1792,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_5": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_6": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_4": {
+            "triangles": 528,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_3": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_4": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_2": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          }
+        },
+        "lodStats": {
+          "harrow": {
+            "near": 0,
+            "far": 0
+          },
+          "calyx": {
+            "near": 0,
+            "far": 0
+          },
+          "crawler": {
+            "near": 5,
+            "far": 9
+          },
+          "ant": {
+            "near": 4,
+            "far": 8
+          },
+          "spider": {
+            "near": 2,
+            "far": 4
+          },
+          "spitter": {
+            "near": 4,
+            "far": 0
+          },
+          "hornet": {
+            "near": 4,
+            "far": 0
+          },
+          "boss": {
+            "near": 0,
+            "far": 0
+          }
+        }
+      },
+      "rows": {
+        "map": {
+          "objects": 20,
+          "calls": 294,
+          "triangles": 332378,
+          "ms": 28
+        },
+        "distantMap": {
+          "objects": 20,
+          "calls": 7,
+          "triangles": 17892,
+          "ms": 5
+        },
+        "players": {
+          "objects": 4,
+          "calls": 47,
+          "triangles": 546104,
+          "ms": 3.2
+        },
+        "enemies": {
+          "objects": 8,
+          "calls": 32,
+          "triangles": 208936,
+          "ms": 10
+        }
+      },
+      "top": [
+        {
+          "path": "MAP_0/Scene/aged_concrete_DETAIL/aged_concrete",
+          "tris": 887240,
+          "n": 1,
+          "total": 887240
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "MAP_0/Scene/smoked_glass_DETAIL/smoked_glass",
+          "tris": 114960,
+          "n": 1,
+          "total": 114960
+        },
+        {
+          "path": "MAP_0/Scene/galvanized_steel_DETAIL/galvanized_steel",
+          "tris": 88160,
+          "n": 1,
+          "total": 88160
+        },
+        {
+          "path": "MAP_0/Scene/road_asphalt_DETAIL/road_asphalt",
+          "tris": 74300,
+          "n": 1,
+          "total": 74300
+        },
+        {
+          "path": "MAP_0/Scene/worn_road_paint_DETAIL/worn_road_paint",
+          "tris": 64900,
+          "n": 1,
+          "total": 64900
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 53248,
+          "n": 1,
+          "total": 53248
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_grown_edge",
+          "tris": 6776,
+          "n": 5,
+          "total": 33880
+        },
+        {
+          "path": "Group/HARROW_SPIN_PRESSURE/Mesh",
+          "tris": 32768,
+          "n": 1,
+          "total": 32768
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 30720,
+          "n": 1,
+          "total": 30720
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_grown_edge LOD1",
+          "tris": 1946,
+          "n": 9,
+          "total": 17514
+        },
+        {
+          "path": "LEAPER_PRODUCTION/HOUND_skin_HOUND_spine",
+          "tris": 7232,
+          "n": 2,
+          "total": 14464
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_dry_felt",
+          "tris": 2328,
+          "n": 5,
+          "total": 11640
+        },
+        {
+          "path": "DISTANT_MAP_0/Scene/DISTANT_window",
+          "tris": 11340,
+          "n": 1,
+          "total": 11340
+        },
+        {
+          "path": "RAY_PRODUCTION/ray_skin_ray_wet_mineral_blue",
+          "tris": 2602,
+          "n": 4,
+          "total": 10408
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_hardened_support",
+          "tris": 2032,
+          "n": 5,
+          "total": 10160
+        }
+      ]
+    },
+    "bosses-lod-off": {
+      "base": {
+        "calls": 375,
+        "triangles": 1097405,
+        "frameMs": {
+          "median": 41.4,
+          "p90": 49.1,
+          "min": 30.1
+        },
+        "enemies": 9,
+        "cameraDistance": {
+          "min": 22.7,
+          "max": 50
+        },
+        "breakdown": {
+          "MAP_0": {
+            "triangles": 1235800,
+            "draws": 570,
+            "instances": 1
+          },
+          "Mesh": {
+            "triangles": 411648,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_uniform": {
+            "triangles": 202100,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_helmet": {
+            "triangles": 195108,
+            "draws": 4,
+            "instances": 1
+          },
+          "HARROW_PRODUCTION": {
+            "triangles": 100537,
+            "draws": 3,
+            "instances": 1
+          },
+          "PLEAT_PRODUCTION": {
+            "triangles": 67824,
+            "draws": 4,
+            "instances": 6
+          },
+          "WeaponNeonCore": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "WeaponNeonHalo": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "SCAR_upper_5": {
+            "triangles": 29840,
+            "draws": 4,
+            "instances": 1
+          },
+          "DISTANT_MAP_0": {
+            "triangles": 21586,
+            "draws": 7,
+            "instances": 1
+          },
+          "FOUNDRY_ZERO_PRODUCTION": {
+            "triangles": 18680,
+            "draws": 5,
+            "instances": 1
+          },
+          "590_receiver_1": {
+            "triangles": 18640,
+            "draws": 4,
+            "instances": 1
+          },
+          "CALYX_PRODUCTION": {
+            "triangles": 13990,
+            "draws": 5,
+            "instances": 1
+          },
+          "SCAR_upper_3": {
+            "triangles": 12096,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver": {
+            "triangles": 6944,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_2": {
+            "triangles": 3888,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper": {
+            "triangles": 2688,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_1": {
+            "triangles": 1792,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_5": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_6": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_4": {
+            "triangles": 528,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_3": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_4": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_2": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          }
+        },
+        "lodStats": {
+          "harrow": {
+            "near": 1,
+            "far": 0
+          },
+          "calyx": {
+            "near": 1,
+            "far": 0
+          },
+          "crawler": {
+            "near": 6,
+            "far": 0
+          },
+          "ant": {
+            "near": 0,
+            "far": 0
+          },
+          "spider": {
+            "near": 0,
+            "far": 0
+          },
+          "spitter": {
+            "near": 0,
+            "far": 0
+          },
+          "hornet": {
+            "near": 0,
+            "far": 0
+          },
+          "boss": {
+            "near": 1,
+            "far": 0
+          }
+        }
+      },
+      "rows": {
+        "map": {
+          "objects": 20,
+          "calls": 294,
+          "triangles": 332378,
+          "ms": 25.7
+        },
+        "distantMap": {
+          "objects": 20,
+          "calls": 7,
+          "triangles": 17892,
+          "ms": -4.3
+        },
+        "players": {
+          "objects": 4,
+          "calls": 47,
+          "triangles": 546104,
+          "ms": -5
+        },
+        "enemies": {
+          "objects": 8,
+          "calls": 17,
+          "triangles": 201031,
+          "ms": -11.1
+        }
+      },
+      "top": [
+        {
+          "path": "MAP_0/Scene/aged_concrete_DETAIL/aged_concrete",
+          "tris": 887240,
+          "n": 1,
+          "total": 887240
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "MAP_0/Scene/smoked_glass_DETAIL/smoked_glass",
+          "tris": 114960,
+          "n": 1,
+          "total": 114960
+        },
+        {
+          "path": "MAP_0/Scene/galvanized_steel_DETAIL/galvanized_steel",
+          "tris": 88160,
+          "n": 1,
+          "total": 88160
+        },
+        {
+          "path": "MAP_0/Scene/road_asphalt_DETAIL/road_asphalt",
+          "tris": 74300,
+          "n": 1,
+          "total": 74300
+        },
+        {
+          "path": "MAP_0/Scene/worn_road_paint_DETAIL/worn_road_paint",
+          "tris": 64900,
+          "n": 1,
+          "total": 64900
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 53248,
+          "n": 1,
+          "total": 53248
+        },
+        {
+          "path": "HARROW_PRODUCTION/HARROW / Material_head",
+          "tris": 51637,
+          "n": 1,
+          "total": 51637
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "HARROW_PRODUCTION/HARROW / Material_body",
+          "tris": 48540,
+          "n": 1,
+          "total": 48540
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_grown_edge",
+          "tris": 6776,
+          "n": 6,
+          "total": 40656
+        },
+        {
+          "path": "Group/HARROW_SPIN_PRESSURE/Mesh",
+          "tris": 32768,
+          "n": 1,
+          "total": 32768
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 30720,
+          "n": 1,
+          "total": 30720
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_dry_felt",
+          "tris": 2328,
+          "n": 6,
+          "total": 13968
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_hardened_support",
+          "tris": 2032,
+          "n": 6,
+          "total": 12192
+        },
+        {
+          "path": "DISTANT_MAP_0/Scene/DISTANT_window",
+          "tris": 11340,
+          "n": 1,
+          "total": 11340
+        },
+        {
+          "path": "FOUNDRY_ZERO_PRODUCTION/foundry_zero_skin_foundry_zero_machined_gray",
+          "tris": 9596,
+          "n": 1,
+          "total": 9596
+        }
+      ]
+    },
+    "bosses-lod-on": {
+      "base": {
+        "calls": 375,
+        "triangles": 1097405,
+        "frameMs": {
+          "median": 47.3,
+          "p90": 57.5,
+          "min": 31.3
+        },
+        "enemies": 9,
+        "cameraDistance": {
+          "min": 22.7,
+          "max": 50
+        },
+        "breakdown": {
+          "MAP_0": {
+            "triangles": 1235800,
+            "draws": 570,
+            "instances": 1
+          },
+          "Mesh": {
+            "triangles": 411648,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_uniform": {
+            "triangles": 202100,
+            "draws": 4,
+            "instances": 1
+          },
+          "Trooper_Material_helmet": {
+            "triangles": 195108,
+            "draws": 4,
+            "instances": 1
+          },
+          "HARROW_PRODUCTION": {
+            "triangles": 100537,
+            "draws": 3,
+            "instances": 1
+          },
+          "PLEAT_PRODUCTION": {
+            "triangles": 67824,
+            "draws": 4,
+            "instances": 6
+          },
+          "WeaponNeonCore": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "WeaponNeonHalo": {
+            "triangles": 51200,
+            "draws": 8,
+            "instances": 1
+          },
+          "SCAR_upper_5": {
+            "triangles": 29840,
+            "draws": 4,
+            "instances": 1
+          },
+          "DISTANT_MAP_0": {
+            "triangles": 21586,
+            "draws": 7,
+            "instances": 1
+          },
+          "FOUNDRY_ZERO_PRODUCTION": {
+            "triangles": 18680,
+            "draws": 5,
+            "instances": 1
+          },
+          "590_receiver_1": {
+            "triangles": 18640,
+            "draws": 4,
+            "instances": 1
+          },
+          "CALYX_PRODUCTION": {
+            "triangles": 13990,
+            "draws": 5,
+            "instances": 1
+          },
+          "SCAR_upper_3": {
+            "triangles": 12096,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver": {
+            "triangles": 6944,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_2": {
+            "triangles": 3888,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper": {
+            "triangles": 2688,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_1": {
+            "triangles": 1792,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_5": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_6": {
+            "triangles": 864,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_4": {
+            "triangles": 528,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_3": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "590_receiver_4": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          },
+          "SCAR_upper_2": {
+            "triangles": 432,
+            "draws": 4,
+            "instances": 1
+          }
+        },
+        "lodStats": {
+          "harrow": {
+            "near": 1,
+            "far": 0
+          },
+          "calyx": {
+            "near": 1,
+            "far": 0
+          },
+          "crawler": {
+            "near": 6,
+            "far": 0
+          },
+          "ant": {
+            "near": 0,
+            "far": 0
+          },
+          "spider": {
+            "near": 0,
+            "far": 0
+          },
+          "spitter": {
+            "near": 0,
+            "far": 0
+          },
+          "hornet": {
+            "near": 0,
+            "far": 0
+          },
+          "boss": {
+            "near": 1,
+            "far": 0
+          }
+        }
+      },
+      "rows": {
+        "map": {
+          "objects": 20,
+          "calls": 294,
+          "triangles": 332378,
+          "ms": 26.9
+        },
+        "distantMap": {
+          "objects": 20,
+          "calls": 7,
+          "triangles": 17892,
+          "ms": -9.3
+        },
+        "players": {
+          "objects": 4,
+          "calls": 47,
+          "triangles": 546104,
+          "ms": 8.6
+        },
+        "enemies": {
+          "objects": 8,
+          "calls": 17,
+          "triangles": 201031,
+          "ms": 9.2
+        }
+      },
+      "top": [
+        {
+          "path": "MAP_0/Scene/aged_concrete_DETAIL/aged_concrete",
+          "tris": 887240,
+          "n": 1,
+          "total": 887240
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 163840,
+          "n": 1,
+          "total": 163840
+        },
+        {
+          "path": "MAP_0/Scene/smoked_glass_DETAIL/smoked_glass",
+          "tris": 114960,
+          "n": 1,
+          "total": 114960
+        },
+        {
+          "path": "MAP_0/Scene/galvanized_steel_DETAIL/galvanized_steel",
+          "tris": 88160,
+          "n": 1,
+          "total": 88160
+        },
+        {
+          "path": "MAP_0/Scene/road_asphalt_DETAIL/road_asphalt",
+          "tris": 74300,
+          "n": 1,
+          "total": 74300
+        },
+        {
+          "path": "MAP_0/Scene/worn_road_paint_DETAIL/worn_road_paint",
+          "tris": 64900,
+          "n": 1,
+          "total": 64900
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 53248,
+          "n": 1,
+          "total": 53248
+        },
+        {
+          "path": "HARROW_PRODUCTION/HARROW / Material_head",
+          "tris": 51637,
+          "n": 1,
+          "total": 51637
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_uniform",
+          "tris": 50525,
+          "n": 1,
+          "total": 50525
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "Group/StandardTrooper_Player/SoldierBasis/CharaKit_Weights_91812a9a_Rig/Trooper_Material_helmet",
+          "tris": 48777,
+          "n": 1,
+          "total": 48777
+        },
+        {
+          "path": "HARROW_PRODUCTION/HARROW / Material_body",
+          "tris": 48540,
+          "n": 1,
+          "total": 48540
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_grown_edge",
+          "tris": 6776,
+          "n": 6,
+          "total": 40656
+        },
+        {
+          "path": "Group/HARROW_SPIN_PRESSURE/Mesh",
+          "tris": 32768,
+          "n": 1,
+          "total": 32768
+        },
+        {
+          "path": "Group/Mesh",
+          "tris": 30720,
+          "n": 1,
+          "total": 30720
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_dry_felt",
+          "tris": 2328,
+          "n": 6,
+          "total": 13968
+        },
+        {
+          "path": "PLEAT_PRODUCTION/PLEAT_skin_pleat_hardened_support",
+          "tris": 2032,
+          "n": 6,
+          "total": 12192
+        },
+        {
+          "path": "DISTANT_MAP_0/Scene/DISTANT_window",
+          "tris": 11340,
+          "n": 1,
+          "total": 11340
+        },
+        {
+          "path": "FOUNDRY_ZERO_PRODUCTION/foundry_zero_skin_foundry_zero_machined_gray",
+          "tris": 9596,
+          "n": 1,
+          "total": 9596
+        }
+      ]
+    }
+  },
+  "errors": []
+}
