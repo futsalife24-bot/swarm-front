@@ -13,6 +13,12 @@ import { loadControlVoiceVolume } from "./control-voice-volume";
 import { backgroundMusic } from "./bgm";
 import { CombatAudio } from "./combat-audio";
 import {
+  combatCueGain,
+  KILL_FEEL,
+  killVoiceCap,
+  killVoiceCount,
+} from "./kill-feel";
+import {
   SoldierVoice,
   SOLDIER_VOICES,
   SOLDIER_PATH,
@@ -893,19 +899,36 @@ export class Sound {
       id,
       active && this.effectsVolume > 0 && this.context?.state === "running",
     );
-    for (const cue of [...this.tracker.collect(w, active), ...calls]) {
+    const cues = [...this.tracker.collect(w, active), ...calls];
+    // 同じ更新で届いた自分の撃破は、数に応じて kill.wav を重ねる（他人の分は従来どおり1音）。
+    const ownKills = p
+      ? cues.filter((cue) => cue.type === "kill" && cue.owner === id).length
+      : 0;
+    const killVoices = killVoiceCount(ownKills, killVoiceCap(w));
+    let ownKillPlayed = false;
+    for (const cue of cues) {
       if (!p) continue;
       const dx = (cue.x ?? p.x) - p.x,
         dz = (cue.z ?? p.z) - p.z,
         d = Math.hypot(dx, dz),
         mine = cue.owner === id;
-      const gain =
-        mine &&
-        !isImpact(cue.type) &&
-        !["burst", "rocketBurst", "kill"].includes(cue.type)
-          ? 1
-          : 1 / (1 + (d / 13) ** 2);
+      const gain = combatCueGain(cue.type, d, mine, isImpact(cue.type));
       if (d > 85 && !mine) continue;
+      if (mine && cue.type === "kill") {
+        if (ownKillPlayed) continue;
+        ownKillPlayed = true;
+        this.play("kill", gain, 0, cue.key);
+        const { voiceStagger, extraVoiceGain } = KILL_FEEL.audio;
+        for (let n = 1; n < killVoices; n++)
+          this.play(
+            "kill",
+            gain * extraVoiceGain,
+            0,
+            `kill:extra${n}`,
+            voiceStagger * n,
+          );
+        continue;
+      }
       const pan = mine
         ? 0
         : Math.max(

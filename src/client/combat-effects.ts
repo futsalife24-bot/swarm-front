@@ -5,7 +5,12 @@ import type { FrontElement } from "../shared/front-elements";
 import type { FrontShotVisual } from "../shared/front-combat";
 import type { Event, Projectile, World } from "../shared/game";
 import { pixelImpactTextures } from "./pixel-impact";
-import { pixelDustTexture, pixelFireTexture } from "./pixel-particles";
+import {
+  pixelDebrisTexture,
+  pixelDustTexture,
+  pixelFireTexture,
+} from "./pixel-particles";
+import { KILL_FEEL, killBurstShape, type KillTarget } from "./kill-feel";
 import { pixelFxFrame } from "./pixelfx-atlas";
 import type { BuddyVisuals } from "./buddy-visuals";
 import { BuddySkillEffects } from "./buddy-skill-effects";
@@ -217,6 +222,8 @@ type Effect = {
     | "tatara-wave"
     | "spark"
     | "impact"
+    | "kill-impact"
+    | "pixel-debris"
     | "muzzle"
     | "pixel-blast"
     | "pixel-acid"
@@ -233,6 +240,8 @@ export class CombatEffects {
   private buddySkills?: BuddySkillEffects;
   private spare: Effect[] = [];
   private impactCount = 0;
+  /** 表示中の撃破 impact 数。KILL_FEEL.visual.maxConcurrent で頭打ち。 */
+  killCount = 0;
   budget = 180;
   detail = 1;
   origin = new T.Vector3();
@@ -292,6 +301,11 @@ export class CombatEffects {
   ) {
     if (kind === "impact" && this.impactCount >= 24) return;
     if (
+      kind === "kill-impact" &&
+      this.killCount >= KILL_FEEL.visual.maxConcurrent
+    )
+      return;
+    if (
       (kind === "bullet" || kind === "trail") &&
       this.capture.tracerOpacity === 0
     )
@@ -328,8 +342,9 @@ export class CombatEffects {
       kind === "billow" ||
       kind === "pixel-billow" ||
       kind === "pixel-fire" ||
-      kind === "pixel-smoke";
-    const pixel = kind === "impact";
+      kind === "pixel-smoke" ||
+      kind === "pixel-debris";
+    const pixel = kind === "impact" || kind === "kill-impact";
     const spareIndex = this.spare.findIndex((e) => e.kind === kind);
     const reused =
       spareIndex < 0 ? undefined : this.spare.splice(spareIndex, 1)[0];
@@ -383,9 +398,11 @@ export class CombatEffects {
         ? pixelFireTexture
         : kind === "pixel-smoke"
           ? pixelDustTexture
-          : soft && !(element && kind === "muzzle")
-            ? cloudTexture
-            : null;
+          : kind === "pixel-debris"
+            ? pixelDebrisTexture
+            : soft && !(element && kind === "muzzle")
+              ? cloudTexture
+              : null;
     const vertexColors =
       kind === "tatara-crack" ||
       (!!element && (kind === "bullet" || kind === "muzzle"));
@@ -415,6 +432,7 @@ export class CombatEffects {
       mesh.quaternion.setFromUnitVectors(up, velocity.clone().normalize());
     this.scene.add(mesh);
     if (kind === "impact") this.impactCount++;
+    if (kind === "kill-impact") this.killCount++;
     const effect: Effect = Object.assign(reused ?? {}, {
       mesh,
       age: 0,
@@ -436,6 +454,53 @@ export class CombatEffects {
     this.scene.remove(effect.mesh);
     if (this.spare.length < 180) this.spare.push(effect);
     else effect.mesh.material.dispose();
+  }
+
+  /**
+   * 撃破の瞬間。命中の火花より大きい impact 1枚＋画素破片。大型は blast を小さく重ねる。
+   * 上限に達したら新しい撃破は描かない（予告を埋めない）。target は撃破した敵の描画半径と種類。
+   */
+  kill(e: Pick<Event, "id" | "x" | "y" | "z">, target?: KillTarget) {
+    const v = KILL_FEEL.visual;
+    const shape = killBurstShape(target, e.id, this.detail);
+    const core = this.add(
+      "kill-impact",
+      e.x,
+      e.y,
+      e.z,
+      shape.impactSize,
+      v.impactDuration,
+      0xffffff,
+    );
+    if (!core) return;
+    if (shape.large && pixelFxFrame("blast", 0))
+      this.add(
+        "pixel-blast",
+        e.x,
+        e.y,
+        e.z,
+        shape.blastSize,
+        v.blastDuration,
+        0xffffff,
+      );
+    for (let i = 0; i < shape.debris; i++) {
+      const a = (e.id * 0.7 + (i * Math.PI * 2) / shape.debris) % (Math.PI * 2);
+      const speed = v.debrisSpeed * (0.75 + ((i * 37 + e.id) % 5) * 0.12);
+      this.add(
+        "pixel-debris",
+        e.x,
+        e.y,
+        e.z,
+        shape.debrisSize,
+        v.debrisDuration,
+        v.debrisColor,
+        new T.Vector3(
+          Math.cos(a) * speed,
+          v.debrisLift * (0.7 + (i % 3) * 0.15),
+          Math.sin(a) * speed,
+        ),
+      );
+    }
   }
 
   private elementImpact(
@@ -865,6 +930,8 @@ export class CombatEffects {
           e.kind === "pixel-blast" ||
           e.kind === "pixel-acid" ||
           e.kind === "impact" ||
+          e.kind === "kill-impact" ||
+          e.kind === "pixel-debris" ||
           e.kind === "pixel-billow" ||
           e.kind === "pixel-fire" ||
           e.kind === "pixel-smoke" ||
@@ -880,7 +947,9 @@ export class CombatEffects {
       }
       if (
         camera &&
-        (e.kind === "impact" || e.kind === "pixel-blast") &&
+        (e.kind === "impact" ||
+          e.kind === "kill-impact" ||
+          e.kind === "pixel-blast") &&
         !e.impactPlaced
       ) {
         // A small camera-facing offset helps the sprite clear the model or
@@ -922,6 +991,8 @@ export class CombatEffects {
           trail.emitted++;
         }
       }
+      if (e.kind === "pixel-debris")
+        e.velocity.y -= KILL_FEEL.visual.debrisGravity * advance;
       if (e.kind !== "arc")
         e.mesh.position.addScaledVector(
           e.velocity,
@@ -967,7 +1038,7 @@ export class CombatEffects {
           ? this.capture.tracerOpacity
           : 1);
       const spriteKind =
-        e.kind === "impact"
+        e.kind === "impact" || e.kind === "kill-impact"
           ? "impact"
           : e.kind === "muzzle" && !e.element
             ? "muzzle"
@@ -980,7 +1051,7 @@ export class CombatEffects {
       if (sprite) {
         e.mesh.material.map = sprite;
       }
-      if (e.kind === "impact") {
+      if (e.kind === "impact" || e.kind === "kill-impact") {
         e.mesh.material.opacity = 1;
         if (!sprite)
           e.mesh.material.map =
@@ -994,6 +1065,7 @@ export class CombatEffects {
       if (t === 1) {
         this.cancelFirstDraw(e);
         if (e.kind === "impact") this.impactCount--;
+        if (e.kind === "kill-impact") this.killCount--;
         this.recycle(e);
       }
     }
@@ -1035,6 +1107,7 @@ export class CombatEffects {
     this.items = [];
     this.spare = [];
     this.impactCount = 0;
+    this.killCount = 0;
     this.trailTime = 0;
   }
 }

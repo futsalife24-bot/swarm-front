@@ -37,6 +37,7 @@ import { AdaptiveQuality } from "./adaptive-quality";
 import { FramePacer } from "./frame-pacer";
 import type { StructureVisualKind } from "./structure-motion";
 import { CombatEffects } from "./combat-effects";
+import { killTarget } from "./kill-feel";
 import { EnemySpawnEffects } from "./enemy-spawn-effects";
 import { MAPS, DEFENSE_MAPS, mapFor } from "../shared/stages";
 import * as T from "three";
@@ -391,6 +392,12 @@ export class Renderer {
   combat = new CombatEffects(this.scene);
   spawnEffects = new EnemySpawnEffects(this.scene);
   lastEvent = 0;
+  /** 撃破の大きさを決めるための、直前に見た「種類つき命中」と前フレームの敵一覧。 */
+  private lastHitKind?: Pick<
+    World["events"][number],
+    "x" | "y" | "z" | "enemyKind"
+  >;
+  private previousEnemies?: readonly Enemy[];
   run = "";
   /** Last event id drawn from this run; 0 for any other run. */
   consumed(run: string) {
@@ -1092,6 +1099,8 @@ export class Renderer {
       this.run = w.run;
       this.playerAccentSlots.clear();
       this.lastEvent = 0;
+      this.lastHitKind = undefined;
+      this.previousEnemies = undefined;
       this.visual.clear();
       this.gait.clear();
       this.crawlerAim.clear();
@@ -1908,15 +1917,16 @@ export class Renderer {
               }
             : undefined,
         );
+        // 撃破イベントは敵を持たない。権威側は同じ位置の命中を直前に出すのでその種類を使い、
+        // 直前フレームの敵一覧から個体の描画半径を引く（分からなければ小型敵として描く）。
+        if (e.type === "hit" && e.enemyKind) this.lastHitKind = e;
         if (e.type === "kill") {
-          for (let n = 0; n < 4 && this.effects.length < 100; n++)
-            this.effects.push({
-              x: e.x + (Math.random() - 0.5) * 2,
-              y: e.y + Math.random() * 2,
-              z: e.z + (Math.random() - 0.5) * 2,
-              life: 0.45,
-              size: 0.5,
-            });
+          const hit = this.lastHitKind;
+          const kind =
+            hit && hit.x === e.x && hit.y === e.y && hit.z === e.z
+              ? hit.enemyKind
+              : undefined;
+          this.combat.kill(e, killTarget(this.previousEnemies, e, kind));
         }
         if (e.type === "hit" && e.guard)
           this.bastion.spark(
@@ -1934,6 +1944,8 @@ export class Renderer {
           this.showDamage(e.x, e.y, e.z, e.amount, e.owner === id, true);
         if (e.owner === id || e.type === "down") this.onSound(e.type);
       }
+      // 権威側は撃破した敵を新しい配列で取り除くので、この参照に撃破前の個体が残る。
+      this.previousEnemies = w.enemies;
       const p = w.players.find((p) => p.id === id);
       if (p) {
         // Keep the third-person camera anchored to the visual player position.
