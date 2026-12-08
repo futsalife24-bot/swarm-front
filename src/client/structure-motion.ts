@@ -19,6 +19,11 @@ import { PleatProcedural } from "./pleat-procedural";
 import type { PleatPose } from "./pleat-procedural";
 import type { Block } from "../shared/map-blocks";
 import { surfaceRay } from "../shared/surface-ray";
+import {
+  ENEMY_LOD_DISTANCE,
+  ENEMY_LOD_MIN_FAR,
+  ENEMY_LOD_RETURN,
+} from "./enemy-lod";
 export const STRUCTURE_ASSETS = {
   harrow: "harrow",
   calyx: "calyx",
@@ -267,12 +272,23 @@ export class StructureMotion {
   private matrix = new T.Matrix4();
   private zero = new T.Matrix4().makeScale(0, 0, 0);
   private color = new T.Color();
+  /** 遠距離で低ポリ側を使うか（描画のみ。計測・比較のために切り替えられる）。 */
+  lodEnabled = true;
+  /** 低ポリ側へ切り替える距離（通常画角換算の m）。対象外の種族は undefined。 */
+  lodDistance: number | undefined;
+  private lodViewer?: T.Vector3;
+  private lodScale = 1;
+  private readonly farIds = new Set<number>();
+  private readonly farFlags: boolean[] = [];
+  private readonly alive = new Set<number>();
+  private readonly position = new T.Vector3();
   constructor(
     scene: T.Scene,
     capacity: number,
     readonly kind: StructureVisualKind,
   ) {
     this.controller = new StructureMotionController(kind);
+    this.lodDistance = ENEMY_LOD_DISTANCE[STRUCTURE_ASSETS[kind]];
     this.loading = loadEnemyMotion(STRUCTURE_ASSETS[kind])
       .then((asset) => {
         this.batch = new HoundMotionBatch(asset, capacity);
@@ -300,6 +316,54 @@ export class StructureMotion {
       surfaceRay(origin, direction, distance, blocks),
     );
   }
+  /** 距離判定の視点。scale は画角による見かけの大きさの換算（lodDistanceScale）。 */
+  setLodViewer(viewer: T.Vector3, scale = 1) {
+    this.lodViewer = viewer;
+    this.lodScale = scale;
+  }
+  /** 近/遠を決めて batch へ渡す。境目は戻りを手前にして往復を防ぐ。 */
+  private routeDetail(
+    b: HoundMotionBatch,
+    source: T.InstancedMesh,
+    inputs: readonly StructureInput[],
+  ) {
+    const distance = this.lodDistance;
+    if (
+      !this.lodEnabled ||
+      distance === undefined ||
+      !this.lodViewer ||
+      !b.hasLod
+    ) {
+      this.farIds.clear();
+      b.clearRoute();
+      return;
+    }
+    this.farFlags.length = inputs.length;
+    const alive = this.alive;
+    alive.clear();
+    let far = 0;
+    inputs.forEach((e, i) => {
+      alive.add(e.id);
+      source.getMatrixAt(e.slot, this.matrix);
+      this.position.setFromMatrixPosition(this.matrix);
+      const d = this.position.distanceTo(this.lodViewer!) * this.lodScale;
+      const isFar = this.farIds.has(e.id)
+        ? d > distance * ENEMY_LOD_RETURN
+        : d > distance;
+      if (isFar) {
+        this.farIds.add(e.id);
+        far++;
+      } else this.farIds.delete(e.id);
+      this.farFlags[i] = isFar;
+    });
+    for (const id of this.farIds) if (!alive.has(id)) this.farIds.delete(id);
+    if (far && far < inputs.length && far < ENEMY_LOD_MIN_FAR) b.clearRoute();
+    else b.route(this.farFlags);
+  }
+  /** 近/遠の描画個体数（計測用）。 */
+  detailCounts() {
+    return this.batch?.detailCounts() ?? { near: 0, far: 0 };
+  }
   sync(source: T.InstancedMesh, inputs: readonly StructureInput[], dt: number) {
     const b = this.batch;
     this.pleat?.beginFrame();
@@ -310,6 +374,7 @@ export class StructureMotion {
       b?.finish(0);
       return;
     }
+    this.routeDetail(b, source, inputs);
     this.controller.update(b, inputs, dt);
     source.visible = source.count > inputs.length;
     inputs.forEach((e, i) => {

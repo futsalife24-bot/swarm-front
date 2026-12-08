@@ -49,6 +49,7 @@ import {
   type Block,
 } from "../shared/defs";
 import { NORMAL_FOV, SCOPE_FOV, scopeFov } from "../shared/aim";
+import { lodDistanceScale } from "./enemy-lod";
 import { aimCamera, cameraShot } from "../shared/game";
 import { FoundryWormView, FOUNDRY_WORM_ASSET } from "./foundry-worm";
 import { FOUNDRY_ATTACKS, FOUNDRY_LASER_WARNING } from "../shared/foundry-defs";
@@ -290,8 +291,11 @@ export class Renderer {
         this.structureInputs
           .get(enemy.kind as StructureVisualKind)
           ?.findIndex((e) => e.id === enemy.id) ?? -1;
-      if (motion?.batch && index >= 0)
-        motion.batch.parts[0].getMatrixAt(index, matrix);
+      // 演出はこの敵へ寄り、周りの敵も大きく映るので、止めた画面のまま
+      // 全種族の低ポリ組を元のモデルへ戻す（次の通常フレームで振り分け直す）。
+      for (const structure of this.structures.values())
+        structure.batch?.ensureAllNear();
+      if (motion?.batch && index >= 0) motion.batch.matrixAt(index, matrix);
     }
     return new T.Vector3(0, 0, -1).transformDirection(matrix);
   }
@@ -310,9 +314,10 @@ export class Renderer {
         .get(enemy.kind as StructureVisualKind)
         ?.findIndex((e) => e.id === enemy.id) ?? -1;
     if (!batch || index < 0) return;
-    const attributes = [batch.poseA, batch.poseB, batch.blend];
+    batch.ensureNear(index);
+    const { attributes, at } = batch.slotAttributes(index);
     const saved = attributes.map((a) =>
-      Array.from(a.array.slice(index * a.itemSize, (index + 1) * a.itemSize)),
+      Array.from(a.array.slice(at * a.itemSize, (at + 1) * a.itemSize)),
     );
     const state = motion!.controller.states.get(enemy.id);
     const clip =
@@ -332,7 +337,7 @@ export class Renderer {
       },
       restore: () => {
         attributes.forEach((a, i) => {
-          a.array.set(saved[i], index * a.itemSize);
+          a.array.set(saved[i], at * a.itemSize);
           a.needsUpdate = true;
         });
       },
@@ -340,6 +345,8 @@ export class Renderer {
   }
 
   readonly structures = new Map<StructureVisualKind, StructureMotion>();
+  /** 遠距離の敵を低ポリ側で描く（描画のみ。計測・比較用に切り替えられる）。 */
+  lodEnabled = true;
   private calyxEffects = new CalyxEffects();
   private harrowEffects = new HarrowEffects();
   readonly bastion = new BastionView();
@@ -2035,6 +2042,11 @@ export class Renderer {
     this.structures
       .get("crawler")
       ?.setSurroundings(this.camera.position, mapFor(w ?? {}).blocks);
+    const lodScale = lodDistanceScale(this.camera.fov, NORMAL_FOV);
+    for (const motion of this.structures.values()) {
+      motion.lodEnabled = this.lodEnabled;
+      motion.setLodViewer(this.camera.position, lodScale);
+    }
     for (const [kind, motion] of this.structures)
       motion.sync(
         this.enemies.get(kind)!,
@@ -2079,5 +2091,14 @@ export class Renderer {
     }
     this.drawCalls = this.renderer.info.render.calls;
     return true;
+  }
+  /** 種族ごとの近/遠の描画個体数（計測・デバッグ表示用）。 */
+  lodStats() {
+    return Object.fromEntries(
+      [...this.structures].map(([kind, motion]) => [
+        kind,
+        motion.detailCounts(),
+      ]),
+    );
   }
 }
