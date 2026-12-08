@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-// Android Chrome installs the app from whichever page is open. A page without
-// the manifest becomes a browser-framed shortcut that cannot open in landscape
-// and therefore always stops at the portrait start gate.
+// Leading hypothesis (not confirmed on the reporter's device): an app added from
+// a sortie page without the manifest may lack the manifest's landscape/fullscreen
+// settings and stop at the portrait start gate. These tests only pin the HTML and
+// manifest values: both entry pages reference the same landscape fullscreen manifest.
 describe("PWAの入口ページ", () => {
   const manifest = JSON.parse(read("public/manifest.webmanifest"));
 
