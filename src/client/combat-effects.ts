@@ -10,7 +10,12 @@ import {
   pixelDustTexture,
   pixelFireTexture,
 } from "./pixel-particles";
-import { KILL_FEEL, killBurstShape, type KillTarget } from "./kill-feel";
+import {
+  KILL_FEEL,
+  killBurstShape,
+  killDebrisVelocity,
+  type KillTarget,
+} from "./kill-feel";
 import { pixelFxFrame } from "./pixelfx-atlas";
 import type { BuddyVisuals } from "./buddy-visuals";
 import { BuddySkillEffects } from "./buddy-skill-effects";
@@ -240,7 +245,7 @@ export class CombatEffects {
   private buddySkills?: BuddySkillEffects;
   private spare: Effect[] = [];
   private impactCount = 0;
-  /** 表示中の撃破 impact 数。KILL_FEEL.visual.maxConcurrent で頭打ち。 */
+  /** 表示中の撃破の閃光（kill-impact）の枚数。KILL_FEEL.visual.maxImpacts で頭打ち。 */
   killCount = 0;
   budget = 180;
   detail = 1;
@@ -300,10 +305,7 @@ export class CombatEffects {
     element?: FrontElement,
   ) {
     if (kind === "impact" && this.impactCount >= 24) return;
-    if (
-      kind === "kill-impact" &&
-      this.killCount >= KILL_FEEL.visual.maxConcurrent
-    )
+    if (kind === "kill-impact" && this.killCount >= KILL_FEEL.visual.maxImpacts)
       return;
     if (
       (kind === "bullet" || kind === "trail") &&
@@ -458,7 +460,8 @@ export class CombatEffects {
 
   /**
    * 撃破の瞬間。命中の火花より大きい impact 1枚＋画素破片。大型は blast を小さく重ねる。
-   * 上限に達したら新しい撃破は描かない（予告を埋めない）。target は撃破した敵の描画半径と種類。
+   * 閃光が上限の枚数に達している間は、新しい撃破の閃光・破片・blast を描かない（予告を埋めない）。
+   * 先に出た破片と blast は閃光より長く残る。target は撃破した敵の描画半径と種類。
    */
   kill(e: Pick<Event, "id" | "x" | "y" | "z">, target?: KillTarget) {
     const v = KILL_FEEL.visual;
@@ -484,8 +487,7 @@ export class CombatEffects {
         0xffffff,
       );
     for (let i = 0; i < shape.debris; i++) {
-      const a = (e.id * 0.7 + (i * Math.PI * 2) / shape.debris) % (Math.PI * 2);
-      const speed = v.debrisSpeed * (0.75 + ((i * 37 + e.id) % 5) * 0.12);
+      const velocity = killDebrisVelocity(e.id, i, shape.debris);
       this.add(
         "pixel-debris",
         e.x,
@@ -494,11 +496,7 @@ export class CombatEffects {
         shape.debrisSize,
         v.debrisDuration,
         v.debrisColor,
-        new T.Vector3(
-          Math.cos(a) * speed,
-          v.debrisLift * (0.7 + (i % 3) * 0.15),
-          Math.sin(a) * speed,
-        ),
+        new T.Vector3(velocity.x, velocity.y, velocity.z),
       );
     }
   }

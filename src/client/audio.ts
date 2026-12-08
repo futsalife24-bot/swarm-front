@@ -106,6 +106,9 @@ const BASE = `${import.meta.env.BASE_URL}assets/audio/se-v1/`;
 const SELECTED = `${import.meta.env.BASE_URL}assets/audio/selected-v1/`;
 const ROCKET_FINAL = `${import.meta.env.BASE_URL}assets/audio/rocket-final-v1/`;
 const AR_HIT = `${import.meta.env.BASE_URL}assets/audio/ar-hit-v1/`;
+/** 同じ key の効果音を1音にまとめる時間（秒）。命中音は少し長い。 */
+const CUE_MERGE = 0.045,
+  IMPACT_MERGE = 0.075;
 const isImpact = (type: string) =>
   type === "impact" ||
   ["impactShell", "impactHard", "impactSoft"].includes(type);
@@ -124,6 +127,8 @@ export class Sound {
   private loading?: Promise<void>;
   private decoding?: Promise<void>;
   private last = new Map<string, number>();
+  /** 自分の撃破音の1回分。start から KILL_FEEL.audio.mergeWindow の間の撃破数と予約済みの音数。 */
+  private ownKillWindow = { start: -Infinity, kills: 0, voices: 0 };
   private voices = new Set<AudioBufferSourceNode>();
   private menuVoices = new Set<AudioBufferSourceNode>();
   private tracker = new CombatAudio();
@@ -900,11 +905,10 @@ export class Sound {
       active && this.effectsVolume > 0 && this.context?.state === "running",
     );
     const cues = [...this.tracker.collect(w, active), ...calls];
-    // 同じ更新で届いた自分の撃破は、数に応じて kill.wav を重ねる（他人の分は従来どおり1音）。
+    // 自分の撃破は数に応じて kill.wav を重ねる（他人の分は従来どおり1音）。
     const ownKills = p
       ? cues.filter((cue) => cue.type === "kill" && cue.owner === id).length
       : 0;
-    const killVoices = killVoiceCount(ownKills, killVoiceCap(w));
     let ownKillPlayed = false;
     for (const cue of cues) {
       if (!p) continue;
@@ -917,16 +921,7 @@ export class Sound {
       if (mine && cue.type === "kill") {
         if (ownKillPlayed) continue;
         ownKillPlayed = true;
-        this.play("kill", gain, 0, cue.key);
-        const { voiceStagger, extraVoiceGain } = KILL_FEEL.audio;
-        for (let n = 1; n < killVoices; n++)
-          this.play(
-            "kill",
-            gain * extraVoiceGain,
-            0,
-            `kill:extra${n}`,
-            voiceStagger * n,
-          );
+        this.playOwnKills(ownKills, gain, killVoiceCap(w));
         continue;
       }
       const pan = mine
@@ -995,30 +990,67 @@ export class Sound {
     source.start();
     return true;
   }
-  play(type: string, gain = 1, pan = 0, key = type, delay = 0) {
+  /**
+   * 自分の撃破音。味方の撃破音（共有の "kill" キー）とは別に数えるので、味方の音に消されない。
+   * mergeWindow の間に届いた自分の撃破を合算し、規定の音数に足りない分だけを予約する。
+   */
+  private playOwnKills(kills: number, gain: number, cap: number) {
+    const c = this.audible("kill");
+    if (!c) return;
+    const now = c.currentTime;
+    // 味方の撃破音が鳴る条件は変更前と同じに保つ。変更前に自分の撃破音が鳴っていた時刻は
+    // 共有キーにも刻み、その直後の味方の撃破は従来どおり1音にまとめる。
+    this.claim("kill", now, CUE_MERGE);
+    const audio = KILL_FEEL.audio,
+      win = this.ownKillWindow;
+    if (now < win.start || now - win.start >= audio.mergeWindow)
+      Object.assign(win, { start: now, kills: 0, voices: 0 });
+    win.kills += kills;
+    const target = killVoiceCount(win.kills, cap);
+    for (let n = win.voices; n < target; n++) {
+      const key = `kill:self${n}`;
+      // 自分の撃破の合流はこの窓で済ませたので、play の同じ key の合流には掛けない。
+      this.last.delete(key);
+      this.play(
+        "kill",
+        n ? gain * audio.extraVoiceGain : gain,
+        0,
+        key,
+        Math.max(0, win.start + audio.voiceStagger * n - now),
+      );
+    }
+    win.voices = Math.max(win.voices, target);
+  }
+  /** 効果音を鳴らせる状態なら AudioContext を返す。 */
+  private audible(type: string) {
     const c = this.context;
-    if (
-      !c ||
-      c.state !== "running" ||
-      this.effectsVolume <= 0 ||
-      document.hidden ||
-      !(type in LEVELS)
-    )
-      return;
+    return c &&
+      c.state === "running" &&
+      this.effectsVolume > 0 &&
+      !document.hidden &&
+      type in LEVELS
+      ? c
+      : undefined;
+  }
+  /** key の合流時間が空いていれば今の時刻を刻んで true。空いていなければ何もしない。 */
+  private claim(key: string, now: number, within: number) {
+    if (now - (this.last.get(key) ?? -Infinity) < within) return false;
+    this.last.set(key, now);
+    if (this.last.size > 256)
+      for (const [k, t] of this.last) if (now - t > 2) this.last.delete(k);
+    return true;
+  }
+  play(type: string, gain = 1, pan = 0, key = type, delay = 0) {
+    const c = this.audible(type);
+    if (!c) return;
     const now = c.currentTime;
     const monster = type.startsWith("anomaly:");
     // Missing voice assets stay silent; never replace a vocal with a click.
     if (monster && !this.buffers.has(type)) return;
     if (monster && this.anomalyVoices.size >= 2) return;
     // Per cue/source: pellets coalesce, but a shot never suppresses a hit or dodge.
-    if (
-      now - (this.last.get(key) ?? -Infinity) <
-      (isImpact(type) ? 0.075 : 0.045)
-    )
+    if (!this.claim(key, now, isImpact(type) ? IMPACT_MERGE : CUE_MERGE))
       return;
-    this.last.set(key, now);
-    if (this.last.size > 256)
-      for (const [k, t] of this.last) if (now - t > 2) this.last.delete(k);
     if (this.voices.size >= 32) {
       const oldest = this.voices.values().next().value;
       oldest?.stop();

@@ -6,6 +6,7 @@ import {
   combatCueGain,
   KILL_FEEL,
   killBurstShape,
+  killDebrisVelocity,
   killTarget,
   killVoiceCap,
   killVoiceCount,
@@ -86,22 +87,37 @@ describe("同時撃破の音数と上限", () => {
   });
 });
 
-describe("Sound.update の撃破音", () => {
+describe("Sound.update の撃破音（source.start() の再生予約で確かめる）", () => {
+  /** kill.wav の基準音量（audio.ts の LEVELS.kill）。 */
+  const LEVEL = 0.27;
+  const T0 = 5;
+  type Started = { ms: number; gain: number; pan: number; clip: string };
+  let now = T0;
+  let started: Started[] = [];
   const parameter = () => ({ value: 0, setTargetAtTime: vi.fn() });
-  const node = () => ({
-    connect: (other: unknown) => other,
-    disconnect: vi.fn(),
-  });
-  let now = 5;
+  const node = <X extends object>(extra: X) => {
+    const self = {
+      next: undefined as unknown,
+      connect(other: unknown) {
+        self.next = other;
+        return other;
+      },
+      disconnect: vi.fn(),
+      ...extra,
+    };
+    return self;
+  };
   beforeEach(() => {
-    now = 5;
+    now = T0;
+    started = [];
     vi.stubGlobal("document", new EventTarget());
+    // 素材の中身の代わりに URL を渡し、どの音の予約かを buffer から見分ける。
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
+      vi.fn(async (url: unknown) => ({
         ok: true,
-        arrayBuffer: async () => new ArrayBuffer(4),
-      }),
+        arrayBuffer: async () => new TextEncoder().encode(String(url)).buffer,
+      })),
     );
     vi.stubGlobal(
       "AudioContext",
@@ -111,31 +127,43 @@ describe("Sound.update の撃破音", () => {
           return now;
         }
         destination = {};
-        decodeAudioData = async () => ({});
+        decodeAudioData = async (bytes: ArrayBuffer) => ({
+          clip: new TextDecoder().decode(bytes),
+        });
         resume = async () => {};
         createGain() {
-          return { ...node(), gain: parameter() };
+          return node({ gain: parameter() });
         }
         createStereoPanner() {
-          return { ...node(), pan: parameter() };
+          return node({ pan: parameter() });
         }
         createDynamicsCompressor() {
-          return {
-            ...node(),
+          return node({
             threshold: parameter(),
             knee: parameter(),
             ratio: parameter(),
             attack: parameter(),
             release: parameter(),
-          };
+          });
         }
         createBufferSource() {
-          return {
-            ...node(),
+          const source = node({
+            buffer: undefined as { clip?: string } | undefined,
             playbackRate: parameter(),
-            start: vi.fn(),
             stop: vi.fn(),
-          };
+            start(at = now) {
+              const gain = source.next as
+                { gain?: { value: number }; next?: unknown } | undefined;
+              const pan = gain?.next as { pan?: { value: number } } | undefined;
+              started.push({
+                ms: Math.round((at - T0) * 1000),
+                gain: gain?.gain?.value ?? NaN,
+                pan: pan?.pan?.value ?? 0,
+                clip: source.buffer?.clip ?? "",
+              });
+            },
+          });
+          return source;
         }
       },
     );
@@ -156,57 +184,225 @@ describe("Sound.update の撃破音", () => {
     if (survival)
       world.front = { survivalBuildVersion: 1 } as unknown as World["front"];
     sound.update(world, me.id, 0, true); // 初回はトラッカー初期化だけ
-    const play = vi.spyOn(sound, "play");
+    started = [];
     let id = Math.max(0, ...world.events.map((e) => e.id));
-    const kills = (owner: string, n: number, dist = 30) => {
+    /** 撃破イベントを積む（まだ更新しない）。位置は自分からの相対。 */
+    const kills = (owner: string, n: number, dx = 30, dz = 0) => {
       for (let i = 0; i < n; i++)
         world.events.push({
           id: ++id,
           type: "kill",
           owner,
-          x: me.x + dist,
+          x: me.x + dx,
           y: 1,
-          z: me.z,
+          z: me.z + dz,
         } as Event);
-      now += 1;
-      sound.update(world, me.id, 0, true);
-      const calls = play.mock.calls.filter(([type]) => type === "kill");
-      play.mockClear();
-      return calls;
     };
-    return { kills, me, other };
+    /** 最初の更新から ms 後の時刻で1回更新する。 */
+    const update = (ms = 0) => {
+      now = T0 + ms / 1000;
+      sound.update(world, me.id, 0, true);
+    };
+    /** 再生予約された kill.wav。pan 0 が自分、それ以外が味方（下の味方は必ず左右に置く）。 */
+    const voices = () => started.filter((v) => v.clip.endsWith("kill.wav"));
+    const mine = () => voices().filter((v) => v.pan === 0);
+    const theirs = () => voices().filter((v) => v.pan !== 0);
+    return { kills, update, voices, mine, theirs, me, other };
   }
+  const head = LEVEL * KILL_FEEL.audio.selfFloor; // 30m 先の自分の1音目
+  const extra = head * KILL_FEEL.audio.extraVoiceGain;
+  const stagger = KILL_FEEL.audio.voiceStagger * 1000;
+  const ms = (list: Started[]) => list.map((v) => v.ms);
 
-  it("自分の5体同時撃破は3音、30m先でも0.5倍以上", async () => {
-    const { kills, me } = await setup();
-    const calls = kills(me.id, 5);
-    expect(calls).toHaveLength(3);
-    expect(calls[0][1]).toBe(0.5);
-    expect(calls.slice(1).map((c) => c[4])).toEqual([
-      KILL_FEEL.audio.voiceStagger,
-      KILL_FEEL.audio.voiceStagger * 2,
+  it.each([
+    [1, [0]],
+    [2, [0, stagger]],
+    [3, [0, stagger]],
+    [4, [0, stagger, stagger * 2]],
+    [5, [0, stagger, stagger * 2]],
+    [24, [0, stagger, stagger * 2]],
+  ])("自分の%d体同時撃破の予約時刻は %j ms", async (n, times) => {
+    const { kills, update, voices, me } = await setup();
+    kills(me.id, n);
+    update();
+    expect(ms(voices())).toEqual(times);
+    expect(voices().every((v) => v.pan === 0)).toBe(true);
+    voices().forEach((v, i) => expect(v.gain).toBeCloseTo(i ? extra : head));
+  });
+  it("自分の撃破は 30m 先でも下限 0.5 倍、5m では減衰式の値で予約される", async () => {
+    const { kills, update, voices, me } = await setup();
+    kills(me.id, 1, 30);
+    update();
+    kills(me.id, 1, 3, 4);
+    update(1000);
+    expect(voices().map((v) => v.gain)).toEqual([
+      expect.closeTo(LEVEL * 0.5),
+      expect.closeTo(LEVEL * fall(5)),
     ]);
   });
-  it("自分の1体は1音、2〜3体は2音", async () => {
-    const { kills, me } = await setup();
-    expect(kills(me.id, 1)).toHaveLength(1);
-    expect(kills(me.id, 2)).toHaveLength(2);
-    expect(kills(me.id, 3)).toHaveLength(2);
+  it("生存戦は5体同時でも上限2音、1体は1音", async () => {
+    const { kills, update, voices, me } = await setup(true);
+    kills(me.id, 5);
+    update();
+    expect(ms(voices())).toEqual([0, stagger]);
+    kills(me.id, 1);
+    update(1000);
+    expect(ms(voices())).toEqual([0, stagger, 1000]);
   });
-  it("他人の撃破は数に関係なく従来どおりの減衰で呼ばれ、重ね音を足さない", async () => {
-    const { kills, other } = await setup();
-    const calls = kills(other.id, 5);
-    // play 側の 45ms 合流で1音になる（呼び出しは従来どおり撃破ごと）。
-    expect(calls).toHaveLength(5);
-    expect(calls.every((c) => c[3] === undefined)).toBe(true);
-    for (const c of calls) expect(c[1]).toBeCloseTo(fall(30));
+
+  it("味方の同時撃破は何体でも1音、従来の減衰と定位のまま", async () => {
+    const { kills, update, voices, other } = await setup();
+    kills(other.id, 5);
+    update();
+    expect(voices()).toEqual([
+      {
+        ms: 0,
+        gain: expect.closeTo(LEVEL * fall(30)),
+        pan: 0.85, // 右 30m は上限の 0.85
+        clip: expect.any(String),
+      },
+    ]);
   });
-  it("生存戦では5体同時でも上限2音", async () => {
-    const { kills, me } = await setup(true);
-    expect(kills(me.id, 5)).toHaveLength(2);
+  it("味方の撃破の定位は左右と距離で変わり、85m を超えると鳴らない", async () => {
+    const { kills, update, voices, other } = await setup();
+    kills(other.id, 1, -3, 4); // 左前 5m → -3 / 6
+    update();
+    kills(other.id, 1, 90, 0);
+    update(1000);
+    expect(voices()).toHaveLength(1);
+    expect(voices()[0].pan).toBeCloseTo(-0.5);
+    expect(voices()[0].gain).toBeCloseTo(LEVEL * fall(5));
+  });
+  it("味方の撃破は従来どおり 45ms 以内なら1音にまとまり、過ぎれば鳴る", async () => {
+    const { kills, update, voices, other } = await setup();
+    kills(other.id, 1);
+    update();
+    kills(other.id, 1);
+    update(20);
+    expect(ms(voices())).toEqual([0]);
+    kills(other.id, 1);
+    update(50);
+    expect(ms(voices())).toEqual([0, 50]);
+  });
+
+  it("同じ更新で味方→自分の順でも、味方1音と自分の3音がそろう", async () => {
+    const { kills, update, mine, theirs, me, other } = await setup();
+    kills(other.id, 1);
+    kills(me.id, 5);
+    update();
+    expect(theirs()).toEqual([
+      {
+        ms: 0,
+        gain: expect.closeTo(LEVEL * fall(30)),
+        pan: 0.85,
+        clip: expect.any(String),
+      },
+    ]);
+    expect(ms(mine())).toEqual([0, stagger, stagger * 2]);
+    expect(mine().map((v) => v.gain)).toEqual([
+      expect.closeTo(head),
+      expect.closeTo(extra),
+      expect.closeTo(extra),
+    ]);
+  });
+  it("同じ更新で自分→味方の順なら自分の3音。味方は変更前と同じく自分の音にまとまる", async () => {
+    const { kills, update, mine, theirs, me, other } = await setup();
+    kills(me.id, 5);
+    kills(other.id, 1);
+    update();
+    expect(ms(mine())).toEqual([0, stagger, stagger * 2]);
+    expect(theirs()).toHaveLength(0);
+  });
+  it("味方の撃破の 20ms 後でも自分の5体は3音（先頭音が消えない）", async () => {
+    const { kills, update, mine, theirs, me, other } = await setup();
+    kills(other.id, 1);
+    update();
+    kills(me.id, 5);
+    update(20);
+    expect(ms(theirs())).toEqual([0]);
+    expect(ms(mine())).toEqual([20, 20 + stagger, 20 + stagger * 2]);
+    expect(mine()[0].gain).toBeCloseTo(head);
+  });
+  it("自分の撃破の 20ms 後の味方の撃破は、変更前と同じく鳴らない", async () => {
+    const { kills, update, mine, theirs, me, other } = await setup();
+    kills(me.id, 1);
+    update();
+    kills(other.id, 1);
+    update(20);
+    expect(ms(mine())).toEqual([0]);
+    expect(theirs()).toHaveLength(0);
+  });
+  it("味方→自分→味方が 0／30／50ms に続いても、味方の2音は変更前と同じ時刻に鳴る", async () => {
+    const { kills, update, mine, theirs, me, other } = await setup();
+    kills(other.id, 1);
+    update();
+    kills(me.id, 1);
+    update(30);
+    kills(other.id, 1);
+    update(50);
+    // 変更前は 30ms の自分の音が味方の音にまとまり、50ms の味方の音は鳴っていた。
+    expect(ms(theirs())).toEqual([0, 50]);
+    expect(ms(mine())).toEqual([30]);
+  });
+
+  it("自分の5体の 20ms 後にさらに5体来ても、合計3音のまま", async () => {
+    const { kills, update, voices, me } = await setup();
+    kills(me.id, 5);
+    update();
+    kills(me.id, 5);
+    update(20);
+    expect(ms(voices())).toEqual([0, stagger, stagger * 2]);
+  });
+  it("自分の1体の 20ms 後に1体来たら合計2体として2音目を足す", async () => {
+    const { kills, update, voices, me } = await setup();
+    kills(me.id, 1);
+    update();
+    kills(me.id, 1);
+    update(20);
+    expect(ms(voices())).toEqual([0, stagger]);
+    expect(voices()[1].gain).toBeCloseTo(extra);
+  });
+  it("自分の1体の 20ms 後に4体来たら合計5体として3音になる", async () => {
+    const { kills, update, voices, me } = await setup();
+    kills(me.id, 1);
+    update();
+    kills(me.id, 4);
+    update(20);
+    expect(ms(voices())).toEqual([0, stagger, stagger * 2]);
+  });
+  it("2音目の予定時刻を過ぎて届いた分は、その場で鳴らす", async () => {
+    const { kills, update, voices, me } = await setup();
+    kills(me.id, 1);
+    update();
+    kills(me.id, 4);
+    update(40);
+    expect(ms(voices())).toEqual([0, 40, stagger * 2]);
+  });
+  it("合算の時間を過ぎた自分の撃破は、新しい1回分として数え直す", async () => {
+    const { kills, update, voices, me } = await setup();
+    const gap = KILL_FEEL.audio.mergeWindow * 1000 + 5;
+    kills(me.id, 5);
+    update();
+    kills(me.id, 5);
+    update(gap);
+    expect(ms(voices())).toEqual([
+      0,
+      stagger,
+      stagger * 2,
+      gap,
+      gap + stagger,
+      gap + stagger * 2,
+    ]);
+  });
+  it("生存戦は更新が分かれて届いても上限2音", async () => {
+    const { kills, update, voices, me } = await setup(true);
+    kills(me.id, 1);
+    update();
+    kills(me.id, 5);
+    update(20);
+    expect(ms(voices())).toEqual([0, stagger]);
   });
 });
-
 describe("撃破エフェクト", () => {
   const camera = () => {
     const c = new T.PerspectiveCamera();
@@ -248,9 +444,10 @@ describe("撃破エフェクト", () => {
     expect(killBurstShape({ radius: 3.75, kind: "crawler" }, 1, 1).large).toBe(
       false,
     );
-    const blast = fx.items.find((e) => e.kind === "pixel-blast");
-    // 素材が無い環境では blast を出さない（既存の爆発と同じ扱い）。
-    if (blast) expect(blast.size).toBe(shape.blastSize);
+    // この環境は PixelFX の素材を読み込まないので blast は出ない（既存の爆発と同じ扱い）。
+    // 素材がある条件で必ず出ることは tests/front-kill-feel-blast.test.ts で確かめる。
+    expect(fx.items.some((e) => e.kind === "pixel-blast")).toBe(false);
+    expect(fx.items.filter((e) => e.kind === "kill-impact")).toHaveLength(1);
     fx.clear();
   });
 
@@ -273,22 +470,132 @@ describe("撃破エフェクト", () => {
     expect(killTarget(undefined, { x: 0, z: 0 })).toBeUndefined();
     // 離れすぎた個体は採用しない。
     expect(killTarget(previous, { x: 30, z: 0 })).toBeUndefined();
+    // 採用する範囲は「描画半径 + targetSlack」まで（size 1 の CRAWLER は半径 1.875）。
+    const edge = 6 + 1.875 + KILL_FEEL.visual.targetSlack;
+    expect(killTarget(previous, { x: edge - 0.01, z: 0 }, "crawler")).toEqual({
+      radius: 1.875,
+      kind: "crawler",
+    });
+    // 範囲の外なら個体は採らず、命中の種類の標準の大きさになる。
+    previous[1].size = 2;
+    expect(
+      killTarget(previous, { x: 6 + 3.75 + 1.01, z: 0 }, "crawler"),
+    ).toEqual({ radius: 1.875, kind: "crawler" });
   });
 
-  it("低画質では破片3個", () => {
+  it("低画質では破片3個（境目は KILL_FEEL.visual.lowDetail）", () => {
     const fx = new CombatEffects(new T.Scene());
-    fx.detail = 0.8;
+    const debris = () =>
+      fx.items.filter((e) => e.kind === "pixel-debris").length;
+    fx.detail = KILL_FEEL.visual.lowDetail - 0.01;
     fx.kill(kill(3));
-    expect(fx.items.filter((e) => e.kind === "pixel-debris")).toHaveLength(3);
+    expect(debris()).toBe(KILL_FEEL.visual.debrisLow);
+    fx.clear();
+    fx.detail = KILL_FEEL.visual.lowDetail;
+    fx.kill(kill(3));
+    expect(debris()).toBe(KILL_FEEL.visual.debrisHigh[1]);
     fx.clear();
   });
 
-  it("同時撃破が多くても撃破演出は上限で止まり、合計予算180を超えない", () => {
+  it("破片の初速は定数のばらつきの範囲に収まり、撃破ごとに向きがずれる", () => {
+    const v = KILL_FEEL.visual;
+    const range = (s: { base: number; step: number; steps: number }) => [
+      s.base,
+      s.base + s.step * (s.steps - 1),
+    ];
+    const [speedLow, speedHigh] = range(v.debrisSpeedSpread);
+    const [liftLow, liftHigh] = range(v.debrisLiftSpread);
+    for (const id of [0, 1, 7, 42, 9999])
+      for (let i = 0; i < 5; i++) {
+        const { x, y, z } = killDebrisVelocity(id, i, 5);
+        const flat = Math.hypot(x, z);
+        expect(flat).toBeGreaterThanOrEqual(v.debrisSpeed * speedLow - 1e-9);
+        expect(flat).toBeLessThanOrEqual(v.debrisSpeed * speedHigh + 1e-9);
+        expect(y).toBeGreaterThanOrEqual(v.debrisLift * liftLow - 1e-9);
+        expect(y).toBeLessThanOrEqual(v.debrisLift * liftHigh + 1e-9);
+      }
+    // 5個は等間隔（72度ずつ）に散る。
+    const angles = [0, 1].map((i) => {
+      const { x, z } = killDebrisVelocity(0, i, 5);
+      return Math.atan2(z, x);
+    });
+    expect(angles[1] - angles[0]).toBeCloseTo((Math.PI * 2) / 5);
+    // 次の撃破は debrisTwist だけ回る。
+    const a = killDebrisVelocity(0, 0, 5),
+      b = killDebrisVelocity(1, 0, 5);
+    expect(Math.atan2(b.z, b.x) - Math.atan2(a.z, a.x)).toBeCloseTo(
+      v.debrisTwist,
+    );
+    // 製品の破片はこの初速で飛び始める。
+    const fx = new CombatEffects(new T.Scene());
+    fx.kill(kill(7));
+    const first = fx.items.find((e) => e.kind === "pixel-debris")!;
+    const want = killDebrisVelocity(
+      7,
+      0,
+      v.debrisHigh[7 % v.debrisHigh.length],
+    );
+    expect(first.velocity.x).toBeCloseTo(want.x);
+    expect(first.velocity.y).toBeCloseTo(want.y);
+    expect(first.velocity.z).toBeCloseTo(want.z);
+    fx.clear();
+  });
+
+  it("閃光が消えた後も破片は残り、次の撃破の分と重なる（上限は閃光の枚数）", () => {
+    const fx = new CombatEffects(new T.Scene());
+    const v = KILL_FEEL.visual;
+    const count = (kind: string) =>
+      fx.items.filter((e) => e.kind === kind).length;
+    for (let i = 0; i < 10; i++) fx.kill(kill(i, i));
+    expect(count("kill-impact")).toBe(10);
+    expect(count("pixel-debris")).toBe(45); // 4個と5個を交互に
+    fx.update(0.3, camera()); // 閃光 0.28 秒は消え、破片 0.5 秒は残る
+    expect(count("kill-impact")).toBe(0);
+    expect(fx.killCount).toBe(0);
+    expect(count("pixel-debris")).toBe(45);
+    for (let i = 10; i < 20; i++) fx.kill(kill(i, i));
+    expect(count("kill-impact")).toBe(10);
+    expect(count("pixel-debris")).toBe(90);
+    expect(fx.items.length).toBe(100);
+    fx.update(0.21, camera()); // 最初の10体の破片が消える
+    expect(count("pixel-debris")).toBe(45);
+    expect(v.debrisDuration).toBeGreaterThan(v.impactDuration);
+    fx.clear();
+  });
+
+  it("毎フレーム大量に倒し続けても、閃光は上限、破片は2回分、合計は非優先の予算内", () => {
+    const fx = new CombatEffects(new T.Scene());
+    const v = KILL_FEEL.visual;
+    const count = (kind: string) =>
+      fx.items.filter((e) => e.kind === kind).length;
+    // 破片が残る時間の中に、閃光が何回入れ替わるか（既定は 0.5 / 0.28 → 2回分）。
+    const rounds = Math.ceil(v.debrisDuration / v.impactDuration);
+    const debrisCap = v.maxImpacts * Math.max(...v.debrisHigh) * rounds;
+    let id = 0,
+      peakImpacts = 0,
+      peakDebris = 0,
+      peakTotal = 0;
+    for (let frame = 0; frame < 150; frame++) {
+      for (let n = 0; n < 30; n++) fx.kill(kill(++id, n));
+      peakImpacts = Math.max(peakImpacts, count("kill-impact"));
+      peakDebris = Math.max(peakDebris, count("pixel-debris"));
+      peakTotal = Math.max(peakTotal, fx.items.length);
+      fx.update(1 / 60, camera());
+    }
+    expect(peakImpacts).toBe(v.maxImpacts);
+    expect(peakDebris).toBeGreaterThan(v.maxImpacts * v.debrisLow);
+    expect(peakDebris).toBeLessThanOrEqual(debrisCap);
+    expect(debrisCap).toBe(100);
+    expect(peakTotal).toBeLessThanOrEqual(fx.budget - 24);
+    fx.clear();
+  });
+
+  it("同時撃破が多くても撃破の閃光は上限で止まり、合計予算180を超えない", () => {
     const fx = new CombatEffects(new T.Scene());
     for (let i = 0; i < 60; i++) fx.kill(kill(i, i));
-    expect(fx.killCount).toBe(KILL_FEEL.visual.maxConcurrent);
+    expect(fx.killCount).toBe(KILL_FEEL.visual.maxImpacts);
     expect(fx.items.filter((e) => e.kind === "kill-impact")).toHaveLength(
-      KILL_FEEL.visual.maxConcurrent,
+      KILL_FEEL.visual.maxImpacts,
     );
     expect(fx.items.length).toBeLessThanOrEqual(fx.budget);
     fx.update(0.6, camera());

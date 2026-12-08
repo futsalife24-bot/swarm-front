@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 
 // 協力2クライアントの撃破音の判定を、実Worker（npm run server:test）経由の状態で比べる。
 // 各クライアントは製品の Sound.update をそのまま通し、AudioContext だけ記録用の代役にする。
+// 記録は2種類。killPlays は Sound.play の呼び出し、killStarts は 45ms の合流を通った後に
+// AudioBufferSourceNode.start() へ実際に渡された予約（時刻・音量・定位）。時計は実時間。
 // 変更前の checkout でも同じスクリプトを実行し、--out を分けて出力を突き合わせる。
 //   node scripts/check-kill-feel-network.mjs --out=<file.json>
 const options = Object.fromEntries(
@@ -15,7 +17,18 @@ const options = Object.fromEntries(
 const out = options.out ?? "dist-validation/kill-feel/network.json";
 const realFetch = globalThis.fetch;
 const param = () => ({ value: 0, setTargetAtTime() {} });
-const node = () => ({ connect: (o) => o, disconnect() {} });
+// connect の先を覚えておき、start() のときに音量と定位のノードをたどる。
+const node = () => {
+  const self = {
+    next: undefined,
+    connect(o) {
+      self.next = o;
+      return o;
+    },
+    disconnect() {},
+  };
+  return self;
+};
 // Vite の依存走査は大きい repo で 60 秒を超えるので、esbuild で1本に束ねて読む。
 const bundled = await build({
   stdin: {
@@ -72,20 +85,27 @@ globalThis.fetch = (url, init) =>
     ? realFetch(url, init)
     : Promise.resolve({
         ok: true,
-        arrayBuffer: async () => new ArrayBuffer(4),
+        // 素材の中身の代わりに URL を渡し、どの音の予約かを見分ける。
+        arrayBuffer: async () => new TextEncoder().encode(String(url)).buffer,
       });
 globalThis.AudioContext = class {
   state = "running";
-  currentTime = 0;
+  born = performance.now();
+  starts = [];
+  get currentTime() {
+    return (performance.now() - this.born) / 1000;
+  }
   destination = {};
-  decodeAudioData = async () => ({});
+  decodeAudioData = async (bytes) => ({
+    clip: new TextDecoder().decode(bytes),
+  });
   resume = async () => {};
   addEventListener() {}
   createGain() {
-    return { ...node(), gain: param() };
+    return Object.assign(node(), { gain: param() });
   }
   createStereoPanner() {
-    return { ...node(), pan: param() };
+    return Object.assign(node(), { pan: param() });
   }
   createDynamicsCompressor() {
     return {
@@ -104,7 +124,22 @@ globalThis.AudioContext = class {
     return 44100;
   }
   createBufferSource() {
-    return { ...node(), playbackRate: param(), start() {}, stop() {} };
+    const context = this;
+    const source = Object.assign(node(), {
+      playbackRate: param(),
+      stop() {},
+      start(at = context.currentTime) {
+        const gain = source.next;
+        context.starts.push({
+          clip: source.buffer?.clip ?? "",
+          at,
+          wait: +(at - context.currentTime).toFixed(4),
+          gain: +(gain?.gain?.value ?? NaN).toFixed(5),
+          pan: +(gain?.next?.pan?.value ?? 0).toFixed(4),
+        });
+      },
+    });
+    return source;
   }
 };
 
@@ -225,6 +260,14 @@ try {
       killPlays: c.plays.filter(
         (q) => q.type === "kill" && q.run?.startsWith("fixture-"),
       ),
+      killStarts: c.sound.context.starts
+        .filter((q) => q.clip.endsWith("kill.wav"))
+        .map(({ wait, gain, pan }, _i, all) => ({
+          wait,
+          gain,
+          pan,
+          total: all.length,
+        })),
       errors: c.errors,
     };
   });
