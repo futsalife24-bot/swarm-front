@@ -157,10 +157,13 @@ const bundle = await build({
       // 「組み込み済み」でも中身が空のモデルがあり得るので、描画できる三角形の数も読む。
       // 判定（modelProblems）は perf-baseline-stats.mjs にあり、ここは場面から事実を集めるだけ。
       // 基本武器は、兵士が作られた後（本体が読み込みを始めた後）に、本体と同じ読み込み結果を受け取って数える。
+      // 受け取りは描画のたびに試みる（読み込み待ちを打ち切った回でも、準備フレームの間に受け取れるように）。
       let baseWeapons=null,weaponProbe=null;
-      const snapshot=()=>{
+      const probeWeapons=()=>{
         if(view.players.size&&!weaponProbe)
           weaponProbe=loadStandardTrooper().then(a=>{baseWeapons=Object.fromEntries(BASE_WEAPONS.map(k=>[k,a.weapons[k]?drawableTriangles(a.weapons[k]):0]));},()=>{});
+      };
+      const snapshot=()=>{
         const map=view.mapAssets.groups.findIndex(g=>g.visible);
         return {
           soldiers:[...view.players.values()].map(m=>({error:m.userData.trooperError||'',ready:!!m.userData.trooper,heldWeapons:(m.userData.trooper?.weapons??[]).map(w=>drawableTriangles(w))})),
@@ -176,6 +179,7 @@ const bundle = await build({
         world.time=frame/60;
         for(let i=0;i<effectsPerFrame;i++)view.combat.add(i%2?'spark':'bullet',(i%6)*3-8,1,(frame%12)-6,.3,.25,0xff9944,new T.Vector3(0,0,-2));
         view.render(world,'p0',1/60,0,-.15,undefined,true,false,false,true);
+        probeWeapons();
       };
       // 素材の読み込み待ち。読み込み中が0件で、新しい取得も無く、必須モデルがすべて組み込まれたフレームが
       // quietFrames 回続くまで描き続ける。取り付けに失敗したモデルがあれば待っても直らないので打ち切る。
