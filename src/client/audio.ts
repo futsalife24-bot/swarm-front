@@ -129,6 +129,11 @@ export class Sound {
   private last = new Map<string, number>();
   /** 自分の撃破音の1回分。start から KILL_FEEL.audio.mergeWindow の間の撃破数と予約済みの音数。 */
   private ownKillWindow = { start: -Infinity, kills: 0, voices: 0 };
+  /**
+   * 自分の撃破音と、その開始予定時刻。共通の枠（voices）には入れず、数にも数えない。
+   * 共通の枠に入る音は変更前より増えないので、枠が埋まる場面でも他の音が止まる条件は変更前より厳しくならない。
+   */
+  private ownKillVoices = new Map<AudioBufferSourceNode, number>();
   private voices = new Set<AudioBufferSourceNode>();
   private menuVoices = new Set<AudioBufferSourceNode>();
   private tracker = new CombatAudio();
@@ -834,6 +839,8 @@ export class Sound {
       this.voices.delete(voice);
       this.menuVoices.delete(voice);
     }
+    for (const voice of this.ownKillVoices.keys()) voice.stop();
+    this.ownKillVoices.clear();
   }
   /** Cancel speech immediately; the next snapshot is only a new baseline. */
   resetSpeech() {
@@ -993,6 +1000,8 @@ export class Sound {
   /**
    * 自分の撃破音。味方の撃破音（共有の "kill" キー）とは別に数えるので、味方の音に消されない。
    * mergeWindow の間に届いた自分の撃破を合算し、規定の音数に足りない分だけを予約する。
+   * 音は共通の枠とは別の ownKillVoices に置く。敵の予告音などで共通の枠が埋まっても、
+   * 自分の撃破音が他の音を止めることも、他の音に止められることもない。
    */
   private playOwnKills(kills: number, gain: number, cap: number) {
     const c = this.audible("kill");
@@ -1008,15 +1017,18 @@ export class Sound {
     win.kills += kills;
     const target = killVoiceCount(win.kills, cap);
     for (let n = win.voices; n < target; n++) {
-      const key = `kill:self${n}`;
-      // 自分の撃破の合流はこの窓で済ませたので、play の同じ key の合流には掛けない。
-      this.last.delete(key);
-      this.play(
-        "kill",
-        n ? gain * audio.extraVoiceGain : gain,
-        0,
-        key,
-        Math.max(0, win.start + audio.voiceStagger * n - now),
+      const at = now + Math.max(0, win.start + audio.voiceStagger * n - now);
+      // 専用の枠が埋まっていたら、鳴り始めている一番古い自分の撃破音を止める。鳴る前の音は止めない。
+      if (this.ownKillVoices.size >= audio.ownVoicePool)
+        for (const [voice, startAt] of this.ownKillVoices)
+          if (startAt <= now) {
+            voice.stop();
+            this.ownKillVoices.delete(voice);
+            break;
+          }
+      this.ownKillVoices.set(
+        this.emit(c, "kill", n ? gain * audio.extraVoiceGain : gain, 0, at),
+        at,
       );
     }
     win.voices = Math.max(win.voices, target);
@@ -1056,6 +1068,20 @@ export class Sound {
       oldest?.stop();
       if (oldest) this.voices.delete(oldest);
     }
+    const source = this.emit(c, type, gain, pan, now + delay);
+    this.voices.add(source);
+    if (monster) this.anomalyVoices.add(source);
+    if (["menu", "equip", "unequip"].includes(type))
+      this.menuVoices.add(source);
+  }
+  /** 効果音1つを at の時刻に鳴らす予約をして、その音源を返す。どの枠に数えるかは呼び出し側が決める。 */
+  private emit(
+    c: AudioContext,
+    type: string,
+    gain: number,
+    pan: number,
+    at: number,
+  ) {
     const source = c.createBufferSource(),
       g = c.createGain(),
       stereo = c.createStereoPanner();
@@ -1085,18 +1111,16 @@ export class Sound {
     g.gain.value = LEVELS[type] * Math.max(0, Math.min(1, gain));
     stereo.pan.value = pan;
     source.connect(g).connect(stereo).connect(this.master!);
-    this.voices.add(source);
-    if (monster) this.anomalyVoices.add(source);
-    if (["menu", "equip", "unequip"].includes(type))
-      this.menuVoices.add(source);
     source.onended = () => {
       this.voices.delete(source);
+      this.ownKillVoices.delete(source);
       this.anomalyVoices.delete(source);
       this.menuVoices.delete(source);
       source.disconnect();
       g.disconnect();
       stereo.disconnect();
     };
-    source.start(now + delay);
+    source.start(at);
+    return source;
   }
 }

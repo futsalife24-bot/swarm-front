@@ -15,7 +15,9 @@ import { pixelDebrisTexture } from "../src/client/pixel-particles";
 import {
   addPlayer,
   createWorld,
+  spawn,
   start,
+  type Enemy,
   type Event,
   type World,
 } from "../src/shared/game";
@@ -92,8 +94,14 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
   const LEVEL = 0.27;
   const T0 = 5;
   type Started = { ms: number; gain: number; pan: number; clip: string };
+  /** kill.wav の長さ（約0.4秒）を、再生速度の下限 0.975 で割った値。自然に鳴り終わる時刻の計算に使う。 */
+  const KILL_MS = 411;
   let now = T0;
   let started: Started[] = [];
+  /** 同じ音源の start() と stop() の対応。値は stop() が呼ばれた時刻（ms）。 */
+  let stops = new Map<Started, number>();
+  /** 鳴り終わりを知らせる関数（製品側が source.onended に入れたもの）。 */
+  let ends = new Map<Started, () => void>();
   const parameter = () => ({ value: 0, setTargetAtTime: vi.fn() });
   const node = <X extends object>(extra: X) => {
     const self = {
@@ -110,6 +118,8 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
   beforeEach(() => {
     now = T0;
     started = [];
+    stops = new Map();
+    ends = new Map();
     vi.stubGlobal("document", new EventTarget());
     // 素材の中身の代わりに URL を渡し、どの音の予約かを buffer から見分ける。
     vi.stubGlobal(
@@ -147,20 +157,27 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
           });
         }
         createBufferSource() {
+          let entry: Started | undefined;
           const source = node({
             buffer: undefined as { clip?: string } | undefined,
             playbackRate: parameter(),
-            stop: vi.fn(),
+            onended: undefined as (() => void) | undefined,
+            stop() {
+              if (entry && !stops.has(entry))
+                stops.set(entry, Math.round((now - T0) * 1000));
+            },
             start(at = now) {
               const gain = source.next as
                 { gain?: { value: number }; next?: unknown } | undefined;
               const pan = gain?.next as { pan?: { value: number } } | undefined;
-              started.push({
+              entry = {
                 ms: Math.round((at - T0) * 1000),
                 gain: gain?.gain?.value ?? NaN,
                 pan: pan?.pan?.value ?? 0,
                 clip: source.buffer?.clip ?? "",
-              });
+              };
+              started.push(entry);
+              ends.set(entry, () => source.onended?.());
             },
           });
           return source;
@@ -173,7 +190,8 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
     vi.unstubAllGlobals();
   });
 
-  async function setup(survival = false) {
+  /** prisms は予告を出させる敵（PRISM）の数。初回の更新では予告なしの状態を覚えさせる。 */
+  async function setup(survival = false, prisms = 0) {
     const sound = new Sound();
     sound.unlock();
     await sound.load();
@@ -183,6 +201,18 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
     start(world);
     if (survival)
       world.front = { survivalBuildVersion: 1 } as unknown as World["front"];
+    const warners: Enemy[] = [];
+    if (prisms) world.front = { enemyCap: 96 } as unknown as World["front"];
+    for (let i = 0; i < prisms; i++) {
+      const e = spawn(
+        world,
+        "spitter",
+        me.x + (i % 6) - 3,
+        me.z - 9 - Math.floor(i / 6),
+      );
+      e.wind = 0;
+      warners.push(e);
+    }
     sound.update(world, me.id, 0, true); // 初回はトラッカー初期化だけ
     started = [];
     let id = Math.max(0, ...world.events.map((e) => e.id));
@@ -207,7 +237,35 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
     const voices = () => started.filter((v) => v.clip.endsWith("kill.wav"));
     const mine = () => voices().filter((v) => v.pan === 0);
     const theirs = () => voices().filter((v) => v.pan !== 0);
-    return { kills, update, voices, mine, theirs, me, other };
+    /** 並べた敵すべてに、次の更新で予告音を出させる。 */
+    const warn = () => warners.forEach((e) => (e.wind = 0.3));
+    /** 共通の32音の枠に入る音（自分の撃破音以外すべて）。予約した順。 */
+    const shared = () => started.filter((v) => !mine().includes(v));
+    /** 最初の更新から ms 後までに鳴り終わる kill.wav に、鳴り終わりを知らせる。 */
+    const finish = (ms: number) => {
+      for (const v of voices())
+        if (!stops.has(v) && v.ms + KILL_MS <= ms) {
+          ends.get(v)?.();
+          ends.delete(v);
+        }
+    };
+    /** ms の時点で鳴っているか予約中の自分の撃破音の数。 */
+    const ownAlive = (ms: number) =>
+      mine().filter((v) => !stops.has(v) && v.ms + KILL_MS > ms).length;
+    return {
+      sound,
+      kills,
+      update,
+      voices,
+      mine,
+      theirs,
+      warn,
+      shared,
+      finish,
+      ownAlive,
+      me,
+      other,
+    };
   }
   const head = LEVEL * KILL_FEEL.audio.selfFloor; // 30m 先の自分の1音目
   const extra = head * KILL_FEEL.audio.extraVoiceGain;
@@ -401,6 +459,148 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
     kills(me.id, 5);
     update(20);
     expect(ms(voices())).toEqual([0, stagger]);
+  });
+
+  // 共通の32音の枠。予告 n 体の場面で枠に入るのは、予告 n 音＋敵の声1音＋味方の撃破音（鳴る順序のとき1音）。
+  // 自分の撃破音は枠に入らない。1回の更新の中では時計が進まないので、止められた音は鳴る前に止まる。
+  const ORDERS = [
+    ["味方→自分", true],
+    ["自分→味方", false],
+  ] as const;
+  const filled = async (prisms: number, teammateFirst: boolean) => {
+    const s = await setup(false, prisms);
+    if (teammateFirst) s.kills(s.other.id, 1);
+    s.kills(s.me.id, 5);
+    if (!teammateFirst) s.kills(s.other.id, 1);
+    s.warn();
+    s.update();
+    return s;
+  };
+  describe.each(ORDERS)("共通の枠が埋まる場面（%s）", (_order, first) => {
+    it.each([28, 30])(
+      "予告%d体でも、撃破音・予告音は1つも止められない",
+      async (prisms) => {
+        const { mine, theirs, shared } = await filled(prisms, first);
+        // 予告 30 体で、共通の枠はちょうど 32 音（味方→自分）または 31 音（自分→味方）。
+        expect(shared()).toHaveLength(prisms + 1 + (first ? 1 : 0));
+        expect(
+          shared().filter((v) => v.clip.endsWith("warning.wav")),
+        ).toHaveLength(prisms);
+        expect(stops.size).toBe(0);
+        expect(ms(mine())).toEqual([0, stagger, stagger * 2]);
+        expect(mine().map((v) => v.gain)).toEqual([
+          expect.closeTo(head),
+          expect.closeTo(extra),
+          expect.closeTo(extra),
+        ]);
+        // 味方の撃破音は変更前と同じ。味方→自分なら1音、自分→味方なら自分の音にまとまって鳴らない。
+        expect(theirs()).toEqual(
+          first
+            ? [
+                {
+                  ms: 0,
+                  gain: expect.closeTo(LEVEL * fall(30)),
+                  pan: 0.85,
+                  clip: expect.any(String),
+                },
+              ]
+            : [],
+        );
+      },
+    );
+    it.each([31, 40])(
+      "予告%d体で枠からあふれても、止まるのは共通の枠の古い音だけ。自分の撃破音は止められない",
+      async (prisms) => {
+        const { mine, shared } = await filled(prisms, first);
+        const over = shared().length - 32;
+        expect(over).toBe(prisms + 1 + (first ? 1 : 0) - 32);
+        // 変更前と同じく、共通の枠に入った順に古い音から止まる。自分の撃破音は数に入らない。
+        expect(shared().map((v) => stops.get(v))).toEqual(
+          shared().map((_, i) => (i < over ? 0 : undefined)),
+        );
+        expect(ms(mine())).toEqual([0, stagger, stagger * 2]);
+        expect(mine().some((v) => stops.has(v))).toBe(false);
+      },
+    );
+  });
+  it("共通の枠が前の更新の音で埋まっていても、後から届いた自分の撃破音は何も止めない", async () => {
+    const { kills, update, warn, mine, shared, me, other } = await setup(
+      false,
+      30,
+    );
+    warn();
+    update(); // 予告 30 音＋敵の声 1 音
+    kills(other.id, 1);
+    kills(me.id, 5);
+    update(20); // 味方の撃破音で 32 音。自分の3音は枠の外
+    expect(shared()).toHaveLength(32);
+    expect(stops.size).toBe(0);
+    expect(ms(mine())).toEqual([20, 20 + stagger, 20 + stagger * 2]);
+    kills(other.id, 1);
+    update(70); // 共通の枠の33音目。止まるのは枠の一番古い音（予告音）で、自分の撃破音ではない
+    expect([...stops.keys()]).toEqual([shared()[0]]);
+    expect(shared()[0].clip.endsWith("warning.wav")).toBe(true);
+  });
+
+  it.each([
+    ["通常", false],
+    ["生存戦", true],
+  ])(
+    "%s で毎秒30体を倒し続けても、自分の撃破音は専用の枠に届かず止められない",
+    async (_mode, survival) => {
+      const { kills, update, mine, finish, ownAlive, me } =
+        await setup(survival);
+      let most = 0;
+      for (let frame = 0; frame < 150; frame++) {
+        const at = (frame * 1000) / 60;
+        finish(at);
+        if (frame % 2 === 0) kills(me.id, 1);
+        update(at);
+        most = Math.max(most, ownAlive(at));
+      }
+      expect(mine().length).toBeGreaterThan(70);
+      expect(mine().some((v) => stops.has(v))).toBe(false);
+      expect(most).toBeLessThan(KILL_FEEL.audio.ownVoicePool);
+    },
+  );
+  it("5体ずつ倒し続けて専用の枠に届いたら、鳴り始めている古い自分の音から止める（鳴る前の音は止めない）", async () => {
+    const { kills, update, mine, shared, finish, ownAlive, me } = await setup();
+    const gap = KILL_FEEL.audio.mergeWindow * 1000 + 1;
+    let most = 0;
+    for (let round = 0; round < 20; round++) {
+      finish(round * gap);
+      kills(me.id, 5);
+      update(round * gap);
+      most = Math.max(most, ownAlive(round * gap));
+    }
+    // 規定の3音は毎回すべて予約される。
+    expect(ms(mine())).toEqual(
+      Array.from({ length: 20 }, (_, round) =>
+        [0, 1, 2].map((n) => round * gap + stagger * n),
+      ).flat(),
+    );
+    expect(most).toBe(KILL_FEEL.audio.ownVoicePool);
+    const cut = mine().filter((v) => stops.has(v));
+    expect(cut.length).toBeGreaterThan(0);
+    // 止めるのは予約した順に古い音から。止めた時点で 0.19 秒以上は鳴っている。
+    expect(cut).toEqual(mine().slice(0, cut.length));
+    for (const v of cut)
+      expect(stops.get(v)! - v.ms).toBeGreaterThanOrEqual(190);
+    expect(shared()).toHaveLength(0);
+  });
+  it("戦闘音を止めるときは、予約中の自分の撃破音も止める", async () => {
+    const { sound, kills, update, mine, me } = await setup();
+    kills(me.id, 5);
+    update();
+    sound.stop(true);
+    expect(mine().map((v) => stops.get(v))).toEqual([0, 0, 0]);
+    kills(me.id, 5);
+    update(1000);
+    expect(ms(mine()).slice(3)).toEqual([
+      1000,
+      1000 + stagger,
+      1000 + stagger * 2,
+    ]);
   });
 });
 describe("撃破エフェクト", () => {

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 // 各クライアントは製品の Sound.update をそのまま通し、AudioContext だけ記録用の代役にする。
 // 記録は2種類。killPlays は Sound.play の呼び出し、killStarts は 45ms の合流を通った後に
 // AudioBufferSourceNode.start() へ実際に渡された予約（時刻・音量・定位）。時計は実時間。
+// 自分の撃破音は Sound.play を通らない（専用の枠で予約する）ので、撃った本人の分は killStarts で見る。
 // 変更前の checkout でも同じスクリプトを実行し、--out を分けて出力を突き合わせる。
 //   node scripts/check-kill-feel-network.mjs --out=<file.json>
 const options = Object.fromEntries(
