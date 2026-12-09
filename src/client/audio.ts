@@ -109,6 +109,19 @@ const AR_HIT = `${import.meta.env.BASE_URL}assets/audio/ar-hit-v1/`;
 /** 同じ key の効果音を1音にまとめる時間（秒）。命中音は少し長い。 */
 const CUE_MERGE = 0.045,
   IMPACT_MERGE = 0.075;
+/** 素材をまだ読めていないときに代わりに鳴らす短い音の長さ（秒）。 */
+const CLICK_SECONDS = 0.035;
+/** 効果音の再生速度。操作音などは一定、それ以外は毎回わずかに揺らす。 */
+const playbackRate = (type: string) =>
+  ["menu", "equip", "unequip", "reload", "ready"].includes(type)
+    ? 1
+    : 0.975 + Math.random() * 0.05;
+/**
+ * 共通の枠に置く、自分の撃破音1音ぶんの席。音は出さない。
+ * endAt（変更前に共通の枠で鳴っていた自分の撃破音が鳴り終わる時刻）を過ぎたら空く。
+ */
+type KillSeat = { endAt: number; stop(): void };
+type Voice = AudioBufferSourceNode | KillSeat;
 const isImpact = (type: string) =>
   type === "impact" ||
   ["impactShell", "impactHard", "impactSoft"].includes(type);
@@ -130,12 +143,14 @@ export class Sound {
   /** 自分の撃破音の1回分。start から KILL_FEEL.audio.mergeWindow の間の撃破数と予約済みの音数。 */
   private ownKillWindow = { start: -Infinity, kills: 0, voices: 0 };
   /**
-   * 自分の撃破音と、その開始予定時刻。共通の枠（voices）には入れず、数にも数えない。
-   * 共通の枠に入る音は変更前より増えないので、枠が埋まる場面でも他の音が止まる条件は変更前より厳しくならない。
+   * 自分の撃破音と、その開始予定時刻。共通の枠（voices）とは別に持つので、共通の枠が埋まっても止められない。
+   * 共通の枠には、変更前に自分の撃破音1音が入っていた時刻に、同じ長さの席（KillSeat）だけを置く。
+   * 席は変更前の1音と同じ順番で古い音を押し出し、同じ時刻に空くので、共通の枠に入る音・止まる音は変更前と同じになる。
    */
   private ownKillVoices = new Map<AudioBufferSourceNode, number>();
-  private voices = new Set<AudioBufferSourceNode>();
-  private menuVoices = new Set<AudioBufferSourceNode>();
+  /** 共通の枠（同時32音）。入れた順に並ぶ。 */
+  private voices = new Set<Voice>();
+  private menuVoices = new Set<Voice>();
   private tracker = new CombatAudio();
   private soldier = new SoldierVoice();
   private anomaly = new AnomalyVoice();
@@ -1001,15 +1016,25 @@ export class Sound {
    * 自分の撃破音。味方の撃破音（共有の "kill" キー）とは別に数えるので、味方の音に消されない。
    * mergeWindow の間に届いた自分の撃破を合算し、規定の音数に足りない分だけを予約する。
    * 音は共通の枠とは別の ownKillVoices に置く。敵の予告音などで共通の枠が埋まっても、
-   * 自分の撃破音が他の音を止めることも、他の音に止められることもない。
+   * 自分の撃破音が他の音に止められることはない。
    */
   private playOwnKills(kills: number, gain: number, cap: number) {
     const c = this.audible("kill");
     if (!c) return;
     const now = c.currentTime;
-    // 味方の撃破音が鳴る条件は変更前と同じに保つ。変更前に自分の撃破音が鳴っていた時刻は
-    // 共有キーにも刻み、その直後の味方の撃破は従来どおり1音にまとめる。
-    this.claim("kill", now, CUE_MERGE);
+    // 変更前は、共有キーが空いていれば、ここで自分の撃破音1音が共通の枠に入っていた（満杯なら一番古い音を止めて）。
+    // 同じ条件で共有キーに刻み、同じ時刻・同じ長さの席を共通の枠に置く。こうすると、
+    // 直後の味方の撃破が1音にまとまる条件も、共通の枠で古い音（敵の声など）が押し出される順番も変更前と同じになる。
+    if (this.claim("kill", now, CUE_MERGE)) {
+      this.makeRoom(now);
+      const seconds =
+        this.buffers.get("kill")?.duration ??
+        Math.ceil(c.sampleRate * CLICK_SECONDS) / c.sampleRate;
+      this.voices.add({
+        endAt: now + seconds / playbackRate("kill"),
+        stop() {},
+      });
+    }
     const audio = KILL_FEEL.audio,
       win = this.ownKillWindow;
     if (now < win.start || now - win.start >= audio.mergeWindow)
@@ -1063,16 +1088,24 @@ export class Sound {
     // Per cue/source: pellets coalesce, but a shot never suppresses a hit or dodge.
     if (!this.claim(key, now, isImpact(type) ? IMPACT_MERGE : CUE_MERGE))
       return;
-    if (this.voices.size >= 32) {
-      const oldest = this.voices.values().next().value;
-      oldest?.stop();
-      if (oldest) this.voices.delete(oldest);
-    }
+    this.makeRoom(now);
     const source = this.emit(c, type, gain, pan, now + delay);
     this.voices.add(source);
     if (monster) this.anomalyVoices.add(source);
     if (["menu", "equip", "unequip"].includes(type))
       this.menuVoices.add(source);
+  }
+  /**
+   * 共通の枠に1つ入れる前に呼ぶ。鳴り終わる時刻を過ぎた席を空け、それでも満杯なら一番古いものを止めて外す。
+   * 一番古いものが席なら外すだけで、自分の撃破音は止めない。
+   */
+  private makeRoom(now: number) {
+    for (const voice of this.voices)
+      if ("endAt" in voice && voice.endAt <= now) this.voices.delete(voice);
+    if (this.voices.size < 32) return;
+    const oldest = this.voices.values().next().value;
+    oldest?.stop();
+    if (oldest) this.voices.delete(oldest);
   }
   /** 効果音1つを at の時刻に鳴らす予約をして、その音源を返す。どの枠に数えるかは呼び出し側が決める。 */
   private emit(
@@ -1091,7 +1124,7 @@ export class Sound {
       // Tiny click during first-gesture decoding; no late combat audio backlog.
       const b = c.createBuffer(
           1,
-          Math.ceil(c.sampleRate * 0.035),
+          Math.ceil(c.sampleRate * CLICK_SECONDS),
           c.sampleRate,
         ),
         d = b.getChannelData(0);
@@ -1099,15 +1132,7 @@ export class Sound {
         d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3 * 0.15;
       source.buffer = b;
     }
-    source.playbackRate.value = [
-      "menu",
-      "equip",
-      "unequip",
-      "reload",
-      "ready",
-    ].includes(type)
-      ? 1
-      : 0.975 + Math.random() * 0.05;
+    source.playbackRate.value = playbackRate(type);
     g.gain.value = LEVELS[type] * Math.max(0, Math.min(1, gain));
     stereo.pan.value = pan;
     source.connect(g).connect(stereo).connect(this.master!);

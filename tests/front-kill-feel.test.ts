@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as T from "three";
 import { Sound } from "../src/client/audio";
@@ -27,6 +29,26 @@ vi.mock("../src/client/bgm", () => ({
 }));
 
 const fall = (d: number) => 1 / (1 + (d / 13) ** 2);
+/** 実素材（public 以下の WAV）の長さ（秒）。音が自然に鳴り終わる時刻を決めるのに使う。 */
+const wavLengths = new Map<string, number>();
+function wavSeconds(url: string) {
+  const file = path.join("public", new URL(url, "http://local").pathname);
+  if (!wavLengths.has(file)) {
+    const b = readFileSync(file);
+    let byteRate = 0,
+      found: number | undefined;
+    for (let o = 12; o + 8 <= b.length && found === undefined;) {
+      const id = b.toString("latin1", o, o + 4),
+        size = b.readUInt32LE(o + 4);
+      if (id === "fmt ") byteRate = b.readUInt32LE(o + 16);
+      if (id === "data") found = Math.min(size, b.length - o - 8) / byteRate;
+      o += 8 + size + (size & 1);
+    }
+    if (!found) throw Error(`WAV の長さを読めない: ${file}`);
+    wavLengths.set(file, found);
+  }
+  return wavLengths.get(file)!;
+}
 
 describe("距離減衰（自分／他人×距離）", () => {
   it.each([0, 5, 13, 30, 60, 85])(
@@ -102,6 +124,8 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
   let stops = new Map<Started, number>();
   /** 鳴り終わりを知らせる関数（製品側が source.onended に入れたもの）。 */
   let ends = new Map<Started, () => void>();
+  /** 止められなければ自然に鳴り終わる時刻（秒。AudioContext の時計）。実素材の長さ÷再生速度で決まる。 */
+  let naturalEnd = new Map<Started, number>();
   const parameter = () => ({ value: 0, setTargetAtTime: vi.fn() });
   const node = <X extends object>(extra: X) => {
     const self = {
@@ -120,6 +144,7 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
     started = [];
     stops = new Map();
     ends = new Map();
+    naturalEnd = new Map();
     vi.stubGlobal("document", new EventTarget());
     // 素材の中身の代わりに URL を渡し、どの音の予約かを buffer から見分ける。
     vi.stubGlobal(
@@ -137,9 +162,10 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
           return now;
         }
         destination = {};
-        decodeAudioData = async (bytes: ArrayBuffer) => ({
-          clip: new TextDecoder().decode(bytes),
-        });
+        decodeAudioData = async (bytes: ArrayBuffer) => {
+          const clip = new TextDecoder().decode(bytes);
+          return { clip, duration: wavSeconds(clip) };
+        };
         resume = async () => {};
         createGain() {
           return node({ gain: parameter() });
@@ -159,7 +185,8 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
         createBufferSource() {
           let entry: Started | undefined;
           const source = node({
-            buffer: undefined as { clip?: string } | undefined,
+            buffer: undefined as
+              { clip?: string; duration?: number } | undefined,
             playbackRate: parameter(),
             onended: undefined as (() => void) | undefined,
             stop() {
@@ -178,6 +205,10 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
               };
               started.push(entry);
               ends.set(entry, () => source.onended?.());
+              naturalEnd.set(
+                entry,
+                at + (source.buffer?.duration ?? 0) / source.playbackRate.value,
+              );
             },
           });
           return source;
@@ -461,8 +492,11 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
     expect(ms(voices())).toEqual([0, stagger]);
   });
 
-  // 共通の32音の枠。予告 n 体の場面で枠に入るのは、予告 n 音＋敵の声1音＋味方の撃破音（鳴る順序のとき1音）。
-  // 自分の撃破音は枠に入らない。1回の更新の中では時計が進まないので、止められた音は鳴る前に止まる。
+  // 共通の32音の枠。予告 n 体の場面で枠に入るのは、予告 n 音＋敵の声1音＋撃破の1音ぶん
+  // （味方が先なら味方の撃破音、自分が先なら自分の撃破音の「席」）。
+  // 自分の撃破音そのものは枠に入らない。枠に入るのは、変更前に自分の撃破音1音が入っていたのと同じ時刻・同じ長さの席だけで、
+  // 席は音を出さず、押し出されても自分の撃破音は止まらない（shared() は実際の音だけなので、席は数に出ない）。
+  // 1回の更新の中では時計が進まないので、止められた音は鳴る前に止まる。
   const ORDERS = [
     ["味方→自分", true],
     ["自分→味方", false],
@@ -523,7 +557,7 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
       },
     );
   });
-  it("共通の枠が前の更新の音で埋まっていても、後から届いた自分の撃破音は何も止めない", async () => {
+  it("味方の撃破と同じ更新で届いた自分の撃破音は、共通の枠が埋まっていても何も止めない（変更前も味方の1音にまとまっていた）", async () => {
     const { kills, update, warn, mine, shared, me, other } = await setup(
       false,
       30,
@@ -601,6 +635,199 @@ describe("Sound.update の撃破音（source.start() の再生予約で確かめ
       1000 + stagger,
       1000 + stagger * 2,
     ]);
+  });
+
+  // 共通の枠に置く、自分の撃破音1音ぶんの席。変更前は自分の撃破音の1音が共通の枠に入り、満杯なら一番古い音を止めていた。
+  // 席を置かないと、変更前なら押し出されていた古い音（敵の声など）が残り、後の音の予約が変わる（第3回監査の反例）。
+  it("共通の枠が満杯のとき、自分の撃破は変更前と同じく一番古い音を1つだけ押し出す。自分の3音は止まらない", async () => {
+    const { kills, update, warn, mine, shared, me } = await setup(false, 31);
+    warn();
+    update(); // 予告 31 音＋敵の声 1 音で 32 音
+    expect(shared()).toHaveLength(32);
+    kills(me.id, 5);
+    update(20);
+    expect([...stops]).toEqual([[shared()[0], 20]]);
+    expect(ms(mine())).toEqual([20, 20 + stagger, 20 + stagger * 2]);
+    expect(mine().some((v) => stops.has(v))).toBe(false);
+  });
+  it.each([
+    [
+      100,
+      "まだ鳴っている時刻なので席が残り、次の音は一番古い音を押し出す",
+      [100],
+    ],
+    [500, "鳴り終わる時刻を過ぎて席が空き、次の音は何も押し出さない", []],
+  ])(
+    "自分の撃破の席は、変更前の1音が鳴り終わる時刻に空く（%dms 後: %s）",
+    async (later, _what, stopped) => {
+      const { sound, kills, update, mine, me } = await setup();
+      // 長い音（約1.5秒）を 31 音。自分の撃破の席で 32。
+      for (let i = 0; i < 31; i++) sound.play("rocketBurst", 1, 0.3, `b${i}`);
+      kills(me.id, 1);
+      update(20);
+      expect(stops.size).toBe(0);
+      now = T0 + later / 1000;
+      sound.play("rocketBurst", 1, 0.3, "late");
+      expect([...stops.values()]).toEqual(stopped);
+      if (stopped.length) expect([...stops.keys()]).toEqual([started[0]]);
+      expect(mine().some((v) => stops.has(v))).toBe(false);
+    },
+  );
+
+  // 更新をまたぐ場面。変更前の版（fixture の base）で記録した予約・停止と、今の版を同じ入力で突き合わせる。
+  // 記録は scripts/check-kill-feel-voices.mjs を変更前の src で実行して作る（--fixture）。入力（steps）も記録に入っている。
+  //   warn: 新しく予告を出す敵の数、own / mate: 自分・味方の撃破数、mateFirst: 味方が先、play: Sound.play に直接渡す [種類, キー]。
+  // 更新の前に、その時刻までに鳴り終わったか止められた音源の onended を呼ぶ。世界の時刻も同じだけ進める。
+  describe("更新をまたぐ場面を、変更前の記録と突き合わせる", () => {
+    type Step = {
+      warn?: number;
+      own?: number;
+      mate?: number;
+      mateFirst?: boolean;
+      play?: [string, string][];
+    };
+    type Row = [
+      clip: string,
+      ms: number,
+      gain: number,
+      pan: number,
+      stop: number | null,
+    ];
+    const fixture = JSON.parse(
+      readFileSync("tests/fixtures/kill-feel-cross-update-base.json", "utf8"),
+    ) as {
+      base: string;
+      scenes: {
+        scene: string;
+        prisms: number;
+        steps: [number, Step][];
+        others: Row[];
+      }[];
+    };
+    async function replay(scene: (typeof fixture.scenes)[number]) {
+      // 再生速度の乱数を、記録を作ったときと同じ値に固定する。
+      vi.spyOn(Math, "random").mockReturnValue(0.5);
+      const sound = new Sound();
+      sound.unlock();
+      await sound.load();
+      const world = createWorld("kill-feel-cross"),
+        me = addPlayer(world, "me"),
+        other = addPlayer(world, "other");
+      start(world);
+      world.front = { enemyCap: 96 } as unknown as World["front"];
+      const prisms: Enemy[] = [];
+      for (let i = 0; i < scene.prisms; i++) {
+        const e = spawn(
+          world,
+          "spitter",
+          me.x + (i % 6) - 3,
+          me.z - 9 - Math.floor(i / 6),
+        );
+        e.wind = 0;
+        prisms.push(e);
+      }
+      sound.update(world, me.id, 0, true); // 初回はトラッカー初期化だけ
+      started = [];
+      const time0 = world.time;
+      let id = Math.max(0, ...world.events.map((e) => e.id)),
+        warned = 0,
+        voicesAtOnce = 0;
+      const kills = (owner: string, n = 0) => {
+        for (let i = 0; i < n; i++)
+          world.events.push({
+            id: ++id,
+            type: "kill",
+            owner,
+            x: me.x + 30,
+            y: 1,
+            z: me.z,
+          } as Event);
+      };
+      const voice = (v: Started) => v.clip.includes("anomaly-voice");
+      for (const [at, step] of scene.steps) {
+        now = T0 + at / 1000;
+        world.time = time0 + at / 1000;
+        for (const [v, end] of [...ends])
+          if (stops.has(v) || naturalEnd.get(v)! <= now) {
+            ends.delete(v);
+            end();
+          }
+        if (step.mateFirst) kills(other.id, step.mate);
+        kills(me.id, step.own);
+        if (!step.mateFirst) kills(other.id, step.mate);
+        for (let i = 0; i < (step.warn ?? 0); i++) prisms[warned++].wind = 0.3;
+        sound.update(world, me.id, 0, true);
+        for (const [type, key] of step.play ?? [])
+          sound.play(type, 1, 0.3, key);
+        voicesAtOnce = Math.max(
+          voicesAtOnce,
+          started.filter(
+            (v) => voice(v) && !stops.has(v) && naturalEnd.get(v)! > now,
+          ).length,
+        );
+      }
+      const row = (v: Started): Row => [
+        v.clip.replace(/^.*\//, ""),
+        v.ms,
+        +v.gain.toFixed(5),
+        +v.pan.toFixed(4),
+        stops.get(v) ?? null,
+      ];
+      const own = (v: Started) => v.clip.endsWith("/kill.wav") && v.pan === 0;
+      return {
+        others: started.filter((v) => !own(v)).map(row),
+        mine: started.filter(own).map(row),
+        voicesAtOnce,
+      };
+    }
+    it("記録は変更前の版（c900c47e）のもので、監査の反例2つと乱数の場面を含む", () => {
+      expect(fixture.base).toBe("c900c47e");
+      expect(fixture.scenes.map((s) => s.scene.slice(0, 5))).toEqual([
+        "監査の反例",
+        "監査の混在",
+        ...Array.from({ length: 10 }, () => "乱数の場面"),
+      ]);
+    });
+    it.each(fixture.scenes.map((s) => [s.scene, s] as const))(
+      "%s: 自分の撃破音以外の予約と停止が変更前と同じ。自分の撃破音は鳴る前に止められず、敵の声は同時2音まで",
+      async (_name, scene) => {
+        const { others, mine, voicesAtOnce } = await replay(scene);
+        expect(others).toEqual(scene.others);
+        const kills = scene.steps.filter(([, step]) => step.own).length;
+        expect(mine.length).toBeGreaterThanOrEqual(kills);
+        expect(
+          mine.filter(([, at, , , stop]) => stop !== null && stop <= at),
+        ).toEqual([]);
+        expect(voicesAtOnce).toBeLessThanOrEqual(2);
+      },
+    );
+    it("監査の反例: 680ms の自分の撃破が古い敵の声を押し出し、1320ms の新しい敵の声が予約される", async () => {
+      const { others, mine, voicesAtOnce } = await replay(fixture.scenes[0]);
+      const pick = (name: string) =>
+        others
+          .filter(([clip]) => clip.startsWith(name))
+          .map(([clip, at, , , stop]) => [clip, at, stop]);
+      // 敵の声: 1つ目は 680ms に押し出され、2つ目と 1320ms の3つ目は残る。同時に生きているのは2音まで。
+      expect(pick("spitter-")).toEqual([
+        ["spitter-0.wav", 0, 680],
+        ["spitter-1.wav", 660, null],
+        ["spitter-1.wav", 1320, null],
+      ]);
+      expect(voicesAtOnce).toBe(2);
+      // 各警告: 0ms に1音、660ms に30音、1320ms に1音。1つも止められない。
+      expect(pick("warning")).toEqual(
+        [0, ...Array.from({ length: 30 }, () => 660), 1320].map((at) => [
+          "warning.wav",
+          at,
+          null,
+        ]),
+      );
+      expect(others).toHaveLength(35);
+      // 自分の撃破音: 680ms に1音、止められない。
+      expect(mine).toEqual([
+        ["kill.wav", 680, +(LEVEL * 0.5).toFixed(5), 0, null],
+      ]);
+    });
   });
 });
 describe("撃破エフェクト", () => {
