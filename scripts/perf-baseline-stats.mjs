@@ -1,5 +1,11 @@
 // 定点計測（scripts/perf-baseline.mjs）の集計。ブラウザ・ゲーム本体には依存しない純関数だけを置く。
 
+/**
+ * 記録の形式。正式な記録の条件（何を確かめてから履歴に入れるか）を変えたら上げる。
+ * 前回値に使うのは同じ形式の行だけ。/3 から、必須モデルの準備確認と、終わっていない取得の確認が入る。
+ */
+export const FORMAT = "swarm-perf-baseline/3";
+
 /** 最近傍順位法。anomalyTestP95（src/shared/game.ts）と同じ定義。 */
 export function percentile(values, p) {
   const xs = values.filter((x) => Number.isFinite(x));
@@ -110,6 +116,11 @@ export function refreshHz(idleIntervals) {
   return m ? round(1000 / m, 1) : null;
 }
 
+/** 試行ごとの更新頻度(Hz)の代表値。ほかの指標と同じ中央値（偶数なら中央2値の平均）。 */
+export function representativeRefreshHz(perTrial) {
+  return round(median(perTrial), 1);
+}
+
 const major = (version) => /^(\d+)/.exec(String(version ?? ""))?.[1] ?? null;
 
 /**
@@ -121,6 +132,7 @@ export function comparability(row, current) {
     return { ok: false, reason: "計測条件が違う" };
   if (row.machineId !== current.machineId)
     return { ok: false, reason: "マシンが違う" };
+  if (row.format !== FORMAT) return { ok: false, reason: "記録の形式が違う" };
   if (row.official !== true) return { ok: false, reason: "正式な記録ではない" };
   if (row.dirty) return { ok: false, reason: "未コミットの版の記録" };
   if (!row.gpuRenderer || !current.gpuRenderer)
@@ -165,12 +177,33 @@ export function findPrevious(historyLines, current) {
 
 /**
  * 1試行の素材の状態から、正式な記録に使えない理由を返す（空なら使える）。
- * 計測開始時点で読み込みが終わっていない、読み込みに失敗した、計測中に読み込みが走った、のどれも不可。
+ * 計測開始時点で読み込みが終わっていない、読み込みに失敗した、計測中に読み込みが走った、
+ * 必須モデルが計測の開始時か終了時に組み込まれていない、試行の終わりまで終わらない取得がある、のどれも不可。
  */
 export function assetProblems(assets) {
   if (!assets) return ["素材の状態を記録できなかった"];
   const problems = [];
-  if (assets.settled === false)
+  // 取得できたこと（HTTP 200）と、モデルを画面に組み込めたことは別。モデルの状態は場面から直接読む。
+  for (const [when, list] of [
+    ["開始", assets.modelsAtStart],
+    ["終了", assets.modelsAtEnd],
+  ]) {
+    if (!Array.isArray(list))
+      problems.push(`計測${when}時の必須モデルの状態を記録できなかった`);
+    else
+      for (const m of list)
+        problems.push(
+          `計測${when}時に必須モデルが組み込まれていない（${m.asset}: ${m.reason}）`,
+        );
+  }
+  if (!Array.isArray(assets.unfinishedRequests))
+    problems.push("終わっていない取得の有無を記録できなかった");
+  else if (assets.unfinishedRequests.length)
+    problems.push(
+      `試行の終わりまで終わらなかった取得が${assets.unfinishedRequests.length}件`,
+    );
+  // 取り付け失敗で待ちを打ち切った回は、上の必須モデルの理由だけを出す（上限まで待ったわけではない）。
+  if (assets.settled === false && !assets.stoppedOnModelFailure)
     problems.push("素材の読み込み待ちが上限までに終わらなかった");
   if (assets.pendingAtStart > 0)
     problems.push(`計測開始時に読み込み中の素材が${assets.pendingAtStart}件`);
@@ -192,9 +225,20 @@ export const DIRTY_REASON =
   "計測対象または計測スクリプトに未コミットの差分がある";
 
 /** 記録を正式な履歴に入れない理由を集める（空なら正式）。 */
-export function exclusionReasons({ dirty, errors, trials, expectedTrials }) {
+export function exclusionReasons({
+  dirty,
+  errors,
+  trials,
+  expectedTrials,
+  testOptions,
+}) {
   const reasons = [];
   if (dirty) reasons.push(DIRTY_REASON);
+  // 素材を差し替える・止める指定を付けた実行は、素材の確認を通っても正式にしない。
+  if (testOptions?.length)
+    reasons.push(
+      `検証用の指定を付けた実行（${testOptions.map((x) => "--" + x).join("、")}）`,
+    );
   if (errors?.length) reasons.push(`実行エラーが${errors.length}件`);
   if (trials.length !== expectedTrials)
     reasons.push(

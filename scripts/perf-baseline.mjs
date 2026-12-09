@@ -10,6 +10,9 @@
 // history.jsonl に入るのは正式な記録だけ。未コミット差分あり・素材の読み込み不備・実行エラーの回は
 // 個別の JSON に理由付きで残し、履歴には入れない。
 // 検証用: --fail-asset=<URLの一部> を付けると、その素材だけ 404 を返す（履歴が更新されないことの確認用）。
+// 検証用: --replace-asset=<URLの一部>=<ファイル> を付けると、その素材の代わりに別のファイルを 200 で返す
+//   （取得は成功するがモデルを組み込めない場合の確認用）。
+// 検証用: --stall-asset=<URLの一部> を付けると、その素材の応答を返さない（取得が終わらない場合の確認用）。
 import { build } from "esbuild";
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -24,7 +27,9 @@ import {
   DIRTY_REASON,
   exclusionReasons,
   findPrevious,
+  FORMAT,
   refreshHz,
+  representativeRefreshHz,
   summarizeTrial,
   summarizeTrials,
 } from "./perf-baseline-stats.mjs";
@@ -52,6 +57,19 @@ const timeout = integer("timeout", 240000, 1000);
 // 素材の読み込み待ちの上限(ms)。このPCでは数秒で落ち着く（旧方式の記録では 16〜27 秒待っていた）。
 const assetWait = integer("asset-wait", 60000, 1000);
 const failAsset = options["fail-asset"] || null;
+const stallAsset = options["stall-asset"] || null;
+const [replaceNeedle, ...replaceRest] = (options["replace-asset"] ?? "").split(
+  "=",
+);
+const replaceAsset = replaceNeedle
+  ? { needle: replaceNeedle, file: path.resolve(replaceRest.join("=")) }
+  : null;
+if (replaceAsset && !fs.existsSync(replaceAsset.file))
+  throw new Error("replace-assetのファイルがありません");
+// 検証用の指定を付けた実行は、結果がどうであっても正式な記録にしない。
+const testOptions = ["fail-asset", "replace-asset", "stall-asset"].filter(
+  (name) => options[name],
+);
 const out = path.resolve(options.out ?? "dist-validation/perf-baseline");
 fs.mkdirSync(out, { recursive: true });
 
@@ -110,23 +128,43 @@ const bundle = await build({
       for(let i=0;i<enemies;i++){const e=spawn(world,'crawler',(i%12)*2-12,Math.floor(i/12)*2-15);if(!e)throw Error('敵数不足');e.active=true;}
       const gl=view.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
       const gpuRenderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null;
+      // 場面に必要なモデルの状態を、ゲーム本体が持っている値から読む。取得できたこと（HTTP 200）と、
+      // モデルを画面に組み込めたことは別なので、取得の監視とは別に確かめる。
+      // failed は取り付けに失敗して代替表示が確定したもの。それ以外は準備がまだ終わっていないもの。
+      const models=()=>{
+        const out=[];
+        const add=(asset,error,ready,waiting)=>{
+          if(error)out.push({asset,reason:'取り付け失敗（代替表示）: '+error,failed:true});
+          else if(!ready)out.push({asset,reason:waiting,failed:false});
+        };
+        const soldier='兵士と武器 assets/characters/swarm-soldier.glb・assets/weapons/realism-v2/*_0.glb';
+        if(!view.players.size)out.push({asset:soldier,reason:'兵士の表示がまだ作られていない',failed:false});
+        for(const m of view.players.values())add(soldier,m.userData.trooperError,!!m.userData.trooper,'準備が終わっていない（代替表示のまま）');
+        for(const [kind,m] of view.structures)add('敵モデル '+kind,m.error,!!m.batch,'準備が終わっていない（代替表示のまま）');
+        const map=view.mapAssets.groups.findIndex(g=>g.visible);
+        if(map<0)out.push({asset:'地形',reason:'表示する地形がまだ選ばれていない',failed:false});
+        else for(const [label,s,shown] of [['地形 MAP_'+map,view.mapAssets.status[map],true],['遠景 MAP_'+map,view.mapAssets.distantStatus[map],view.mapAssets.distantGroups[map].visible]])
+          if(shown)add(label,s.state==='error'?(s.error||'読み込み失敗'):'',s.state==='ready','準備が終わっていない（'+s.state+'）');
+        return out;
+      };
       const draw=(frame)=>{
         world.time=frame/60;
         for(let i=0;i<effectsPerFrame;i++)view.combat.add(i%2?'spark':'bullet',(i%6)*3-8,1,(frame%12)-6,.3,.25,0xff9944,new T.Vector3(0,0,-2));
         view.render(world,'p0',1/60,0,-.15,undefined,true,false,false,true);
       };
-      // 素材の読み込み待ち。読み込み中が0件で、新しい取得も無いフレームが quietFrames 回続くまで描き続ける。
-      const loadStart=performance.now();let frame=0,quiet=0,seen=fetched();
-      while(quiet<quietFrames&&performance.now()-loadStart<assetWait){
-        await raf();draw(frame++);
-        const now=fetched();quiet=pending>0||now!==seen?0:quiet+1;seen=now;
+      // 素材の読み込み待ち。読み込み中が0件で、新しい取得も無く、必須モデルがすべて組み込まれたフレームが
+      // quietFrames 回続くまで描き続ける。取り付けに失敗したモデルがあれば待っても直らないので打ち切る。
+      const loadStart=performance.now();let frame=0,quiet=0,seen=fetched(),modelState=models();
+      while(quiet<quietFrames&&performance.now()-loadStart<assetWait&&!modelState.some(m=>m.failed)){
+        await raf();draw(frame++);modelState=models();
+        const now=fetched();quiet=pending>0||now!==seen||modelState.length?0:quiet+1;seen=now;
       }
-      const loadWaitMs=performance.now()-loadStart,settled=quiet>=quietFrames;
+      const loadWaitMs=performance.now()-loadStart,settled=quiet>=quietFrames,stoppedOnModelFailure=!settled&&modelState.some(m=>m.failed);
       const intervals=[],work=[];let previous=performance.now();
-      let pendingAtStart=0,fetchedAtStart=0,errorsAtStart=0,trianglesAtStart=0;
+      let pendingAtStart=0,fetchedAtStart=0,errorsAtStart=0,trianglesAtStart=0,modelsAtStart=null;
       for(let i=0;i<warmup+samples;i++){
         await raf();
-        if(i===warmup){pendingAtStart=pending;pendingMax=pending;measuring=true;fetchedAtStart=fetched();errorsAtStart=assetErrors.length;}
+        if(i===warmup){pendingAtStart=pending;pendingMax=pending;measuring=true;fetchedAtStart=fetched();errorsAtStart=assetErrors.length;modelsAtStart=models();}
         const now=performance.now();if(i>=warmup)intervals.push(now-previous);previous=now;
         const begin=performance.now();draw(frame++);
         if(i>=warmup)work.push(performance.now()-begin);
@@ -135,7 +173,7 @@ const bundle = await build({
       const names=performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname);
       const during=names.slice(fetchedAtStart);
       return {intervals,work,idle,gpuRenderer,loadWaitMs,fetchedNames:names.slice(0,fetchedAtStart),
-        assets:{settled,pendingAtStart,pendingMax,errors:assetErrors,errorsAtStart,fetchedAtStart,fetchedDuringMeasure:during,trianglesAtStart},
+        assets:{settled,stoppedOnModelFailure,pendingAtStart,pendingMax,errors:assetErrors,errorsAtStart,fetchedAtStart,fetchedDuringMeasure:during,trianglesAtStart,modelsAtStart,modelsAtEnd:models()},
         drawCalls:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles,
         geometries:view.renderer.info.memory.geometries,textures:view.renderer.info.memory.textures,
         enemies:world.enemies.length,effects:view.combat.items.length};
@@ -166,6 +204,11 @@ const server = createServer((req, res) => {
     root,
     "." + decodeURIComponent(new URL(req.url, "http://localhost").pathname),
   );
+  if (stallAsset && req.url.includes(stallAsset)) return;
+  if (replaceAsset && req.url.includes(replaceAsset.needle)) {
+    res.end(fs.readFileSync(replaceAsset.file));
+    return;
+  }
   if (
     (failAsset && req.url.includes(failAsset)) ||
     !file.startsWith(root + path.sep) ||
@@ -210,7 +253,7 @@ const machineId = createHash("sha256")
   .digest("hex")
   .slice(0, 12);
 const record = {
-  format: "swarm-perf-baseline/2",
+  format: FORMAT,
   scenario: SCENARIO,
   conditionsKey: conditionsKey(conditions),
   recordedAt: new Date().toISOString(),
@@ -252,11 +295,16 @@ try {
     page.on("pageerror", (e) => record.errors.push(e.message));
     // 取得に失敗した素材（404 など）は、読み込み管理を通らないものも含めてここで拾う。
     const failedRequests = [];
-    page.on("requestfailed", (r) =>
+    // 始まったまま終わっていない取得。読み込み管理を通らない取得も、試行の終わりに残っていれば分かる。
+    const inFlight = new Set();
+    page.on("request", (r) => inFlight.add(r));
+    page.on("requestfinished", (r) => inFlight.delete(r));
+    page.on("requestfailed", (r) => {
+      inFlight.delete(r);
       failedRequests.push(
         `${new URL(r.url()).pathname} ${r.failure()?.errorText ?? ""}`.trim(),
-      ),
-    );
+      );
+    });
     page.on("response", (r) => {
       if (r.status() >= 400)
         failedRequests.push(`${new URL(r.url()).pathname} ${r.status()}`);
@@ -290,6 +338,9 @@ try {
         timer.unref();
       }),
     ]).finally(() => clearTimeout(timer));
+    const unfinishedRequests = [...inFlight].map(
+      (r) => new URL(r.url()).pathname,
+    );
     const metrics = await cdp.send("Performance.getMetrics");
     if (t === 0)
       await page.screenshot({ path: path.join(out, "last-scene.png") });
@@ -311,12 +362,19 @@ try {
       assets: {
         // 読み込み待ちが上限までに落ち着いたか。
         settled: value.assets.settled,
+        // 必須モデルの取り付け失敗が分かった時点で、読み込み待ちを打ち切ったか。
+        stoppedOnModelFailure: value.assets.stoppedOnModelFailure,
         pendingAtStart: value.assets.pendingAtStart,
         pendingMax: value.assets.pendingMax,
         errors: value.assets.errors,
         fetchedAtStart: value.assets.fetchedAtStart,
         fetchedDuringMeasure: value.assets.fetchedDuringMeasure,
         failedRequests,
+        unfinishedRequests,
+        // 必須モデル（兵士・敵モデル・地形）のうち、計測の開始時と終了時に組み込まれていなかったもの。
+        // 空なら全部そろっている。{ asset, reason, failed } の並び。
+        modelsAtStart: value.assets.modelsAtStart,
+        modelsAtEnd: value.assets.modelsAtEnd,
         // 計測の最初と最後のフレームの三角形数（参考）。演出の増減で数百の幅は毎回揺れるので、
         // 正式かどうかの判定には使わない。モデルが途中で差し替わると桁の違う差になる。
         trianglesAtStart: value.assets.trianglesAtStart,
@@ -326,10 +384,7 @@ try {
     await page.close();
   }
   record.summary = summarizeTrials(record.trials);
-  const rates = refreshSamples.filter((x) => Number.isFinite(x));
-  record.machine.refreshHz = rates.length
-    ? rates.sort((a, b) => a - b)[rates.length >> 1]
-    : null;
+  record.machine.refreshHz = representativeRefreshHz(refreshSamples);
 } catch (error) {
   failure = error;
   record.errors.push(String(error?.stack ?? error));
@@ -347,6 +402,7 @@ record.excluded = exclusionReasons({
   errors: record.errors,
   trials: record.trials,
   expectedTrials: trialCount,
+  testOptions,
 });
 record.official = !!record.summary && record.excluded.length === 0;
 // 素材の不備・実行エラーの回は比較しない。未コミット差分だけの回は、参考として直前の正式記録と比べる。

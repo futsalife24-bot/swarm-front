@@ -8,9 +8,11 @@ import {
   conditionsKey,
   exclusionReasons,
   findPrevious,
+  FORMAT,
   median,
   percentile,
   refreshHz,
+  representativeRefreshHz,
   summarizeTrial,
   summarizeTrials,
 } from "./perf-baseline-stats.mjs";
@@ -39,6 +41,7 @@ const current = {
   browser: "158.0.8127.108",
 };
 const row = (extra = {}) => ({
+  format: FORMAT,
   official: true,
   dirty: false,
   conditionsKey: key,
@@ -128,6 +131,50 @@ test("refreshHz は rAF の間隔の中央値から出す", () => {
   assert.equal(refreshHz([]), null);
 });
 
+test("試行ごとの更新頻度の代表値は中央値（偶数回は中央2値の平均）", () => {
+  assert.equal(representativeRefreshHz([60, 62]), 61);
+  assert.equal(representativeRefreshHz([59.8, 60.2, 144, 60]), 60.1);
+  assert.equal(representativeRefreshHz([60, 59.9, 60.1]), 60);
+  assert.equal(representativeRefreshHz([60, null, NaN]), 60);
+  assert.equal(representativeRefreshHz([]), null);
+  // 2試行が 60・62Hz のとき代表値は 61Hz。前回 59Hz との差は 2Hz で、比較できる。
+  // 大きい側の 62Hz を代表値にすると差が 3Hz になり、比較から外れてしまう。
+  const now = { ...current, refreshHz: representativeRefreshHz([60, 62]) };
+  assert.equal(comparability(row({ refreshHz: 59 }), now).ok, true);
+  assert.equal(
+    comparability(row({ refreshHz: 59 }), { ...current, refreshHz: 62 }).reason,
+    "表示の更新頻度が違う",
+  );
+});
+
+test("記録の形式が違う行は前回値にしない（形式名だけが違う行も）", () => {
+  assert.equal(FORMAT, "swarm-perf-baseline/3");
+  for (const format of [
+    "swarm-perf-baseline/1",
+    "swarm-perf-baseline/2",
+    "swarm-perf-baseline/4",
+    undefined,
+    null,
+  ])
+    assert.deepEqual(comparability(row({ format }), current), {
+      ok: false,
+      reason: "記録の形式が違う",
+    });
+  // ほかの項目がすべて今回と同じでも、形式が違えば選ばれない。古い正常行まで戻って選ぶ。
+  const history = lines(
+    row({ summary: { rafFpsAvg: 1 } }),
+    row({ format: "swarm-perf-baseline/2", summary: { rafFpsAvg: 2 } }),
+    row({ format: "swarm-perf-baseline/1", summary: { rafFpsAvg: 3 } }),
+  );
+  const found = findPrevious(history, current);
+  assert.equal(found.row.summary.rafFpsAvg, 1);
+  assert.deepEqual(found.skipped, { 記録の形式が違う: 2 });
+  assert.equal(
+    findPrevious(lines(row({ format: "swarm-perf-baseline/2" })), current).row,
+    null,
+  );
+});
+
 test("同じ条件・マシン・実GPU・更新頻度の正式な記録だけを前回値にする", () => {
   assert.deepEqual(comparability(row(), current), { ok: true, notes: [] });
   const reason = (extra, now = current) =>
@@ -207,8 +254,53 @@ test("素材が揃っていない試行は理由が出る", () => {
     errors: [],
     fetchedDuringMeasure: [],
     failedRequests: [],
+    unfinishedRequests: [],
+    modelsAtStart: [],
+    modelsAtEnd: [],
   };
   assert.deepEqual(assetProblems(ok), []);
+  // 取得はすべて成功（HTTP 200）、読み込み中 0 件、読み込み失敗 0 件でも、必須モデルを組み込めていなければ不可。
+  const soldier = {
+    asset: "兵士と武器 assets/characters/swarm-soldier.glb",
+    reason: "取り付け失敗（代替表示）: Error: Trooper rig bone missing: Root",
+    failed: true,
+  };
+  assert.deepEqual(assetProblems({ ...ok, modelsAtStart: [soldier] }), [
+    "計測開始時に必須モデルが組み込まれていない（兵士と武器 assets/characters/swarm-soldier.glb: 取り付け失敗（代替表示）: Error: Trooper rig bone missing: Root）",
+  ]);
+  assert.match(
+    assetProblems({ ...ok, modelsAtEnd: [soldier] })[0],
+    /^計測終了時に必須モデルが組み込まれていない/,
+  );
+  assert.equal(
+    assetProblems({ ...ok, modelsAtStart: [soldier], modelsAtEnd: [soldier] })
+      .length,
+    2,
+  );
+  // 取り付け失敗で読み込み待ちを打ち切った回は、「上限までに終わらなかった」とは言わない。
+  const stopped = assetProblems({
+    ...ok,
+    settled: false,
+    stoppedOnModelFailure: true,
+    modelsAtStart: [soldier],
+  });
+  assert.equal(stopped.length, 1);
+  assert.match(stopped[0], /^計測開始時に必須モデルが組み込まれていない/);
+  // モデルの状態や未完了の取得を記録できていない試行（旧い記録の形）も不可。
+  assert.deepEqual(
+    assetProblems({ ...ok, modelsAtStart: undefined, modelsAtEnd: null }),
+    [
+      "計測開始時の必須モデルの状態を記録できなかった",
+      "計測終了時の必須モデルの状態を記録できなかった",
+    ],
+  );
+  assert.deepEqual(assetProblems({ ...ok, unfinishedRequests: undefined }), [
+    "終わっていない取得の有無を記録できなかった",
+  ]);
+  assert.deepEqual(
+    assetProblems({ ...ok, unfinishedRequests: ["/assets/late.glb"] }),
+    ["試行の終わりまで終わらなかった取得が1件"],
+  );
   assert.deepEqual(assetProblems(undefined), ["素材の状態を記録できなかった"]);
   assert.match(assetProblems({ ...ok, settled: false })[0], /上限までに/);
   assert.match(assetProblems({ ...ok, pendingAtStart: 2 })[0], /開始時.*2件/);
@@ -232,6 +324,9 @@ test("未コミット・エラー・試行不足・素材不備の回は正式�
     errors: [],
     fetchedDuringMeasure: [],
     failedRequests: [],
+    unfinishedRequests: [],
+    modelsAtStart: [],
+    modelsAtEnd: [],
   };
   const base = {
     dirty: false,
@@ -241,6 +336,15 @@ test("未コミット・エラー・試行不足・素材不備の回は正式�
   };
   assert.deepEqual(exclusionReasons(base), []);
   assert.match(exclusionReasons({ ...base, dirty: true })[0], /未コミット/);
+  assert.deepEqual(exclusionReasons({ ...base, testOptions: [] }), []);
+  // 検証用の指定を付けた実行は、素材の確認を全部通っても正式にしない。
+  assert.deepEqual(
+    exclusionReasons({
+      ...base,
+      testOptions: ["replace-asset", "stall-asset"],
+    }),
+    ["検証用の指定を付けた実行（--replace-asset、--stall-asset）"],
+  );
   assert.match(
     exclusionReasons({ ...base, errors: ["x"] })[0],
     /実行エラーが1件/,
@@ -256,6 +360,25 @@ test("未コミット・エラー・試行不足・素材不備の回は正式�
       trials: [{ assets }, { assets: broken }],
     }).slice(1),
     ["試行2: 取得に失敗した素材が1件"],
+  );
+  // 取得の異常が1つも無くても、必須モデルが代替表示のままの試行があれば正式にしない。
+  const fallback = {
+    ...assets,
+    modelsAtStart: [
+      {
+        asset: "敵モデル crawler",
+        reason: "準備が終わっていない（代替表示のまま）",
+      },
+    ],
+  };
+  assert.deepEqual(
+    exclusionReasons({
+      ...base,
+      trials: [{ assets }, { assets }, { assets: fallback }],
+    }),
+    [
+      "試行3: 計測開始時に必須モデルが組み込まれていない（敵モデル crawler: 準備が終わっていない（代替表示のまま））",
+    ],
   );
 });
 
