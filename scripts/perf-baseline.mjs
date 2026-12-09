@@ -13,6 +13,8 @@
 // 検証用: --replace-asset=<URLの一部>=<ファイル> を付けると、その素材の代わりに別のファイルを 200 で返す
 //   （取得は成功するがモデルを組み込めない場合の確認用）。
 // 検証用: --stall-asset=<URLの一部> を付けると、その素材の応答を返さない（取得が終わらない場合の確認用）。
+// 検証用: --drop-enemy-model=<種類> を付けると、本体の登録からその敵モデルを外した状態で測る
+//   （必須の敵種が登録から欠けた場合の確認用）。
 import { build } from "esbuild";
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -67,9 +69,13 @@ const replaceAsset = replaceNeedle
 if (replaceAsset && !fs.existsSync(replaceAsset.file))
   throw new Error("replace-assetのファイルがありません");
 // 検証用の指定を付けた実行は、結果がどうであっても正式な記録にしない。
-const testOptions = ["fail-asset", "replace-asset", "stall-asset"].filter(
-  (name) => options[name],
-);
+const dropEnemyModel = options["drop-enemy-model"] || null;
+const testOptions = [
+  "fail-asset",
+  "replace-asset",
+  "stall-asset",
+  "drop-enemy-model",
+].filter((name) => options[name]);
 const out = path.resolve(options.out ?? "dist-validation/perf-baseline");
 fs.mkdirSync(out, { recursive: true });
 
@@ -83,6 +89,19 @@ const EFFECTS_PER_FRAME = 12;
 const QUALITY = 1;
 // Renderer へ渡す設定値。このベンチは rAF ごとに描くので、60Hz を超える表示では上限として働かない。
 const RENDERER_FRAME_RATE = 60;
+// 本体（Renderer.structures）に登録されているはずの敵モデルの種類。この場面に出るのはクローラーだけだが、
+// 全種が読み込まれて資源数に入る。本体の一覧から作らず、ここに固定で持つ（登録から欠けた種類を検出するため）。
+// 敵の種類を減らす・名前を変える場合は、ここを直して SCENARIO_VERSION を上げる。
+const REQUIRED_ENEMY_MODELS = [
+  "harrow",
+  "calyx",
+  "crawler",
+  "ant",
+  "spider",
+  "spitter",
+  "hornet",
+  "boss",
+];
 // 読み込み中の素材が0件のフレームがこの回数続いたら、読み込み完了とみなす。
 const QUIET_FRAMES = 30;
 
@@ -105,7 +124,9 @@ const bundle = await build({
     import {Renderer} from './src/client/render';
     import {createFrontRun} from './src/shared/front-run';
     import {spawn} from './src/shared/game';
-    window.measure = async ({warmup,samples,seed,enemies,effectsPerFrame,quality,rendererFrameRate,assetWait,quietFrames}) => {
+    import {loadStandardTrooper} from './src/client/standard-trooper';
+    import {BASE_WEAPONS,drawableTriangles,modelProblems} from './scripts/perf-baseline-stats.mjs';
+    window.measure = async ({warmup,samples,seed,enemies,effectsPerFrame,quality,rendererFrameRate,assetWait,quietFrames,requiredEnemyModels,dropEnemyModel}) => {
       let randomSeed=seed;
       Math.random=()=>{randomSeed=(Math.imul(randomSeed,1664525)+1013904223)>>>0;return randomSeed/4294967296;};
       performance.setResourceTimingBufferSize(4000);
@@ -122,6 +143,8 @@ const bundle = await build({
       const fetched=()=>performance.getEntriesByType('resource').length;
       const view=new Renderer(document.querySelector('canvas'),enemies+23);
       view.quality=quality;view.frameRate=rendererFrameRate;view.mapAssets.setQuality(quality);view.resize();
+      // 検証用（--drop-enemy-model）: 本体の登録から敵の種類を1つ外した状態を作る。
+      if(dropEnemyModel)view.structures.delete(dropEnemyModel);
       const world=createFrontRun({runId:'perf-baseline',seed,players:[{id:'p0'}]},0).world;
       world.phase='battle';world.enemies=[];world.events=[];
       Object.assign(world.players[0],{x:0,y:0,z:20});
@@ -131,22 +154,24 @@ const bundle = await build({
       // 場面に必要なモデルの状態を、ゲーム本体が持っている値から読む。取得できたこと（HTTP 200）と、
       // モデルを画面に組み込めたことは別なので、取得の監視とは別に確かめる。
       // failed は取り付けに失敗して代替表示が確定したもの。それ以外は準備がまだ終わっていないもの。
-      const models=()=>{
-        const out=[];
-        const add=(asset,error,ready,waiting)=>{
-          if(error)out.push({asset,reason:'取り付け失敗（代替表示）: '+error,failed:true});
-          else if(!ready)out.push({asset,reason:waiting,failed:false});
-        };
-        const soldier='兵士と武器 assets/characters/swarm-soldier.glb・assets/weapons/realism-v2/*_0.glb';
-        if(!view.players.size)out.push({asset:soldier,reason:'兵士の表示がまだ作られていない',failed:false});
-        for(const m of view.players.values())add(soldier,m.userData.trooperError,!!m.userData.trooper,'準備が終わっていない（代替表示のまま）');
-        for(const [kind,m] of view.structures)add('敵モデル '+kind,m.error,!!m.batch,'準備が終わっていない（代替表示のまま）');
+      // 「組み込み済み」でも中身が空のモデルがあり得るので、描画できる三角形の数も読む。
+      // 判定（modelProblems）は perf-baseline-stats.mjs にあり、ここは場面から事実を集めるだけ。
+      // 基本武器は、兵士が作られた後（本体が読み込みを始めた後）に、本体と同じ読み込み結果を受け取って数える。
+      let baseWeapons=null,weaponProbe=null;
+      const snapshot=()=>{
+        if(view.players.size&&!weaponProbe)
+          weaponProbe=loadStandardTrooper().then(a=>{baseWeapons=Object.fromEntries(BASE_WEAPONS.map(k=>[k,a.weapons[k]?drawableTriangles(a.weapons[k]):0]));},()=>{});
         const map=view.mapAssets.groups.findIndex(g=>g.visible);
-        if(map<0)out.push({asset:'地形',reason:'表示する地形がまだ選ばれていない',failed:false});
-        else for(const [label,s,shown] of [['地形 MAP_'+map,view.mapAssets.status[map],true],['遠景 MAP_'+map,view.mapAssets.distantStatus[map],view.mapAssets.distantGroups[map].visible]])
-          if(shown)add(label,s.state==='error'?(s.error||'読み込み失敗'):'',s.state==='ready','準備が終わっていない（'+s.state+'）');
-        return out;
+        return {
+          soldiers:[...view.players.values()].map(m=>({error:m.userData.trooperError||'',ready:!!m.userData.trooper,heldWeapons:(m.userData.trooper?.weapons??[]).map(w=>drawableTriangles(w))})),
+          baseWeapons,
+          enemies:[...view.structures].map(([kind,m])=>({kind,error:m.error||'',ready:!!m.batch,triangles:m.batch?drawableTriangles(m.batch.group):0})),
+          terrain:map<0?null:{map,state:view.mapAssets.status[map].state,error:view.mapAssets.status[map].error,triangles:drawableTriangles(view.mapAssets.groups[map])},
+          distant:map>=0&&view.mapAssets.distantGroups[map].visible?{map,state:view.mapAssets.distantStatus[map].state,error:view.mapAssets.distantStatus[map].error}:null,
+        };
       };
+      let lastSnapshot=null;
+      const models=()=>modelProblems(lastSnapshot=snapshot(),requiredEnemyModels);
       const draw=(frame)=>{
         world.time=frame/60;
         for(let i=0;i<effectsPerFrame;i++)view.combat.add(i%2?'spark':'bullet',(i%6)*3-8,1,(frame%12)-6,.3,.25,0xff9944,new T.Vector3(0,0,-2));
@@ -161,10 +186,10 @@ const bundle = await build({
       }
       const loadWaitMs=performance.now()-loadStart,settled=quiet>=quietFrames,stoppedOnModelFailure=!settled&&modelState.some(m=>m.failed);
       const intervals=[],work=[];let previous=performance.now();
-      let pendingAtStart=0,fetchedAtStart=0,errorsAtStart=0,trianglesAtStart=0,modelsAtStart=null;
+      let pendingAtStart=0,fetchedAtStart=0,errorsAtStart=0,trianglesAtStart=0,modelsAtStart=null,modelGeometryAtStart=null;
       for(let i=0;i<warmup+samples;i++){
         await raf();
-        if(i===warmup){pendingAtStart=pending;pendingMax=pending;measuring=true;fetchedAtStart=fetched();errorsAtStart=assetErrors.length;modelsAtStart=models();}
+        if(i===warmup){pendingAtStart=pending;pendingMax=pending;measuring=true;fetchedAtStart=fetched();errorsAtStart=assetErrors.length;modelsAtStart=models();modelGeometryAtStart=lastSnapshot;}
         const now=performance.now();if(i>=warmup)intervals.push(now-previous);previous=now;
         const begin=performance.now();draw(frame++);
         if(i>=warmup)work.push(performance.now()-begin);
@@ -172,8 +197,9 @@ const bundle = await build({
       }
       const names=performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname);
       const during=names.slice(fetchedAtStart);
+      const modelsAtEnd=models();
       return {intervals,work,idle,gpuRenderer,loadWaitMs,fetchedNames:names.slice(0,fetchedAtStart),
-        assets:{settled,stoppedOnModelFailure,pendingAtStart,pendingMax,errors:assetErrors,errorsAtStart,fetchedAtStart,fetchedDuringMeasure:during,trianglesAtStart,modelsAtStart,modelsAtEnd:models()},
+        assets:{settled,stoppedOnModelFailure,pendingAtStart,pendingMax,errors:assetErrors,errorsAtStart,fetchedAtStart,fetchedDuringMeasure:during,trianglesAtStart,modelsAtStart,modelsAtEnd,modelGeometryAtStart,modelGeometryAtEnd:lastSnapshot},
         drawCalls:view.renderer.info.render.calls,triangles:view.renderer.info.render.triangles,
         geometries:view.renderer.info.memory.geometries,textures:view.renderer.info.memory.textures,
         enemies:world.enemies.length,effects:view.combat.items.length};
@@ -329,6 +355,8 @@ try {
         rendererFrameRate: RENDERER_FRAME_RATE,
         assetWait,
         quietFrames: QUIET_FRAMES,
+        requiredEnemyModels: REQUIRED_ENEMY_MODELS,
+        dropEnemyModel,
       }),
       new Promise((_, reject) => {
         timer = setTimeout(
@@ -371,10 +399,13 @@ try {
         fetchedDuringMeasure: value.assets.fetchedDuringMeasure,
         failedRequests,
         unfinishedRequests,
-        // 必須モデル（兵士・敵モデル・地形）のうち、計測の開始時と終了時に組み込まれていなかったもの。
-        // 空なら全部そろっている。{ asset, reason, failed } の並び。
+        // 必須モデル（兵士・武器・敵モデル・地形）のうち、計測の開始時と終了時に組み込まれていなかったもの。
+        // 空なら全部そろっている。{ asset, reason, failed } の並び。中身が空のモデルと、登録から欠けた敵種も入る。
         modelsAtStart: value.assets.modelsAtStart,
         modelsAtEnd: value.assets.modelsAtEnd,
+        // 上の判定に使った、必須モデルごとの状態と描画できる三角形の数（参考。同じ値でも同じ素材とは限らない）。
+        modelGeometryAtStart: value.assets.modelGeometryAtStart,
+        modelGeometryAtEnd: value.assets.modelGeometryAtEnd,
         // 計測の最初と最後のフレームの三角形数（参考）。演出の増減で数百の幅は毎回揺れるので、
         // 正式かどうかの判定には使わない。モデルが途中で差し替わると桁の違う差になる。
         trianglesAtStart: value.assets.trianglesAtStart,

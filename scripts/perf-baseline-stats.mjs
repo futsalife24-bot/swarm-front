@@ -3,8 +3,9 @@
 /**
  * 記録の形式。正式な記録の条件（何を確かめてから履歴に入れるか）を変えたら上げる。
  * 前回値に使うのは同じ形式の行だけ。/3 から、必須モデルの準備確認と、終わっていない取得の確認が入る。
+ * /4 から、基本武器・持っている武器・敵モデル・表示地形が空でないことと、必須の敵種が登録されていることの確認が入る。
  */
-export const FORMAT = "swarm-perf-baseline/3";
+export const FORMAT = "swarm-perf-baseline/4";
 
 /** 最近傍順位法。anomalyTestP95（src/shared/game.ts）と同じ定義。 */
 export function percentile(values, p) {
@@ -173,6 +174,126 @@ export function findPrevious(historyLines, current) {
       skipped[result.reason] = (skipped[result.reason] ?? 0) + 1;
   }
   return { row: null, notes: [], skipped };
+}
+
+/**
+ * 描画できる三角形の数。メッシュがあり、材質があり、ジオメトリが空でないものだけを数える。
+ * three.js の Object3D（traverse を持つもの）をそのまま渡す。0 なら「空のモデル」。
+ */
+export function drawableTriangles(root) {
+  let triangles = 0;
+  root?.traverse?.((o) => {
+    if (!o.isMesh || !o.geometry || !o.material) return;
+    const vertices = o.geometry.index
+      ? o.geometry.index.count
+      : (o.geometry.attributes?.position?.count ?? 0);
+    triangles += Math.floor(vertices / 3);
+  });
+  return triangles;
+}
+
+/** この場面の兵士が読み込む基本武器。loadStandardTrooper が読む 3 本。 */
+export const BASE_WEAPONS = ["rifle", "shotgun", "rocket"];
+const SOLDIER_ASSET =
+  "兵士と武器 assets/characters/swarm-soldier.glb・assets/weapons/realism-v2/*_0.glb";
+const EMPTY_MODEL = "描画できるメッシュが無い（空のモデル）";
+const WAITING = "準備が終わっていない（代替表示のまま）";
+
+/**
+ * 場面から読んだ必須モデルの状態（snapshot）から、組み込まれていないものを返す（空なら全部そろっている）。
+ * failed は待っても直らないもの（取り付け失敗・空のモデル・登録が無い）。それ以外は準備がまだ終わっていないもの。
+ *
+ * snapshot:
+ *   soldiers     [{ error, ready, heldWeapons: [三角形数…] }]  画面にいる兵士
+ *   baseWeapons  { rifle, shotgun, rocket: 三角形数 } | null     読み込み済みの基本武器（null はまだ読めていない）
+ *   enemies      [{ kind, error, ready, triangles }]            本体に登録されている敵モデル
+ *   terrain      { map, state, error, triangles } | null        表示中の地形（null は未選択）
+ *   distant      { map, state, error } | null                   表示中の遠景（null は表示なし）
+ * requiredEnemyModels: 登録されているはずの敵の種類。登録から欠けていれば理由に出す。
+ */
+export function modelProblems(snapshot, requiredEnemyModels) {
+  const out = [];
+  const add = (asset, error, ready, waiting) => {
+    if (error)
+      out.push({
+        asset,
+        reason: "取り付け失敗（代替表示）: " + error,
+        failed: true,
+      });
+    else if (!ready) out.push({ asset, reason: waiting, failed: false });
+    return !error && ready;
+  };
+  const empty = (asset) =>
+    out.push({ asset, reason: EMPTY_MODEL, failed: true });
+  const soldiers = snapshot?.soldiers ?? [];
+  if (!soldiers.length)
+    out.push({
+      asset: SOLDIER_ASSET,
+      reason: "兵士の表示がまだ作られていない",
+      failed: false,
+    });
+  let soldierReady = false;
+  for (const soldier of soldiers) {
+    if (!add(SOLDIER_ASSET, soldier.error, soldier.ready, WAITING)) continue;
+    soldierReady = true;
+    const held = soldier.heldWeapons ?? [];
+    if (!held.length)
+      out.push({
+        asset: "兵士が持っている武器",
+        reason: "武器がまだ取り付けられていない",
+        failed: false,
+      });
+    held.forEach((triangles, index) => {
+      if (!(triangles > 0)) empty(`兵士が持っている武器 ${index + 1}本目`);
+    });
+  }
+  // 基本武器は兵士と一緒に読み込まれる。兵士が組み込まれたのに読めていなければ、まだ確かめられていない。
+  if (soldierReady) {
+    if (!snapshot.baseWeapons)
+      out.push({
+        asset: "基本武器 assets/weapons/realism-v2/*_0.glb",
+        reason: "状態をまだ読めていない",
+        failed: false,
+      });
+    else
+      for (const name of BASE_WEAPONS)
+        if (!(snapshot.baseWeapons[name] > 0))
+          empty(`基本武器 assets/weapons/realism-v2/${name}_0.glb`);
+  }
+  const enemies = snapshot?.enemies ?? [];
+  for (const kind of requiredEnemyModels ?? [])
+    if (!enemies.some((e) => e.kind === kind))
+      out.push({
+        asset: "敵モデル " + kind,
+        reason: "本体の登録に無い（このモデルは読み込まれない）",
+        failed: true,
+      });
+  for (const enemy of enemies) {
+    const asset = "敵モデル " + enemy.kind;
+    if (add(asset, enemy.error, enemy.ready, WAITING) && !(enemy.triangles > 0))
+      empty(asset);
+  }
+  const terrain = snapshot?.terrain;
+  if (!terrain)
+    out.push({
+      asset: "地形",
+      reason: "表示する地形がまだ選ばれていない",
+      failed: false,
+    });
+  else {
+    const state = (label, s) =>
+      add(
+        label,
+        s.state === "error" ? s.error || "読み込み失敗" : "",
+        s.state === "ready",
+        `準備が終わっていない（${s.state}）`,
+      );
+    const asset = "地形 MAP_" + terrain.map;
+    if (state(asset, terrain) && !(terrain.triangles > 0)) empty(asset);
+    if (snapshot.distant)
+      state("遠景 MAP_" + snapshot.distant.map, snapshot.distant);
+  }
+  return out;
 }
 
 /**

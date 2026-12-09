@@ -1,15 +1,19 @@
 // 実行: node --test scripts/perf-baseline-stats.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as T from "three";
 import {
   assetProblems,
+  BASE_WEAPONS,
   comparability,
   compareSummaries,
   conditionsKey,
+  drawableTriangles,
   exclusionReasons,
   findPrevious,
   FORMAT,
   median,
+  modelProblems,
   percentile,
   refreshHz,
   representativeRefreshHz,
@@ -148,11 +152,12 @@ test("試行ごとの更新頻度の代表値は中央値（偶数回は中央2�
 });
 
 test("記録の形式が違う行は前回値にしない（形式名だけが違う行も）", () => {
-  assert.equal(FORMAT, "swarm-perf-baseline/3");
+  assert.equal(FORMAT, "swarm-perf-baseline/4");
   for (const format of [
     "swarm-perf-baseline/1",
     "swarm-perf-baseline/2",
-    "swarm-perf-baseline/4",
+    "swarm-perf-baseline/3",
+    "swarm-perf-baseline/5",
     undefined,
     null,
   ])
@@ -163,14 +168,14 @@ test("記録の形式が違う行は前回値にしない（形式名だけが�
   // ほかの項目がすべて今回と同じでも、形式が違えば選ばれない。古い正常行まで戻って選ぶ。
   const history = lines(
     row({ summary: { rafFpsAvg: 1 } }),
-    row({ format: "swarm-perf-baseline/2", summary: { rafFpsAvg: 2 } }),
+    row({ format: "swarm-perf-baseline/3", summary: { rafFpsAvg: 2 } }),
     row({ format: "swarm-perf-baseline/1", summary: { rafFpsAvg: 3 } }),
   );
   const found = findPrevious(history, current);
   assert.equal(found.row.summary.rafFpsAvg, 1);
   assert.deepEqual(found.skipped, { 記録の形式が違う: 2 });
   assert.equal(
-    findPrevious(lines(row({ format: "swarm-perf-baseline/2" })), current).row,
+    findPrevious(lines(row({ format: "swarm-perf-baseline/3" })), current).row,
     null,
   );
 });
@@ -391,4 +396,250 @@ test("compareSummaries は差を出し、片方に無い指標は null", () => {
   assert.equal(d.drawCalls, -2);
   assert.equal(d.triangles, null);
   assert.equal(compareSummaries(null, {}), null);
+});
+
+// ここから下は、必須モデルの判定（実ブラウザを使わずに確かめられる部分）。
+const triangle = (indexed = false) => {
+  const g = new T.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3),
+  );
+  if (indexed) g.setIndex([0, 1, 2, 2, 1, 0]);
+  return g;
+};
+
+test("drawableTriangles は、材質があり空でないジオメトリのメッシュだけを数える", () => {
+  assert.equal(drawableTriangles(undefined), 0);
+  assert.equal(drawableTriangles(new T.Group()), 0);
+  // glTF の空のシーン（ノードだけでメッシュが無い）
+  const nodesOnly = new T.Group().add(new T.Object3D(), new T.Bone());
+  assert.equal(drawableTriangles(nodesOnly), 0);
+  // メッシュはあるがジオメトリが空
+  const hollow = new T.Group().add(
+    new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial()),
+  );
+  assert.equal(drawableTriangles(hollow), 0);
+  // 頂点が2つ以下（三角形にならない）
+  const line = new T.BufferGeometry();
+  line.setAttribute("position", new T.BufferAttribute(new Float32Array(6), 3));
+  assert.equal(
+    drawableTriangles(new T.Mesh(line, new T.MeshBasicMaterial())),
+    0,
+  );
+  // 線・点はメッシュではない
+  assert.equal(drawableTriangles(new T.Line(triangle())), 0);
+  const ok = new T.Group().add(
+    new T.Group().add(new T.Mesh(triangle(), new T.MeshBasicMaterial())),
+    new T.Mesh(triangle(true), new T.MeshBasicMaterial()),
+    new T.InstancedMesh(triangle(), new T.MeshBasicMaterial(), 4),
+  );
+  assert.equal(drawableTriangles(ok), 1 + 2 + 1);
+});
+
+const REQUIRED = [
+  "harrow",
+  "calyx",
+  "crawler",
+  "ant",
+  "spider",
+  "spitter",
+  "hornet",
+  "boss",
+];
+const readyScene = () => ({
+  soldiers: [{ error: "", ready: true, heldWeapons: [4200, 3100] }],
+  baseWeapons: { rifle: 4200, shotgun: 3100, rocket: 5300 },
+  enemies: REQUIRED.map((kind) => ({
+    kind,
+    error: "",
+    ready: true,
+    triangles: 900,
+  })),
+  terrain: { map: 7, state: "ready", error: "", triangles: 120000 },
+  distant: { map: 7, state: "ready", error: "" },
+});
+const failedOnly = (list) =>
+  list.map((m) => `${m.asset}: ${m.reason}${m.failed ? "" : "（待ち）"}`);
+
+test("必須モデルがすべてそろった場面は、理由が出ない", () => {
+  assert.deepEqual(BASE_WEAPONS, ["rifle", "shotgun", "rocket"]);
+  assert.deepEqual(modelProblems(readyScene(), REQUIRED), []);
+  // 遠景を表示しない地形（洞窟など）も同じ
+  assert.deepEqual(
+    modelProblems({ ...readyScene(), distant: null }, REQUIRED),
+    [],
+  );
+});
+
+test("空の基本武器・空の持っている武器は、兵士が組み込み済みでも理由が出る", () => {
+  for (const name of BASE_WEAPONS) {
+    const scene = readyScene();
+    scene.baseWeapons[name] = 0;
+    assert.deepEqual(modelProblems(scene, REQUIRED), [
+      {
+        asset: `基本武器 assets/weapons/realism-v2/${name}_0.glb`,
+        reason: "描画できるメッシュが無い（空のモデル）",
+        failed: true,
+      },
+    ]);
+  }
+  const held = readyScene();
+  held.soldiers[0].heldWeapons = [4200, 0];
+  assert.deepEqual(failedOnly(modelProblems(held, REQUIRED)), [
+    "兵士が持っている武器 2本目: 描画できるメッシュが無い（空のモデル）",
+  ]);
+  // 値が無い・数でない場合も空として扱う
+  const missing = readyScene();
+  delete missing.baseWeapons.rocket;
+  missing.baseWeapons.rifle = NaN;
+  assert.equal(modelProblems(missing, REQUIRED).length, 2);
+  // まだ読めていない・まだ持っていない間は「待ち」で、正式にはならないが打ち切りもしない
+  const early = { ...readyScene(), baseWeapons: null };
+  early.soldiers[0].heldWeapons = [];
+  assert.deepEqual(failedOnly(modelProblems(early, REQUIRED)), [
+    "兵士が持っている武器: 武器がまだ取り付けられていない（待ち）",
+    "基本武器 assets/weapons/realism-v2/*_0.glb: 状態をまだ読めていない（待ち）",
+  ]);
+});
+
+test("空の地形は、準備完了でも理由が出る", () => {
+  const scene = readyScene();
+  scene.terrain.triangles = 0;
+  assert.deepEqual(modelProblems(scene, REQUIRED), [
+    {
+      asset: "地形 MAP_7",
+      reason: "描画できるメッシュが無い（空のモデル）",
+      failed: true,
+    },
+  ]);
+  assert.deepEqual(
+    failedOnly(
+      modelProblems(
+        {
+          ...readyScene(),
+          terrain: { map: 7, state: "loading", error: "", triangles: 0 },
+        },
+        REQUIRED,
+      ),
+    ),
+    ["地形 MAP_7: 準備が終わっていない（loading）（待ち）"],
+  );
+  assert.deepEqual(
+    failedOnly(modelProblems({ ...readyScene(), terrain: null }, REQUIRED)),
+    ["地形: 表示する地形がまだ選ばれていない（待ち）"],
+  );
+});
+
+test("必須の敵種が登録から欠けていれば、残りが正常でも名前付きで理由が出る", () => {
+  for (const kind of REQUIRED) {
+    const scene = readyScene();
+    scene.enemies = scene.enemies.filter((e) => e.kind !== kind);
+    assert.deepEqual(modelProblems(scene, REQUIRED), [
+      {
+        asset: "敵モデル " + kind,
+        reason: "本体の登録に無い（このモデルは読み込まれない）",
+        failed: true,
+      },
+    ]);
+  }
+  // 登録が空（走査が何事もなく終わる場合）は、8 種すべてが出る
+  assert.deepEqual(
+    modelProblems({ ...readyScene(), enemies: [] }, REQUIRED).map(
+      (m) => m.asset,
+    ),
+    REQUIRED.map((kind) => "敵モデル " + kind),
+  );
+  // 登録はあるが中身が空・取り付け失敗・準備中
+  const scene = readyScene();
+  scene.enemies[2].triangles = 0;
+  scene.enemies[3] = {
+    kind: "ant",
+    error: "Error: x",
+    ready: false,
+    triangles: 0,
+  };
+  scene.enemies[4] = { kind: "spider", error: "", ready: false, triangles: 0 };
+  assert.deepEqual(failedOnly(modelProblems(scene, REQUIRED)), [
+    "敵モデル crawler: 描画できるメッシュが無い（空のモデル）",
+    "敵モデル ant: 取り付け失敗（代替表示）: Error: x",
+    "敵モデル spider: 準備が終わっていない（代替表示のまま）（待ち）",
+  ]);
+  // 一覧に無い種類が登録に増えた場合は、準備と中身だけを確かめる（欠けとは扱わない）
+  const extra = readyScene();
+  extra.enemies.push({ kind: "new", error: "", ready: true, triangles: 10 });
+  assert.deepEqual(modelProblems(extra, REQUIRED), []);
+});
+
+test("兵士の取り付け失敗・準備中は従来どおりで、武器の確認は兵士がそろってから", () => {
+  const failed = readyScene();
+  failed.soldiers = [
+    {
+      error: "Error: Trooper rig bone missing: Root",
+      ready: false,
+      heldWeapons: [],
+    },
+  ];
+  failed.baseWeapons = null;
+  assert.deepEqual(modelProblems(failed, REQUIRED), [
+    {
+      asset:
+        "兵士と武器 assets/characters/swarm-soldier.glb・assets/weapons/realism-v2/*_0.glb",
+      reason: "取り付け失敗（代替表示）: Error: Trooper rig bone missing: Root",
+      failed: true,
+    },
+  ]);
+  assert.deepEqual(
+    failedOnly(modelProblems({ ...readyScene(), soldiers: [] }, REQUIRED)),
+    [
+      "兵士と武器 assets/characters/swarm-soldier.glb・assets/weapons/realism-v2/*_0.glb: 兵士の表示がまだ作られていない（待ち）",
+    ],
+  );
+});
+
+test("空の武器・空の地形・登録の無い敵種は、検証用の指定が無くても正式にしない", () => {
+  const assets = {
+    settled: true,
+    pendingAtStart: 0,
+    pendingMax: 0,
+    errors: [],
+    fetchedDuringMeasure: [],
+    failedRequests: [],
+    unfinishedRequests: [],
+    modelsAtStart: [],
+    modelsAtEnd: [],
+  };
+  const cases = [
+    [
+      (s) => (s.baseWeapons.rifle = 0),
+      /基本武器 .*rifle_0\.glb: 描画できるメッシュが無い/,
+    ],
+    [(s) => (s.terrain.triangles = 0), /地形 MAP_7: 描画できるメッシュが無い/],
+    [(s) => s.enemies.splice(2, 1), /敵モデル crawler: 本体の登録に無い/],
+  ];
+  for (const [breakIt, expected] of cases) {
+    const scene = readyScene();
+    breakIt(scene);
+    const problems = modelProblems(scene, REQUIRED);
+    const trial = {
+      assets: { ...assets, modelsAtStart: problems, modelsAtEnd: problems },
+    };
+    const reasons = exclusionReasons({
+      dirty: false,
+      errors: [],
+      trials: [trial, trial, trial],
+      expectedTrials: 3,
+      testOptions: [],
+    });
+    assert.equal(reasons.length, 6);
+    assert.match(
+      reasons[0],
+      /^試行1: 計測開始時に必須モデルが組み込まれていない/,
+    );
+    assert.match(reasons[0], expected);
+    assert.match(
+      reasons[1],
+      /^試行1: 計測終了時に必須モデルが組み込まれていない/,
+    );
+  }
 });
