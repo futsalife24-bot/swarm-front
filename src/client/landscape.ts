@@ -1,3 +1,4 @@
+let landscapeRequest: Promise<void> | undefined;
 let fullscreenRequest: Promise<void> | undefined;
 
 /** Let entry animation measure the viewport after the initiating touch settles. */
@@ -6,6 +7,25 @@ export async function waitForFullscreenTransition() {
     await fullscreenRequest;
   } catch {
     // A rejected fullscreen request still leaves a usable windowed menu.
+  }
+}
+
+/** A title tap requests fullscreen and then the native orientation lock.
+ * A browser may leave either request pending. In that case animate in the
+ * current viewport; the title tracks subsequent changes while it plays.
+ */
+export async function waitForTitleViewport() {
+  if (!landscapeRequest) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      landscapeRequest,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, 1200);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -59,39 +79,38 @@ export function installLandscapeGuard(onPortrait: () => void) {
     });
     return locking;
   };
-  let starting = false;
   let lastFullscreenAttempt = -Infinity;
-  const start = async () => {
-    if (starting) return;
-    starting = true;
-    try {
-      // Request synchronously within the user's normal start gesture. Awaiting
-      // a failed lock first can consume the activation needed for fullscreen.
-      if (
-        !appFullscreen.matches &&
-        !document.fullscreenElement &&
-        navigator.maxTouchPoints > 0
-      ) {
-        try {
-          lastFullscreenAttempt = performance.now();
-          fullscreenRequest = document.documentElement.requestFullscreen?.({
-            navigationUI: "hide",
-          });
-          await fullscreenRequest;
-        } catch {
-          // Installed apps can allow locking without browser fullscreen.
-        } finally {
-          fullscreenRequest = undefined;
-        }
+  const enterLandscape = async () => {
+    // Request synchronously within the user's normal start gesture. Awaiting
+    // a failed lock first can consume the activation needed for fullscreen.
+    if (
+      !appFullscreen.matches &&
+      !document.fullscreenElement &&
+      navigator.maxTouchPoints > 0
+    ) {
+      try {
+        lastFullscreenAttempt = performance.now();
+        fullscreenRequest = document.documentElement.requestFullscreen?.({
+          navigationUI: "hide",
+        });
+        await fullscreenRequest;
+      } catch {
+        // Installed apps can allow locking without browser fullscreen.
+      } finally {
+        fullscreenRequest = undefined;
       }
-      const locked = await lock();
-      document.getElementById("landscape-status")!.textContent = locked
-        ? ""
-        : "このブラウザでは画面を自動で切り替えられません。画面回転ロックを解除して、端末を横向きにしてください。";
-      sync();
-    } finally {
-      starting = false;
     }
+    const locked = await lock();
+    document.getElementById("landscape-status")!.textContent = locked
+      ? ""
+      : "このブラウザでは画面を自動で切り替えられません。画面回転ロックを解除して、端末を横向きにしてください。";
+    sync();
+  };
+  const start = () => {
+    landscapeRequest ??= enterLandscape().finally(() => {
+      landscapeRequest = undefined;
+    });
+    return landscapeRequest;
   };
   // Fullscreen needs a real user gesture. Touch pointerup also covers combat
   // controls that cancel pointerdown and therefore never produce a click.
@@ -99,15 +118,15 @@ export function installLandscapeGuard(onPortrait: () => void) {
   const keepFullscreen = (event: Event) => {
     if (!event.isTrusted || document.hidden || navigator.maxTouchPoints === 0)
       return;
-    if (appFullscreen.matches || document.fullscreenElement) return;
+    const onTitle =
+      event.target instanceof Element && !!event.target.closest(".title-entry");
+    if (appFullscreen.matches || document.fullscreenElement) {
+      if (onTitle && event.type === "click" && portrait.matches) void start();
+      return;
+    }
     // Let the title click both start the game and enter fullscreen. Rotating
     // on pointerup can change the hit target before its click is dispatched.
-    if (
-      event.type === "pointerup" &&
-      event.target instanceof Element &&
-      event.target.closest(".title-entry")
-    )
-      return;
+    if (event.type === "pointerup" && onTitle) return;
     // Coalesce pointerup + compatibility click, including rejected requests.
     if (performance.now() - lastFullscreenAttempt < 500) return;
     void start();

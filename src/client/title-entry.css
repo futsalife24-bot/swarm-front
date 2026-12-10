@@ -33,17 +33,6 @@ dialog.title-entry {
   touch-action: manipulation;
   container-type: size;
 }
-@media (orientation: portrait) and (pointer: coarse) {
-  /* A shortcut can keep a portrait viewport until the first user gesture.
-     Lay out the real title in landscape while native rotation is pending. */
-  .title-entry .title-entry-start {
-    inset: 50% auto auto 50%;
-    width: 100dvh;
-    height: 100dvw;
-    translate: -50% -50%;
-    rotate: 90deg;
-  }
-}
 .title-entry-mark {
   position: relative;
   display: block;

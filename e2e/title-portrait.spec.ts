@@ -19,7 +19,7 @@ for (const route of ["/", "/front.html"]) {
     await expect(start).toBeVisible();
     await expect(entry.getByText("TAP START")).toBeVisible();
     await expect(gate).toBeHidden();
-    await expect(start).toHaveCSS("rotate", "90deg");
+    await expect(start).toHaveCSS("rotate", "none");
 
     // Reopening the same icon must not depend on a previous tap or a fresh save.
     await page.reload();
@@ -29,7 +29,7 @@ for (const route of ["/", "/front.html"]) {
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(start).toHaveCSS("rotate", "none");
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(start).toHaveCSS("rotate", "90deg");
+    await expect(start).toHaveCSS("rotate", "none");
     await expect(gate).toBeHidden();
     await start.tap();
     await expect(entry).toHaveCount(0);
