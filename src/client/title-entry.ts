@@ -66,7 +66,6 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
   let closed = false;
   let positioningDot = false;
   const animations = new Set<Animation>();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const wantsReduced = () =>
     reduced.matches ||
@@ -88,7 +87,6 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
   const finish = () => {
     if (closed) return;
     closed = true;
-    clearTimeout(timeout);
     for (const animation of animations) animation.cancel();
     animations.clear();
     window.removeEventListener("resize", positionDot);
@@ -172,7 +170,6 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
       );
       if (closed) return;
       promote();
-      timeout = setTimeout(finish, first ? 2600 : 1400);
       const reducedMotion = wantsReduced();
       if (!entry.animate || (reducedMotion && !first)) return;
       positioningDot = true;

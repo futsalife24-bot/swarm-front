@@ -64,6 +64,11 @@ for (const scenario of [
       });
       return result;
     });
+    const ready = await entry.evaluateHandle(dialog => ({
+      done: new Promise<void>(resolve =>
+        dialog.addEventListener("swarm-title-ready", () => resolve(), { once: true })
+      ),
+    }));
     await button.tap();
     if (rotate) {
       // Resize after the start gesture, while the returning-player iris runs.
@@ -72,6 +77,10 @@ for (const scenario of [
         .toBeGreaterThan(0);
       await page.setViewportSize({ width: 844, height: 390 });
     }
+    // Rendering a new landscape WebGL viewport can stall the software GPU.
+    // The title-ready event is the application's completion signal.
+    await ready.evaluate(state => state.done);
+    await ready.dispose();
     await expect(entry).toHaveCount(0);
     const result = await log.jsonValue();
     expect(result.largestScale).toBeGreaterThan(2);
