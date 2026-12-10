@@ -1,3 +1,11 @@
+## 2026-12-10 出撃ページから追加する PWA の横向き・全画面設定を公開
+
+[PR #519](https://github.com/futsalife24-bot/swarm-front/pull/519) の第8ラウンド独立監査が合格し、本人判断で本番公開を先に実施した。監査対象は `f904b1bd`、公開ソースはマージコミット `c97d1a5bbd0576b13085b5979555a0ad2fc29fee`。既存 Worker は 2026-12-10 09:26 JST に Version `9b461305-15de-4332-ab6c-0028cb80fab6` へ切り替わり、配信割合100%を確認した。
+
+入口テスト3件、本番ビルド、Worker の dry-run が成功した。公開前はトップだけにあった manifest 参照が、公開後はトップと出撃ページの双方に1件ずつある。本番ヘルスは HTTP 200、`ok: true`。両入口・manifest・JS/CSS・サービスワーカー等19件の SHA-256 が公開ビルドと一致した。PC Chrome の新規プロファイルで両入口を開き、同じ manifest の `fullscreen` と `landscape` を参照すること、ページ例外0件を確認した。[本番の出撃ページ](https://swarm-front.melosalife-24.workers.dev/front)
+
+Android 実機での縦持ち起動・再起動時の自動回転、既存のホーム画面アイコンの挙動は未確認。次は既存アイコンと保存を残して実機で確認する。監査と配信照合の控えは `D:/bibi-bridge/work/swarm-pwa-gate-20261208/` の `audit-r8-verdict.md` と `release-519-c97d1a5b/`。
+
 ## 2026-12-08〜09 敵モデルの距離 LOD を導入（PR #522・独立再監査合格・公開済み）
 
 描画負荷を距離で落とす段がなかったため、実測から始めて敵の距離 LOD を入れた。仕組み・対象・外した対象は [docs/LOD.md](LOD.md)、実測と見た目比較の根拠は [docs/evidence/lod-20261208/measurement.md](evidence/lod-20261208/measurement.md)。
