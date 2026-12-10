@@ -19,6 +19,7 @@ interface SettingsPage {
   editLayout: () => void;
   exportSave: () => void;
   openCloud?: () => void;
+  developer?: { label: string; open: () => void };
   voiceShop?: VoiceShopHost;
   openVoiceShop?: OpenVoiceShop;
   resume?: VoiceSettingsReturn;
@@ -76,6 +77,14 @@ export function mountSettingsPage(d: HTMLDialogElement, options: SettingsPage) {
     cloud.disabled = !options.openCloud;
     cloud.onclick = options.openCloud ?? null;
     panel.append(cloud);
+  }
+  if (options.developer) {
+    const button = document.createElement("button");
+    button.id = "pt-developer-entry";
+    button.className = "settings-developer-entry";
+    button.textContent = options.developer.label;
+    button.onclick = options.developer.open;
+    d.querySelector(".settings-columns")!.append(button);
   }
   if (options.battle) {
     const download = panel.querySelector<HTMLButtonElement>(

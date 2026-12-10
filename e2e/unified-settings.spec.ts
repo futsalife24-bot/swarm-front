@@ -10,6 +10,7 @@ test.use({
 
 test.beforeEach(async ({ page }) => {
   const save = freshProgress("normal");
+  save.missions["3:normal"] = [true, false, false];
   await page.addInitScript(
     ({ key, raw }) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
@@ -30,6 +31,7 @@ for (const path of ["/?base=1&menu=settings", "/front.html?solo=1"]) {
     if (path.startsWith("/front")) await openPrepSettings(page);
     const settings = page.locator("dialog[open]:has(#settings-preferences)");
     await expect(settings.locator("#pt-save-export")).toBeVisible();
+    await expect(settings.locator("#pt-developer-entry")).toBeAttached();
     await expect(
       settings.locator("[data-preference=mapRotates]"),
     ).toBeAttached();

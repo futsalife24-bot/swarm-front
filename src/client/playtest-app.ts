@@ -145,7 +145,7 @@ import { openBestiary } from "./bestiary";
 import { highestClearedStage, nextCampaignStage } from "./front-campaign";
 import { readFrontProgress } from "./front-progress";
 import { firstVictoryRoute, nextFtueStep } from "./ftue";
-import { unlockState } from "./unlock-stage";
+import { currentCampaignUnlock } from "./unlock-wiring";
 import {
   baseCardView,
   campaignMenuUnlocked,
@@ -1428,6 +1428,15 @@ function settingsUI(resume?: VoiceSettingsReturn) {
     voiceShop: voiceShopHost,
     openVoiceShop: openVoiceShopScreen,
     resume,
+    developer: currentUnlock().entries.settingsDeveloper.open
+      ? {
+          label: developerMode ? "通常モードへ戻る" : "管理者モード",
+          open: () => {
+            d.close();
+            openDeveloperEntry();
+          },
+        }
+      : undefined,
     exportSave: () => downloadGameSave(save, mode),
     openCloud: developerMode
       ? undefined
@@ -1443,20 +1452,10 @@ function settingsUI(resume?: VoiceSettingsReturn) {
       editControlLayout(returnTo);
     },
   });
-  const developerEntry = currentUnlock().entries.settingsDeveloper.open
-    ? document.createElement("button")
-    : null;
+  const developerEntry = d.querySelector<HTMLButtonElement>(
+    "#pt-developer-entry",
+  );
   if (developerEntry) {
-    developerEntry.id = "pt-developer-entry";
-    developerEntry.textContent = developerMode
-      ? "通常モードへ戻る"
-      : "管理者モード";
-    developerEntry.className = "settings-developer-entry";
-    developerEntry.onclick = () => {
-      d.close();
-      openDeveloperEntry();
-    };
-    d.querySelector("#pt-save-export")!.after(developerEntry);
     if (developerMode) {
       const note = document.createElement("p");
       note.textContent =
@@ -1488,8 +1487,6 @@ function settingsUI(resume?: VoiceSettingsReturn) {
       note.after(firstPlayEntry);
     }
   }
-  if (developerEntry)
-    d.querySelector(".settings-columns")!.append(developerEntry);
 }
 
 function weeklyMissionsUI() {
@@ -1920,19 +1917,8 @@ const sampleMenus =
   developerMode &&
   new URLSearchParams(location.search).get("menuSample") === "1";
 
-const UNLOCK_TERMINAL_FLAGS = [
-  "ftue:unlock:all",
-  "ftue:unlock:1",
-  "ftue:unlock:2",
-  "ftue:unlock:3",
-] as const;
-
 function currentUnlock() {
-  return unlockState(
-    save,
-    { seen: UNLOCK_TERMINAL_FLAGS.filter((flag) => hasSeen(flag)) },
-    { developerMode, mode },
-  );
+  return currentCampaignUnlock(save, { developerMode, mode });
 }
 
 function currentFtueStep(initialized: boolean) {

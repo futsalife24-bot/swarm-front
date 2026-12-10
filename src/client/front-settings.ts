@@ -12,6 +12,8 @@ import {
 } from "./layout";
 import { openLayoutEditor } from "./layout-editor";
 import { menuDialog } from "./menu-ui";
+import { readFrontCampaign } from "./front-campaign";
+import { currentCampaignUnlock } from "./unlock-wiring";
 import { openCloudSettings } from "./continuity-ui";
 import { loadProgress } from "./progression-save";
 import { createPlaytestPreferences } from "./playtest-preferences";
@@ -113,6 +115,20 @@ export class FrontSettings {
       sound: this.sound,
       preferences: this.preferences,
       battle: !menu,
+      developer:
+        menu &&
+        currentCampaignUnlock(readFrontCampaign(localStorage).save, {
+          mode: "normal",
+        }).entries.settingsDeveloper.open
+          ? {
+              label: "管理者モード",
+              open: async () => {
+                const { openDeveloperLogin } =
+                  await import("./developer-access");
+                if (d.open) openDeveloperLogin("playtest");
+              },
+            }
+          : undefined,
       voiceShop: menu ? this.voiceShop : undefined,
       openVoiceShop: menu ? this.openVoiceShop : undefined,
       exportSave: () =>

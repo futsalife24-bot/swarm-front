@@ -1,5 +1,30 @@
 import type { MenuDestination } from "./menu-navigation";
-import type { UnlockEntry, UnlockState } from "./unlock-stage";
+import {
+  unlockState,
+  type UnlockEntry,
+  type UnlockState,
+  type UnlockContext,
+} from "./unlock-stage";
+import { hasSeen } from "./tutorial-flags";
+import type { ProgressSave } from "./progression-save";
+
+const UNLOCK_TERMINAL_FLAGS = [
+  "ftue:unlock:all",
+  "ftue:unlock:1",
+  "ftue:unlock:2",
+  "ftue:unlock:3",
+] as const;
+
+export function currentCampaignUnlock(
+  save: ProgressSave | null,
+  context: UnlockContext,
+) {
+  return unlockState(
+    save,
+    { seen: UNLOCK_TERMINAL_FLAGS.filter((flag) => hasSeen(flag)) },
+    context,
+  );
+}
 
 const NAV_UNLOCK_ENTRIES: Partial<Record<MenuDestination, UnlockEntry>> = {
   base: "base",
