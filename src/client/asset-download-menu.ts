@@ -41,7 +41,9 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
   const selection = d.querySelector<HTMLElement>(".download-selection")!;
   const storage = d.querySelector<HTMLElement>(".download-storage")!;
   const start = d.querySelector<HTMLButtonElement>("[data-download]")!;
-  const downloadAll = d.querySelector<HTMLButtonElement>("[data-download-all]")!;
+  const downloadAll = d.querySelector<HTMLButtonElement>(
+    "[data-download-all]",
+  )!;
   const pause = d.querySelector<HTMLButtonElement>("[data-pause]")!;
   const progress = d.querySelector<HTMLProgressElement>("progress")!;
   const lifetime = new AbortController();
@@ -115,9 +117,11 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
       .join("、")}`;
     selection.hidden = false;
     start.disabled = !!transfer || !remaining.length;
-    start.textContent = remaining.length
-      ? "選んだデータを保存・再開"
-      : "選んだデータは保存済み";
+    if (transfer) start.textContent = "保存中";
+    else if (!remaining.length) start.textContent = "選んだデータは保存済み";
+    else if (remaining.length < assets.length)
+      start.textContent = "残りのデータを保存";
+    else start.textContent = "選んだデータを保存";
     const allAssets = selectedAssets(
       manifest,
       new Set(manifest.packs.map((p) => p.id)),

@@ -83,6 +83,7 @@ const browser = await chromium.launch({
 });
 const context = await browser.newContext({
   viewport: { width: 844, height: 390 },
+  reducedMotion: "reduce",
 });
 let page = await context.newPage();
 page.on("pageerror", (error) => errors.push(error.message));
@@ -91,33 +92,16 @@ const results = {
   started: new Date().toISOString(),
 };
 const settled = () =>
-  page.locator(".split-shutter").waitFor({ state: "hidden" });
-const goBack = () => page.locator("[data-menu-back]:visible").click();
+  page.waitForFunction(() => !document.querySelector(".menu-route-shutter,.split-shutter"));
+const goBack = () => page.locator(":light(dialog[open] [data-menu-back]:visible)").last().click();
 // 初回起動のデータ保存の選択（2026-11-28）が出ていたら「今すぐ始める」で閉じ、
 // 続きで開く基礎訓練の接続ダイアログも「訓練を受けずに進む」で抜ける。
 async function dismissFirstLaunch() {
-  const skip = page.locator(':root > body > .first-download-dialog [data-first-choice="skip"]');
-  if (await skip.isVisible().catch(() => false)) {
-    await skip.click();
-    await page
-      .locator(":root > body > .first-download-dialog")
-      .waitFor({ state: "detached", timeout: 30000 });
-    const later = page.locator("#pt-offer-later");
-    if (await later.isVisible().catch(() => false)) {
-      await page.waitForFunction(
-        () => !document.querySelector("#pt-offer-later")?.disabled,
-        undefined,
-        { timeout: 30000 },
-      );
-      await later.click();
-      await page
-        .locator(":root > body > .tutorial-connection")
-        .waitFor({ state: "detached", timeout: 30000 });
-    }
-  }
+  await page.locator(':light(.first-download-dialog [data-first-choice="skip"])').click();
+  await page.getByRole("button", {name:"訓練を受けずに進む"}).click();
+  await page.locator(":light(.tutorial-connection)").waitFor({state:"detached"});
 }
 async function openMenu() {
-  await dismissFirstLaunch();
   if (await page.locator(".title-entry-start").isVisible()) {
     if (
       (await page
@@ -127,13 +111,15 @@ async function openMenu() {
       await page.locator(".title-entry-start").click();
     await page.locator(".title-entry-start").waitFor({ state: "hidden" });
   }
-  await page.locator("#home-settings").click();
+  await page.locator(":light(#home-settings)").click();
   await settled();
-  const button = page.locator("[data-download-menu]");
+  const button = page.locator(":light(dialog[open] [data-download-menu])");
   if (!(await button.isVisible())) {
     const tab = page.getByRole("tab", { name: /保存/ });
     if (await tab.count()) await tab.click();
   }
+  await button.waitFor();
+  await settled();
   await button.click();
   await settled();
   await page.waitForFunction(
@@ -142,7 +128,7 @@ async function openMenu() {
 }
 try {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
-  await page.locator("#home-settings").waitFor({ timeout: 60000 });
+  await page.locator(":light(#home-settings)").waitFor({ timeout: 60000 });
   if (await page.locator(".title-entry-start").isVisible()) {
     await page.locator(".title-entry-start").click();
     await page.locator(".title-entry-start").waitFor({ state: "hidden" });
@@ -150,6 +136,10 @@ try {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await dismissFirstLaunch();
+  // 訓練を見送ると出撃準備へ進む。保存の検証はホームから始める。
+  await page.locator(":light(#pt-start),:light(#front-launch)").first().waitFor();
+  await page.goto(origin);
+  await page.locator(":light(#home-settings)").waitFor();
   const before = await page.evaluate(() => ({ ...localStorage }));
   await openMenu();
   console.log("保存画面を表示");
@@ -187,6 +177,16 @@ try {
   await page.waitForFunction(
     () => document.querySelector(".download-controls progress").value > 0,
   );
+  for (const width of [1280, 844, 640]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 582 : width === 844 ? 390 : 360 });
+    const buttons = await page.locator(".download-actions button:visible").evaluateAll(nodes => nodes.map(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return {text:button.textContent, lines:range.getClientRects().length, width:button.clientWidth};
+    }));
+    assert.equal(buttons.length, 3);
+    assert.ok(buttons.every(b => b.lines <= 2 && b.width >= 44), JSON.stringify(buttons));
+  }
   await page.locator("[data-pause]").click();
   await page
     .getByText("一時停止しました。完了したファイルから再開できます。", {
@@ -199,7 +199,7 @@ try {
   );
   assert.ok(results.pausedFiles > 0);
   console.log("中断を確認", results.pausedFiles);
-  await page.locator("[data-download]").click();
+  await page.getByRole("button", { name: "残りのデータを保存", exact: true }).click();
   await page.waitForFunction(() =>
     document.querySelector(".download-status").textContent.startsWith("保存 "),
   );
@@ -294,10 +294,10 @@ try {
   assert.equal(results.sameUrlUpdateHash, changed.sha256);
   await context.setOffline(true);
   await page.goto(origin, { waitUntil: "domcontentloaded" });
-  await page.locator("#home-settings").waitFor({ timeout: 30000 });
+  await page.locator(":light(#home-settings)").waitFor({ timeout: 30000 });
   results.rootOffline = true;
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.locator("#home-settings").waitFor({ timeout: 30000 });
+  await page.locator(":light(#home-settings)").waitFor({ timeout: 30000 });
   results.rootOfflineReload = true;
   const wav = manifest.packs
     .find((p) => p.id === "common")
@@ -313,7 +313,7 @@ try {
   assert.equal(results.offlineRange.status, 206);
   assert.equal(results.offlineRange.bytes, 20);
   await page.goto(`${origin}/front.html`, { waitUntil: "domcontentloaded" });
-  await page.locator("#home-settings").waitFor({ timeout: 30000 });
+  await page.locator(":light(#home-settings)").waitFor({ timeout: 30000 });
   results.frontOffline = true;
   console.log("通信なしで両入口を起動");
   await openMenu();
@@ -327,9 +327,8 @@ try {
     await page.locator(".title-entry-start").click();
     await page.locator(".title-entry-start").waitFor({ state: "hidden" });
   }
-  await page.locator("#solo").click();
-  await settled();
-  await page.locator('[data-operation="survival"]').click();
+  await page.locator(":light(#solo)").click();
+  await page.locator(':light([data-operation="survival"])').click();
   await settled();
   await page.getByRole("button", { name: "ソロ出撃 ↗", exact: true }).click();
   await page.locator("[data-card]:visible").first().waitFor({ timeout: 65000 });

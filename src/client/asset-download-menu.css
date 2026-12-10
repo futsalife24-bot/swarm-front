@@ -69,11 +69,12 @@ body .download-dialog .download-packs .download-pack {
   grid-column: 2;
   grid-row: 1 / span 2;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
 .download-actions button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 10px;
   font-size: 12px;
 }
@@ -125,10 +126,8 @@ body .download-controls :is(.download-selection, .download-status) {
   .download-actions {
     grid-column: 1;
     grid-row: auto;
-  }
-  .download-actions [data-download] {
-    flex: 1;
-    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 560px) {

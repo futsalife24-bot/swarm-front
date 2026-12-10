@@ -79,8 +79,10 @@ export function installLandscapeGuard(onPortrait: () => void) {
     });
     return locking;
   };
+  let enteredFullscreen = false;
+  let restoreOnReturn = false;
   let lastFullscreenAttempt = -Infinity;
-  const enterLandscape = async () => {
+  const enterLandscape = async (fromGesture: boolean) => {
     // Request synchronously within the user's normal start gesture. Awaiting
     // a failed lock first can consume the activation needed for fullscreen.
     if (
@@ -89,11 +91,12 @@ export function installLandscapeGuard(onPortrait: () => void) {
       navigator.maxTouchPoints > 0
     ) {
       try {
-        lastFullscreenAttempt = performance.now();
+        if (fromGesture) lastFullscreenAttempt = performance.now();
         fullscreenRequest = document.documentElement.requestFullscreen?.({
           navigationUI: "hide",
         });
         await fullscreenRequest;
+        if (document.fullscreenElement) enteredFullscreen = true;
       } catch {
         // Installed apps can allow locking without browser fullscreen.
       } finally {
@@ -106,8 +109,8 @@ export function installLandscapeGuard(onPortrait: () => void) {
       : "このブラウザでは画面を自動で切り替えられません。画面回転ロックを解除して、端末を横向きにしてください。";
     sync();
   };
-  const start = () => {
-    landscapeRequest ??= enterLandscape().finally(() => {
+  const start = (fromGesture = true) => {
+    landscapeRequest ??= enterLandscape(fromGesture).finally(() => {
       landscapeRequest = undefined;
     });
     return landscapeRequest;
@@ -121,7 +124,7 @@ export function installLandscapeGuard(onPortrait: () => void) {
     const onTitle =
       event.target instanceof Element && !!event.target.closest(".title-entry");
     if (appFullscreen.matches || document.fullscreenElement) {
-      if (onTitle && event.type === "click" && portrait.matches) void start();
+      if (event.type === "click" && portrait.matches) void start();
       return;
     }
     // Let the title click both start the game and enter fullscreen. Rotating
@@ -135,17 +138,31 @@ export function installLandscapeGuard(onPortrait: () => void) {
   document.addEventListener("click", keepFullscreen, { capture: true });
   document.getElementById("landscape-start")!.onclick = () => void start();
   portrait.addEventListener("change", sync);
-  document.addEventListener("fullscreenchange", () => void lock());
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-      sync();
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.hidden) void lock();
+  });
+  const restoreDisplay = () => {
+    if (document.hidden) return;
+    sync();
+    if (restoreOnReturn) {
+      restoreOnReturn = false;
+      // Chrome may permit restoration or require a fresh gesture. The regular
+      // trusted tap handler remains available immediately after a rejection.
+      void start(false);
+    } else {
       void lock();
     }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      restoreOnReturn =
+        enteredFullscreen ||
+        appFullscreen.matches ||
+        !!document.fullscreenElement;
+      lastFullscreenAttempt = -Infinity;
+    } else restoreDisplay();
   });
-  window.addEventListener("pageshow", () => {
-    sync();
-    void lock();
-  });
+  window.addEventListener("pageshow", restoreDisplay);
   sync();
   void lock();
 }
