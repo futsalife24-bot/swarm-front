@@ -45,7 +45,8 @@ try {
     });
     page.setDefaultTimeout(15000);
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(base);
+    // Skip the first-play tutorial for the subsequent combat controls check.
+    await page.goto(base+'?menu=1');
     await page.locator('.title-entry-start').waitFor({state:'visible'});
     assert.equal(await page.locator('#portrait').isVisible(),false);
     await page.locator('.title-entry-start').tap();

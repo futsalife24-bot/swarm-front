@@ -15,6 +15,7 @@ for (const route of ["/", "/front.html"]) {
     const gate = page.locator("#portrait");
 
     await page.goto(route);
+    await page.locator("#boot-screen").waitFor({ state: "detached" });
     await expect(start).toBeVisible();
     await expect(entry.getByText("TAP START")).toBeVisible();
     await expect(gate).toBeHidden();
@@ -22,6 +23,7 @@ for (const route of ["/", "/front.html"]) {
 
     // Reopening the same icon must not depend on a previous tap or a fresh save.
     await page.reload();
+    await page.locator("#boot-screen").waitFor({ state: "detached" });
     await expect(start).toBeVisible();
     await expect(gate).toBeHidden();
     await page.setViewportSize({ width: 844, height: 390 });
