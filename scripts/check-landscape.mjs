@@ -28,9 +28,7 @@ try {
     const page=await context.newPage();
     await page.goto(base);
     await page.waitForFunction(()=>window.rotationCalls.includes('landscape'));
-    assert.equal(await page.locator('#landscape-status').textContent(),'');
-    assert.equal(await page.locator('#portrait').textContent().then(t=>t.includes('横画面で遊んで')),false);
-    await page.locator('#landscape-start').tap();
+    await page.locator('.title-entry-start').tap();
     await page.waitForFunction(()=>window.rotationCalls.includes('fullscreen')&&window.rotationCalls.at(-1)==='landscape');
     assert.equal(await page.locator('#landscape-status').textContent(),'');
     const calls=await page.evaluate(()=>window.rotationCalls);
@@ -47,8 +45,12 @@ try {
     });
     page.setDefaultTimeout(15000);
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(base);
-    await page.locator('#solo').waitFor({state:'attached'});
+    // Skip the first-play tutorial for the subsequent combat controls check.
+    await page.goto(base+'?menu=1');
+    await page.locator('.title-entry-start').waitFor({state:'visible'});
+    assert.equal(await page.locator('#portrait').isVisible(),false);
+    await page.locator('.title-entry-start').tap();
+    await page.locator('.title-entry').waitFor({state:'detached'});
     assert.equal(await page.locator('#portrait').isVisible(),true);
     assert.equal(await page.locator('#solo').isVisible(),false);
     assert.equal(await page.locator('#ui').evaluate(el=>el.inert),true);
