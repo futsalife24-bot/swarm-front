@@ -29,6 +29,7 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
 
   const entry = document.createElement("dialog");
   entry.className = "title-entry";
+  entry.setAttribute("data-portrait-menu", "");
   entry.setAttribute("aria-label", "SWARM FRONT タイトル");
   const button = document.createElement("button");
   button.className = "title-entry-start";
@@ -61,7 +62,7 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
   entry.append(button);
   document.body.append(entry);
   const portrait = matchMedia("(orientation: portrait)");
-  if (!portrait.matches) entry.showModal();
+  entry.showModal();
   let starting = false;
   let closed = false;
   let waitingFullscreen = false;
@@ -74,7 +75,6 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
   const input = titleEntryInputGate(window, () => {
     document.removeEventListener("visibilitychange", visibility);
     document.removeEventListener("fullscreenchange", promote);
-    portrait.removeEventListener("change", orientation);
     entry.close();
     entry.remove();
     entry.dispatchEvent(new Event("swarm-title-ready"));
@@ -110,21 +110,11 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
     }
   };
   const promote = () => {
-    if (portrait.matches || !entry.isConnected) return;
+    if (!entry.isConnected || closed) return;
     // Fullscreen reorders the top layer even when the dialog was already open.
     if (entry.open) entry.close();
     entry.inert = false;
     entry.showModal();
-  };
-  const orientation = () => {
-    if (portrait.matches) {
-      if (entry.open) entry.close();
-      entry.inert = true;
-      input.interrupt();
-      if (starting) finish();
-    } else {
-      promote();
-    }
   };
   const animate = (
     element: HTMLElement,
@@ -150,10 +140,9 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
       );
       waitingFullscreen = false;
       if (closed) return;
-      if (portrait.matches) {
-        orientation();
-        return;
-      }
+      // The iris uses landscape viewport coordinates. If the OS keeps its
+      // portrait viewport, finish normally and let the next screen handle it.
+      if (portrait.matches) return;
       promote();
       clearTimeout(timeout);
       timeout = setTimeout(finish, first ? 2600 : 1400);
@@ -280,7 +269,6 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
   window.addEventListener("resize", interrupt);
   document.addEventListener("visibilitychange", visibility);
   document.addEventListener("fullscreenchange", promote);
-  portrait.addEventListener("change", orientation);
   reduced.addEventListener("change", interrupt);
   document.addEventListener("swarm-motion-preference", interrupt);
 }

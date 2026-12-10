@@ -31,11 +31,23 @@ dialog.title-entry {
   opacity: 1;
   cursor: pointer;
   touch-action: manipulation;
+  container-type: size;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  /* A shortcut can keep a portrait viewport until the first user gesture.
+     Lay out the real title in landscape while native rotation is pending. */
+  .title-entry .title-entry-start {
+    inset: 50% auto auto 50%;
+    width: 100dvh;
+    height: 100dvw;
+    translate: -50% -50%;
+    rotate: 90deg;
+  }
 }
 .title-entry-mark {
   position: relative;
   display: block;
-  width: min(72vw, 116dvh, 880px);
+  width: min(72cqw, 116cqh, 880px);
   line-height: 0;
   mix-blend-mode: screen;
 }
@@ -62,9 +74,9 @@ dialog.title-entry {
 }
 .title-entry-prompt {
   position: absolute;
-  top: calc(50% + min(14.53vw, 23.41dvh, 177.56px) + clamp(16px, 5dvh, 38px));
+  top: calc(50% + min(14.53cqw, 23.41cqh, 177.56px) + clamp(16px, 5cqh, 38px));
   color: #a9e5dc;
-  font: 600 clamp(12px, 2.8dvh, 18px)/1.4 monospace;
+  font: 600 clamp(12px, 2.8cqh, 18px)/1.4 monospace;
   letter-spacing: 0.28em;
   padding-left: 0.28em;
   pointer-events: none;

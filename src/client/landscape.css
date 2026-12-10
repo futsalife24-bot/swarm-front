@@ -36,12 +36,23 @@
   font-weight: 650;
 }
 @media (orientation: portrait) {
-  body > :not(#portrait, dialog[data-portrait-menu], .menu-navigation-drawer),
+  body
+    > :not(
+      #boot-screen,
+      #portrait,
+      dialog[data-portrait-menu],
+      .menu-navigation-drawer
+    ),
   body:not(:has(> dialog[data-portrait-menu][open])) > .menu-navigation-drawer {
     visibility: hidden !important;
     pointer-events: none !important;
   }
   #portrait {
     display: flex;
+  }
+  /* Keep the rotation prompt out of the boot and title frames. Direct game
+     links still get the guard when their loading screen is dismissed. */
+  body:has(> #boot-screen, > dialog.title-entry[open]) > #portrait {
+    display: none;
   }
 }

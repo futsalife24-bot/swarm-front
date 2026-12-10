@@ -1078,7 +1078,7 @@ footer span {
   }
 }
 @media (orientation: portrait) {
-  body > :not(#portrait, dialog[data-portrait-menu], .menu-navigation-drawer),
+  body > :not(#boot-screen, #portrait, dialog[data-portrait-menu], .menu-navigation-drawer),
   body:not(:has(> dialog[data-portrait-menu][open])) > .menu-navigation-drawer {
     visibility: hidden !important;
     pointer-events: none !important;

@@ -100,6 +100,14 @@ export function installLandscapeGuard(onPortrait: () => void) {
     if (!event.isTrusted || document.hidden || navigator.maxTouchPoints === 0)
       return;
     if (appFullscreen.matches || document.fullscreenElement) return;
+    // Let the title click both start the game and enter fullscreen. Rotating
+    // on pointerup can change the hit target before its click is dispatched.
+    if (
+      event.type === "pointerup" &&
+      event.target instanceof Element &&
+      event.target.closest(".title-entry")
+    )
+      return;
     // Coalesce pointerup + compatibility click, including rejected requests.
     if (performance.now() - lastFullscreenAttempt < 500) return;
     void start();
