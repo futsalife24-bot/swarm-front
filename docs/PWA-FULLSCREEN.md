@@ -1,5 +1,14 @@
 # PWA横向き全画面（2026-09-13）
 
+## 既存の Android 登録を実機で確認（2026-12-10、#528 公開後）
+
+Chrome の「このアプリはすでにインストールされています」から本体を開いても、タップ前のタイトルは縦長で上部バーが残った。端末の chrome://webapks に載る本体の Manifest Id・Manifest Start URL は同じオリジンの /front、Manifest URL は空欄、Display Mode は minimal-ui、Orientation は空欄。手動更新の要求後、再確認した時点でも Pending だった。この試行でタップ後の演出は未確認。
+
+公開版のトップと出撃ページは同じ manifest を参照し、その実効 ID は /。Chromium の Android 実装は、既存の Manifest URL が空だと WebApkUpdateDataFetcher.start で false を返し、ページから新しい設定を取得する処理に進まない。ID 照合はその後に行われる。/front の ID を持つ別 manifest の配信だけでこの登録を更新できるという見立てを撤回した。端末の Chrome バイナリ上で分岐をトレースしたものではない。[Chromium の更新取得処理](https://github.com/chromium/chromium/blob/main/chrome/android/java/src/org/chromium/chrome/browser/webapps/WebApkUpdateDataFetcher.java)・[取得後の ID 照合](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/android/webapk/webapk_update_data_fetcher.cc#174)
+
+保存の保護は下記の手順 0・1・4-1 を参照。JSON は内容を控えるためのもので、ゲームからの再取り込みには対応していない。通常の Chrome のメニューには既存アプリを開く項目とショートカット作成だけが出ており、この端末で新しいアプリ登録を旧登録と並べて作れるかは未確認。
+
+
 ## Android の起動表示とタイトルの開始演出（2026-12-10 の実機報告）
 
 既存アイコンでは #526 の公開後もタイトルとドメインの上部バーが残り、縦画面にタイトルだけが横倒しで表示された。タップ後には画面が回転し、点の拡大を見られずホームへ進んだ。CSS によるタイトルだけの回転は取り下げた。タップ後は全画面と横向きの要求を待ち、回転や表示領域の変化で開始演出を終了させず、ロゴの点に合わせて演出の位置と大きさを更新する。
