@@ -177,17 +177,27 @@ export function findPrevious(historyLines, current) {
 }
 
 /**
- * 描画できる三角形の数。メッシュがあり、材質があり、ジオメトリが空でないものだけを数える。
+ * 描画できる三角形の数。メッシュがあり、材質があり、頂点座標（position）を持つものだけを数える。
+ * インデックス付きでも、3 頂点すべてが実在する頂点座標を指す三角形だけを数える
+ * （頂点座標が無い・範囲外を指すインデックスは、個数があっても描けないので 0 枚）。
  * three.js の Object3D（traverse を持つもの）をそのまま渡す。0 なら「空のモデル」。
  */
 export function drawableTriangles(root) {
   let triangles = 0;
   root?.traverse?.((o) => {
     if (!o.isMesh || !o.geometry || !o.material) return;
-    const vertices = o.geometry.index
-      ? o.geometry.index.count
-      : (o.geometry.attributes?.position?.count ?? 0);
-    triangles += Math.floor(vertices / 3);
+    const positions = o.geometry.attributes?.position?.count ?? 0;
+    if (!(positions >= 3)) return;
+    const index = o.geometry.index;
+    if (!index) {
+      triangles += Math.floor(positions / 3);
+      return;
+    }
+    const ids = index.array;
+    const count = Math.min(index.count ?? 0, ids?.length ?? 0);
+    for (let i = 0; i + 2 < count; i += 3)
+      if (ids[i] < positions && ids[i + 1] < positions && ids[i + 2] < positions)
+        triangles++;
   });
   return triangles;
 }

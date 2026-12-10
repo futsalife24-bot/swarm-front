@@ -437,6 +437,117 @@ test("drawableTriangles は、材質があり空でないジオメトリのメ�
   assert.equal(drawableTriangles(ok), 1 + 2 + 1);
 });
 
+// 頂点座標（POSITION）が無く法線とインデックス [0,1,2] だけを持つ glTF（第4ラウンドの再現素材と同じ構成）。
+const glbWithoutPosition = () => {
+  const bin = Buffer.alloc(36 + 8); // NORMAL 3 要素 × 12 バイト + インデックス 3 個 × 2 バイト（4 バイト境界まで埋める）
+  [0, 0, 1, 0, 0, 1, 0, 0, 1].forEach((v, i) => bin.writeFloatLE(v, i * 4));
+  [0, 1, 2].forEach((v, i) => bin.writeUInt16LE(v, 36 + i * 2));
+  const json = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    materials: [{}],
+    meshes: [
+      {
+        primitives: [
+          { attributes: { NORMAL: 0 }, indices: 1, material: 0, mode: 4 },
+        ],
+      },
+    ],
+    buffers: [{ byteLength: bin.length }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 6 },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: "VEC3" },
+      { bufferView: 1, componentType: 5123, count: 3, type: "SCALAR" },
+    ],
+  };
+  let text = Buffer.from(JSON.stringify(json));
+  text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 0x20)]);
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(12 + 8 + text.length + 8 + bin.length, 8);
+  const chunk = (type, body) => {
+    const h = Buffer.alloc(8);
+    h.writeUInt32LE(body.length, 0);
+    h.writeUInt32LE(type, 4);
+    return Buffer.concat([h, body]);
+  };
+  const glb = Buffer.concat([
+    header,
+    chunk(0x4e4f534a, text),
+    chunk(0x004e4942, bin),
+  ]);
+  return glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length);
+};
+
+test("インデックス付きでも参照できる頂点座標が無いメッシュは 0 枚（空のモデル）", async () => {
+  const material = new T.MeshBasicMaterial();
+  // 頂点座標が無く、法線とインデックスだけ
+  const normalsOnly = new T.BufferGeometry();
+  normalsOnly.setAttribute(
+    "normal",
+    new T.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3),
+  );
+  normalsOnly.setIndex([0, 1, 2]);
+  assert.equal(drawableTriangles(new T.Mesh(normalsOnly, material)), 0);
+  // 頂点座標が 2 つ以下（インデックスが 3 個あっても三角形にならない）
+  const short = new T.BufferGeometry();
+  short.setAttribute("position", new T.BufferAttribute(new Float32Array(6), 3));
+  short.setIndex([0, 1, 1]);
+  assert.equal(drawableTriangles(new T.Mesh(short, material)), 0);
+  // インデックスが頂点座標の範囲外を指す三角形は数えない（範囲内の 1 枚だけ）
+  const outside = triangle();
+  outside.setIndex([0, 1, 2, 0, 1, 3, 5, 6, 7]);
+  assert.equal(drawableTriangles(new T.Mesh(outside, material)), 1);
+  // 正常なメッシュと混ざっていても、頂点座標の無いメッシュは足さない
+  assert.equal(
+    drawableTriangles(
+      new T.Group().add(
+        new T.Mesh(normalsOnly, material),
+        new T.Mesh(triangle(true), material),
+      ),
+    ),
+    2,
+  );
+
+  // 実際の GLTFLoader で読んだ場合も 0 枚になり、武器・地形とも「空のモデル」として打ち切り対象になる
+  const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+  const gltf = await new GLTFLoader().parseAsync(glbWithoutPosition(), "");
+  let meshes = 0;
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    meshes++;
+    assert.equal(o.geometry.attributes.position, undefined);
+    assert.equal(o.geometry.index.count, 3);
+  });
+  assert.equal(meshes, 1);
+  assert.equal(drawableTriangles(gltf.scene), 0);
+
+  const weapon = readyScene();
+  weapon.baseWeapons.rifle = drawableTriangles(gltf.scene);
+  assert.deepEqual(modelProblems(weapon, REQUIRED), [
+    {
+      asset: "基本武器 assets/weapons/realism-v2/rifle_0.glb",
+      reason: "描画できるメッシュが無い（空のモデル）",
+      failed: true,
+    },
+  ]);
+  const terrain = readyScene();
+  terrain.terrain.triangles = drawableTriangles(gltf.scene);
+  assert.deepEqual(modelProblems(terrain, REQUIRED), [
+    {
+      asset: "地形 MAP_7",
+      reason: "描画できるメッシュが無い（空のモデル）",
+      failed: true,
+    },
+  ]);
+});
+
 const REQUIRED = [
   "harrow",
   "calyx",
