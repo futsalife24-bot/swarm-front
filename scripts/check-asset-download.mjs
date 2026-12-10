@@ -187,6 +187,16 @@ try {
   await page.waitForFunction(
     () => document.querySelector(".download-controls progress").value > 0,
   );
+  for (const width of [1280, 844, 640]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 582 : width === 844 ? 390 : 360 });
+    const buttons = await page.locator(".download-actions button:visible").evaluateAll(nodes => nodes.map(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return {text:button.textContent, lines:range.getClientRects().length, width:button.clientWidth};
+    }));
+    assert.equal(buttons.length, 3);
+    assert.ok(buttons.every(b => b.lines <= 2 && b.width >= 44), JSON.stringify(buttons));
+  }
   await page.locator("[data-pause]").click();
   await page
     .getByText("一時停止しました。完了したファイルから再開できます。", {

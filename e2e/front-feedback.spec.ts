@@ -45,7 +45,7 @@ for (const width of [844, 640])
       page.getByRole("switch", { name: "ジャイロ" }),
     ).toHaveAttribute("aria-checked", "false");
     await expect(page.locator("#front-setting-gyroSensitivity")).toBeVisible();
-    const visible = await page.locator(".front-settings").evaluate((el) => {
+    const visible = await page.locator("dialog:has(#settings-preferences)").evaluate((el) => {
       const r = el.getBoundingClientRect();
       return {
         top: r.top,

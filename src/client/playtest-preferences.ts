@@ -71,13 +71,8 @@ export function createPlaytestPreferences(
         status,
       );
       const savePanel = d.querySelector("#settings-save")!;
-      // Preserve the existing save export and development-only test entry handlers.
-      for (const element of existing) {
-        if (element.querySelector("#pt-volume,#pt-quality")) {
-          element.setAttribute("hidden", "");
-        }
-        savePanel.append(element);
-      }
+      // Keep the player's name editor and its event handler.
+      savePanel.append(...existing);
       const update = (next: Preferences) => {
         try {
           value = saveEnvironmentPreferences(next);
@@ -95,6 +90,7 @@ export function createPlaytestPreferences(
         "[data-preference]",
       ).forEach((el) => {
         const key = el.dataset.preference as keyof Preferences;
+        el.id = "front-setting-" + key;
         el.value = String(value[key]);
         el.addEventListener(el.tagName === "INPUT" ? "input" : "change", () => {
           const next =

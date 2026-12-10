@@ -192,10 +192,15 @@ const view = new Renderer(
   FRONT_RUN_CONFIG.enemyCap + 1,
 );
 const battleFps = new BattleFps();
-const settings = new FrontSettings(controls, sound, view, voiceShop, () =>
-  visitCampaignMenu("voiceShop"),
-);
 const minimap = new Minimap();
+const settings = new FrontSettings(
+  controls,
+  sound,
+  view,
+  minimap,
+  voiceShop,
+  () => visitCampaignMenu("voiceShop"),
+);
 let soldierLiveReview: import("./soldier-live-review").LiveReview | undefined;
 if (
   import.meta.env.DEV &&
@@ -451,7 +456,7 @@ function menuDialog(title: string, content: string, back: () => void) {
 }
 function menuSettings(back: () => void) {
   cancelOperationCue();
-  settings.open($("ui"), back, "保存して戻る", true);
+  settings.open($("ui"), back, true);
 }
 function base(back: () => void = home) {
   cancelOperationCue();
@@ -1823,7 +1828,7 @@ window.addEventListener(
 );
 $("pause").onclick = pause;
 window.addEventListener("keydown", (event) => {
-  if (event.code === "Escape") {
+  if (event.code === "Escape" && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     pause();
   }

@@ -274,8 +274,7 @@ export function installMenuNavigation(
     if (!frame) return;
     const current = modal?.matches(".bestiary")
       ? "report"
-      : modal?.querySelector("#pt-volume,#volume") ||
-          ui.querySelector(".front-settings")
+      : modal?.querySelector("#settings-preferences,#volume")
         ? "settings"
         : ui.querySelector(".weapon-workshop")
           ? "workshop"

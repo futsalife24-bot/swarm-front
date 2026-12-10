@@ -32,7 +32,7 @@ import {
 } from "./loading-screen";
 import { playBattleEntry } from "./battle-entry";
 import { backgroundMusic, foundryZeroActive } from "./bgm";
-import { mountMediaMenu } from "./media-menu";
+import { mountSettingsPage, downloadGameSave } from "./settings-page";
 import { mountShop } from "./shop-ui";
 import { voiceShopOwnedSummary } from "./voice-shop-ui";
 import { purchaseVoice, type VoiceShopHost } from "./voice-shop";
@@ -124,7 +124,6 @@ import {
   harrowEncounterDistance,
 } from "./encounter-camera";
 import { prepareBattle, type BattleLoadingStatus } from "./battle-loading";
-import { addPlayerNameSetting } from "./player-profile";
 import { enhanceGameSelects } from "./game-select";
 import { stagePickerLabel, renderStageOption } from "./stage-picker";
 import { Controls } from "./input";
@@ -139,11 +138,7 @@ import {
 } from "./layout";
 import { installLandscapeGuard } from "./landscape";
 import { installZoomGuard } from "./zoom-guard";
-import {
-  markFullHeightDialog,
-  menuDialog,
-  mountConfirmActions,
-} from "./menu-ui";
+import { menuDialog, mountConfirmActions } from "./menu-ui";
 import { RewardedAdSession, type AdOutcome } from "./rewarded-ad";
 
 import { openBestiary } from "./bestiary";
@@ -762,24 +757,36 @@ function pause() {
   );
   view.drone?.mount(d.querySelector<HTMLElement>(".menu-dialog-body")!);
   d.querySelector<HTMLButtonElement>("#pt-pause-layout")!.onclick = () => {
-    d.querySelector<HTMLButtonElement>("#pt-pause-layout")!.hidden = true;
-    preferences.mount(d, () => {
-      const previousScreen = screen;
-      const collectionNodes =
-        previousScreen === "collection" ? [...ui.childNodes] : [];
-      const collectionFade = document.querySelector(".pt-fade");
-      d.close();
-      editControlLayout(() => {
-        battleUI(previousScreen === "collection" ? "collection" : "battle");
-        if (previousScreen === "collection") {
-          ui.replaceChildren(...collectionNodes);
-          ui.classList.add("pt-clear");
-          ui.hidden = false;
-          if (collectionFade) document.body.append(collectionFade);
-        }
-        paused = false;
-        pause();
-      });
+    const settingsDialog = dialog(
+      destinationLabel("settings"),
+      "",
+      "shutter",
+      "SETTINGS",
+    );
+    mountSettingsPage(settingsDialog, {
+      preferences,
+      sound,
+      battle: true,
+      exportSave: () => downloadGameSave(save, mode),
+      editLayout: () => {
+        settingsDialog.close();
+        const previousScreen = screen;
+        const collectionNodes =
+          previousScreen === "collection" ? [...ui.childNodes] : [];
+        const collectionFade = document.querySelector(".pt-fade");
+        d.close();
+        editControlLayout(() => {
+          battleUI(previousScreen === "collection" ? "collection" : "battle");
+          if (previousScreen === "collection") {
+            ui.replaceChildren(...collectionNodes);
+            ui.classList.add("pt-clear");
+            ui.hidden = false;
+            if (collectionFade) document.body.append(collectionFade);
+          }
+          paused = false;
+          pause();
+        });
+      },
     });
   };
   d.querySelector<HTMLButtonElement>("#pt-resume")!.onclick = () => d.close();
@@ -1414,14 +1421,28 @@ function editControlLayout(returnTo: () => void) {
 }
 /** 設定を開く。resume があれば、ショップから戻った音声設定を元の状態で開き直す。 */
 function settingsUI(resume?: VoiceSettingsReturn) {
-  const d = dialog(
-    destinationLabel("settings"),
-    `<label>音量 <input id="pt-volume" type="range" min="0" max="1" step=".05" value="${sound.volume}"></label><label>描画 <select id="pt-quality"><option value="1">標準</option><option value="0.65">軽量</option></select></label><button id="pt-save-export">現在の保存を書き出す</button>`,
-    "shutter",
-    "SETTINGS",
-  );
-  markFullHeightDialog(d);
-  addPlayerNameSetting(d.querySelector<HTMLElement>(".menu-dialog-body")!);
+  const d = dialog(destinationLabel("settings"), "", "shutter", "SETTINGS");
+  mountSettingsPage(d, {
+    preferences,
+    sound,
+    voiceShop: voiceShopHost,
+    openVoiceShop: openVoiceShopScreen,
+    resume,
+    exportSave: () => downloadGameSave(save, mode),
+    openCloud: developerMode
+      ? undefined
+      : () =>
+          openCloudSettings(dialog, () => {
+            d.close();
+            loadMode("normal");
+          }),
+    editLayout: () => {
+      const returnTo =
+        screen === "gear" ? gear : () => (save ? home() : onboard());
+      d.close();
+      editControlLayout(returnTo);
+    },
+  });
   const developerEntry = currentUnlock().entries.settingsDeveloper.open
     ? document.createElement("button")
     : null;
@@ -1467,54 +1488,10 @@ function settingsUI(resume?: VoiceSettingsReturn) {
       note.after(firstPlayEntry);
     }
   }
-  preferences.mount(d, () => {
-    const returnTo =
-      screen === "gear" ? gear : () => (save ? home() : onboard());
-    d.close();
-    editControlLayout(returnTo);
-  });
   if (developerEntry)
     d.querySelector(".settings-columns")!.append(developerEntry);
-  mountMediaMenu(
-    d,
-    () => sound.volume,
-    () => sound.musicVolume,
-    sound,
-    voiceShopHost,
-    openVoiceShopScreen,
-    resume,
-  );
-  d.querySelector("#pt-volume")!.addEventListener(
-    "input",
-    (e) => (sound.volume = Number((e.target as HTMLInputElement).value)),
-  );
-  d.querySelector("#pt-quality")!.addEventListener("change", (e) => {
-    view.quality = Number((e.target as HTMLSelectElement).value);
-    view.mapAssets.setQuality(view.quality);
-    view.resize();
-  });
-  d.querySelector<HTMLButtonElement>("#pt-save-export")!.onclick = () =>
-    download(
-      new Blob([JSON.stringify(save ?? null, null, 2)]),
-      `swarm-front-${mode}.json`,
-    );
-  if (!developerMode) {
-    const cloud = document.createElement("button");
-    cloud.id = "pt-cloud-settings";
-    cloud.textContent = "クラウド引き継ぎ";
-    d.querySelector("#pt-save-export")!.after(cloud);
-    cloud.onclick = () => {
-      d.close();
-      cloudSettingsUI();
-    };
-  }
 }
 
-function cloudSettingsUI() {
-  openCloudSettings(dialog, () => {
-    loadMode("normal");
-  });
-}
 function weeklyMissionsUI() {
   openWeeklyMissions(dialog, () => {
     save = loadProgress("normal")!;
@@ -2639,9 +2616,7 @@ function showHome(initialized: boolean) {
       training: () =>
         initialized
           ? startTraining(() => home())
-          : gateFirstLaunchDownload(() =>
-              startTraining(() => showHome(false)),
-            ),
+          : gateFirstLaunchDownload(() => startTraining(() => showHome(false))),
       replayGuides: () => {
         resetGuides();
         forgetShownGuides();
@@ -2701,29 +2676,29 @@ function showHome(initialized: boolean) {
           ready: (reduced) => {
             // 初回だけ、接続の前にデータ保存の選択を挟む（2026-11-28 本人指示）。
             gateFirstLaunchDownload(() => {
-            backgroundMusic().setScreen("tutorial-connection");
-            resumeMusic?.();
-            openTutorialConnection(
-              ui.querySelector(".title-logo svg"),
-              tutorialVoice,
-              reduced,
-              (train) => {
-                markSeen("offer");
-                try {
-                  beginProgress();
-                  if (train) {
-                    tutorialVoice.replace("tut2-open-3");
-                    startTraining(gear, true);
-                  } else {
-                    tutorialVoice.replace("tut2-skip-brief");
-                    gear();
+              backgroundMusic().setScreen("tutorial-connection");
+              resumeMusic?.();
+              openTutorialConnection(
+                ui.querySelector(".title-logo svg"),
+                tutorialVoice,
+                reduced,
+                (train) => {
+                  markSeen("offer");
+                  try {
+                    beginProgress();
+                    if (train) {
+                      tutorialVoice.replace("tut2-open-3");
+                      startTraining(gear, true);
+                    } else {
+                      tutorialVoice.replace("tut2-skip-brief");
+                      gear();
+                    }
+                  } catch (error) {
+                    showHome(false);
+                    message((error as Error).message);
                   }
-                } catch (error) {
-                  showHome(false);
-                  message((error as Error).message);
-                }
-              },
-            );
+                },
+              );
             });
           },
         }
