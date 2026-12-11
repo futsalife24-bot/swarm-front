@@ -171,18 +171,41 @@ globalThis.AudioContext = class {
 };
 // 鳴っている（または予約中の）音源。settle が、鳴り終わったか止められた音源の onended を呼ぶ。
 // 実際のブラウザでは音が終わると onended が呼ばれ、製品側はそこで枠から外す。
+// delay（ms）を渡すと、終了通知が鳴り終わり（または停止）から delay だけ遅れて届く場面になる。
+// 実ブラウザでは、メインスレッドが塞がっている間、鳴り終わっても通知は届かない。
 const playing = new Map();
-function settle() {
+function settle(delay = 0) {
+  const late = delay / 1000 - 1e-9;
   for (const [entry, { source, endAt }] of playing)
-    if (entry.stopMs !== null || endAt <= clock.now) {
+    if (
+      (entry.stopMs !== null &&
+        (delay === 0 || T0 + entry.stopMs / 1000 + late <= clock.now)) ||
+      endAt + (delay === 0 ? 0 : late) <= clock.now
+    ) {
       playing.delete(entry);
       source.onended?.();
     }
 }
+const isKillClip = (s) => s.clip.replace(/^.*\//, "") === "kill.wav";
+/**
+ * 共通の枠に置く、自分の撃破音1音ぶんの席（kill.wav・定位0・音量0の無音の音源）。変更前の版には無い。
+ * 変更前の自分の撃破音1音にあたるので、突き合わせでは自分の撃破音と同じく比べる対象から外す。
+ */
+const seat = (s) => isKillClip(s) && s.pan === 0 && s.gain === 0;
 /** 自分の撃破音（kill.wav・定位0）。味方の撃破と直接鳴らす音は、定位を 0 以外にして区別する。 */
-const own = (s) => s.clip.replace(/^.*\//, "") === "kill.wav" && s.pan === 0;
-// 音の選び方と再生速度の乱数を固定し、変更前後で同じ入力にする。
-Math.random = () => 0.5;
+const own = (s) => isKillClip(s) && s.pan === 0 && s.gain !== 0;
+/** 自分の撃破音でも席でもない音。変更前と予約・停止が同じであるべき音。 */
+const comparable = (s) => !own(s) && !seat(s);
+/** 乱数の列（種で決まる）。場面の seed があれば Math.random をこれにする。 */
+const seeded = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+// 音の選び方と再生速度の乱数を固定し、変更前後で同じ入力にする（seed のある場面は種で決まる列）。
+const fixedRandom = () => 0.5;
+Math.random = fixedRandom;
 
 const { g, Sound } = await import(pathToFileURL(modulePath).href);
 
@@ -375,6 +398,74 @@ const crossScenes = [
     crossScenes.push({ scene: `乱数の場面${n}`, prisms, steps });
   }
 }
+// 第4回監査の反例（実 Chrome）を模した場面。共通の枠に敵の声2音と長い爆発音29音（31音）、
+// 5ms に自分1体（変更前は kill.wav 約400ms が32音目）、kill.wav が鳴り終わる約405ms をまたいで別キーの爆発音、
+// その後に3つ目の敵の声。endedDelay は終了通知（onended）が届くまでの遅れ（ms）。
+// 変更前は、通知が届く前に爆発音が来ると kill.wav が枠に残り、一番古い敵の声が止まって、新しい敵の声が入る。
+const longFill = (voices) => [
+  ...voices,
+  ...Array.from({ length: 31 - voices.length }, (_, i) => [
+    "rocketBurst",
+    `fill-${i}`,
+  ]),
+];
+for (const burst of [404, 410])
+  for (const endedDelay of [0, 10, 25])
+    crossScenes.push({
+      scene: `第4回監査の31音境界: 5msに自分1体、${burst}msに爆発、${burst + 40}msに敵の声（終了通知${endedDelay}ms遅れ）`,
+      prisms: 0,
+      endedDelay,
+      steps: [
+        [
+          0,
+          {
+            play: longFill([
+              ["anomaly:spitter-0", "voice-a"],
+              ["anomaly:spitter-1", "voice-b"],
+            ]),
+          },
+        ],
+        [5, { own: 1 }],
+        [burst, { play: [["rocketBurst", "late"]] }],
+        [burst + 40, { play: [["anomaly:harrow-0", "voice-c"]] }],
+      ],
+    });
+// 第4回監査の乱数境界を模した場面。再生速度などの乱数を種ごとの列にする（変更前後で同じ種）。
+// 最初に自分5体、1900ms に31音、2000ms に自分1体、2400ms に爆発、2440ms に敵の声。
+for (const endedDelay of [0, 25])
+  for (let seed = 1; seed <= 16; seed++)
+    crossScenes.push({
+      scene: `第4回監査の乱数境界: 種${seed}（終了通知${endedDelay}ms遅れ）`,
+      prisms: 0,
+      seed,
+      endedDelay,
+      steps: [
+        [0, { own: 5 }],
+        [
+          1900,
+          {
+            play: longFill([
+              ["anomaly:spitter-0", "voice-a"],
+              ["anomaly:spitter-1", "voice-b"],
+            ]),
+          },
+        ],
+        [2000, { own: 1 }],
+        [2400, { play: [["rocketBurst", "late"]] }],
+        [2440, { play: [["anomaly:harrow-0", "voice-c"]] }],
+      ],
+    });
+// 乱数の場面を、乱数を種ごとの列にし、終了通知を 15ms 遅らせて繰り返す。
+for (let n = 1; n <= 10; n++) {
+  const base = crossScenes.find((s) => s.scene === `乱数の場面${n}`);
+  crossScenes.push({
+    scene: `乱数の場面${n}（乱数の種${100 + n}・終了通知15ms遅れ）`,
+    prisms: base.prisms,
+    seed: 100 + n,
+    endedDelay: 15,
+    steps: base.steps,
+  });
+}
 
 const results = [];
 const dense = [];
@@ -409,7 +500,7 @@ try {
       clock.now = T0 + ms / 1000;
       sound.update(world, me.id, 0, true);
     }
-    const kills = starts.filter((s) => s.clip.endsWith("kill.wav"));
+    const kills = starts.filter((s) => isKillClip(s) && !seat(s));
     const pick = (mine) =>
       kills
         .filter((s) => (s.pan === 0) === mine)
@@ -466,13 +557,17 @@ try {
         });
     for (const e of prisms) e.wind = 0.3;
     sound.update(world, me.id, 0, true);
-    const sources = starts.map(({ clip, ms, gain, pan, stopMs }) => ({
-      clip: clip.replace(/^.*\//, ""),
-      ms,
-      gain,
-      pan,
-      stopMs,
-    }));
+    // 席（無音）は sources に入れず、seats に分けて残す。
+    const seats = starts.filter(seat).map(({ ms, stopMs }) => ({ ms, stopMs }));
+    const sources = starts
+      .filter((s) => !seat(s))
+      .map(({ clip, ms, gain, pan, stopMs }) => ({
+        clip: clip.replace(/^.*\//, ""),
+        ms,
+        gain,
+        pan,
+        stopMs,
+      }));
     const isKill = (s) => s.clip === "kill.wav";
     const show = (list) =>
       list.length
@@ -494,15 +589,17 @@ try {
         stopped: others.filter((s) => s.stopMs !== null).length,
       },
       sources,
+      ...(seats.length ? { seats } : {}),
     };
     dense.push(row);
     console.log(
       `${row.scene}\n  予約 ${row.total}音、停止 ${row.stopped}音\n  自分: ${show(mine)}\n  味方: ${show(teammate)}\n  撃破以外: ${others.length}音、うち停止 ${row.others.stopped}音`,
     );
   }
-  for (const { scene, prisms: count, steps } of crossScenes) {
+  for (const { scene, prisms: count, steps, seed, endedDelay } of crossScenes) {
     clock.now = T0;
     playing.clear();
+    Math.random = seed === undefined ? fixedRandom : seeded(seed);
     const sound = new Sound();
     sound.unlock();
     await sound.load();
@@ -544,7 +641,7 @@ try {
     for (const [ms, step] of steps) {
       clock.now = T0 + ms / 1000;
       world.time = time0 + ms / 1000;
-      settle();
+      settle(endedDelay);
       if (step.mateFirst) kills(other.id, step.mate);
       kills(me.id, step.own);
       if (!step.mateFirst) kills(other.id, step.mate);
@@ -559,16 +656,29 @@ try {
         ).length,
       );
     }
-    const sources = starts.map(({ clip, ms, gain, pan, stopMs }) => ({
-      clip: clip.replace(/^.*\//, ""),
-      ms,
-      gain,
-      pan,
-      stopMs,
-    }));
+    Math.random = fixedRandom;
+    const seats = starts.filter(seat).map(({ ms, stopMs }) => ({ ms, stopMs }));
+    const sources = starts
+      .filter((s) => !seat(s))
+      .map(({ clip, ms, gain, pan, stopMs }) => ({
+        clip: clip.replace(/^.*\//, ""),
+        ms,
+        gain,
+        pan,
+        stopMs,
+      }));
     const mine = sources.filter(own),
-      others = sources.filter((s) => !own(s));
-    cross.push({ scene, prisms: count, steps, voicesAtOnce, sources });
+      others = sources.filter(comparable);
+    cross.push({
+      scene,
+      prisms: count,
+      ...(seed === undefined ? {} : { seed }),
+      ...(endedDelay === undefined ? {} : { endedDelay }),
+      steps,
+      voicesAtOnce,
+      sources,
+      ...(seats.length ? { seats } : {}),
+    });
     console.log(
       `${scene}\n  自分の撃破音 ${mine.length}音（停止 ${mine.filter((s) => s.stopMs !== null).length}）、それ以外 ${others.length}音（停止 ${others.filter((s) => s.stopMs !== null).length}）、敵の声 ${starts.filter(voice).length}音（同時に最大 ${voicesAtOnce}）`,
     );
@@ -588,14 +698,18 @@ if (options.fixture)
     JSON.stringify({
       note: "scripts/check-kill-feel-voices.mjs --fixture で書き出した、変更前の版（base）の予約と停止。others は自分の撃破音（kill.wav・定位0）以外で、[素材, 開始ms, 音量, 定位, 停止ms]。",
       base: options.label ?? "",
-      scenes: cross.map(({ scene, prisms, steps, sources }) => ({
-        scene,
-        prisms,
-        steps,
-        others: sources
-          .filter((s) => !own(s))
-          .map((s) => [s.clip, s.ms, s.gain, s.pan, s.stopMs]),
-      })),
+      scenes: cross.map(
+        ({ scene, prisms, seed, endedDelay, steps, sources }) => ({
+          scene,
+          prisms,
+          ...(seed === undefined ? {} : { seed }),
+          ...(endedDelay === undefined ? {} : { endedDelay }),
+          steps,
+          others: sources
+            .filter(comparable)
+            .map((s) => [s.clip, s.ms, s.gain, s.pan, s.stopMs]),
+        }),
+      ),
     }) + "\n",
   );
 
@@ -614,8 +728,8 @@ if (options.before) {
       problems.push(`${row.scene}: 変更前の記録に無い`);
       continue;
     }
-    const a = old.sources.filter((s) => !own(s)),
-      b = row.sources.filter((s) => !own(s));
+    const a = old.sources.filter(comparable),
+      b = row.sources.filter(comparable);
     const key = (s) => JSON.stringify([s.clip, s.ms, s.gain, s.pan, s.stopMs]);
     if (a.length !== b.length || a.some((s, i) => key(s) !== key(b[i]))) {
       const i = a.findIndex((s, n) => !b[n] || key(s) !== key(b[n]));
@@ -637,8 +751,8 @@ if (options.before) {
       problems.push(`${row.scene}: 変更前の記録に無い`);
       continue;
     }
-    const a = old.sources.filter((s) => !own(s)),
-      b = row.sources.filter((s) => !own(s));
+    const a = old.sources.filter(comparable),
+      b = row.sources.filter(comparable);
     const same =
       a.length === b.length &&
       a.every(

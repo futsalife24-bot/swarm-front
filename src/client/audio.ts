@@ -112,16 +112,25 @@ const CUE_MERGE = 0.045,
 /** 素材をまだ読めていないときに代わりに鳴らす短い音の長さ（秒）。 */
 const CLICK_SECONDS = 0.035;
 /** 効果音の再生速度。操作音などは一定、それ以外は毎回わずかに揺らす。 */
-const playbackRate = (type: string) =>
+const playbackRate = (type: string, random: () => number = Math.random) =>
   ["menu", "equip", "unequip", "reload", "ready"].includes(type)
     ? 1
-    : 0.975 + Math.random() * 0.05;
+    : 0.975 + random() * 0.05;
 /**
- * 共通の枠に置く、自分の撃破音1音ぶんの席。音は出さない。
- * endAt（変更前に共通の枠で鳴っていた自分の撃破音が鳴り終わる時刻）を過ぎたら空く。
+ * 自分の撃破音（専用の枠）の再生速度とクリック音に使う乱数。分布は Math.random と同じ一様分布。
+ * 変更前に無かった音で Math.random を引くと、後に続く音（敵の声など）の再生速度、
+ * つまり鳴り終わって共通の枠から外れる時刻が変更前とずれる。それを避けるため、専用の枠の音だけ別の列から引く。
  */
-type KillSeat = { endAt: number; stop(): void };
-type Voice = AudioBufferSourceNode | KillSeat;
+const ownKillRandom = (() => {
+  let s = 0x2f6b4a91;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+})();
+type Voice = AudioBufferSourceNode;
 const isImpact = (type: string) =>
   type === "impact" ||
   ["impactShell", "impactHard", "impactSoft"].includes(type);
@@ -144,8 +153,9 @@ export class Sound {
   private ownKillWindow = { start: -Infinity, kills: 0, voices: 0 };
   /**
    * 自分の撃破音と、その開始予定時刻。共通の枠（voices）とは別に持つので、共通の枠が埋まっても止められない。
-   * 共通の枠には、変更前に自分の撃破音1音が入っていた時刻に、同じ長さの席（KillSeat）だけを置く。
-   * 席は変更前の1音と同じ順番で古い音を押し出し、同じ時刻に空くので、共通の枠に入る音・止まる音は変更前と同じになる。
+   * 共通の枠には、変更前に自分の撃破音1音が入っていた時刻に、その1音と同じ作り方の無音の音源（席）だけを置く。
+   * 席は変更前の1音と同じ順番で古い音を押し出し、変更前の1音と同じく、ブラウザの終了通知（onended）が届いたときに枠から外れる。
+   * 鳴り終わる時刻（時計）と終了通知が届く時刻は同じではない。通知が遅れれば、その間は変更前と同じく枠を占める。
    */
   private ownKillVoices = new Map<AudioBufferSourceNode, number>();
   /** 共通の枠（同時32音）。入れた順に並ぶ。 */
@@ -1023,17 +1033,13 @@ export class Sound {
     if (!c) return;
     const now = c.currentTime;
     // 変更前は、共有キーが空いていれば、ここで自分の撃破音1音が共通の枠に入っていた（満杯なら一番古い音を止めて）。
-    // 同じ条件で共有キーに刻み、同じ時刻・同じ長さの席を共通の枠に置く。こうすると、
+    // 同じ条件で共有キーに刻み、その1音と同じ素材・同じ時刻・同じ乱数の引き方で、音量0の音源（席）を共通の枠に置く。
+    // 席は変更前の1音と同じく終了通知（onended）で枠から外れるので、通知が遅れたときも含めて、
     // 直後の味方の撃破が1音にまとまる条件も、共通の枠で古い音（敵の声など）が押し出される順番も変更前と同じになる。
+    // 席が押し出されて止まっても無音なので、自分の撃破音（専用の枠）は止まらない。
     if (this.claim("kill", now, CUE_MERGE)) {
-      this.makeRoom(now);
-      const seconds =
-        this.buffers.get("kill")?.duration ??
-        Math.ceil(c.sampleRate * CLICK_SECONDS) / c.sampleRate;
-      this.voices.add({
-        endAt: now + seconds / playbackRate("kill"),
-        stop() {},
-      });
+      this.makeRoom();
+      this.voices.add(this.emit(c, "kill", 0, 0, now));
     }
     const audio = KILL_FEEL.audio,
       win = this.ownKillWindow;
@@ -1052,7 +1058,14 @@ export class Sound {
             break;
           }
       this.ownKillVoices.set(
-        this.emit(c, "kill", n ? gain * audio.extraVoiceGain : gain, 0, at),
+        this.emit(
+          c,
+          "kill",
+          n ? gain * audio.extraVoiceGain : gain,
+          0,
+          at,
+          ownKillRandom,
+        ),
         at,
       );
     }
@@ -1088,7 +1101,7 @@ export class Sound {
     // Per cue/source: pellets coalesce, but a shot never suppresses a hit or dodge.
     if (!this.claim(key, now, isImpact(type) ? IMPACT_MERGE : CUE_MERGE))
       return;
-    this.makeRoom(now);
+    this.makeRoom();
     const source = this.emit(c, type, gain, pan, now + delay);
     this.voices.add(source);
     if (monster) this.anomalyVoices.add(source);
@@ -1096,24 +1109,27 @@ export class Sound {
       this.menuVoices.add(source);
   }
   /**
-   * 共通の枠に1つ入れる前に呼ぶ。鳴り終わる時刻を過ぎた席を空け、それでも満杯なら一番古いものを止めて外す。
-   * 一番古いものが席なら外すだけで、自分の撃破音は止めない。
+   * 共通の枠に1つ入れる前に呼ぶ。満杯なら一番古いものを止めて外す（変更前の play と同じ）。
+   * 枠から外れるのは、ここで押し出されるときと、ブラウザの終了通知（onended）が届いたときだけ。
+   * 時計で鳴り終わる時刻を過ぎていても、通知が届くまでは枠に残る。一番古いものが席なら、無音の席が止まるだけ。
    */
-  private makeRoom(now: number) {
-    for (const voice of this.voices)
-      if ("endAt" in voice && voice.endAt <= now) this.voices.delete(voice);
+  private makeRoom() {
     if (this.voices.size < 32) return;
     const oldest = this.voices.values().next().value;
     oldest?.stop();
     if (oldest) this.voices.delete(oldest);
   }
-  /** 効果音1つを at の時刻に鳴らす予約をして、その音源を返す。どの枠に数えるかは呼び出し側が決める。 */
+  /**
+   * 効果音1つを at の時刻に鳴らす予約をして、その音源を返す。どの枠に数えるかは呼び出し側が決める。
+   * random は再生速度とクリック音に使う乱数（既定は Math.random）。
+   */
   private emit(
     c: AudioContext,
     type: string,
     gain: number,
     pan: number,
     at: number,
+    random: () => number = Math.random,
   ) {
     const source = c.createBufferSource(),
       g = c.createGain(),
@@ -1129,10 +1145,10 @@ export class Sound {
         ),
         d = b.getChannelData(0);
       for (let i = 0; i < d.length; i++)
-        d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3 * 0.15;
+        d[i] = (random() * 2 - 1) * (1 - i / d.length) ** 3 * 0.15;
       source.buffer = b;
     }
-    source.playbackRate.value = playbackRate(type);
+    source.playbackRate.value = playbackRate(type, random);
     g.gain.value = LEVELS[type] * Math.max(0, Math.min(1, gain));
     stereo.pan.value = pan;
     source.connect(g).connect(stereo).connect(this.master!);
