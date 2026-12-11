@@ -13,6 +13,12 @@ import { loadControlVoiceVolume } from "./control-voice-volume";
 import { backgroundMusic } from "./bgm";
 import { CombatAudio } from "./combat-audio";
 import {
+  combatCueGain,
+  KILL_FEEL,
+  killVoiceCap,
+  killVoiceCount,
+} from "./kill-feel";
+import {
   SoldierVoice,
   SOLDIER_VOICES,
   SOLDIER_PATH,
@@ -100,6 +106,31 @@ const BASE = `${import.meta.env.BASE_URL}assets/audio/se-v1/`;
 const SELECTED = `${import.meta.env.BASE_URL}assets/audio/selected-v1/`;
 const ROCKET_FINAL = `${import.meta.env.BASE_URL}assets/audio/rocket-final-v1/`;
 const AR_HIT = `${import.meta.env.BASE_URL}assets/audio/ar-hit-v1/`;
+/** 同じ key の効果音を1音にまとめる時間（秒）。命中音は少し長い。 */
+const CUE_MERGE = 0.045,
+  IMPACT_MERGE = 0.075;
+/** 素材をまだ読めていないときに代わりに鳴らす短い音の長さ（秒）。 */
+const CLICK_SECONDS = 0.035;
+/** 効果音の再生速度。操作音などは一定、それ以外は毎回わずかに揺らす。 */
+const playbackRate = (type: string, random: () => number = Math.random) =>
+  ["menu", "equip", "unequip", "reload", "ready"].includes(type)
+    ? 1
+    : 0.975 + random() * 0.05;
+/**
+ * 自分の撃破音（専用の枠）の再生速度とクリック音に使う乱数。分布は Math.random と同じ一様分布。
+ * 変更前に無かった音で Math.random を引くと、後に続く音（敵の声など）の再生速度、
+ * つまり鳴り終わって共通の枠から外れる時刻が変更前とずれる。それを避けるため、専用の枠の音だけ別の列から引く。
+ */
+const ownKillRandom = (() => {
+  let s = 0x2f6b4a91;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+})();
+type Voice = AudioBufferSourceNode;
 const isImpact = (type: string) =>
   type === "impact" ||
   ["impactShell", "impactHard", "impactSoft"].includes(type);
@@ -118,8 +149,18 @@ export class Sound {
   private loading?: Promise<void>;
   private decoding?: Promise<void>;
   private last = new Map<string, number>();
-  private voices = new Set<AudioBufferSourceNode>();
-  private menuVoices = new Set<AudioBufferSourceNode>();
+  /** 自分の撃破音の1回分。start から KILL_FEEL.audio.mergeWindow の間の撃破数と予約済みの音数。 */
+  private ownKillWindow = { start: -Infinity, kills: 0, voices: 0 };
+  /**
+   * 自分の撃破音と、その開始予定時刻。共通の枠（voices）とは別に持つので、共通の枠が埋まっても止められない。
+   * 共通の枠には、変更前に自分の撃破音1音が入っていた時刻に、その1音と同じ作り方の無音の音源（席）だけを置く。
+   * 席は変更前の1音と同じ順番で古い音を押し出し、変更前の1音と同じく、ブラウザの終了通知（onended）が届いたときに枠から外れる。
+   * 鳴り終わる時刻（時計）と終了通知が届く時刻は同じではない。通知が遅れれば、その間は変更前と同じく枠を占める。
+   */
+  private ownKillVoices = new Map<AudioBufferSourceNode, number>();
+  /** 共通の枠（同時32音）。入れた順に並ぶ。 */
+  private voices = new Set<Voice>();
+  private menuVoices = new Set<Voice>();
   private tracker = new CombatAudio();
   private soldier = new SoldierVoice();
   private anomaly = new AnomalyVoice();
@@ -823,6 +864,8 @@ export class Sound {
       this.voices.delete(voice);
       this.menuVoices.delete(voice);
     }
+    for (const voice of this.ownKillVoices.keys()) voice.stop();
+    this.ownKillVoices.clear();
   }
   /** Cancel speech immediately; the next snapshot is only a new baseline. */
   resetSpeech() {
@@ -893,19 +936,26 @@ export class Sound {
       id,
       active && this.effectsVolume > 0 && this.context?.state === "running",
     );
-    for (const cue of [...this.tracker.collect(w, active), ...calls]) {
+    const cues = [...this.tracker.collect(w, active), ...calls];
+    // 自分の撃破は数に応じて kill.wav を重ねる（他人の分は従来どおり1音）。
+    const ownKills = p
+      ? cues.filter((cue) => cue.type === "kill" && cue.owner === id).length
+      : 0;
+    let ownKillPlayed = false;
+    for (const cue of cues) {
       if (!p) continue;
       const dx = (cue.x ?? p.x) - p.x,
         dz = (cue.z ?? p.z) - p.z,
         d = Math.hypot(dx, dz),
         mine = cue.owner === id;
-      const gain =
-        mine &&
-        !isImpact(cue.type) &&
-        !["burst", "rocketBurst", "kill"].includes(cue.type)
-          ? 1
-          : 1 / (1 + (d / 13) ** 2);
+      const gain = combatCueGain(cue.type, d, mine, isImpact(cue.type));
       if (d > 85 && !mine) continue;
+      if (mine && cue.type === "kill") {
+        if (ownKillPlayed) continue;
+        ownKillPlayed = true;
+        this.playOwnKills(ownKills, gain, killVoiceCap(w));
+        continue;
+      }
       const pan = mine
         ? 0
         : Math.max(
@@ -972,35 +1022,115 @@ export class Sound {
     source.start();
     return true;
   }
-  play(type: string, gain = 1, pan = 0, key = type, delay = 0) {
+  /**
+   * 自分の撃破音。味方の撃破音（共有の "kill" キー）とは別に数えるので、味方の音に消されない。
+   * mergeWindow の間に届いた自分の撃破を合算し、規定の音数に足りない分だけを予約する。
+   * 音は共通の枠とは別の ownKillVoices に置く。敵の予告音などで共通の枠が埋まっても、
+   * 自分の撃破音が他の音に止められることはない。
+   */
+  private playOwnKills(kills: number, gain: number, cap: number) {
+    const c = this.audible("kill");
+    if (!c) return;
+    const now = c.currentTime;
+    // 変更前は、共有キーが空いていれば、ここで自分の撃破音1音が共通の枠に入っていた（満杯なら一番古い音を止めて）。
+    // 同じ条件で共有キーに刻み、その1音と同じ素材・同じ時刻・同じ乱数の引き方で、音量0の音源（席）を共通の枠に置く。
+    // 席は変更前の1音と同じく終了通知（onended）で枠から外れるので、通知が遅れたときも含めて、
+    // 直後の味方の撃破が1音にまとまる条件も、共通の枠で古い音（敵の声など）が押し出される順番も変更前と同じになる。
+    // 席が押し出されて止まっても無音なので、自分の撃破音（専用の枠）は止まらない。
+    if (this.claim("kill", now, CUE_MERGE)) {
+      this.makeRoom();
+      this.voices.add(this.emit(c, "kill", 0, 0, now));
+    }
+    const audio = KILL_FEEL.audio,
+      win = this.ownKillWindow;
+    if (now < win.start || now - win.start >= audio.mergeWindow)
+      Object.assign(win, { start: now, kills: 0, voices: 0 });
+    win.kills += kills;
+    const target = killVoiceCount(win.kills, cap);
+    for (let n = win.voices; n < target; n++) {
+      const at = now + Math.max(0, win.start + audio.voiceStagger * n - now);
+      // 専用の枠が埋まっていたら、鳴り始めている一番古い自分の撃破音を止める。鳴る前の音は止めない。
+      if (this.ownKillVoices.size >= audio.ownVoicePool)
+        for (const [voice, startAt] of this.ownKillVoices)
+          if (startAt <= now) {
+            voice.stop();
+            this.ownKillVoices.delete(voice);
+            break;
+          }
+      this.ownKillVoices.set(
+        this.emit(
+          c,
+          "kill",
+          n ? gain * audio.extraVoiceGain : gain,
+          0,
+          at,
+          ownKillRandom,
+        ),
+        at,
+      );
+    }
+    win.voices = Math.max(win.voices, target);
+  }
+  /** 効果音を鳴らせる状態なら AudioContext を返す。 */
+  private audible(type: string) {
     const c = this.context;
-    if (
-      !c ||
-      c.state !== "running" ||
-      this.effectsVolume <= 0 ||
-      document.hidden ||
-      !(type in LEVELS)
-    )
-      return;
+    return c &&
+      c.state === "running" &&
+      this.effectsVolume > 0 &&
+      !document.hidden &&
+      type in LEVELS
+      ? c
+      : undefined;
+  }
+  /** key の合流時間が空いていれば今の時刻を刻んで true。空いていなければ何もしない。 */
+  private claim(key: string, now: number, within: number) {
+    if (now - (this.last.get(key) ?? -Infinity) < within) return false;
+    this.last.set(key, now);
+    if (this.last.size > 256)
+      for (const [k, t] of this.last) if (now - t > 2) this.last.delete(k);
+    return true;
+  }
+  play(type: string, gain = 1, pan = 0, key = type, delay = 0) {
+    const c = this.audible(type);
+    if (!c) return;
     const now = c.currentTime;
     const monster = type.startsWith("anomaly:");
     // Missing voice assets stay silent; never replace a vocal with a click.
     if (monster && !this.buffers.has(type)) return;
     if (monster && this.anomalyVoices.size >= 2) return;
     // Per cue/source: pellets coalesce, but a shot never suppresses a hit or dodge.
-    if (
-      now - (this.last.get(key) ?? -Infinity) <
-      (isImpact(type) ? 0.075 : 0.045)
-    )
+    if (!this.claim(key, now, isImpact(type) ? IMPACT_MERGE : CUE_MERGE))
       return;
-    this.last.set(key, now);
-    if (this.last.size > 256)
-      for (const [k, t] of this.last) if (now - t > 2) this.last.delete(k);
-    if (this.voices.size >= 32) {
-      const oldest = this.voices.values().next().value;
-      oldest?.stop();
-      if (oldest) this.voices.delete(oldest);
-    }
+    this.makeRoom();
+    const source = this.emit(c, type, gain, pan, now + delay);
+    this.voices.add(source);
+    if (monster) this.anomalyVoices.add(source);
+    if (["menu", "equip", "unequip"].includes(type))
+      this.menuVoices.add(source);
+  }
+  /**
+   * 共通の枠に1つ入れる前に呼ぶ。満杯なら一番古いものを止めて外す（変更前の play と同じ）。
+   * 枠から外れるのは、ここで押し出されるときと、ブラウザの終了通知（onended）が届いたときだけ。
+   * 時計で鳴り終わる時刻を過ぎていても、通知が届くまでは枠に残る。一番古いものが席なら、無音の席が止まるだけ。
+   */
+  private makeRoom() {
+    if (this.voices.size < 32) return;
+    const oldest = this.voices.values().next().value;
+    oldest?.stop();
+    if (oldest) this.voices.delete(oldest);
+  }
+  /**
+   * 効果音1つを at の時刻に鳴らす予約をして、その音源を返す。どの枠に数えるかは呼び出し側が決める。
+   * random は再生速度とクリック音に使う乱数（既定は Math.random）。
+   */
+  private emit(
+    c: AudioContext,
+    type: string,
+    gain: number,
+    pan: number,
+    at: number,
+    random: () => number = Math.random,
+  ) {
     const source = c.createBufferSource(),
       g = c.createGain(),
       stereo = c.createStereoPanner();
@@ -1010,38 +1140,28 @@ export class Sound {
       // Tiny click during first-gesture decoding; no late combat audio backlog.
       const b = c.createBuffer(
           1,
-          Math.ceil(c.sampleRate * 0.035),
+          Math.ceil(c.sampleRate * CLICK_SECONDS),
           c.sampleRate,
         ),
         d = b.getChannelData(0);
       for (let i = 0; i < d.length; i++)
-        d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3 * 0.15;
+        d[i] = (random() * 2 - 1) * (1 - i / d.length) ** 3 * 0.15;
       source.buffer = b;
     }
-    source.playbackRate.value = [
-      "menu",
-      "equip",
-      "unequip",
-      "reload",
-      "ready",
-    ].includes(type)
-      ? 1
-      : 0.975 + Math.random() * 0.05;
+    source.playbackRate.value = playbackRate(type, random);
     g.gain.value = LEVELS[type] * Math.max(0, Math.min(1, gain));
     stereo.pan.value = pan;
     source.connect(g).connect(stereo).connect(this.master!);
-    this.voices.add(source);
-    if (monster) this.anomalyVoices.add(source);
-    if (["menu", "equip", "unequip"].includes(type))
-      this.menuVoices.add(source);
     source.onended = () => {
       this.voices.delete(source);
+      this.ownKillVoices.delete(source);
       this.anomalyVoices.delete(source);
       this.menuVoices.delete(source);
       source.disconnect();
       g.disconnect();
       stereo.disconnect();
     };
-    source.start(now + delay);
+    source.start(at);
+    return source;
   }
 }
