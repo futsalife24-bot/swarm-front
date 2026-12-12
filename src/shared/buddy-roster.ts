@@ -27,6 +27,13 @@ export const BUDDY_RANK_TABLE = {
   skillRadius: { S: 1.25, A: 1.12, B: 1, C: 0.9, D: 0.8 },
   /** 効果基礎持続の倍率。 */
   effectDuration: { S: 1.3, A: 1.15, B: 1, C: 0.85, D: 0.7 },
+  /**
+   * 接地移動の巡航速度（ワールド単位/s、「移」軸）。2026-12-05 試作（ヒトミ先行）。
+   * 兵士の巡航 7（MOVE_SPEED.walk）の 0.9/0.8/0.7/0.6/0.5 倍。並走は保証しない
+   * （遅れも個性）が、A以上は地上の敵（アリ4.1・クモ4.8）より速く寄れる。
+   * 接地移動を有効化した個体だけが読む（buddy-locomotion の BUDDY_GROUND_MOVEMENT）。
+   */
+  cruiseSpeed: { S: 6.3, A: 5.6, B: 4.9, C: 4.2, D: 3.5 },
 } as const satisfies Record<string, Record<BuddyRank, number>>;
 
 /** 配分。ヨスガ・トバリ・オリハは暫定。 */
@@ -92,6 +99,10 @@ export function buddySkillRadius(id: BuddyId, base: number, stage: number) {
     BUDDY_RANK_TABLE.skillRadius[BUDDY_RANKS[id].range] *
     stageRadius(stage)
   );
+}
+/** 接地移動の巡航速度（単位/s）。換算はここ1か所。 */
+export function buddyCruiseSpeed(id: BuddyId) {
+  return BUDDY_RANK_TABLE.cruiseSpeed[BUDDY_RANKS[id].move];
 }
 /** 効果軸だけを掛けた持続（段階は掛けない）。 */
 export function buddyEffectDuration(id: BuddyId, base: number) {
