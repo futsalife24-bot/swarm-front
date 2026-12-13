@@ -237,6 +237,7 @@ export class PleatProcedural {
     cool: number,
     color?: T.Color,
     id = slot,
+    impact = 0,
   ) {
     dt = T.MathUtils.clamp(dt, 0, 0.05);
     const up = this.up.set(state.up.x, state.up.y, state.up.z).normalize();
@@ -405,7 +406,7 @@ export class PleatProcedural {
     if (v.stale >= interval - 1e-6) {
       v.stale = 0;
       this.detail.posed++;
-      this.pose(v, scale, transform, charge, attack);
+      this.pose(v, scale, transform, charge, attack, charge > 0 ? 0 : impact);
       this.batch.setProceduralPose(slot, this.skin);
     }
     this.batch.setTransform(slot, transform, color);
@@ -416,6 +417,7 @@ export class PleatProcedural {
     transform: T.Matrix4,
     charge: number,
     attack: number,
+    impact: number,
   ) {
     const inverse = this.inverse.copy(transform).invert();
     this.rest.world.forEach((m, i) => this.posed[i].copy(m));
@@ -432,13 +434,15 @@ export class PleatProcedural {
         .setFromAxisAngle(
           this.axis,
           (rear ? v.lag : -v.lag * 0.55) +
+            (rear ? -0.08 : 0.16) * impact +
             (name.startsWith("mantle")
               ? -0.1 * charge
               : 0.1 * charge - 0.16 * attack),
         )
         .multiply(this.rotations[i]);
       const p = this.v.copy(this.positions[i]);
-      if (name === "keel" || name.startsWith("breast")) p.z -= 0.22 * attack;
+      if (name === "keel" || name.startsWith("breast"))
+        p.z += 0.13 * impact - 0.22 * attack;
       this.posed[i].compose(p, q, this.scales[i]);
     }
     this.legs.forEach((leg, i) => {

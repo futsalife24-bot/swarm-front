@@ -78,7 +78,11 @@ import {
   menuCardForDestination,
 } from "./menu-card-transition";
 import { openWeaponWorkshop } from "./weapon-workshop-ui";
-import { showOperationCue, cancelOperationCue } from "./operation-cue";
+import {
+  showOperationCue,
+  cancelOperationCue,
+  dismissSortie,
+} from "./operation-cue";
 import { mountTitleMotion, trackTitleAction } from "./title-motion";
 import { startArmoryTour } from "./armory-tour";
 import { openTutorialGuide } from "./tutorial-guide";
@@ -1676,6 +1680,8 @@ function frame(now: number) {
       screen === "collection" ||
       tutorialStage?.canControl === true);
   controls.setScopeAvailable(controls.enabled && !!world?.players[0]?.hp);
+  if (controls.enabled && (controls.input.fire || controls.scoped))
+    dismissSortie();
   buddySkill.update(
     screen === "battle" ? world : null,
     "solo",

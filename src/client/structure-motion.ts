@@ -56,6 +56,8 @@ export function foundryBarrageSample(age: number) {
 export type StructureInput = HoundVisualInput & {
   modelScale?: number;
   pleat?: PleatPose;
+  /** Render-only hit impulse. Never drives locomotion or the attack timeline. */
+  impact?: number;
   slot: number;
   calyx?: import("../shared/calyx").CalyxAttack;
   harrow?: import("../shared/harrow").HarrowAttack;
@@ -382,7 +384,16 @@ export class StructureMotion {
       if (source.instanceColor) source.getColorAt(e.slot, this.color);
       else this.color.set(0xffffff);
       if (e.pleat && this.pleat) {
-        this.pleat.update(i, e.pleat, dt, e.wind, e.cool, this.color, e.id);
+        this.pleat.update(
+          i,
+          e.pleat,
+          dt,
+          e.wind,
+          e.cool,
+          this.color,
+          e.id,
+          e.impact,
+        );
         if (source.visible) source.setMatrixAt(e.slot, this.zero);
         return;
       }

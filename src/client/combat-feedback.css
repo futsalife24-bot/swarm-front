@@ -1,0 +1,91 @@
+.combat-feedback {
+  position: absolute;
+  left: var(--view-center-x, 50%);
+  top: var(--view-center-y, 50%);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.combat-mark {
+  position: absolute;
+  inset: -24px auto auto -24px;
+  width: 48px;
+  height: 48px;
+  color: white;
+  filter: drop-shadow(0 1px 1px var(--field-metal));
+  stroke-width: 2.6;
+}
+.combat-mark[data-mark="hit"] .combat-tip {
+  display: none;
+}
+.combat-mark[data-mark="kill"] {
+  color: var(--gold);
+  stroke-width: 3.5;
+}
+.combat-tip {
+  stroke: white;
+  stroke-width: 1.7;
+}
+.combat-combo,
+.combat-assist {
+  position: fixed;
+  top: clamp(74px, 19vh, 130px);
+  padding: 2px 14px 3px 8px;
+  color: white;
+  font:
+    800 12px/1.15 system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px black;
+  border-left: 3px solid var(--accent);
+  background: linear-gradient(
+    96deg,
+    var(--field-metal),
+    color-mix(in srgb, var(--field-metal) 75%, transparent) 72%,
+    transparent
+  );
+  transform-origin: right center;
+}
+.combat-combo {
+  --accent: white;
+  right: calc(50% + clamp(64px, 12vw, 180px));
+}
+.combat-combo b {
+  font:
+    italic 900 23px/1.1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  margin-right: 6px;
+  letter-spacing: -0.04em;
+}
+.combat-combo[data-tier="2"] {
+  --accent: var(--field-light);
+}
+.combat-combo[data-tier="3"] {
+  --accent: var(--field-amber);
+}
+.combat-combo:is([data-tier="4"], [data-tier="5"]) {
+  --accent: var(--gold);
+  border-inline-start: 6px double var(--accent);
+}
+.combat-combo[data-tier="5"] {
+  box-shadow: inset 0 -2px var(--gold);
+  text-shadow:
+    0 0 5px var(--field-amber),
+    0 1px 2px black;
+}
+.combat-assist {
+  left: calc(50% + clamp(58px, 11vw, 166px));
+  --accent: var(--field-light);
+  color: var(--accent);
+}
+@media (max-height: 420px) {
+  .combat-combo,
+  .combat-assist {
+    font-size: 11px;
+  }
+  .combat-combo b {
+    font-size: 19px;
+  }
+}

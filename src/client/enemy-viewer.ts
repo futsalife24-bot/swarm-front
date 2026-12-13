@@ -14,9 +14,12 @@ import {
 } from "./hound-motion";
 import { STRUCTURE_ASSETS } from "./structure-motion";
 import type { StructureVisualKind } from "./structure-motion";
+import { applyGroundedRecoil, hasImpactPose } from "./combat-reaction";
+import { PleatProcedural } from "./pleat-procedural";
 import { FoundryWormView, FOUNDRY_WORM_ASSET } from "./foundry-worm";
 import {
   ReportEffects,
+  reportImpact,
   reportPose,
   reportWorm,
   type ReportMotion,
@@ -68,6 +71,16 @@ export function createEnemyViewer(host: HTMLElement) {
     last = 0,
     still = false;
   let selectedHarrowAttack: HoundClip | undefined;
+  let reacting = false;
+  let pleat: PleatProcedural | undefined;
+  const restingPleat = {
+    body: { x: 0, y: 0.8, z: 0 },
+    up: { x: 0, y: 1, z: 0 },
+    forward: { x: 0, y: 0, z: -1 },
+    scale: 1,
+  };
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const tint = new T.Color();
   const effects = new ReportEffects();
   scene.add(effects.root);
   const transform = new T.Matrix4();
@@ -117,7 +130,23 @@ export function createEnemyViewer(host: HTMLElement) {
           : 0,
       );
       transform.setPosition(0, pose.height, "z" in pose ? (pose.z ?? 0) : 0);
-      motion.setTransform(0, transform);
+      if (reacting) {
+        const { hurt, pulse } = reportImpact(
+          kind,
+          time,
+          reduced.matches ||
+            document.documentElement.dataset.menuReducedMotion === "true",
+        );
+        tint.setHex(hurt ? 0xffe8b0 : 0xffffff);
+        if (kind === "crawler") {
+          pleat ??= new PleatProcedural(motion);
+          pleat.beginFrame();
+          pleat.update(0, restingPleat, 0, 0, 0, tint, 0, pulse);
+        } else {
+          applyGroundedRecoil(transform, pulse);
+          motion.setTransform(0, transform, tint);
+        }
+      } else motion.setTransform(0, transform, tint.setHex(0xffffff));
       motion.finish(1);
       if (kind === "harrow" && harrowDistance > 0) {
         const { center, distance } = harrowFraming(pose);
@@ -232,6 +261,7 @@ export function createEnemyViewer(host: HTMLElement) {
     bastion = undefined;
     motion?.dispose();
     motion = undefined;
+    pleat = undefined;
     for (const child of [...model.children]) {
       if (child instanceof T.Mesh) child.geometry.dispose();
       model.remove(child);
@@ -240,6 +270,7 @@ export function createEnemyViewer(host: HTMLElement) {
   return {
     show(selectedKind: ReportEnemyKind, worm = false) {
       kind = selectedKind;
+      reacting = false;
       mode = "idle";
       selectedHarrowAttack = undefined;
       time = 0;
@@ -370,13 +401,14 @@ export function createEnemyViewer(host: HTMLElement) {
             if (ticket === generation) host.dataset.asset = "error";
           });
     },
-    play(next: ReportMotion, attack?: HoundClip) {
-      if (still) return;
-      mode = next;
+    play(next: ReportMotion | "impact", attack?: HoundClip) {
+      if (still || (next === "impact" && !hasImpactPose(kind))) return;
+      reacting = next === "impact";
+      mode = next === "impact" ? "idle" : next;
       selectedHarrowAttack = next === "attack" ? attack : undefined;
       time = 0;
       last = 0;
-      host.dataset.motion = mode;
+      host.dataset.motion = next;
       if (foundry) foundry.root.position.z = 0;
       if (kind === "harrow" && motion) {
         fitSpecimen();

@@ -1,5 +1,7 @@
 import { FRONT_TRADEOFFS, hasFrontTradeoff } from "../shared/front-tradeoffs";
 import { FrontEnemyMotion } from "./front-enemy-motion";
+import { CombatFeedback } from "./combat-feedback";
+import { applyGroundedRecoil, impactPulse } from "./combat-reaction";
 import { EnemyGait } from "./enemy-gait";
 import { BuddyVisuals } from "./buddy-visuals";
 import { CalyxEffects } from "./calyx-effects";
@@ -227,6 +229,10 @@ export function poseSoldier(
   gun.rotation.x = -0.65 * tuck;
 }
 export class Renderer {
+  private readonly feedback = new CombatFeedback();
+  private readonly reducedQuery = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  );
   private readonly frontalArmor = new T.Mesh(
     new T.RingGeometry(
       0.85,
@@ -393,8 +399,14 @@ export class Renderer {
     { key: string; paths: WarningPoint[][] }
   >();
   houndWarnings: T.InstancedMesh;
-  effects: { x: number; y: number; z: number; life: number; size: number }[] =
-    [];
+  effects: {
+    x: number;
+    y: number;
+    z: number;
+    life: number;
+    size: number;
+    angle?: number;
+  }[] = [];
   combat = new CombatEffects(this.scene);
   spawnEffects = new EnemySpawnEffects(this.scene);
   lastEvent = 0;
@@ -423,12 +435,24 @@ export class Renderer {
   // than keeping a few dozen around.
   floaters: {
     el: HTMLElement;
+    lift: number;
+    halfWidth: number;
+    screenX: number;
+    screenY: number;
     x: number;
     y: number;
     z: number;
     life: number;
   }[] = [];
   spare: HTMLElement[] = [];
+  private damageProjection = new T.Vector3();
+  private clearDamage() {
+    for (const f of this.floaters) {
+      f.el.remove();
+      this.spare.push(f.el);
+    }
+    this.floaters.length = 0;
+  }
   showDamage(
     x: number,
     y: number,
@@ -443,12 +467,26 @@ export class Renderer {
     el.className =
       "damage-number" + (mine ? "" : " ally") + (heal ? " heal" : "");
     this.damageLayer.append(el);
-    this.floaters.push({ el, x, y, z, life: 0.75 });
+    this.floaters.push({
+      el,
+      x,
+      y,
+      z,
+      life: 0.75,
+      lift: 0,
+      // Allow for 17px bold digits and their shadow without reading layout.
+      halfWidth: mine && !heal ? el.textContent.length * 6 + 3 : 0,
+      screenX: NaN,
+      screenY: NaN,
+    });
   }
   // Anchored to the world point, so turning the camera does not slide the
   // numbers off the enemy that earned them.
   drawDamage(dt: number) {
     if (!this.floaters.length) return;
+    // lookAt() has changed this frame's rotation. WebGLRenderer does not
+    // update the world-to-camera matrix until after the HUD is positioned.
+    this.camera.updateMatrixWorld();
     // resize() owns the full-window canvas; avoid forcing layout after HUD writes.
     const w = this.viewportWidth,
       h = this.viewportHeight;
@@ -462,18 +500,45 @@ export class Renderer {
         continue;
       }
       const age = 1 - f.life / 0.75;
-      const v = new T.Vector3(f.x, f.y + age * 1.4, f.z).project(this.camera);
+      const v = this.damageProjection
+        .set(f.x, f.y + age * 1.4, f.z)
+        .project(this.camera);
       if (v.z > 1) {
+        f.screenX = NaN;
         f.el.style.opacity = "0";
         continue;
       }
+      const x = ((v.x + 1) / 2) * w;
+      const y = ((1 - v.y) / 2) * h;
+      // Recheck as the player turns. Never drop a lifted number back down.
+      const dx = Math.abs(x - w / 2);
+      const dy = y - h / 2;
+      if (f.halfWidth && dx < 40 && Math.abs(dy) < 32)
+        f.lift = Math.max(f.lift, dy + 32);
+      f.screenX = x;
+      const anchor =
+        y - f.lift - (f.lift && !this.combat.reduced ? age * 24 : 0);
+      f.screenY = anchor;
+      // Newest first. Let neighbouring numbers rise independently, but
+      // separate a cluster vertically rather than drawing a single long value.
+      if (f.halfWidth) {
+        for (let j = this.floaters.length - 1; j > i; j--) {
+          const other = this.floaters[j];
+          if (
+            other.halfWidth &&
+            Math.abs(other.screenX - x) < other.halfWidth + f.halfWidth &&
+            Math.abs(other.screenY - f.screenY) < 22
+          ) {
+            f.screenY = other.screenY - 22;
+          }
+        }
+      }
       f.el.style.transform =
-        "translate(-50%,-50%) translate(" +
-        ((v.x + 1) / 2) * w +
-        "px," +
-        ((1 - v.y) / 2) * h +
-        "px)";
-      f.el.style.opacity = String(Math.min(1, f.life * 3));
+        "translate(-50%,-50%) translate(" + x + "px," + f.screenY + "px)";
+      // Fade the oldest stacked values as they approach the objective panel.
+      const clearance =
+        f.screenY < anchor && dx < 76 ? Math.max(0, (f.screenY - 62) / 20) : 1;
+      f.el.style.opacity = String(Math.min(1, f.life * 3, clearance));
     }
   }
   caveLamp = new T.PointLight(0xffd9aa, 55, 28, 1.5);
@@ -875,6 +940,7 @@ export class Renderer {
     rx = 0,
     ry = 0,
     walkingGround?: Block[],
+    impact = 0,
   ) {
     this.dummy.position.set(x, y, z);
     this.dummy.scale.set(sx, sy, sz);
@@ -901,6 +967,7 @@ export class Renderer {
       }
     }
     this.dummy.updateMatrix();
+    if (impact) applyGroundedRecoil(this.dummy.matrix, impact);
     mesh.setMatrixAt(i, this.dummy.matrix);
   }
   resize() {
@@ -1026,6 +1093,14 @@ export class Renderer {
     if (renderDt === null) return;
     dt = renderDt;
     const local = w?.players.find((p) => p.id === id);
+    const reduced =
+      document.documentElement.dataset.menuReducedMotion === "true" ||
+      !!this.reducedQuery?.matches;
+    this.feedback.begin(
+      w,
+      id,
+      draw && animate && w?.phase === "battle" && !this.drone?.enabled,
+    );
     this.frontalArmor.visible =
       !!local &&
       local.hp > 0 &&
@@ -1038,6 +1113,8 @@ export class Renderer {
     if (this.adaptiveQuality.update(dt, animate && !!local, this.frameRate))
       this.resize();
     this.combat.detail = this.quality * this.adaptiveQuality.scale;
+    this.combat.reduced = reduced;
+    this.combat.localPlayer = local?.id;
     this.combat.budget = this.combat.detail < 0.9 ? 120 : 180;
     if (local) this.combat.origin.set(local.x, local.y ?? 0, local.z);
     const droneActive =
@@ -1093,12 +1170,14 @@ export class Renderer {
     this.frames.push(dt * 1000);
     if (this.frames.length > 600) this.frames.shift();
     if (w && w.run !== this.run) {
+      this.clearDamage();
       this.projectileWarningCache.clear();
       this.clearFoundryWorms();
       this.foundryTime = w.time;
       this.run = w.run;
       this.playerAccentSlots.clear();
       this.lastEvent = 0;
+      this.effects.length = 0;
       this.visual.clear();
       this.gait.clear();
       this.crawlerAim.clear();
@@ -1302,6 +1381,7 @@ export class Renderer {
         let n = 0;
         for (const authority of visibleEnemies.filter((e) => e.kind === kind)) {
           const e = this.enemyMotion.sample(authority);
+          const impact = impactPulse(e, reduced);
           const foundryAttack = e.foundry?.attack;
           const landing =
             foundryAttack?.kind === "foundry-leap"
@@ -1401,6 +1481,7 @@ export class Renderer {
               slot: n,
               modelScale: e.kind === "boss" ? enemySize(e) : undefined,
               pleat: e.pleat,
+              impact,
               calyx: e.calyx,
               harrow: e.harrow,
               harrowAirborne: e.harrowAirborne,
@@ -1538,6 +1619,7 @@ export class Renderer {
             e.kind === "harrow" && !e.harrowAirborne && !e.harrow
               ? activeMap.blocks
               : undefined,
+            crawlerAttacking ? 0 : impact,
           );
           mesh.setColorAt(
             n++,
@@ -1892,6 +1974,7 @@ export class Renderer {
       syncDynamicInstances(this.powderDrops);
       for (const e of w.events.filter((e) => e.id > this.lastEvent)) {
         this.lastEvent = Math.max(this.lastEvent, e.id);
+        this.feedback.observe(e, w);
         const shooter = e.owner ? this.players.get(e.owner) : undefined;
         const trooper = shooter?.userData.trooper as
           StandardTrooper | undefined;
@@ -1914,6 +1997,7 @@ export class Renderer {
                     : undefined,
               }
             : undefined,
+          e.owner ? w.front?.players[e.owner]?.levels : undefined,
         );
         if (e.type === "kill") {
           for (let n = 0; n < 4 && this.effects.length < 100; n++)
@@ -1977,11 +2061,7 @@ export class Renderer {
       this.crawlerAim.clear();
       this.structures.get("crawler")?.controller.states.clear();
       this.effects.length = 0;
-      for (const f of this.floaters) {
-        f.el.remove();
-        this.spare.push(f.el);
-      }
-      this.floaters.length = 0;
+      this.clearDamage();
       this.houndVisualInputs.length = 0;
       for (const inputs of this.structureInputs.values()) inputs.length = 0;
       this.cameraAnchor.x = this.cameraAnchor.z = 0;
@@ -2015,23 +2095,36 @@ export class Renderer {
     ])
       syncDynamicInstances(beam);
     this.effects.forEach((e, i) => {
-      e.life -= dt;
-      e.y += dt * 2;
+      const age = 0.45 - e.life;
+      e.life = Math.max(0, e.life - (animate ? dt : 0));
+      const next = 0.45 - e.life;
+      const angle = (e.angle ??= i * 2.399963);
+      const spread = reduced
+        ? 0
+        : (Math.exp(-age * 6) - Math.exp(-next * 6)) * 1.45;
+      e.x += Math.cos(angle) * spread;
+      e.z += Math.sin(angle) * spread;
+      if (!reduced)
+        e.y += (next - age) * (3.6 + Math.sin(angle) - 9.8 * (age + next));
+      const spin = reduced ? 0 : next * 13;
       this.instance(
         this.particles,
         i,
         e.x,
         e.y,
         e.z,
-        e.size * e.life,
-        e.size * e.life,
-        e.size * e.life,
+        e.size * e.life * 0.62,
+        e.size * e.life * 1.35,
+        e.size * e.life * 0.45,
+        angle + spin,
+        spin,
       );
     });
     this.particles.count = this.effects.length;
     syncDynamicInstances(this.particles);
     this.effects = this.effects.filter((e) => e.life > 0);
     this.drawDamage(dt);
+    this.feedback.draw(this.damageLayer, reduced);
     for (const [kind, debug] of this.enemyGlbDebug)
       debug.sync(this.enemies.get(kind as Enemy["kind"])!);
     this.houndDebug?.sync(

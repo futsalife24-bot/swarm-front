@@ -2,6 +2,7 @@ import { ENEMY_REPORT_INTRO_TEXT } from "./control-voice-lines";
 import { MediaVolume } from "./media-volume";
 import { backgroundMusic } from "./bgm";
 import { menuAnalyze } from "./menu-effects";
+import { hasImpactPose } from "./combat-reaction";
 import { showModalAfterFullscreen } from "./landscape";
 import {
   ENEMY_REPORT_NAMES,
@@ -109,6 +110,12 @@ export function openBestiary(
     '<div class="motion-buttons"><button type="button" data-motion="move" aria-pressed="false" disabled>移動を見る</button><button type="button" data-motion="attack" aria-pressed="false" disabled>攻撃を見る</button><button type="button" data-motion="idle" aria-pressed="true" disabled>待機を見る</button><select class="harrow-attack-picker" aria-label="HARROWの攻撃を選択" hidden><option value="">全攻撃を連続再生</option><option value="Dash">短距離ダッシュ</option><option value="Threat">山なり弾</option><option value="Snipe">直射弾</option><option value="Spin">低姿勢回転</option><option value="Takeoff">離陸 A</option><option value="TakeoffB">離陸 B</option><option value="TakeoffC">離陸 C</option><option value="TakeoffD">離陸 D</option><option value="AirThreat">空中山なり弾</option><option value="BombPass">爆撃通過</option><option value="Dive">爪先行急降下</option></select></div><p class="motion-status" role="status">モデルを読み込み中…</p>';
   viewport.after(playback);
   const status = playback.querySelector<HTMLElement>(".motion-status")!;
+  const impactButton = document.createElement("button");
+  impactButton.type = "button";
+  impactButton.dataset.motion = "impact";
+  impactButton.textContent = "被弾を見る";
+  impactButton.hidden = true;
+  playback.querySelector(".motion-buttons")!.append(impactButton);
   const motionButtons =
     playback.querySelectorAll<HTMLButtonElement>("[data-motion]");
   const harrowPicker = playback.querySelector<HTMLSelectElement>(
@@ -144,7 +151,9 @@ export function openBestiary(
                 ? "移動モーションを再生中"
                 : viewport.dataset.motion === "attack"
                   ? "攻撃モーションを繰り返し再生中"
-                  : "待機モーションを再生中";
+                  : viewport.dataset.motion === "impact"
+                    ? "被弾時の反応を繰り返し再生中"
+                    : "待機モーションを再生中";
   }
   const playbackObserver = new MutationObserver(syncPlayback);
   playbackObserver.observe(viewport, {
@@ -155,7 +164,7 @@ export function openBestiary(
     (button) =>
       (button.onclick = () =>
         viewer?.play(
-          button.dataset.motion as "idle" | "move" | "attack",
+          button.dataset.motion as "idle" | "move" | "attack" | "impact",
           (harrowPicker.value || undefined) as HoundClip | undefined,
         )),
   );
@@ -198,6 +207,7 @@ export function openBestiary(
     const revealed = enemyReportRevealed(key, state, options.clearedStages);
     identification.select(key, revealed ? state : undefined);
     harrowPicker.hidden = key !== "harrow" || !revealed;
+    impactButton.hidden = !revealed || !hasImpactPose(key);
     harrowPicker.value = "";
     const name = ENEMY_REPORT_NAMES[key];
     const [role, attack, movement] = entries[key];

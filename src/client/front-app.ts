@@ -80,7 +80,11 @@ import { homeMarkup } from "./home-screen";
 import { mountTitleMotion } from "./title-motion";
 import { openOperationPicker } from "./operation-picker";
 import { navigateMenu, returnToMenuCard } from "./menu-route";
-import { showOperationCue, cancelOperationCue } from "./operation-cue";
+import {
+  showOperationCue,
+  cancelOperationCue,
+  dismissSortie,
+} from "./operation-cue";
 import {
   ensureTutorialFlags,
   hasClearedNormalStage,
@@ -226,6 +230,7 @@ let ready = false,
   previous = performance.now(),
   actionLockUntil = 0,
   choiceFeedbackUntil = 0,
+  selectionHint = false,
   noticeUntil = 0,
   loadSerial = 0,
   requestSerial = 0;
@@ -310,14 +315,17 @@ function leave() {
   $("pause").hidden = true;
   home();
 }
-function notice(text: string, seconds = 3) {
+function notice(text: string, seconds = 3, duringSelection = false) {
+  selectionHint = duringSelection;
   $("rebuild-notice").textContent = text;
   $("rebuild-notice").hidden = false;
   noticeUntil = performance.now() + seconds * 1000;
 }
 /** 生存側の初回ガイド（G2・G11〜G14・G16）。1行の案内は既存の通知欄に出す（止めない）。 */
 const guide = (key: Parameters<typeof showFirstGuide>[0]) =>
-  showFirstGuide(key, sound, (text) => notice(text, 6));
+  showFirstGuide(key, sound, (text) =>
+    notice(text, 6, key === "card" || key === "fusion"),
+  );
 function home() {
   cancelOperationCue();
   document.body.classList.remove("playtest");
@@ -1673,7 +1681,8 @@ function frame(time: number) {
     available: controls.scopeAvailable,
     scoped: controls.scoped,
   });
-  if (time > noticeUntil) $("rebuild-notice").hidden = true;
+  if (time > noticeUntil || (selectionHint && info?.phase !== "selection"))
+    $("rebuild-notice").hidden = true;
   if (screen === "battle" && ready && world && info) {
     if (
       (info.phase === "victory" || info.phase === "defeat") &&
@@ -1730,6 +1739,7 @@ function frame(time: number) {
       rewardText = rewardStatus.text;
     }
     paintOverlay();
+    if (active && (controls.input.fire || controls.scoped)) dismissSortie();
     paintBattle();
     $("revive").hidden = world.players.length <= 1;
     updateCooldowns(world, id, world.players.length <= 1);
