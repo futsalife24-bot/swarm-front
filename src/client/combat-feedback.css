@@ -1,5 +1,11 @@
+/* In front.html the world labels precede the HUD and touch controls.
+   Keep their text readable even when a blast hits behind a button. */
+.front-game #damage {
+  z-index: auto;
+}
 .combat-feedback {
   position: absolute;
+  z-index: 1;
   left: var(--view-center-x, 50%);
   top: var(--view-center-y, 50%);
   pointer-events: none;

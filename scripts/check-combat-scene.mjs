@@ -299,6 +299,36 @@ try {
         (stage) => window.review.strike(stage),
         name,
       );
+      if (name === "hit") {
+        // A wide blast may put a number anywhere. Check actual paint order
+        // at the control centres without changing the user's layout.
+        const covered = await page.evaluate(() => {
+          const probe = document
+            .querySelector(".damage-number")
+            .cloneNode(true);
+          probe.style.pointerEvents = "auto";
+          document.querySelector("#damage").append(probe);
+          try {
+            return ["#scope", "#fire", ".vitals", "#minimap"].filter((sel) => {
+              const el = document.querySelector(sel);
+              const r = el.getBoundingClientRect();
+              const x = r.x + r.width / 2,
+                y = r.y + r.height / 2;
+              probe.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
+              const previous = el.style.pointerEvents;
+              el.style.pointerEvents = "auto";
+              const stack = document.elementsFromPoint(x, y);
+              el.style.pointerEvents = previous;
+              return (
+                !stack.includes(el) || stack.indexOf(probe) < stack.indexOf(el)
+              );
+            });
+          } finally {
+            probe.remove();
+          }
+        });
+        assert.deepEqual(covered, []);
+      }
       const bounds = await page.evaluate(() => {
         const box = (sel) =>
           document.querySelector(sel)?.getBoundingClientRect();
