@@ -1,3 +1,10 @@
+## 2026-12-14　[Androidのサイト連携 #539](https://github.com/futsalife24-bot/swarm-front/pull/539) を既存サイトへ反映
+
+12月14日6時33分（日本時間）、[公開元 f0bae998](https://github.com/futsalife24-bot/swarm-front/commit/f0bae998270e86421335b964ac7995840d24c42d) から [連携ファイル](https://swarm-front.melosalife-24.workers.dev/.well-known/assetlinks.json) を反映。正式署名のAndroidアプリ1件に限定。従来の起動先・マニフェスト・セーブ仕様に変更はない。アプリ本体は一般配布していない。
+
+- 正式版1.0.0を既存のアプリと同居させた検証専用のXiaomi 11T Proで、Chromeと正式版を完全終了した3回すべて、タップ前から横向き・固定バーなし・テストセーブ一致。初回の読み込み中にChromeの一時通知あり。ロビーから基地へ行って戻る間も同じページで全画面を維持。
+- ホーム用の起動先を指定した試験。古い `/front` の登録自体、ホームアイコンの手押し、タスク一覧の絵柄、新たな進行の相互書き込みは未確認。旧登録は自動で置き換わらない。[確認条件と配信記録](evidence/android-site-link-20261214/release.md)。
+
 ## 2026-12-14　[ロビーのタップ表示修正 #537](https://github.com/futsalife24-bot/swarm-front/pull/537) を本番公開
 
 12月14日0時28分（日本時間）、[通常ホーム](https://swarm-front.melosalife-24.workers.dev/) に反映。実装 `0b7334074c0b70f4f2e221da3a33c2c5c145a03b` と[通常マージ後の公開元](https://github.com/futsalife24-bot/swarm-front/commit/d17e48fc9ed06197e51af9af0294315f14ec360f) `d17e48fc9ed06197e51af9af0294315f14ec360f` のファイルは一致。既存の `swarm-front` Worker は `ddd0ffd4-9dc1-4c98-814d-d21c33abb16d` から `56fde5f4-d15f-49ed-80b8-c8b1b74a8b28` に切り替わり、配信率100％。設定・契約・保存形式は変更していない。公開前の12月13日UTC 00時から14時49分16秒までの全Workersの利用量はリクエスト265件、エラー0件、サブリクエスト307件。
