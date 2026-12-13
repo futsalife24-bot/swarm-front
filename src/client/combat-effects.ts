@@ -1,8 +1,12 @@
 import { cleanCapture } from "./clean-capture";
+import { hasImpactPose } from "./combat-reaction";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { FrontElement } from "../shared/front-elements";
-import type { FrontShotVisual } from "../shared/front-combat";
+import type {
+  FrontPlayerCombat,
+  FrontShotVisual,
+} from "../shared/front-combat";
 import type { Event, Projectile, World } from "../shared/game";
 import { pixelImpactTextures } from "./pixel-impact";
 import { pixelDustTexture, pixelFireTexture } from "./pixel-particles";
@@ -14,6 +18,32 @@ const sphere = new T.IcosahedronGeometry(1, 1);
 const blastSphere = new T.SphereGeometry(1, 32, 20);
 const ring = new T.RingGeometry(0.97, 1, 64);
 const tataraWave = new T.RingGeometry(0.925, 1, 48);
+// A broken rim and eight tapering slivers in a single mesh. The open center
+// leaves nearby enemies and the next target visible even in a chain.
+const fracture = (() => {
+  const vertices: number[] = [];
+  const point = (a: number, r: number) =>
+    vertices.push(Math.cos(a) * r, Math.sin(a) * r, 0);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + 0.15;
+    point(a - 0.065, 0.62);
+    point(a, i % 2 ? 1.05 : 1.35);
+    point(a + 0.065, 0.62);
+    for (let j = 0; j < 4; j++) {
+      const b = a + 0.12 + 0.13 * j;
+      point(b, 0.72);
+      point(b, 0.79);
+      point(b + 0.13, 0.79);
+      point(b, 0.72);
+      point(b + 0.13, 0.79);
+      point(b + 0.13, 0.72);
+    }
+  }
+  return new T.BufferGeometry().setAttribute(
+    "position",
+    new T.Float32BufferAttribute(vertices, 3),
+  );
+})();
 // Slim but long: reads as a fast round without covering the target.
 const slugRadius = 0.04;
 const slug = new T.CapsuleGeometry(slugRadius, 0.82, 2, 6);
@@ -196,6 +226,11 @@ type Effect = {
   /** Muzzle the emission flash stays on (real soldier model). */
   shotFollow?: (out: T.Vector3) => T.Vector3 | null;
   impactPlaced?: boolean;
+  arcPeak?: number;
+  arcId?: number;
+  confirmation?: "personal" | "other" | "boss";
+  faceCamera?: boolean;
+  towardCamera?: number;
   element?: FrontElement;
   trail?: {
     elements: FrontShotVisual;
@@ -227,14 +262,70 @@ type Effect = {
     | "billow";
 };
 
+const shotReserve = 24;
+const decoration = new Set<Effect["kind"]>([
+  "pixel-billow",
+  "pixel-fire",
+  "pixel-smoke",
+  "element-particle",
+  "spark",
+  "smoke",
+  "billow",
+]);
+
 /** Short-lived, bounded visual effects; combat damage remains in shared/game. */
 export class CombatEffects {
   items: Effect[] = [];
   private buddySkills?: BuddySkillEffects;
   private spare: Effect[] = [];
   private impactCount = 0;
-  budget = 180;
+  private capacity = 180;
+  get budget() {
+    return this.capacity;
+  }
+  set budget(limit: number) {
+    if (limit === this.capacity) return;
+    const shrinking = limit < this.capacity;
+    this.capacity = limit;
+    if (!shrinking) return;
+    if (this.detail < 0.9) {
+      // Keep the newest three personal confirmations. Boss and ground
+      // indicators do not consume these slots, even if they use a ring mesh.
+      let older = this.personalRims - 3;
+      this.retire(
+        (e) =>
+          e.confirmation === "other" ||
+          (e.confirmation === "personal" && older-- > 0),
+      );
+    }
+    let excess = this.items.length - Math.max(0, limit - shotReserve);
+    if (excess <= 0) return;
+    this.retire((e) => decoration.has(e.kind) && excess-- > 0);
+    if (excess <= 0) return;
+    // Retire a whole old lightning path, never just its middle segments.
+    // Existing tracers and enemy telegraphs take precedence over spare slots.
+    let retiring: number | undefined;
+    this.retire((e) => {
+      if (e.arcId === undefined) return false;
+      if (excess <= 0 && e.arcId !== retiring) return false;
+      retiring = e.arcId;
+      excess--;
+      return true;
+    });
+  }
+  private retire(discard: (e: Effect) => boolean) {
+    let kept = 0;
+    for (const effect of this.items) {
+      if (discard(effect)) this.recycle(effect);
+      else this.items[kept++] = effect;
+    }
+    this.items.length = kept;
+  }
   detail = 1;
+  reduced = false;
+  localPlayer?: string;
+  private personalRims = 0;
+  private lastImpact?: Event;
   origin = new T.Vector3();
   trailTime = 0;
   private impactOffset = new T.Vector3();
@@ -297,7 +388,9 @@ export class CombatEffects {
     )
       return;
     const critical = kind === "bullet" || kind === "flash" || kind === "muzzle";
-    const limit = critical ? this.budget : Math.max(0, this.budget - 24);
+    const limit = critical
+      ? this.budget
+      : Math.max(0, this.budget - shotReserve);
     if (this.items.length >= limit) {
       if (!limit || (!critical && kind !== "element-particle")) return;
       let farthest = -1;
@@ -425,6 +518,11 @@ export class CombatEffects {
       shotFollow: undefined,
       shotDirection: undefined,
       impactPlaced: false,
+      arcPeak: undefined,
+      arcId: undefined,
+      confirmation: undefined,
+      faceCamera: false,
+      towardCamera: undefined,
       element,
       trail: undefined,
       kind,
@@ -433,6 +531,7 @@ export class CombatEffects {
     return effect;
   }
   private recycle(effect: Effect) {
+    if (effect.confirmation === "personal") this.personalRims--;
     this.scene.remove(effect.mesh);
     if (this.spare.length < 180) this.spare.push(effect);
     else effect.mesh.material.dispose();
@@ -475,25 +574,92 @@ export class CombatEffects {
       kind: "tatara" | "hitomi" | "shizuku";
       landing?: { x: number; y: number; z: number };
     },
+    levels?: FrontPlayerCombat["levels"],
   ) {
+    if (e.type === "hit") this.lastImpact = e;
+    if (e.type === "kill" && !this.reduced) {
+      // A lethal impact and its confirmation are adjacent. Never infer a boss
+      // from an unrelated hit if an older event was dropped in transit.
+      const hit = this.lastImpact;
+      const big =
+        hit &&
+        hit.id + 1 === e.id &&
+        hit.owner === e.owner &&
+        hit.x === e.x &&
+        hit.y === e.y &&
+        hit.z === e.z &&
+        (hit.enemyKind === "boss" || hit.enemyKind === "harrow");
+      // Keep a small number of personal confirmations as quality scales down.
+      const personal = !!e.owner && e.owner === this.localPlayer;
+      if (big || this.detail >= 0.9 || (personal && this.personalRims < 3)) {
+        const rim = this.add(
+          "ring",
+          e.x,
+          e.y,
+          e.z,
+          big ? 4.2 : 1.32,
+          big ? 0.53 : 0.23,
+          0xffdb88,
+        );
+        if (rim) {
+          rim.mesh.geometry = fracture;
+          rim.faceCamera = true;
+          rim.confirmation = big ? "boss" : personal ? "personal" : "other";
+          if (rim.confirmation === "personal") this.personalRims++;
+        }
+      }
+      if (big) {
+        this.add(
+          "pixel-billow",
+          e.x,
+          e.y,
+          e.z,
+          2.3,
+          0.66,
+          0xff9e45,
+          new T.Vector3(0, 1.5, 0),
+        );
+        this.add("tatara-wave", e.x, e.y + 0.3, e.z, 2.5, 0.35, 0xffefbf);
+      }
+    }
     if (e.frontEffect === "burn") {
-      this.add(
+      const growth = Math.max(
+        0,
+        Math.min(2, (levels?.["fire-rounds"] ?? 1) - 1),
+      );
+      const flame = this.add(
         "pixel-fire",
         e.x,
-        e.y + 0.7,
+        e.y + 0.94,
         e.z,
-        0.8,
+        0.8 + 0.24 * growth,
         0.5,
-        0xffa445,
-        new T.Vector3(0, 0.8, 0),
+        growth === 2 ? 0xff641e : 0xffa445,
+        new T.Vector3(0, this.reduced ? 0.45 : 0.8 + 0.65 * growth, 0),
       );
+      if (flame) flame.towardCamera = 1.05;
+      if (growth && this.detail >= 1 && !this.reduced) {
+        for (const side of [-1, 1]) {
+          const ember = this.add(
+            "pixel-fire",
+            e.x + side * 0.64,
+            e.y + 0.64,
+            e.z,
+            0.38 + 0.13 * growth,
+            0.32,
+            0xffda69,
+            new T.Vector3(side * 0.7, 2.8 + side * 0.85, 0),
+          );
+          if (ember) ember.towardCamera = 1.25;
+        }
+      }
       if (this.detail >= 1)
         this.add(
           "spark",
           e.x + 0.12,
           e.y + 0.7,
           e.z,
-          0.08,
+          0.08 + growth * 0.045,
           0.3,
           0xffe6a5,
           new T.Vector3(0.2, 1.6, 0.1),
@@ -501,18 +667,40 @@ export class CombatEffects {
       return;
     }
     if (e.frontEffect === "freeze") {
-      this.add("ring", e.x, e.y + 0.2, e.z, 1.3, 0.55, 0x87eaff);
-      for (let i = 0; i < (this.detail < 1 ? 2 : 4); i++) {
-        const angle = (i * Math.PI) / 2;
-        this.add(
-          "spark",
-          e.x + Math.cos(angle) * 0.8,
+      const growth = Math.max(
+        0,
+        Math.min(2, (levels?.["frost-rounds"] ?? 1) - 1),
+      );
+      const shards = this.detail < 1 || this.reduced ? 2 : 4 + growth;
+      const halo = this.add(
+        "ring",
+        e.x,
+        e.y + 0.2,
+        e.z,
+        1.3 + 0.25 * growth,
+        0.55,
+        0x87eaff,
+      );
+      if (halo) {
+        halo.faceCamera = true;
+        halo.towardCamera = 1.1;
+      }
+      for (let i = 0; i < shards; i++) {
+        const angle = (i * 2 * Math.PI) / shards;
+        const lift = this.reduced ? 0 : growth * 0.7;
+        const shard = this.add(
+          "element-particle",
+          e.x + Math.cos(angle) * 1.22,
           e.y + 0.5,
-          e.z + Math.sin(angle) * 0.8,
-          0.16,
+          e.z + Math.sin(angle) * 1.22,
+          0.35 + growth * 0.12,
           0.6,
-          0xbcefff,
+          0x41cdff,
+          new T.Vector3(Math.cos(angle) * lift, lift, Math.sin(angle) * lift),
+          undefined,
+          "ice",
         );
+        if (shard) shard.towardCamera = 0.8;
       }
       return;
     }
@@ -522,27 +710,58 @@ export class CombatEffects {
       e.ty !== undefined &&
       e.tz !== undefined
     ) {
+      if (this.items.length + 4 > this.budget - shotReserve) return;
+      const growth = Math.max(
+        0,
+        Math.min(2, (levels?.["chain-lightning"] ?? 1) - 1),
+      );
       const start = new T.Vector3(e.x, e.y + 0.7, e.z);
       const end = new T.Vector3(e.tx, e.ty + 0.7, e.tz);
       const delta = end.clone().sub(start);
       const side = new T.Vector3(-delta.z, 0, delta.x)
         .normalize()
-        .multiplyScalar(0.16);
+        .multiplyScalar(this.reduced ? 0.12 : 0.16 + 0.06 * growth);
       let previous = start;
       for (let i = 1; i <= 4; i++) {
         const point = start.clone().lerp(end, i / 4);
-        if (i < 4) point.addScaledVector(side, i % 2 ? 1 : -1);
+        if (i < 4) {
+          point.addScaledVector(side, i % 2 ? 1 : -1);
+          // A ground-plane zigzag disappears edge-on from the shoulder camera.
+          point.y +=
+            (i === 2 ? -0.65 : i === 1 ? 0.85 : 1) *
+            Math.min(
+              delta.length() * 0.16,
+              this.reduced ? 0.12 : 0.32 + growth * 0.16,
+            );
+        }
         const segment = point.clone().sub(previous);
         const mid = previous.clone().add(point).multiplyScalar(0.5);
-        if (segment.lengthSq() > 0.001)
-          this.add("arc", mid.x, mid.y, mid.z, 1.2, 0.26, 0xd5b2ff, segment);
+        if (segment.lengthSq() > 0.001) {
+          const bolt = this.add(
+            "arc",
+            mid.x,
+            mid.y,
+            mid.z,
+            1.2 + growth * 0.55,
+            0.26,
+            growth === 2 ? 0x9766ff : 0xb68bff,
+            segment,
+          );
+          // A single light pulse travels down the real path. No false forks.
+          if (bolt) {
+            bolt.arcId = e.id;
+            if (!this.reduced) bolt.arcPeak = (i - 1) * 0.027;
+          }
+        }
         previous = point;
       }
-      this.add("spark", end.x, end.y, end.z, 0.2, 0.2, 0xf1dfff);
+      this.add("spark", end.x, end.y, end.z, 0.2 + 0.1 * growth, 0.2, 0xf1dfff);
       return;
     }
     if (e.type === "hit" && !e.guard && (e.amount ?? 0) > 0) {
-      this.add("impact", e.x, e.y, e.z, 0.9, 0.2, 0xffffff);
+      const hit = this.add("impact", e.x, e.y, e.z, 0.9, 0.2, 0xffffff);
+      if (hit && e.enemyKind && hasImpactPose(e.enemyKind))
+        hit.towardCamera = 1.25;
     }
     const visual = e.frontShotVisual;
     const primary = visual?.[0];
@@ -858,7 +1077,8 @@ export class CombatEffects {
     for (const e of this.items) {
       if (
         camera &&
-        (e.kind === "fire" ||
+        (e.faceCamera ||
+          e.kind === "fire" ||
           e.kind === "smoke" ||
           e.kind === "flash" ||
           e.kind === "muzzle" ||
@@ -880,7 +1100,9 @@ export class CombatEffects {
       }
       if (
         camera &&
-        (e.kind === "impact" || e.kind === "pixel-blast") &&
+        (e.towardCamera !== undefined ||
+          e.kind === "impact" ||
+          e.kind === "pixel-blast") &&
         !e.impactPlaced
       ) {
         // A small camera-facing offset helps the sprite clear the model or
@@ -888,7 +1110,10 @@ export class CombatEffects {
         this.impactOffset
           .subVectors(camera.position, e.mesh.position)
           .normalize();
-        e.mesh.position.addScaledVector(this.impactOffset, 0.4);
+        e.mesh.position.addScaledVector(
+          this.impactOffset,
+          e.towardCamera ?? 0.4,
+        );
         e.impactPlaced = true;
       }
       // Keep the grenade tracer at its muzzle position until its first actual draw.
@@ -966,6 +1191,9 @@ export class CombatEffects {
         (e.kind === "bullet" || e.kind === "trail"
           ? this.capture.tracerOpacity
           : 1);
+      if (e.arcPeak !== undefined)
+        e.mesh.material.opacity *=
+          0.62 + 0.38 * Math.max(0, 1 - Math.abs(e.age - e.arcPeak) / 0.055);
       const spriteKind =
         e.kind === "impact"
           ? "impact"
@@ -1026,6 +1254,7 @@ export class CombatEffects {
     this.buddySkills?.update(world, buddies, positions, camera);
   }
   clear() {
+    this.lastImpact = undefined;
     this.buddySkills?.clear();
     for (const effect of this.firstDraw.keys()) this.cancelFirstDraw(effect);
     for (const e of [...this.items, ...this.spare]) {
@@ -1035,6 +1264,7 @@ export class CombatEffects {
     this.items = [];
     this.spare = [];
     this.impactCount = 0;
+    this.personalRims = 0;
     this.trailTime = 0;
   }
 }

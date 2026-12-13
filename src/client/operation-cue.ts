@@ -228,6 +228,9 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
   return {
     show,
     cancel,
+    dismissSortie() {
+      if (active?.id.endsWith("-sortie")) cancel();
+    },
     destroy() {
       cancel();
       document.removeEventListener("visibilitychange", hidden);
@@ -242,6 +245,7 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
 }
 let renderer: ReturnType<typeof createOperationCueRenderer> | undefined;
 export const cancelOperationCue = () => renderer?.cancel();
+export const dismissSortie = () => renderer?.dismissSortie();
 export function showOperationCue(id: OperationCueKind, options?: CueOptions) {
   renderer ??= createOperationCueRenderer();
   return renderer.show(id, options);

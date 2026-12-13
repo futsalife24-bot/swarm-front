@@ -1,3 +1,4 @@
+import { CombatAccents } from "./combat-accents";
 import {
   isVoiceRate,
   loadVoiceRate,
@@ -106,6 +107,7 @@ const isImpact = (type: string) =>
 const clampVolume = (v: number) =>
   Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
 export class Sound {
+  private readonly accents = new CombatAccents();
   context: AudioContext | undefined;
   private master?: GainNode;
   private controlMaster?: GainNode;
@@ -328,6 +330,7 @@ export class Sound {
         this.context = new AudioContext();
         this.context.onstatechange = () => {
           if (this.context?.state !== "running") {
+            this.accents.stop(false);
             this.resetSpeech();
             this.controlVoice.stop();
             if (this.preview?.role === "soldier") this.stopControlPreview();
@@ -811,6 +814,7 @@ export class Sound {
     return finish;
   }
   stop(combatOnly = false) {
+    this.accents.stop(!combatOnly);
     this.resetSpeech();
     if (!combatOnly) {
       this.controlVoice.stop();
@@ -845,13 +849,18 @@ export class Sound {
     id: string,
     yaw: number,
     active: boolean,
+    rewardPause = false,
   ) {
     active &&= !document.hidden;
+    const countOnly = rewardPause && this.active && !active && !document.hidden;
     if (!active && this.active) this.stop(true);
     this.active = active;
     this.activeVoiceEnemies = 0;
     if (!w) {
+      this.accents.stop();
       this.tracker = new CombatAudio();
+      // The next snapshot is fresh even if we reconnect to the same run.
+      this.speechRun = this.speechOwner = "";
       this.resetSpeech();
       this.announcer.suspend();
       return;
@@ -859,7 +868,9 @@ export class Sound {
     for (const enemy of w.enemies)
       if (enemy.hp > 0 && enemy.active !== false) this.activeVoiceEnemies++;
     const p = w.players.find((p) => p.id === id);
-    if (this.speechRun !== w.run || this.speechOwner !== id) {
+    const listenerChanged = this.speechRun !== w.run || this.speechOwner !== id;
+    const consumed = this.tracker.consumed(w.run);
+    if (listenerChanged) {
       this.resetSpeech();
       this.speechRun = w.run;
       this.speechOwner = id;
@@ -916,6 +927,26 @@ export class Sound {
             ),
           );
       this.play(cue.type, gain, pan, cue.key);
+    }
+    const reset = listenerChanged || !p?.connected || p.hp <= 0;
+    if (!reset && countOnly) this.accents.finishStep(w, id, consumed);
+    if (
+      reset ||
+      !active ||
+      this.effectsVolume <= 0 ||
+      this.context?.state !== "running" ||
+      !this.master
+    ) {
+      this.accents.stop(reset);
+    } else {
+      this.accents.update(
+        w,
+        id,
+        consumed,
+        this.context,
+        this.master,
+        32 - this.voices.size,
+      );
     }
   }
   private speak(clip: SoldierClip) {

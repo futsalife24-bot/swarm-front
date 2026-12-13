@@ -775,6 +775,22 @@ const SURVIVAL_WAVE_INTERVAL = 120;
 const SURVIVAL_WAVE_SIZE = 24;
 const SURVIVAL_WAVE_RESERVE_SECONDS = 12;
 const SURVIVAL_WAVE_GRACE = 15;
+// 8方位のうち対面2か所を一辺4mの三角形にする。残り8枠でも6方向と1組を残す。
+// 各要素は方位と接線方向のずれ。障害物で置けない分は従来の円周上で再試行する。
+const SURVIVAL_RING = [
+  [0, 0],
+  [1, 0],
+  [3, 0],
+  [4, 0],
+  [5, 0],
+  [7, 0],
+  [0, -2],
+  [0, 2],
+  [2, 0],
+  [6, 0],
+  [4, -2],
+  [4, 2],
+] as const;
 
 function survivalSpawnRandom(run: FrontRun) {
   const seed = run.survivalSpawnSeed ?? (run.world.seed ^ 0x8b8b8b8b) >>> 0;
@@ -821,8 +837,8 @@ function survivalSpawnPoint(
 function queueSurvivalWave(run: FrontRun) {
   if (!run.fusion || run.mode !== "survival") return;
   const w = run.world;
-  const waveSize =
-    w.front?.survivalBuildVersion === 1 ? 12 : SURVIVAL_WAVE_SIZE;
+  const dedicated = w.front?.survivalBuildVersion === 1;
+  const waveSize = dedicated ? SURVIVAL_RING.length : SURVIVAL_WAVE_SIZE;
   // Older saved runs start with the next future wave, rather than replaying
   // every event they missed before this feature was added.
   const index = (run.survivalWaveIndex ??= Math.floor(
@@ -859,15 +875,21 @@ function queueSurvivalWave(run: FrontRun) {
     i < waveSize * 5 && points.length < Math.min(waveSize, available);
     i++
   ) {
-    const angle = ring
-      ? rotation + ((i % waveSize) * Math.PI * 2) / waveSize
-      : survivalSpawnRandom(run) * Math.PI * 2;
-    const distance = ring
-      ? radius + Math.floor(i / waveSize) * 1.5
-      : Math.sqrt(survivalSpawnRandom(run)) * 8;
+    const slot = ring && dedicated ? SURVIVAL_RING[i] : undefined;
+    const side = slot?.[1] ?? 0;
+    const angle = slot
+      ? rotation + (slot[0] * Math.PI) / 4
+      : ring
+        ? rotation + ((i % waveSize) * Math.PI * 2) / waveSize
+        : survivalSpawnRandom(run) * Math.PI * 2;
+    const distance = side
+      ? radius + 2 * Math.sqrt(3)
+      : ring
+        ? radius + Math.floor(i / waveSize) * 1.5
+        : Math.sqrt(survivalSpawnRandom(run)) * 8;
     const point = {
-      x: center.x + Math.cos(angle) * distance,
-      z: center.z + Math.sin(angle) * distance,
+      x: center.x + Math.cos(angle) * distance - Math.sin(angle) * side,
+      z: center.z + Math.sin(angle) * distance + Math.cos(angle) * side,
     };
     const kind: Enemy["kind"] = points.length % 6 === 5 ? "spitter" : "crawler";
     if (
@@ -885,6 +907,13 @@ function queueSurvivalWave(run: FrontRun) {
   }
   run.survivalWaveRetryAt = undefined;
   run.survivalWaveIndex = index + 1;
+  if (points.length && dedicated) {
+    // 予告済みの敵と特殊な増援は維持し、次の通常出現だけに間を置く。
+    run.nextSpawnAt = Math.max(
+      run.nextSpawnAt,
+      w.time + FRONT_RUN_CONFIG.spawnWarning + 1.75,
+    );
+  }
   for (const point of points) {
     run.pendingSpawns.push({
       x: point.x,
@@ -917,7 +946,9 @@ function schedule(run: FrontRun) {
   const enemyCap = w.front!.enemyCap ?? 24;
   const survival = !!run.fusion && run.mode === "survival";
   const waveSize =
-    w.front?.survivalBuildVersion === 1 ? 12 : SURVIVAL_WAVE_SIZE;
+    w.front?.survivalBuildVersion === 1
+      ? SURVIVAL_RING.length
+      : SURVIVAL_WAVE_SIZE;
   if (survival && w.campaignPlan)
     w.campaignPlan.damage = survivalDamage(w, run.clearedStage ?? 0);
   run.pendingSpawns = run.pendingSpawns.filter((pending) => {

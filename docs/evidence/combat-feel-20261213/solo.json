@@ -1,0 +1,222 @@
+{
+  "readout": {
+    "events": {
+      "shot": 59,
+      "hit": 34,
+      "kill": 16,
+      "burst": 11
+    },
+    "marks": {
+      "hit": 1.75,
+      "kill": 1.9
+    },
+    "samples": [
+      {
+        "time": 1.75,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 1.9,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "hit",
+          "kill",
+          "shot"
+        ]
+      },
+      {
+        "time": 2.9,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 3.05,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 3.2,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 3.3,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "shot"
+        ]
+      },
+      {
+        "time": 4.1,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 4.2,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 4.35,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "shot"
+        ]
+      },
+      {
+        "time": 5.4,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 5.5,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 5.65,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "shot"
+        ]
+      },
+      {
+        "time": 7.35,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 7.45,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 7.6,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 7.7,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "hit",
+          "kill",
+          "shot"
+        ]
+      },
+      {
+        "time": 7.85,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 7.95,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      },
+      {
+        "time": 8.1,
+        "mark": "kill",
+        "events": [
+          "hit",
+          "kill",
+          "burst",
+          "hit",
+          "kill",
+          "shot"
+        ]
+      },
+      {
+        "time": 8.9,
+        "mark": "hit",
+        "events": [
+          "hit",
+          "shot"
+        ]
+      }
+    ],
+    "frame": 628,
+    "high": 155,
+    "elapsed": 10.8,
+    "count": 0,
+    "xp": 12,
+    "health": 160,
+    "ammo": 5,
+    "lastDt": 0.016599999999998546,
+    "actualQuality": 1,
+    "markedFrames": 239,
+    "blocked": false,
+    "collisionFrames": 0,
+    "streak": 16,
+    "options": [
+      "armor",
+      "blast-core",
+      "magazine"
+    ]
+  },
+  "errors": []
+}
