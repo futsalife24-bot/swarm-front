@@ -23,6 +23,7 @@ export default defineConfig({
     target: "es2022",
     rollupOptions: {
       input: {
+        lobby: fileURLToPath(new URL("./lobby.html", import.meta.url)),
         legacy: fileURLToPath(new URL("./index.html", import.meta.url)),
         front: fileURLToPath(new URL("./front.html", import.meta.url)),
       },

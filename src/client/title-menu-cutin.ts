@@ -122,6 +122,11 @@ const ROUTES: Readonly<Record<string, TitleCutinRoute>> = {
 };
 const ROUTE_IDS = Object.keys(ROUTES);
 const FALLBACK = ROUTES["open-armory"]!;
+const lobbyNames: Record<string, string> = {
+  "home-supply": "補給",
+  "home-missions": "ミッション",
+  "home-workshop": "工房",
+};
 
 /**
  * タイトル画面（共通ナビなし）のボタンだけが対象。そのほかの画面・ダイアログ内のボタンは undefined。
@@ -138,6 +143,13 @@ export function titleCutinRoute(
     !button.closest(".home-command,.home-footer")
   )
     return undefined;
+  if (lobbyNames[button.id])
+    return {
+      ...FALLBACK,
+      name: lobbyNames[button.id],
+      label: "MENU",
+      code: "menu",
+    };
   return (
     ROUTES[button.id] ?? { ...FALLBACK, name: "", label: "MENU", code: "menu" }
   );

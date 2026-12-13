@@ -7,6 +7,12 @@ import { waitForTitleViewport } from "./landscape";
 
 let shown = false;
 
+export function returnToTitle(root: HTMLElement) {
+  if (document.querySelector(".title-entry")) return;
+  shown = false;
+  mountTitleEntry(root, undefined, true);
+}
+
 export interface FirstTitleEntry {
   start: () => void;
   freeze: () => void;
@@ -14,11 +20,16 @@ export interface FirstTitleEntry {
 }
 
 /** A single entry per document; direct operation/invitation/base links keep their route. */
-export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
+export function mountTitleEntry(
+  root: HTMLElement,
+  first?: FirstTitleEntry,
+  returning = false,
+) {
   if (shown) return;
   shown = true;
   const query = new URL(location.href).searchParams;
   if (
+    !returning &&
     ["solo", "coop", "frontRoom", "room", "base", "cards"].some((key) =>
       query.has(key),
     )
@@ -45,6 +56,10 @@ export function mountTitleEntry(root: HTMLElement, first?: FirstTitleEntry) {
   const prompt = document.createElement("span");
   prompt.className = "title-entry-prompt";
   prompt.textContent = "TAP START";
+  const tagline = document.createElement("span");
+  tagline.className = "title-tagline";
+  tagline.textContent = "異形の構造体を砕け。仲間と、次の戦場へ。";
+  button.append(tagline);
   prompt.setAttribute("aria-hidden", "true");
   const dot = document.createElement("span");
   dot.className = "title-entry-dot";
