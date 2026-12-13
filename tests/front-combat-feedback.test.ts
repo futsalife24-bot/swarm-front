@@ -170,10 +170,19 @@ it("同じ戦闘の復帰時だけ描画を再利用し、前の撃破や切断�
   const kill = { type: "kill", owner: "me", id: 1, x: 0, y: 0, z: 0 } as const;
   hud.observe(kill, w);
   expect(hud.mark).toBe("kill");
-  const restored = { ...w, time: w.time + 0.1 };
-  let drawn = 0;
+  const restored = {
+    ...w,
+    time: w.time + 3,
+    events: [kill, { ...kill, id: 2 }],
+  };
+  const combat = new CombatEffects(new T.Scene());
+  combat.localPlayer = "me";
+  combat.event(kill);
   Object.assign(view, {
     run: w.run,
+    lastEvent: 1,
+    combat,
+    effects: [{ life: 0.45 }],
     players: new Map([
       ["me", me],
       ["ally", others],
@@ -181,11 +190,6 @@ it("同じ戦闘の復帰時だけ描画を再利用し、前の撃破や切断�
     feedback: hud,
     floaters: [],
     framePacer: { reset() {} },
-    render(...args: Parameters<Renderer["render"]>) {
-      drawn++;
-      hud.begin(restored, "me", args[6] ?? true);
-      hud.observe({ ...kill, id: 2 }, restored);
-    },
   });
   expect(view.resumeBattle(w, restored, "me")).toBe(false);
   others.userData.trooper = {};
@@ -194,11 +198,15 @@ it("同じ戦闘の復帰時だけ描画を再利用し、前の撃破や切断�
   expect(view.resumeBattle({ ...w, stage: 2 }, restored, "me")).toBe(false);
   expect(view.resumeBattle(restored, w, "me")).toBe(false);
   expect(view.resumeBattle(w, restored, "missing")).toBe(false);
-  expect(drawn).toBe(0);
+  expect(view.consumed(w.run)).toBe(1);
+  expect(combat.items.some((e) => e.confirmation === "personal")).toBe(true);
   expect(hud.mark).toBe("kill");
   expect(view.resumeBattle(w, restored, "me")).toBe(true);
+  expect(view.effects).toHaveLength(0);
+  expect(combat.items).toHaveLength(0);
+  expect(view.consumed(w.run)).toBe(2);
+  expect(restored.events).toHaveLength(2);
   hud.begin(restored, "me", true);
-  expect(drawn).toBe(1);
   expect(hud.mark).toBe("");
   expect(hud.streak).toBe(0);
   hud.observe({ ...kill, id: 3 }, restored);

@@ -427,12 +427,15 @@ export class Renderer {
       !w.players.every((p) => this.players.get(p.id)?.userData.trooper)
     )
       return false;
-    this.framePacer.reset();
-    this.feedback.begin(null, id, false);
-    // Consume the snapshot with animation off, just like battle preparation.
-    // Keep current enemy telegraphs without flashing old personal hit marks.
-    this.render(w, id, 0, 0, 0, undefined, false, false, false, false);
+    // Treat the rejoin snapshot as history. The next frame reconstructs live
+    // enemies, projectiles and warnings from state, not from past impacts.
+    for (const e of w.events) this.lastEvent = Math.max(this.lastEvent, e.id);
+    this.combat.clear();
+    this.effects.length = 0;
     this.clearDamage();
+    this.feedback.begin(null, id, false);
+    this.feedback.begin(w, id, false);
+    this.framePacer.reset();
     return true;
   }
   visual = new Map<string, T.Vector3>();
