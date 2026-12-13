@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.melosalife24.swarmfront.launcher",
+      "sha256_cert_fingerprints": [
+        "B5:FF:DF:E9:9F:C4:7B:02:A8:79:1D:10:D8:93:9A:A5:86:73:77:DA:E3:20:82:B9:38:4D:1E:4A:C3:AA:64:38"
+      ]
+    }
+  }
+]
