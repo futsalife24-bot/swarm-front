@@ -47,6 +47,14 @@ test("Git history: documentation exclusion, merged changes, Japanese fallback, d
       "更新履歴を自動化しました。",
       "協力プレイ・通信を更新しました。",
     ]);
+    commit(
+      "lobby.html",
+      "lobby\n\nPlayer-Note: ロビーのタップ表示を調整しました。",
+    );
+    assert.equal(
+      generateChangelog(cwd, base)[0].items[0],
+      "ロビーのタップ表示を調整しました。",
+    );
     assert.throws(() =>
       generateChangelog(cwd, "0000000000000000000000000000000000000000"),
     );
