@@ -1,0 +1,348 @@
+{
+  "checks": [
+    {
+      "width": 844,
+      "name": "hit",
+      "level": 1,
+      "frame": {
+        "events": [
+          "shot",
+          "hit"
+        ],
+        "kills": 0,
+        "objects": 3,
+        "mark": "hit",
+        "active": 0,
+        "frame": 45
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 1,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.1)"
+      }
+    },
+    {
+      "width": 844,
+      "name": "chain",
+      "level": 3,
+      "frame": {
+        "events": [
+          "shot",
+          "hit",
+          "kill",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning"
+        ],
+        "kills": 5,
+        "objects": 38,
+        "mark": "kill",
+        "streak": "5",
+        "active": 5,
+        "frame": 146
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 5,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.32)"
+      }
+    },
+    {
+      "width": 844,
+      "name": "freeze",
+      "level": 3,
+      "frame": {
+        "events": [
+          "shot",
+          "hit",
+          "freeze"
+        ],
+        "kills": 0,
+        "objects": 12,
+        "mark": "hit",
+        "active": 0,
+        "frame": 247
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 1,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.1)"
+      }
+    },
+    {
+      "width": 844,
+      "name": "burn",
+      "level": 3,
+      "frame": {
+        "events": [
+          "shot",
+          "hit",
+          "burn"
+        ],
+        "kills": 0,
+        "objects": 11,
+        "mark": "hit",
+        "active": 0,
+        "frame": 352
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 1,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.1)"
+      }
+    },
+    {
+      "width": 844,
+      "name": "chain",
+      "level": 1,
+      "frame": {
+        "events": [
+          "shot",
+          "hit",
+          "kill",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning"
+        ],
+        "kills": 3,
+        "objects": 23,
+        "mark": "kill",
+        "streak": "3",
+        "active": 3,
+        "frame": 457
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 3,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.32)"
+      }
+    },
+    {
+      "width": 844,
+      "name": "mix",
+      "level": 3,
+      "frame": {
+        "events": [
+          "shot",
+          "hit",
+          "burn",
+          "freeze",
+          "hit",
+          "chain-lightning",
+          "hit",
+          "chain-lightning",
+          "hit",
+          "chain-lightning",
+          "hit",
+          "chain-lightning"
+        ],
+        "kills": 0,
+        "objects": 37,
+        "mark": "hit",
+        "active": 0,
+        "frame": 558
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 5,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.1)"
+      }
+    },
+    {
+      "width": 844,
+      "support": {
+        "other": 0,
+        "label": "ヒトミ　大目玉の閃光"
+      }
+    },
+    {
+      "width": 640,
+      "name": "hit",
+      "level": 1,
+      "frame": {
+        "events": [
+          "shot",
+          "hit"
+        ],
+        "kills": 0,
+        "objects": 3,
+        "mark": "hit",
+        "active": 0,
+        "frame": 679
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 1,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.1)"
+      }
+    },
+    {
+      "width": 640,
+      "name": "chain",
+      "level": 3,
+      "frame": {
+        "events": [
+          "shot",
+          "hit",
+          "kill",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning"
+        ],
+        "kills": 5,
+        "objects": 36,
+        "mark": "kill",
+        "streak": "5",
+        "active": 5,
+        "frame": 780
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 5,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.32)"
+      }
+    },
+    {
+      "width": 640,
+      "support": {
+        "other": 0,
+        "label": "ヒトミ　大目玉の閃光"
+      }
+    },
+    {
+      "width": 1280,
+      "name": "hit",
+      "level": 1,
+      "frame": {
+        "events": [
+          "shot",
+          "hit"
+        ],
+        "kills": 0,
+        "objects": 3,
+        "mark": "hit",
+        "active": 0,
+        "frame": 897
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 1,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.1)"
+      }
+    },
+    {
+      "width": 1280,
+      "name": "chain",
+      "level": 3,
+      "frame": {
+        "events": [
+          "shot",
+          "hit",
+          "kill",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning",
+          "hit",
+          "kill",
+          "chain-lightning"
+        ],
+        "kills": 5,
+        "objects": 36,
+        "mark": "kill",
+        "streak": "5",
+        "active": 5,
+        "frame": 998
+      },
+      "bounds": {
+        "collisions": 0,
+        "numbers": 5,
+        "aligned": true,
+        "overlap": [],
+        "tag": "scale(1.32)"
+      }
+    },
+    {
+      "width": 1280,
+      "support": {
+        "other": 0,
+        "label": "ヒトミ　大目玉の閃光"
+      }
+    },
+    {
+      "reduced": {
+        "frame": {
+          "events": [
+            "shot",
+            "hit",
+            "kill",
+            "hit",
+            "kill",
+            "chain-lightning",
+            "hit",
+            "kill",
+            "chain-lightning",
+            "hit",
+            "kill",
+            "chain-lightning",
+            "hit",
+            "kill",
+            "chain-lightning"
+          ],
+          "kills": 5,
+          "objects": 33,
+          "mark": "kill",
+          "streak": "5",
+          "active": 5,
+          "frame": 1115
+        },
+        "transform": ""
+      }
+    }
+  ],
+  "errors": []
+}
