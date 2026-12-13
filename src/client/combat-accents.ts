@@ -63,6 +63,22 @@ export class CombatAccents {
     if (reset) this.streak.reset();
   }
 
+  /** Consume the last kills before a choice, without replaying their sounds. */
+  finishStep(w: World, player: string, after: number) {
+    let kills = 0;
+    for (const e of w.events) {
+      if (
+        e.id > after &&
+        e.owner === player &&
+        e.type === "kill" &&
+        !e.silent &&
+        !e.buddyEffect
+      )
+        kills++;
+    }
+    this.streak.advance(w.time, kills);
+  }
+
   update(
     w: World,
     player: string,

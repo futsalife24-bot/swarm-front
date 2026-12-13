@@ -849,8 +849,10 @@ export class Sound {
     id: string,
     yaw: number,
     active: boolean,
+    rewardPause = false,
   ) {
     active &&= !document.hidden;
+    const countOnly = rewardPause && this.active && !active && !document.hidden;
     if (!active && this.active) this.stop(true);
     this.active = active;
     this.activeVoiceEnemies = 0;
@@ -927,6 +929,7 @@ export class Sound {
       this.play(cue.type, gain, pan, cue.key);
     }
     const reset = listenerChanged || !p?.connected || p.hp <= 0;
+    if (!reset && countOnly) this.accents.finishStep(w, id, consumed);
     if (
       reset ||
       !active ||

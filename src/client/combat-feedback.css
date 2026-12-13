@@ -95,3 +95,8 @@
     font-size: 19px;
   }
 }
+@media (max-width: 620px) {
+  .combat-combo {
+    top: 66px;
+  }
+}

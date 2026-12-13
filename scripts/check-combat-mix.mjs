@@ -130,13 +130,34 @@ try {
     await hear("resume", () => {});
     // Re-entering the same session can deliver the last snapshot twice.
     sound.update(null, "me", 0, false);
-    await hear("rejoin", () => {});
+    await hear("rejoin", kill);
     shot();
     hit();
     update();
     const active = sound.accents.active.size;
     sound.update(world, "me", 0, false);
     const paused = sound.accents.active.size;
+    // The last kill of the active step opens a reward. There is no replay,
+    // and the next two kills still sound like numbers four and five.
+    world.time += 3;
+    kill();
+    kill();
+    update();
+    world.time += 0.1;
+    kill();
+    send("kill", { owner: "other" });
+    sound.update(world, "me", 0, false, true);
+    const choosing = sound.accents.active.size;
+    sound.update(world, "me", 0, false, true);
+    update();
+    const resumed = sound.accents.active.size;
+    const nextRate = () => {
+      world.time += 0.15;
+      kill();
+      update();
+      return [...sound.accents.active].at(-1)?.playbackRate.value;
+    };
+    const reward = { choosing, resumed, fourth: nextRate(), fifth: nextRate() };
     const loaded = ["rifle", "kill", "impactShell"].filter((k) =>
       sound.buffers.has(k),
     );
@@ -157,7 +178,7 @@ try {
         bytes += String.fromCharCode(...buf.subarray(i, i + 4096));
       s.pcm = btoa(bytes);
     }
-    return { sections, active, paused, loaded, rate };
+    return { sections, active, paused, loaded, rate, reward };
   });
   for (const s of report.sections) {
     const pcm = Buffer.from(s.pcm, "base64");
@@ -189,6 +210,10 @@ try {
   assert.equal(report.loaded.length, 3);
   assert.equal(report.active, 2);
   assert.equal(report.paused, 0);
+  assert.equal(report.reward.choosing, 0);
+  assert.equal(report.reward.resumed, 0);
+  assert.equal(report.reward.fourth, 1);
+  assert.ok(report.reward.fifth > 1);
   assert.deepEqual(
     report.sections.map((s) => s.accents),
     [1, 1, 1, 2, 3, 3, 3, 0, 0, 0, 0, 0],

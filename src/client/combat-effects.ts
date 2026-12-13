@@ -227,6 +227,8 @@ type Effect = {
   shotFollow?: (out: T.Vector3) => T.Vector3 | null;
   impactPlaced?: boolean;
   arcPeak?: number;
+  arcId?: number;
+  confirmation?: "personal" | "other" | "boss";
   faceCamera?: boolean;
   towardCamera?: number;
   element?: FrontElement;
@@ -285,23 +287,44 @@ export class CombatEffects {
     if (limit === this.capacity) return;
     const shrinking = limit < this.capacity;
     this.capacity = limit;
-    // Falling below the adaptive quality threshold must immediately make
-    // room for the next shot. Retire only expendable particles, oldest first.
+    if (!shrinking) return;
+    if (this.detail < 0.9) {
+      // Keep the newest three personal confirmations. Boss and ground
+      // indicators do not consume these slots, even if they use a ring mesh.
+      let older = this.personalRims - 3;
+      this.retire(
+        (e) =>
+          e.confirmation === "other" ||
+          (e.confirmation === "personal" && older-- > 0),
+      );
+    }
     let excess = this.items.length - Math.max(0, limit - shotReserve);
-    if (!shrinking || excess <= 0) return;
+    if (excess <= 0) return;
+    this.retire((e) => decoration.has(e.kind) && excess-- > 0);
+    if (excess <= 0) return;
+    // Retire a whole old lightning path, never just its middle segments.
+    // Existing tracers and enemy telegraphs take precedence over spare slots.
+    let retiring: number | undefined;
+    this.retire((e) => {
+      if (e.arcId === undefined) return false;
+      if (excess <= 0 && e.arcId !== retiring) return false;
+      retiring = e.arcId;
+      excess--;
+      return true;
+    });
+  }
+  private retire(discard: (e: Effect) => boolean) {
     let kept = 0;
     for (const effect of this.items) {
-      if (excess > 0 && decoration.has(effect.kind)) {
-        this.recycle(effect);
-        excess--;
-      } else this.items[kept++] = effect;
+      if (discard(effect)) this.recycle(effect);
+      else this.items[kept++] = effect;
     }
     this.items.length = kept;
   }
   detail = 1;
   reduced = false;
   localPlayer?: string;
-  private visibleFractures = 0;
+  private personalRims = 0;
   private lastImpact?: Event;
   origin = new T.Vector3();
   trailTime = 0;
@@ -496,6 +519,8 @@ export class CombatEffects {
       shotDirection: undefined,
       impactPlaced: false,
       arcPeak: undefined,
+      arcId: undefined,
+      confirmation: undefined,
       faceCamera: false,
       towardCamera: undefined,
       element,
@@ -506,7 +531,7 @@ export class CombatEffects {
     return effect;
   }
   private recycle(effect: Effect) {
-    if (effect.mesh.geometry === fracture) this.visibleFractures--;
+    if (effect.confirmation === "personal") this.personalRims--;
     this.scene.remove(effect.mesh);
     if (this.spare.length < 180) this.spare.push(effect);
     else effect.mesh.material.dispose();
@@ -565,11 +590,8 @@ export class CombatEffects {
         hit.z === e.z &&
         (hit.enemyKind === "boss" || hit.enemyKind === "harrow");
       // Keep a small number of personal confirmations as quality scales down.
-      if (
-        big ||
-        this.detail >= 0.9 ||
-        (e.owner && e.owner === this.localPlayer && this.visibleFractures < 3)
-      ) {
+      const personal = !!e.owner && e.owner === this.localPlayer;
+      if (big || this.detail >= 0.9 || (personal && this.personalRims < 3)) {
         const rim = this.add(
           "ring",
           e.x,
@@ -582,7 +604,8 @@ export class CombatEffects {
         if (rim) {
           rim.mesh.geometry = fracture;
           rim.faceCamera = true;
-          this.visibleFractures++;
+          rim.confirmation = big ? "boss" : personal ? "personal" : "other";
+          if (rim.confirmation === "personal") this.personalRims++;
         }
       }
       if (big) {
@@ -687,6 +710,7 @@ export class CombatEffects {
       e.ty !== undefined &&
       e.tz !== undefined
     ) {
+      if (this.items.length + 4 > this.budget - shotReserve) return;
       const growth = Math.max(
         0,
         Math.min(2, (levels?.["chain-lightning"] ?? 1) - 1),
@@ -724,7 +748,10 @@ export class CombatEffects {
             segment,
           );
           // A single light pulse travels down the real path. No false forks.
-          if (bolt && !this.reduced) bolt.arcPeak = (i - 1) * 0.027;
+          if (bolt) {
+            bolt.arcId = e.id;
+            if (!this.reduced) bolt.arcPeak = (i - 1) * 0.027;
+          }
         }
         previous = point;
       }
@@ -1237,7 +1264,7 @@ export class CombatEffects {
     this.items = [];
     this.spare = [];
     this.impactCount = 0;
-    this.visibleFractures = 0;
+    this.personalRims = 0;
     this.trailTime = 0;
   }
 }

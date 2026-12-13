@@ -2,6 +2,7 @@ import { it, expect } from "vitest";
 import * as T from "three";
 import { CombatFeedback } from "../src/client/combat-feedback";
 import { CombatEffects } from "../src/client/combat-effects";
+import { Renderer } from "../src/client/render";
 import { CombatStreak, streakTier } from "../src/client/combat-streak";
 import {
   impactPulse,
@@ -13,10 +14,16 @@ import {
   addPlayer,
   spawn,
   hurtEnemy,
+  neutral,
+  retireEvents,
   type Event,
 } from "../src/shared/game";
 import { STARTERS } from "../src/shared/defs";
-import { createFrontRun } from "../src/shared/front-run";
+import {
+  createFrontRun,
+  chooseFrontUpgrade,
+  stepFrontRun,
+} from "../src/shared/front-run";
 import {
   createBuddyBattleState,
   equipBattleBuddy,
@@ -34,6 +41,54 @@ function live() {
   hud.begin(w, "me", true);
   return { w, hud };
 }
+
+function projectedHits(rows: number[], reduced = false) {
+  const camera = new T.PerspectiveCamera(60, 640 / 360, 0.1, 100);
+  const view = Object.create(Renderer.prototype) as Renderer;
+  const point = (y: number) =>
+    new T.Vector3(0, 1 - y / 180, 0.98).unproject(camera);
+  const floaters = rows.map((y) => ({
+    ...point(y),
+    el: { style: {} },
+    life: 0.75,
+    lift: 0,
+    halfWidth: 15,
+  }));
+  Object.assign(view, {
+    camera,
+    viewportWidth: 640,
+    viewportHeight: 360,
+    floaters,
+    damageProjection: new T.Vector3(),
+    combat: { reduced },
+  });
+  view.drawDamage(0);
+  return { view, point };
+}
+
+it.each([false, true])(
+  "数字を押し上げた先でも照準と他の数字を避ける（軽減 %s）",
+  (reduced) => {
+    for (const rows of [
+      [126, 122, 100],
+      [224, 224, 224],
+    ]) {
+      const { view } = projectedHits(rows, reduced);
+      const positions = view.floaters
+        .map((f) => f.screenY)
+        .sort((a, b) => a - b);
+      for (const [i, y] of positions.entries()) {
+        expect(Math.abs(y - 180)).toBeGreaterThanOrEqual(22);
+        if (i) expect(y - positions[i - 1]).toBeGreaterThan(21.99);
+      }
+      expect(view.floaters.at(-1)!.screenY).toBeCloseTo(rows.at(-1)!);
+    }
+    const { view, point } = projectedHits([180], reduced);
+    view.camera.position.y = view.floaters[0].y - point(220).y;
+    view.drawDamage(0);
+    expect(Math.abs(view.floaters[0].screenY - 180)).toBeGreaterThanOrEqual(22);
+  },
+);
 
 it("実際の命中から撃破へ。味方・防御・継続ダメージでは白い命中表示が出ない", () => {
   const { w, hud } = live();
@@ -104,6 +159,59 @@ it("本人の連続撃破だけを集計し、中断・死亡・途中参加・�
   expect(hud.streak).toBe(1);
   hud.begin(w, "ally", true);
   expect(hud.mark).toBe("");
+});
+
+it("3体目で三択に入っても再開後は3連続で、停止中の命中は再生しない", () => {
+  const run = createFrontRun({
+    seed: 9,
+    runId: "choice",
+    fusion: true,
+    mode: "survival",
+    survivalBuildVersion: 1,
+    players: [{ id: "me" }],
+  });
+  const w = run.world,
+    p = w.players[0],
+    hud = new CombatFeedback();
+  const choose = () => {
+    const offer = run.upgrades.me.offer!;
+    expect(offer.cardIds).toHaveLength(3);
+    expect(
+      chooseFrontUpgrade(run, p.id, {
+        runId: w.run,
+        offerId: offer.id,
+        revision: offer.revision,
+        requestId: "take-" + offer.id,
+        cardId: offer.defaultCardId,
+      }),
+    ).toBe(true);
+  };
+  choose();
+  run.nextSpawnAt = run.bastionAt = 100;
+  hud.begin(w, p.id, true);
+  w.time = 5;
+  w.front!.xp = 6;
+  for (let i = 0; i < 3; i++) {
+    const enemy = spawn(w, "ant", p.x, p.z - 5, "crown", i)!;
+    enemy.hp = 1;
+    stepFrontRun(run, { me: { ...neutral(), fire: true } }, 0.05, w.time);
+    hud.begin(w, p.id, run.phase === "combat", run.phase === "selection");
+    for (const e of w.events) hud.observe(e, w);
+    retireEvents(w, w.eventSerial);
+    if (i < 2)
+      for (let n = 0; n < 2; n++)
+        stepFrontRun(run, { me: neutral() }, 0.05, w.time);
+  }
+  expect(p.kills).toBe(3);
+  expect(run.phase).toBe("selection");
+  expect(hud.streak).toBe(0);
+  expect(hud.mark).toBe("");
+  hud.begin(w, p.id, false, true);
+  hud.observe({ type: "kill", owner: p.id, id: 1000, x: 0, y: 0, z: 0 }, w);
+  choose();
+  hud.begin(w, p.id, true);
+  expect(hud.mark).toBe("");
+  expect(hud.streak).toBe(3);
 });
 
 it("3/5/10/20/50体目の節目はまとめて届いても最高の1音だけ", () => {
@@ -222,6 +330,68 @@ it("画質低下時も自分の撃破を同時に3つまで残し、消滅・作
   fx.reduced = true;
   fx.event({ ...kill, id: 12 });
   expect(fx.items).toHaveLength(1);
+  fx.clear();
+});
+
+it("画質が下がった瞬間に本人の新しい輪3つを残し、大型撃破と床表示を保つ", () => {
+  const fx = new CombatEffects(new T.Scene());
+  fx.localPlayer = "me";
+  const floor = fx.add("ring", -1, 0, 0, 2, 1, 0xffdd88)!;
+  const at = { x: 11, y: 1, z: 0, owner: "ally" };
+  fx.event({ id: 1, type: "hit", ...at, enemyKind: "boss", amount: 50 });
+  fx.event({ id: 2, type: "kill", ...at });
+  for (let i = 0; i < 10; i++)
+    fx.event({
+      id: i + 3,
+      type: "kill",
+      x: i,
+      y: 1,
+      z: 0,
+      owner: i % 2 ? "me" : "ally",
+    });
+  fx.detail = 0.65;
+  fx.budget = 120;
+  const rings = () =>
+    fx.items.filter((e) => e.kind === "ring").map((e) => e.mesh.position.x);
+  expect(rings()).toEqual([-1, 11, 5, 7, 9]);
+  fx.update(0.3);
+  for (let i = 0; i < 4; i++)
+    fx.event({ id: i + 20, type: "kill", x: i, y: 1, z: 0, owner: "me" });
+  expect(rings()).toEqual([-1, 11, 0, 1, 2]);
+  expect(floor.mesh.parent).toBeTruthy();
+  fx.clear();
+});
+
+it("連鎖が集中してから画質が下がっても経路を途切れさせず射撃枠を空ける", () => {
+  const scene = new T.Scene(),
+    fx = new CombatEffects(scene);
+  for (let i = 0; i < 34; i++)
+    fx.event({
+      type: "burst",
+      id: i,
+      frontEffect: "chain-lightning",
+      x: i * 10,
+      y: 0,
+      z: 0,
+      tx: i * 10 + 4,
+      ty: 0,
+      tz: 0,
+    });
+  fx.detail = 0.65;
+  fx.budget = 120;
+  const arcs = fx.items.filter((e) => e.kind === "arc");
+  expect(arcs.length).toBeGreaterThan(0);
+  const routes = new Map<number, number>();
+  for (const a of arcs) {
+    const start = Math.floor(a.mesh.position.x / 10);
+    routes.set(start, (routes.get(start) ?? 0) + 1);
+  }
+  expect([...routes.values()].every((n) => n === 4)).toBe(true);
+  for (let i = 0; i < 24; i++)
+    expect(fx.add("bullet", 0, 0, 0, 1, 0.2, 0xffffff)).toBeDefined();
+  expect(scene.children.length).toBeLessThanOrEqual(120);
+  fx.update(1);
+  expect(scene.children).toHaveLength(0);
   fx.clear();
 });
 

@@ -9,20 +9,25 @@ export class CombatFeedback {
   private now = 0;
   private kills = new CombatStreak();
   private lastHit = -Infinity;
+  private lastKillMark = -Infinity;
+  private countOnly = false;
   private lastSupport = -Infinity;
   private supportName = "";
   private ready = false;
 
   // Called once per displayed frame. The renderer already filters retired events.
-  begin(w: World | null, id: string, playing: boolean) {
+  begin(w: World | null, id: string, playing: boolean, rewardPause = false) {
     const p = w?.players.find((p) => p.id === id);
     const live = !!p?.connected && p.hp > 0;
     const fresh =
       !w || this.run !== w.run || this.player !== id || w.time < this.now;
+    this.countOnly = rewardPause && !playing && this.ready && !fresh && live;
     if (fresh || !live) {
       this.kills.reset();
-      this.lastHit = this.lastSupport = -Infinity;
+      this.lastSupport = -Infinity;
     }
+    if (fresh || !live || rewardPause)
+      this.lastHit = this.lastKillMark = -Infinity;
     this.run = w?.run ?? "";
     this.player = id;
     this.now = w?.time ?? 0;
@@ -31,9 +36,14 @@ export class CombatFeedback {
   }
 
   observe(e: Event, w: World) {
-    if (!this.ready || !e.owner || e.owner !== this.player) return;
+    if (!e.owner || e.owner !== this.player) return;
+    if (!this.ready) {
+      if (this.countOnly && e.type === "kill") this.kills.advance(this.now, 1);
+      return;
+    }
     if (e.type === "kill") {
       this.kills.advance(this.now, 1);
+      this.lastKillMark = this.now;
     } else if (
       e.type === "hit" &&
       e.weapon &&
@@ -56,7 +66,7 @@ export class CombatFeedback {
   }
   get mark() {
     if (!this.ready) return "";
-    if (this.now - this.kills.last < 0.22) return "kill";
+    if (this.now - this.lastKillMark < 0.22) return "kill";
     if (this.now - this.lastHit < 0.13) return "hit";
     return "";
   }

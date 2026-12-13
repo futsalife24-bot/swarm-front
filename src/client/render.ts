@@ -510,28 +510,35 @@ export class Renderer {
       }
       const x = ((v.x + 1) / 2) * w;
       const y = ((1 - v.y) / 2) * h;
-      // Recheck as the player turns. Never drop a lifted number back down.
       const dx = Math.abs(x - w / 2);
-      const dy = y - h / 2;
-      if (f.halfWidth && dx < 40 && Math.abs(dy) < 32)
-        f.lift = Math.max(f.lift, dy + 32);
       f.screenX = x;
       const anchor =
         y - f.lift - (f.lift && !this.combat.reduced ? age * 24 : 0);
       f.screenY = anchor;
-      // Newest first. Let neighbouring numbers rise independently, but
-      // separate a cluster vertically rather than drawing a single long value.
+      // Newest first. Lifting past one number can put us on the crosshair
+      // or a number already checked. Each pass only moves to a higher edge.
       if (f.halfWidth) {
-        for (let j = this.floaters.length - 1; j > i; j--) {
-          const other = this.floaters[j];
-          if (
-            other.halfWidth &&
-            Math.abs(other.screenX - x) < other.halfWidth + f.halfWidth &&
-            Math.abs(other.screenY - f.screenY) < 22
-          ) {
-            f.screenY = other.screenY - 22;
+        const nearAim = dx < Math.max(40, f.halfWidth + 12);
+        let before;
+        do {
+          before = f.screenY;
+          if (nearAim && f.screenY > h / 2 - 32 && f.screenY < h / 2 + 32) {
+            // Persist the lift as the camera turns, even after the stack clears.
+            f.lift += f.screenY - (h / 2 - 32);
+            f.screenY = h / 2 - 32;
           }
-        }
+          for (let j = this.floaters.length - 1; j > i; j--) {
+            const other = this.floaters[j];
+            if (
+              other.halfWidth &&
+              Math.abs(other.screenX - x) < other.halfWidth + f.halfWidth &&
+              f.screenY > other.screenY - 22 &&
+              f.screenY < other.screenY + 22
+            ) {
+              f.screenY = other.screenY - 22;
+            }
+          }
+        } while (f.screenY < before);
       }
       f.el.style.transform =
         "translate(-50%,-50%) translate(" + x + "px," + f.screenY + "px)";
@@ -1084,14 +1091,15 @@ export class Renderer {
     scoped = false,
     readyAim = false,
     draw = true,
+    rewardPause = false,
   ) {
     if (draw && document.hidden) {
       this.framePacer.reset();
       return;
     }
     const renderDt = draw ? this.framePacer.next(dt, this.frameRate) : dt;
-    if (renderDt === null) return;
-    dt = renderDt;
+    if (renderDt === null && !rewardPause) return;
+    dt = renderDt ?? 0;
     const local = w?.players.find((p) => p.id === id);
     const reduced =
       document.documentElement.dataset.menuReducedMotion === "true" ||
@@ -1100,6 +1108,7 @@ export class Renderer {
       w,
       id,
       draw && animate && w?.phase === "battle" && !this.drone?.enabled,
+      rewardPause,
     );
     this.frontalArmor.visible =
       !!local &&

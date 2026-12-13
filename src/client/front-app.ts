@@ -970,6 +970,9 @@ function connectRoom(code: string, target: string, token = "") {
       clearInput();
     localMotion.receive(snapshot, id, performance.now());
     if (first) {
+      // The first snapshot of a reconnected socket can still be the same run.
+      // Establish a new audio baseline before consuming its retained events.
+      sound.update(null, id, 0, false);
       void loadBattle();
     } else if (screen !== "loading") {
       screen = "battle";
@@ -1751,7 +1754,14 @@ function frame(time: number) {
           .replace(/s$/, "秒");
     }
     sound.controlVoice.mode = network ? "multi" : "solo";
-    sound.update(world, id, controls.input.yaw, active);
+    // A kill can open the reward screen in the very same simulation step.
+    // Count that last batch without playing combat cues over the choices.
+    const rewardPause =
+      !active &&
+      !gate.paused &&
+      !document.hidden &&
+      (info.phase === "selection" || info.phase === "treasure");
+    sound.update(world, id, controls.input.yaw, active, rewardPause);
     if (active) frontVoice(info);
     const renderKey = [
       world.run,
@@ -1779,6 +1789,8 @@ function frame(time: number) {
         active,
         controls.scoped,
         controls.aiming,
+        true,
+        rewardPause,
       );
       soldierLiveReview?.capture(world, id);
       network?.diagnostics.rendered();
