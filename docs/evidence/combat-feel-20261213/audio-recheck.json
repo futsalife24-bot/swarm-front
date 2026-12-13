@@ -1,0 +1,114 @@
+{
+  "sections": [
+    {
+      "name": "shot",
+      "at": 23424,
+      "accents": 1,
+      "total": 2,
+      "peak": 0.20431819558143616,
+      "rms": 0.009455594047926074
+    },
+    {
+      "name": "hit",
+      "at": 63360,
+      "accents": 1,
+      "total": 2,
+      "peak": 0.13268715143203735,
+      "rms": 0.007936277861113814
+    },
+    {
+      "name": "kill",
+      "at": 103168,
+      "accents": 1,
+      "total": 2,
+      "peak": 0.13449431955814362,
+      "rms": 0.012982768043359388
+    },
+    {
+      "name": "hit-shot",
+      "at": 142976,
+      "accents": 2,
+      "total": 4,
+      "peak": 0.2074364870786667,
+      "rms": 0.012972960395639003
+    },
+    {
+      "name": "arc-three",
+      "at": 183296,
+      "accents": 3,
+      "total": 6,
+      "peak": 0.27144989371299744,
+      "rms": 0.01897070396760329
+    },
+    {
+      "name": "arc-five",
+      "at": 223232,
+      "accents": 3,
+      "total": 6,
+      "peak": 0.242923766374588,
+      "rms": 0.019681814662875854
+    },
+    {
+      "name": "mixed",
+      "at": 263424,
+      "accents": 3,
+      "total": 5,
+      "peak": 0.24578212201595306,
+      "rms": 0.014460960427180952
+    },
+    {
+      "name": "ally",
+      "at": 303360,
+      "accents": 0,
+      "total": 1,
+      "peak": 0.0634499341249466,
+      "rms": 0.005039859694623615
+    },
+    {
+      "name": "silent",
+      "at": 342656,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    },
+    {
+      "name": "muted",
+      "at": 382464,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    },
+    {
+      "name": "resume",
+      "at": 422400,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    },
+    {
+      "name": "rejoin",
+      "at": 462208,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    }
+  ],
+  "active": 2,
+  "paused": 0,
+  "loaded": [
+    "rifle",
+    "kill",
+    "impactShell"
+  ],
+  "rate": 48000,
+  "reward": {
+    "choosing": 0,
+    "resumed": 0,
+    "fourth": 1,
+    "fifth": 1.2599210739135742
+  }
+}

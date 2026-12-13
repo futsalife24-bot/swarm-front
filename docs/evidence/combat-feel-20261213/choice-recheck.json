@@ -1,0 +1,53 @@
+{
+  "key": "magnet",
+  "result": {
+    "armed": true,
+    "step": 7,
+    "placed": 3,
+    "events": [
+      {
+        "time": 0.1,
+        "kills": 1,
+        "xp": 8,
+        "playing": true,
+        "rewardPause": false,
+        "activeAccents": 2,
+        "chain": 1
+      },
+      {
+        "time": 0.2,
+        "kills": 2,
+        "xp": 10,
+        "playing": true,
+        "rewardPause": false,
+        "activeAccents": 2,
+        "chain": 2
+      },
+      {
+        "time": 0.35,
+        "kills": 3,
+        "xp": 12,
+        "playing": false,
+        "rewardPause": true,
+        "activeAccents": 0,
+        "chain": 3
+      }
+    ],
+    "decisions": 98,
+    "audio": [
+      0,
+      0,
+      0
+    ],
+    "resume": {
+      "streak": 3,
+      "mark": "",
+      "label": "3"
+    },
+    "first": {
+      "sound": 0,
+      "chain": 3
+    }
+  },
+  "errors": []
+}

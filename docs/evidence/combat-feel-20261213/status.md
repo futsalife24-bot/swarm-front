@@ -1,15 +1,53 @@
 # 戦闘の手応えと生存戦の増援　検証記録
 
-2026年12月13日。PCでの実装・自己検証を記録した。独立監査の判定はまだない。[プレイ画面・仕様・映像](README.md)と[状態の索引](../../STATE.md)を併読する。
+2026年12月13日。独立監査で見つかった問題を修正し、追加の確認を行った。[プレイ画面・仕様・映像](README.md)と[状態の索引](../../STATE.md)を併読する。
 
 ## 対象
 
 - 既存リポジトリは [futsalife24-bot/swarm-front](https://github.com/futsalife24-bot/swarm-front)。開始時と実装保存後にGitHubで確認した `main` は `d94b5db3c59bdbc8fe904eb005c0e7c9e202792b`。
-- 作業場所は `%USERPROFILE%\Documents\Codex\2026-10-02\github\swarm-rebuild-p1a\task-combat-feel-20261213`。既存作業ツリーのディレクトリ内に別の作業ツリーを用意した。専用ブランチは `codex/combat-feel-20261213`。初回実装 `fcee20be05add6cab24db5c9a4d7eb0f6c3b5ac7` と証拠の保存後、`be2825b2bc32ed3464057d77071447ce3373d89a` で画質切替時の粒子数を修正した。最終実装は `c4ff6145cfdd9bd9251bafaade3165f714ffc456`。ここで操作文字や体力が数字の手前に描かれるようにした。
+- 作業場所は `%USERPROFILE%\Documents\Codex\2026-10-02\github\swarm-rebuild-p1a\task-combat-feel-20261213`。既存作業ツリーのディレクトリ内に別の作業ツリーを用意した。専用ブランチは `codex/combat-feel-20261213`。初回実装 `fcee20be05add6cab24db5c9a4d7eb0f6c3b5ac7` と証拠の保存後、`be2825b2bc32ed3464057d77071447ce3373d89a` で画質切替時の粒子数を修正した。初回監査の実装は `c4ff6145cfdd9bd9251bafaade3165f714ffc456`。ここで操作文字や体力が数字の手前に描かれるようにした。 独立監査の指摘を `d1cc403084249083faebe50f18a598092eb56e00` で修正。協力戦の復帰も調整した再監査対象は `37c2ecfc1664d99d3b707ca1c1199786efd77f04`。
 - ゲーム本体18ファイル、検証用スクリプト・テスト8ファイル。対象箇所は `front.html` の表示順、 `src/client` の命中、音、表示、エネミーレポート、出撃時の案内、`src/shared/front-run.ts` の専用生存の増援。敵モデル、音声ファイル、セーブ、通信契約、カード抽選、ダメージ計算の変更はない。モデルIDと推論設定は未確認。
-- 本人の判断待ちは独立監査の実施方法と外部反映範囲。元の作業ツリーにある `docs/HANDOVER.md` 第5節と共通指示に従う。対象の外部送信、独立監査依頼、push、PR、merge、本番公開、配信確認は未実施。自己検証だけで独立監査合格とは扱わない。
+- 本人の指示は別担当のCodexによる独立監査、修正、合格後の専用ブランチのpushとPR作成まで。試遊後の判断があるまでマージ、公開、本番配信確認は行わない。作成担当と監査担当は別。両方ともモデルID・推論設定は未確認。
 
-## 検証結果
+## 独立監査の最終判定
+
+2026年12月13日、第3回で**合格**。別担当のCodexが基点 `d94b5db3c59bdbc8fe904eb005c0e7c9e202792b` から実装 `37c2ecfc1664d99d3b707ca1c1199786efd77f04` までの26ファイルを対象に判定した。初回3件と第2回1件は解消。必須残件と新たな任意指摘はなし。
+
+第3回の独立試験は関連51件、追加2件が合格。30fps・60fpsの設定で復帰直後の古い撃破の輪・破片・弾・連続撃破表示はすべて0。敵2種の進行中の予告と飛行中の敵弾が各1件残った。同じ戦場への2回の復帰でも、新しい撃破1件に輪1個・破片4個・連続数1が一度だけ出た。追加試験では初回受信を省いたためいったん失敗し、通常の戦闘開始と同じ順序で再確認した。復帰の独立試験は実際の描画処理を通し、WebGL出力先とモデル読み込みを模擬。実通信・実スマホ・本番環境はこの独立試験の範囲外。
+
+## 監査対象の実装での自己検証
+
+型の確認、クライアントのビルド、関連32ファイル360件が合格。PCでローカル配信した [2サイズの操作結果](build-recheck.json) はどちらも合格。画面のエラーは0件。表示中の [初期三択](build-choices-recheck.png) と [最初の射撃](build-shot-recheck.png) も確認した。試遊先の画面と読み込み対象のスクリプト・スタイル計13件はビルドしたファイルと一致。実際の本番環境には接続していない。
+
+下記の独立検証、修正途中の試験、全体テストには対象の重複があり、件数は合算しない。
+
+## 初回監査と修正内容
+
+別担当のCodexが初回実装と記録 `5e992eae` を確認し、必須3件で要修正と判定。差分26ファイル、監査資料499点の照合、関連81試験、増援480条件、簡易画面32条件などを確認した。増援の予告4,597地点で、壁や安全距離の違反は見つからなかった。
+
+| 初回の指摘 | 修正と確認 |
+|---|---|
+| 混戦時に数字同士や照準と重なる | 古い数字を上げるたびに、照準やほかの数字の位置を再確認する。旋回時や3個以上重なる場合をテストし、[3サイズ14場面](scene-recheck.json)でも干渉なし。 |
+| 画質低下直後に撃破の輪と電撃が残りすぎる | 低画質では通常の撃破の輪は本人の直近3個に絞り、敵の予告とボスの演出を区別する。空きが足りない場合は古い装飾、続いて古い電撃を経路ごと減らす。通常の描画と極端に集中させた試験の両方を確認した。 |
+| 3体目の撃破と同時に三択へ入ると、復帰時に2連続になる | 選択画面へ切り替わる最後の更新だけ、音を出さずに集計。経験値6、近距離に体力1の敵を3体出す検証用の配置で、[三択](choice-pause.png)から戻ると[3連続撃破](choice-resumed.png)を表示し、[復帰時の追加音は0](choice-recheck.json)。[音の別試験](audio-recheck.json)でも4体目は通常、5体目で次の節目になる。 |
+| 任意の改善 | [568×320](hud-568.png)で地図と連続撃破の飾りを離した。進撃・生存の簡易画面で8サイズとスコープ配置の2条件を掛け合わせた32通りで重なりなし。協力戦への再接続は下記。 |
+
+## 協力戦への復帰と第2回の監査
+
+- PC内のテスト用WorkerにChromeで2人が接続し、生存戦の初期三択を選択。それぞれの入力で交代して3体ずつ撃破した。[30fpsでの交代と復帰](coop-pair.json)では、味方だけが攻撃している間に自分の命中の印・連続数・追加音が増えることはなかった。操作を離した直後も遅れて本人の攻撃が届いた試行があったため、交代前にゲーム内で1.6秒以上進め、最後の印が消えてから比較した。切断の直前から復帰後まで、ゲストの命中表示の観測数は146回のまま。復帰直後の音の更新では通知4件を受け取って追加音は0。この試行は `d1cc4030` での記録。
+- 通常画質で同じPCに2画面を同時に動かすと、再接続後に操作画面が制限時間内に戻らない試行があった。復帰時に同じモデルが読み込まれていても、初回出撃と同じ描画準備を再実行していたため、`86d6afbe` で同じ接続者が同じ戦場に復帰するときだけ読み込み済みの描画を再利用した。ステージ変更や時刻の巻き戻り、プレイヤー未準備の場合などは通常の読み込みを行う。この変更後も、サーバーから再び応答が来る前に全滅した試行がある。切断中も戦闘は進む。通信遅延の根本原因は未特定。
+- 別担当による第2回監査では既存の必須3件の解消と57件の合格を確認。新たに、切断から3秒後の復帰で撃破の輪1個と破片4個が残り、未表示の撃破が1件あると輪2個と破片8個になる問題を再現。復帰関連の独立試験は4件中3件が失敗し、再び要修正となった。
+- `37c2ecfc` で復帰時の古い演出を消し、最初の受信に含まれる過去の通知を処理済みにした。初回の通知列を変更せず、現在の敵・弾・予告は次の描画で状態から復元する。再現試験4件はすべて合格。別途、描画先と素材を模擬した実際の描画処理で、復帰時に敵の予告1件、古い破片0個、予告終了後0件、新しい撃破に輪1個・破片4個・連続数1を確認。
+
+## 監査合格版の通信確認
+
+同じPCのChromeで2つの新規ブラウザー環境とローカルのテスト用Workerを使用。ホストが生存戦の非公開ルームを作り、ゲストが参加し、双方がデッキを確定して出撃した。ゲストだけが攻撃し、直前の命中表示の消滅を確認してからテストでゲスト側の接続を閉じ、同じプレイヤー・同じ戦闘に自動で復帰するかを観測した。ゲーム内の敵の強さ、抽選、進行速度は変更していない。
+
+- [低画質・30fps設定](coop-rejoin-30.json)で正常終了の通知（1000）を付けて切断。以前の戦闘演出は復帰直後に0。命中表示の観測数は切断前と復帰後で50回のまま。追加音の件数にも変化なし。新しい入力に対し、本人の射撃通知が11回から13回へ進んだ。ホスト側はゲストの命中・連続数・追加音を自分のものとして表示・再生していない。 すべての操作と結果保存が終わった後、検証専用ブラウザーの終了が120秒以内に完了せず、試験用プロセスは終了待ちの時間切れを報告した。
+- [通常画質・60fps設定](coop-rejoin-60.json)でも終了コード1000で復帰。受信時の戦闘が継続中でプレイヤー2人、以前の命中の印、撃破の輪、破片、数字、連続数は復帰処理直後にすべて0。命中表示の観測数は50回のまま、追加音の件数にも変化なし。新しい操作で本人の射撃通知が9回から11回に進んだ。2試行とも、復帰後の最初の受信に過去の通知はなかった。通知が残る条件は独立試験、音の模擬試験、修正途中の実通信で別に確認した。 こちらは検証用ブラウザーの終了まで完了。
+- 終了コードを付けずにテストから接続を閉じた試行では、2回の復帰確認にそれぞれ約62秒、約61秒を要し、その間に全滅した。再接続先は同じ戦闘の敗北状態だった。PC内のブラウザーとテスト用Workerで観測した。応答を待つ時間の原因と実回線での挙動は未確認。再利用の処理時間と接続全体の所要時間は分けて記録した。
+
+## 初回監査前の検証結果
 
 | 項目 | 結果と範囲 |
 |---|---|
@@ -48,7 +86,7 @@ WindowsのChromeで844×390、タッチ操作ありの設定。開発版で新�
 
 ## 通常プレイの映像と起動時の注意
 
-最終実装で[通常の生存戦](survival-play.mp4)を録画した。PCのChrome、844×390。開発版のゲーム画面と、ゲーム内の効果音系統の最終出力を同じ試行で取得した。マイク、デスクトップ、他のアプリの音、BGMは収録していない。早送りや場面のつなぎ替えはない。録画時刻に合わせて毎秒30コマにそろえ、音声は開始時刻と計測した時計の差を合わせ、末尾の約0.05秒だけ音量を落とした。書き出したH.264映像497コマとAAC音声は16.57秒。全体を復号し、初弾、連続撃破、三択と復帰を静止画と音声で確認。元の画面取得間隔は95％が約50ミリ秒以内で、レベルアップ前後に最大約0.27秒空く。録画のコマ数はゲームのフレーム数と一致しない。
+初回監査に渡した実装で[通常の生存戦](survival-play.mp4)を録画した。PCのChrome、844×390。開発版のゲーム画面と、ゲーム内の効果音系統の最終出力を同じ試行で取得した。マイク、デスクトップ、他のアプリの音、BGMは収録していない。早送りや場面のつなぎ替えはない。録画時刻に合わせて毎秒30コマにそろえ、音声は開始時刻と計測した時計の差を合わせ、末尾の約0.05秒だけ音量を落とした。書き出したH.264映像497コマとAAC音声は16.57秒。全体を復号し、初弾、連続撃破、三択と復帰を静止画と音声で確認。元の画面取得間隔は95％が約50ミリ秒以内で、レベルアップ前後に最大約0.27秒空く。録画のコマ数はゲームのフレーム数と一致しない。
 
 他の確認を並行していたとき、録画用の開発版で描画準備「GPU 5/15」のまま既存の60秒制限に一度達した。起動を単独で確認し、出撃ボタンを押す直前から初期三択まで約54秒、49秒、30秒で到達した。初回の録画では映像の取得間隔が最大2秒以上空いたため、収録用の処理で音声をまとめて取り込み、画面の保存を戦闘後に回して再収録した。ゲームの制限時間や画質設定は変えていない。配布用ビルドでは2サイズで出撃から退出まで成功した。準備が遅れた原因は特定できていない。
 
@@ -66,8 +104,8 @@ Windows、PowerShell、Node.js 24、Chromeを使用。依存関係とテスト�
 
 ```powershell
 npm run typecheck
-npm test -- tests/front-combat-accents.test.ts tests/front-combat-feedback.test.ts tests/front-sweep-waves.test.ts tests/front-effects-reuse.test.ts tests/pleat-rig.test.ts tests/front-survival-spawns.test.ts tests/front-dedicated-survival-balance.test.ts tests/enemy-report-motion.test.ts tests/audio.test.ts tests/anomaly-audio-lifecycle.test.ts tests/css-hex-baseline.test.ts tests/front-operation-cue.test.ts tests/tutorial-flags.test.ts
-npm test -- tests/clean-capture.test.ts tests/front-buddy-effects.test.ts tests/front-buddy-preparation.test.ts tests/front-expansion.test.ts tests/front-pixel-impact.test.ts tests/front-pixel-particles.test.ts tests/front-pixelfx-battle.test.ts tests/front-shot-origin.test.ts tests/front-viewport.test.ts tests/render.test.ts tests/structure-v2.test.ts
+npm test -- tests/front-combat-accents.test.ts tests/front-combat-feedback.test.ts tests/front-sweep-waves.test.ts tests/front-effects-reuse.test.ts tests/pleat-rig.test.ts tests/front-survival-spawns.test.ts tests/front-dedicated-survival-balance.test.ts tests/enemy-report-motion.test.ts tests/audio.test.ts tests/anomaly-audio-lifecycle.test.ts tests/css-hex-baseline.test.ts tests/front-operation-cue.test.ts tests/tutorial-flags.test.ts tests/clean-capture.test.ts tests/front-buddy-effects.test.ts tests/front-buddy-preparation.test.ts tests/front-expansion.test.ts tests/front-pixel-impact.test.ts tests/front-pixel-particles.test.ts tests/front-pixelfx-battle.test.ts tests/front-shot-origin.test.ts tests/front-viewport.test.ts tests/render.test.ts tests/structure-v2.test.ts tests/front-network-input.test.ts tests/front-pwa-entry.test.ts tests/front-exit-confirmation.test.ts tests/attack-telegraph.test.ts tests/front-terrain-marker-capacity.test.ts tests/front-wire-pressure.test.ts tests/foundry-attacks.test.ts tests/state-tuples.test.ts --maxWorkers=3
+# 最初の検証で、表示順の変更直後に追加で確認した範囲
 npm test -- tests/front-pwa-entry.test.ts tests/front-exit-confirmation.test.ts tests/asset-download-manifest.test.ts tests/clean-capture.test.ts tests/css-hex-baseline.test.ts tests/front-viewport.test.ts tests/front-combat-feedback.test.ts
 npm run build
 npm run server:build
@@ -93,9 +131,9 @@ node scripts/check-combat-mix.mjs dist-validation/mix
 
 操作テストは `e2e/operation-cue.spec.ts` をローカル開発サーバーに向け、Chromeを1並列で使用。実通信は `wrangler.test.jsonc` によるテスト専用Workerと `vitest.front-survival-build-integration.config.ts`、`vitest.buddy-integration.config.ts`、`vitest.growth-integration.config.ts` を使用した。通常プレイでの移動と攻撃は新規の検証用ブラウザーで操作した一例で、個々の敵配置・カード・所要時間は試行ごとに変わる。
 
-## 独立監査へ
+## 監査観点と公開前の注意
 
-希望名は「Swarm Front｜独立監査｜戦闘の手応えと生存戦の増援」。本人の指示を得た後、対象の差分と証拠を渡し、独立しての合否、対象コミット、必須修正と再現手順、任意の改善、検証範囲と限界を求める。
+独立監査の件名は「Swarm Front｜独立監査｜戦闘の手応えと生存戦の増援」。3回の確認で扱った観点と、今回の変更に含めなかった項目を記す。
 
 1. モデルの姿勢と実際の当たり判定のずれ、敵の予告と視認性、低画質での表示数、動きの軽減を確認する。
 2. 協力時の本人と味方の区別、連続撃破の切替、バディの7種の技、同じ戦闘への復帰、効果音の枠と敵の予告音を確認する。
