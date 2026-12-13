@@ -74,8 +74,12 @@ function glb(json: object) {
 }
 
 describe("事前保存manifestの生成", () => {
-  it("現行bundleの全chunk/CSSと両HTMLを含み、古いbuild・原本・mapを拾わない", () => {
+  it("全chunk・CSS・3画面のHTMLを保存でき、古いbuild・原本・mapを拾わない", () => {
     const input = fixture();
+    input.bundle["lobby.html"] = {
+      type: "asset",
+      source: "<main>lobby</main>",
+    };
     fs.mkdirSync(path.join(input.root, "dist/assets"), { recursive: true });
     fs.writeFileSync(path.join(input.root, "dist/assets/stale.js"), "old");
     fs.writeFileSync(
@@ -85,15 +89,21 @@ describe("事前保存manifestの生成", () => {
     const before = JSON.stringify(input.bundle);
     const manifest = generateAssetDownloadManifest(input);
     const app = manifest.packs.find((p: any) => p.id === "app")!;
-    expect(app.assets.map((a: any) => a.url)).toEqual(
+    const urls: string[] = app.assets.map((a: any) => a.url);
+    expect(urls).toEqual(
       expect.arrayContaining([
         "index.html",
         "front.html",
+        "lobby.html",
         "assets/main-123.js",
         "assets/lazy-456.js",
         "assets/main-789.css",
       ]),
     );
+    const base = new URL("https://game.example/swarm-front/");
+    for (const url of urls) {
+      expect(() => assetUrl(url, base), url).not.toThrow();
+    }
     expect(app.assets.some((a: any) => /stale|blend|\.map$/.test(a.url))).toBe(
       false,
     );

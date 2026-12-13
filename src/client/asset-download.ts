@@ -48,7 +48,7 @@ export function assetUrl(path: string, base: URL) {
     !url.pathname.startsWith(base.pathname) ||
     url.username ||
     url.password ||
-    !/^(?:assets\/[\w./-]+\.(?:js|css|glb|png|webp|jpg|jpeg|wav|mp3|mp4|ttf|woff2?)|rebuild\/upgrades\/[\w-]+\.png|rebuild\/tradeoffs\/[\w-]+\.png|rebuild\/card-art\/[\w-]+\.webp|icon-swarm-[\w-]+\.png|index\.html|front\.html|manifest\.webmanifest)$/.test(
+    !/^(?:assets\/[\w./-]+\.(?:js|css|glb|png|webp|jpg|jpeg|wav|mp3|mp4|ttf|woff2?)|rebuild\/upgrades\/[\w-]+\.png|rebuild\/tradeoffs\/[\w-]+\.png|rebuild\/card-art\/[\w-]+\.webp|icon-swarm-[\w-]+\.png|(?:index|front|lobby)\.html|manifest\.webmanifest)$/.test(
       relative,
     )
   )
@@ -258,9 +258,7 @@ export class AssetDownloadStore {
         // Reuse the existing lazy cache only after checking the actual bytes.
         const old = options?.ignoreSaved
           ? undefined
-          : await (
-              await this.storage.open("swarm-front-shell-v1")
-            ).match(key);
+          : await (await this.storage.open("swarm-front-shell-v1")).match(key);
         if (old) {
           try {
             response = await this.verified(old, a, signal);

@@ -61,6 +61,8 @@ describe("事前保存の範囲と整合性", () => {
     "assets/%2e%2e/api/file.glb",
     "api/save.json",
     "admin/index.html",
+    "admin/lobby.html",
+    "preview.html",
     ".dev.vars",
     "assets/file.glb#secret",
     "assets\\file.glb",
@@ -87,12 +89,15 @@ describe("事前保存の範囲と整合性", () => {
       asset("index.html"),
       asset("assets/a.glb"),
       asset("front.html"),
+      asset("lobby.html"),
       asset("assets/a.glb"),
     ]);
+    expect(validateDownloadManifest(m, base)).toBe(m);
     expect(selectedAssets(m, new Set(["common"])).map((a) => a.url)).toEqual([
       "assets/a.glb",
       "index.html",
       "front.html",
+      "lobby.html",
     ]);
   });
   it("初回保存と差分更新: 同じ内容は再取得せず変更分だけ取得する", async () => {

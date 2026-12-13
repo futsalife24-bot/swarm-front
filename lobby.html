@@ -1340,6 +1340,8 @@
 #menu-overlay .menu-section{margin-top:8px;color:var(--teal);font-size:var(--jp)}
 #menu-overlay .menu-theme{margin-top:8px;padding:0}
 #menu-overlay .theme-switch{margin:0}
+#stage.tight #menu-overlay :is(.menu-grid,.menu-section,.menu-theme){margin-top:4px}
+#stage.tight #menu-overlay .menu-grid{row-gap:6px}
 </style></head>
   <body>
     <div id="stage">
@@ -1548,7 +1550,7 @@
           <button class="menu-item" data-open="scr-defense"><span class="mi-name">日替わり防衛</span><br /><span class="mi-en">DAILY DEFENSE</span></button>
         </div>
         <div class="menu-section">常設メニュー</div>
-        <div class="menu-grid" style="margin-top:8px;">
+        <div class="menu-grid">
           <button class="menu-item" data-open="scr-supply"><span class="mi-name">補給</span><br /><span class="mi-en">SUPPLY</span></button>
           <button class="menu-item" data-open="scr-mission"><span class="mi-name">ミッション</span><br /><span class="mi-en">MISSIONS</span></button>
           <button class="menu-item" data-open="scr-workshop"><span class="mi-name">工房</span><br /><span class="mi-en">WORKSHOP</span></button>

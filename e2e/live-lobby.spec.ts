@@ -89,12 +89,21 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
     flags.seen.push("ftue:unlock:3");
     localStorage.setItem(key, JSON.stringify(flags));
   });
+  await page.setViewportSize({ width: 568, height: 320 });
   await page.reload();
   await start.tap();
   await expect(coins).toHaveText((initial + amount).toLocaleString("ja-JP"));
   await menu.tap();
   await expect(defense).toBeEnabled();
   await expect(care).toBeEnabled();
+  const panel = lobby.locator("#menu-overlay");
+  await expect(panel).toBeVisible();
+  await expect(lobby.locator('[data-theme="night"]')).toBeInViewport({
+    ratio: 1,
+  });
+  const back = await lobby.locator("#return-title").boundingBox();
+  const toggle = await menu.boundingBox();
+  expect(back!.x + back!.width).toBeLessThanOrEqual(toggle!.x);
   await defense.tap();
   await expect(
     page.getByText(/日替わり防衛にはクラウド保存が必要/),
