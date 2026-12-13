@@ -2,7 +2,7 @@
 
 ## Android向けの追加アプリ
 
-[Android版のダウンロードと使い方](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.0)。通常版Chromeで、タイトルから横向きの全画面になる専用の入口です。従来のアイコンは消さずに残してください。前と違う進行や初回登録が出た場合は、そのまま進めずに元の入口を確認してください。
+[Android版 1.0.1 のダウンロードと使い方](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.1)。表示名は「SWARM FRONT.」です。1.0.0をお使いの方はそのまま上書き更新できます。Web版のアイコンも残してください。前と違う進行や初回登録が出た場合は、そのまま進めずに元の入口を確認してください。
 
 ## 現在の開発入口（2026-09-15）
 
