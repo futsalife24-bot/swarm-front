@@ -1,4 +1,4 @@
-# スワフロ 横起動
+# SWARM FRONT.
 
 Android 9 以降のスマートフォンと通常版 Chrome を想定した、SWARM FRONT の独立した入口。アプリの識別名は `com.melosalife24.swarmfront.launcher`。マニフェストの古い登録は書き換えない。利用者が従来の入口を残したまま新しいアイコンを選べるようにする。ゲーム本体やセーブを APK に入れず、同じ Android ユーザー・同じ Chrome プロフィールから [本番のトップ](https://swarm-front.melosalife-24.workers.dev/) を開く。
 
@@ -26,7 +26,7 @@ npm run build:production
 node android-launcher/check-release.mjs "署名済みAPKの絶対パス"
 ```
 
-[照合スクリプト](check-release.mjs)は署名、識別名、アプリ内のサイト、横向き指定、[サイト側の許可リスト](../public/.well-known/assetlinks.json)を照合する。さらに本番用の静的配信設定と実際の `dist` をローカルで使い、通常の照会と画面遷移の両方で JSON がそのまま届くかを検査する。静的配信から外れた場合は失敗させる。外部の本番サイトには接続しない。
+[照合スクリプト](check-release.mjs)は署名、識別名、表示名（末尾は半角ピリオド）、アプリ内のサイト、横向き指定、[サイト側の許可リスト](../public/.well-known/assetlinks.json)を照合する。さらに本番用の静的配信設定と実際の `dist` をローカルで使い、通常の照会と画面遷移の両方で JSON がそのまま届くかを検査する。静的配信から外れた場合は失敗させる。外部の本番サイトには接続しない。
 
 ## 公開を別途承認された後の順序
 

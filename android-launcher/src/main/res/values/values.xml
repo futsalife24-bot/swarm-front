@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">スワフロ 横起動</string>
-    <string name="opening">SWARM FRONT を開いています…</string>
+    <string name="app_name">SWARM FRONT.</string>
+    <string name="opening">「SWARM FRONT.」を開いています…</string>
     <string name="no_chrome">Chrome を開けません。Chrome が使える状態か確認してください。</string>
     <string name="not_verified">サイトとの連携を確認できません。通信状態を確認してください。</string>
     <string name="retry">もう一度試す</string>

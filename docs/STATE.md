@@ -1,3 +1,10 @@
+## 2026-12-14　Android版の表示名を「SWARM FRONT.」に統一（1.0.1、PC検証）
+
+- [アプリ名と起動案内](../android-launcher/src/main/res/values/values.xml)に半角ピリオド付きの正式名を使用。版番号を2に上げ、[配布前の検査](../android-launcher/check-release.mjs)でAPKの表示名を照合する。Web版と従来のホーム登録は変更していない。
+- [公開中の1.0.0](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.0)と同じ証明書で署名。内部39ファイルの差分は表示名、起動案内の文字列と版番号のみ。起動コードと画像は同一。ビルド・静的検査はエラー0件、以前と同じ警告4件。サイト側の連携ファイルは公開版と一致した。
+- PCの仮想Android 15で1.0.0から削除なしで上書きし、アプリIDと初回インストール時刻が維持された。標準設定のアプリ一覧には「SWARM FRONT.」と表示。ホームアプリの狭い表示枠では「SWARM FR…」と省略された。
+- 同じ仮想端末で両版とも横向きになり、サイト連携の再試行画面を表示。Chromeの初回案内も確認したが、連携失敗の原因は未確定。1.0.1のAPKは未配布。[1.0.0の実機結果](evidence/android-release-20261214/release.md)と区別し、次に[実機確認手順](../android-launcher/README.md)で検証用Xiaomiの上書き更新、タイトルとセーブ共有を確認する。
+
 ## 2026-12-14　[スワフロ 横起動 1.0.0 を直接配布](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.0)
 
 12月14日7時13分54秒（日本時間）、[PR #541](https://github.com/futsalife24-bot/swarm-front/pull/541) のマージ先 `477458ed3e70d42d3645ea72cffa44fd2e2a693c` をタグ `android-v1.0.0` としてGitHub Releasesで一般公開。サイト連携は [#539](https://github.com/futsalife24-bot/swarm-front/pull/539) の公開版を継続。Google Play登録やWeb版の更新は行っていない。

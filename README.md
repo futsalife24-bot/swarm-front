@@ -2,7 +2,7 @@
 
 ## Android向けの追加アプリ
 
-[スワフロ 横起動 1.0.0 のダウンロードと使い方](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.0)。通常版Chromeで、タイトルから横向きの全画面になる専用の入口です。従来のアイコンは消さずに残してください。前と違う進行や初回登録が出た場合は、そのまま進めずに元の入口を確認してください。
+[Android版のダウンロードと使い方](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.0)。通常版Chromeで、タイトルから横向きの全画面になる専用の入口です。従来のアイコンは消さずに残してください。前と違う進行や初回登録が出た場合は、そのまま進めずに元の入口を確認してください。
 
 ## 現在の開発入口（2026-09-15）
 
