@@ -1,3 +1,13 @@
+## 2026-12-14　[ロビーのタップ表示修正 #537](https://github.com/futsalife24-bot/swarm-front/pull/537) を本番公開
+
+12月14日0時28分（日本時間）、[通常ホーム](https://swarm-front.melosalife-24.workers.dev/) に反映。実装 `0b7334074c0b70f4f2e221da3a33c2c5c145a03b` と[通常マージ後の公開元](https://github.com/futsalife24-bot/swarm-front/commit/d17e48fc9ed06197e51af9af0294315f14ec360f) `d17e48fc9ed06197e51af9af0294315f14ec360f` のファイルは一致。既存の `swarm-front` Worker は `ddd0ffd4-9dc1-4c98-814d-d21c33abb16d` から `56fde5f4-d15f-49ed-80b8-c8b1b74a8b28` に切り替わり、配信率100％。設定・契約・保存形式は変更していない。公開前の12月13日UTC 00時から14時49分16秒までの全Workersの利用量はリクエスト265件、エラー0件、サブリクエスト307件。
+
+- マージ後のビルドとWorker公開予行に合格。保存目録288件を照合。公開後は稼働応答200、配信ファイル47件と `/lobby.html` 転送後の応答が手元のビルドと一致。ロビーHTMLのSHA-256は `edc3e9bd8e8df22ea2cc2bfa5ed940e782221019382030303fbb90cbd2f38fab`。
+- 本番ホームをタッチ対応のChromeで開き、844×390と568×320の各4地点を確認。背景のタップ色は修正前の水色（不透明度40％）から透明へ。モーション・メニュー・出撃ボタンは元の色を維持。全画面復帰、ドラッグ、敬礼、メニュー開閉、改名後の再読み込み、更新履歴とソロの作戦選択を確認。ページエラー0件。
+- 確認用ChromeはサービスワーカーとAPI・外部通信を遮断。実スマホで一瞬の発光が消えたかは未確認。記録は `task-lobby-release-20261213/dist-lobby-release/` の `live-d17e48fc/production.json` と `tap-highlight/live/probe.json`。実装はCodexで、正確なモデルID・推論設定は未確認。
+
+以下は公開前の修正・検証記録。
+
 ## 2026-12-14　ロビーの余白をタップしたときの発光を抑制
 
 本人から、何もない場所をタップすると画面全体が選択したように光ると報告があった。`task-lobby-release-20261213` の `codex/lobby-tap-highlight-20261213`（比較元 `21eb1c13a002da44075ce6e9111ffa7da5db3c82`）で [lobby.html](../lobby.html) の表示指定2か所を変更。背景の操作を受ける `.char-window` のタップ色を透明にし、中のモーションボタンはブラウザの既定色を維持した。選択・ドラッグ・全画面復帰の処理には変更なし。
