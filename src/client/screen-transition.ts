@@ -405,7 +405,9 @@ export function mountScreenTransitions(root: HTMLElement) {
       hiddenNav();
     };
     const freezeHost = document.createElement("div");
-    mountFrozenScene(freezeHost, sheet, scene);
+    // 実ロビーは帯が覆うまで別レイヤーで保持する。旧ホームの複製を重ねない。
+    if (!document.querySelector("#live-lobby[data-ready]"))
+      mountFrozenScene(freezeHost, sheet, scene);
     animations = playTitleMenuCutin(
       layer,
       freezeHost,

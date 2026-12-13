@@ -251,6 +251,10 @@ export function collectCurrentAssetPacks(root) {
     /"(assets\/encounters\/[^"\n]+\.mp4\?v=[a-f0-9]+)"/g,
   );
   const html = source("index.html");
+  const lobby = matches(
+    source("lobby.html") + "\n" + source("src/client/lobby/scene.js"),
+    /"\/?(assets\/lobby\/[a-z0-9-]+\.(?:glb|webp))"/g,
+  );
   const webmanifest = one(
     html,
     /rel="manifest" href="%BASE_URL%([^"]+)"/g,
@@ -281,6 +285,7 @@ export function collectCurrentAssetPacks(root) {
       label: "共通データ",
       description: "現行の兵士・ANOMALY・武器・戦闘音・必要な画面素材。",
       urls: unique([
+        ...lobby,
         ...actors,
         ...buddies,
         ...buddyPortraits,

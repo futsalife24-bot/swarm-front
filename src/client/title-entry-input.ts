@@ -1,6 +1,7 @@
 // A browser can classify a second click after the short touch guard expires.
 // Keep that sequence's ownership on this root until a fresh click/key action.
 const entryClicks = new WeakSet<HTMLElement>();
+export const TITLE_TAP_GUARD_MS = 400;
 
 export function rememberTitleEntryClick(root: HTMLElement) {
   entryClicks.add(root);
@@ -68,7 +69,7 @@ export function titleEntryInputGate(target: Window, release: () => void) {
   const pointerup = (event: PointerEvent) => {
     pointers.delete(event.pointerId);
     // Also absorb the second tap/click when reduced motion reveals the menu now.
-    pointerUntil = performance.now() + 400;
+    pointerUntil = performance.now() + TITLE_TAP_GUARD_MS;
     check();
   };
   const interrupt = () => {

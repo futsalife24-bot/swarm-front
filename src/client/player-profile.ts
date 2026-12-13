@@ -13,15 +13,23 @@ export function playerName() {
   }
 }
 let pending: Promise<boolean> | undefined;
-export function editPlayerName(): Promise<boolean> {
+export function editPlayerName(required = false): Promise<boolean> {
   if (pending) return pending;
   pending = new Promise<boolean>((resolve) => {
     const d = menuDialog(
-      "プレイヤー名",
+      required
+        ? "ユーザー名登録"
+        : playerName()
+          ? "ユーザー名変更"
+          : "プレイヤー名",
       '<form id="player-name-form"><label for="player-name">部隊で表示する名前</label><input id="player-name" autocomplete="nickname" maxlength="40" required><p>20文字まで。設定からいつでも変更できます。</p><p id="player-name-status" role="status"></p><button class="primary" type="submit">この名前で登録</button></form>',
       "SETTINGS / PROFILE",
     );
     const input = d.querySelector<HTMLInputElement>("#player-name")!;
+    if (required) {
+      d.querySelector(".dialog-close")?.remove();
+      d.addEventListener("cancel", (event) => event.preventDefault());
+    }
     input.value = playerName();
     let saved = false;
     d.querySelector<HTMLFormElement>("form")!.onsubmit = (event) => {

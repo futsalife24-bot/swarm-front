@@ -134,8 +134,24 @@ export function installLandscapeGuard(onPortrait: () => void) {
     if (performance.now() - lastFullscreenAttempt < 500) return;
     void start();
   };
-  document.addEventListener("pointerup", keepFullscreen, { capture: true });
-  document.addEventListener("click", keepFullscreen, { capture: true });
+  const bindGestures = (doc: Document) => {
+    doc.addEventListener("pointerup", keepFullscreen, { capture: true });
+    doc.addEventListener("click", keepFullscreen, { capture: true });
+  };
+  bindGestures(document);
+  // Trusted gestures inside the same-origin lobby do not bubble to this document.
+  document.addEventListener(
+    "load",
+    ({ target }) => {
+      if (
+        target instanceof HTMLIFrameElement &&
+        target.id === "live-lobby" &&
+        target.contentDocument
+      )
+        bindGestures(target.contentDocument);
+    },
+    true,
+  );
   document.getElementById("landscape-start")!.onclick = () => void start();
   portrait.addEventListener("change", sync);
   document.addEventListener("fullscreenchange", () => {

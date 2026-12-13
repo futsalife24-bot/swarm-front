@@ -25,6 +25,10 @@ import { trackOnce } from "./analytics";
 import { openSupplyResult, shareSupplyResults } from "./supply-result-actions";
 import { shouldAdvanceAfterFirstSupply } from "./first-supply-route";
 
+// ロビー表示を理由に口座初期化や日次受取を実行しない。
+let confirmedTickets: number | undefined;
+export const lastTicketCount = () => confirmedTickets;
+
 /** 基地の新補給。保存成功済みの結果だけを表示レイヤーへ渡す。 */
 export function mountSupplyMenu(
   host: HTMLElement,
@@ -101,6 +105,7 @@ export function mountSupplyMenu(
       credit.textContent = `過去の達成分 +${snapshot.credited.past}枚`;
     }
     const hasStarter = !!getSave().buddies?.starterChosen;
+    confirmedTickets = snapshot?.tickets;
     $("[data-supply-count]").textContent = snapshot
       ? snapshot.tickets.toLocaleString("ja-JP")
       : needsCloud

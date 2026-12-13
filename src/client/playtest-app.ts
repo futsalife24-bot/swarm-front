@@ -70,6 +70,8 @@ import {
 } from "./resource-frame";
 import { menuSamples } from "./menu-samples";
 import { homeChallengesMarkup, homeMarkup } from "./home-screen";
+import { mountLiveLobby } from "./live-lobby";
+import { editPlayerName, playerName } from "./player-profile";
 import { openOperationPicker } from "./operation-picker";
 import { navigateMenu } from "./menu-route";
 import {
@@ -2389,7 +2391,6 @@ function loadMode(next: SaveMode) {
         !developerRequested &&
         !found &&
         !hasSeen("ftue:unlock:all") &&
-        !hasSeen("ftue:opening") &&
         !hasSeen("ftue:start") &&
         !hasSeen("training") &&
         !hasSeen("offer") &&
@@ -2653,6 +2654,21 @@ function showHome(initialized: boolean) {
     bind("pt-developer-exit", () => exitDeveloperMode());
   }
   let resumeMusic: (() => void) | undefined;
+  if (mode === "normal" && !developerMode && initialized) {
+    mountLiveLobby(ui, {
+      stage: STAGES[nextCampaignStage(save) - 1],
+      get coins() {
+        return save.coins;
+      },
+      get powder() {
+        return save.powder ?? 0;
+      },
+      unlock,
+      supply,
+      missions: weeklyMissionsUI,
+      workshop: openBaseWorkshop,
+    });
+  }
   mountTitleMotion(
     ui,
     firstTitleOpening && !initialized
@@ -2680,10 +2696,10 @@ function showHome(initialized: boolean) {
                     beginProgress();
                     if (train) {
                       tutorialVoice.replace("tut2-open-3");
-                      startTraining(gear, true);
+                      startTraining(home);
                     } else {
                       tutorialVoice.replace("tut2-skip-brief");
-                      gear();
+                      home();
                     }
                   } catch (error) {
                     showHome(false);
@@ -2696,7 +2712,26 @@ function showHome(initialized: boolean) {
         }
       : undefined,
   );
+  if (
+    initialized &&
+    !developerMode &&
+    mode === "normal" &&
+    hasSeen("ftue:opening") &&
+    !playerName()
+  ) {
+    const entry = document.querySelector(".title-entry");
+    if (entry)
+      entry.addEventListener("swarm-title-ready", requireName, { once: true });
+    else requireName();
+  }
   // 本人決定: タイトル画面では読み上げない。home の明示試聴は別経路で維持。
+}
+
+function requireName() {
+  if (!playerName())
+    void editPlayerName(true).then((saved) => {
+      if (!saved && screen === "home") requireName();
+    });
 }
 
 function gear() {

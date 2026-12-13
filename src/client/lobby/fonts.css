@@ -1,0 +1,41 @@
+@font-face {
+  font-family: Lobby-sortie;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../design/lobby-astra63/menu-fonts/sortie.woff2")
+    format("woff2");
+}
+.so-name,
+.zf-name {
+  font-family: Lobby-sortie, sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
+}
+@font-face {
+  font-family: Lobby-menu;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../../../design/lobby-astra63/menu-fonts/menu.woff2")
+    format("woff2");
+}
+.sup-name,
+.z5c-name {
+  font-family: Lobby-menu, sans-serif;
+  font-weight: 800;
+  font-synthesis: none;
+}
+@font-face {
+  font-family: Lobby-latin;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../../design/lobby-astra63/menu-fonts/latin.woff2")
+    format("woff2");
+}
+.sup-en,
+.so-en2,
+.zf-en,
+.z5c-en {
+  font-family: Lobby-latin, sans-serif;
+  font-weight: 700;
+  font-synthesis: none;
+}
