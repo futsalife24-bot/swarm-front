@@ -1,0 +1,63 @@
+{
+  "source": "21ac54a0991b4e3e0e107b1dff80fdc13da4121f",
+  "origin": "https://swarm-front.melosalife-24.workers.dev",
+  "workerVersion": "11008312-9785-4d90-a9ad-c505e2bfa9f5",
+  "chrome": {
+    "motion": "reduce",
+    "serviceWorkers": "block"
+  },
+  "recordedRuns": [
+    {
+      "procedure": "初回の描画準備が時間切れになった後に同じタブで再出撃",
+      "width": 844,
+      "height": 390,
+      "production": true,
+      "attempts": [
+        {
+          "elapsedMs": 60736,
+          "ready": false,
+          "error": "読み込みに時間がかかっています（描画の準備（GPU 2/15））。通信を確認して再試行してください。"
+        },
+        {
+          "elapsedMs": 12983,
+          "ready": true
+        }
+      ],
+      "assetErrors": [],
+      "prep": true,
+      "defenseTwoWeapons": true,
+      "cardReturn": true,
+      "battleOneWeapon": true,
+      "firstShotClear": true,
+      "saveUnchanged": true,
+      "allOwnedNormalCards": 8,
+      "lockedNormalCards": 17,
+      "legacyLoadoutUnchanged": true,
+      "pageErrors": []
+    },
+    {
+      "procedure": "初弾直後に一時停止。初遭遇前に退出",
+      "width": 640,
+      "height": 360,
+      "production": true,
+      "attempts": [
+        {
+          "elapsedMs": 47139,
+          "ready": true
+        }
+      ],
+      "assetErrors": [],
+      "prep": true,
+      "defenseTwoWeapons": true,
+      "cardReturn": true,
+      "battleOneWeapon": true,
+      "firstShotClear": true,
+      "saveUnchanged": true,
+      "allOwnedNormalCards": 8,
+      "lockedNormalCards": 17,
+      "legacyLoadoutUnchanged": true,
+      "pageErrors": []
+    }
+  ],
+  "otherRuns": "標準手順での時間切れ、別の試行での初遭遇記録に伴う保存内容の差は status.md を参照。"
+}
