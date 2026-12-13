@@ -1328,7 +1328,18 @@
 #lobby [data-open][disabled],#menu-overlay button[disabled]{opacity:.58}
 #lobby [data-open][disabled]::after{content:"🔒";position:absolute;right:4px;top:3px;font-size:16px}
 #mission-dot[hidden]{display:none}
-#return-title{min-height:var(--touch);font-size:var(--jp)}
+#menu-overlay{padding:6px 22px 10px}
+#menu-overlay .menu-head,#menu-overlay .menu-theme{
+  display:flex;align-items:center;gap:16px;min-height:var(--touch);font-size:var(--jp)
+}
+#menu-overlay .menu-head{padding-right:calc(var(--touch) + var(--corner))}
+#return-title{margin-left:auto;font-size:var(--jp)}
+#menu-overlay .menu-grid{margin-top:8px;gap:8px}
+#menu-overlay .menu-item{padding:6px 14px;min-width:0}
+#menu-overlay .menu-item[data-notice] .mi-name::after{content:" ●";color:var(--teal)}
+#menu-overlay .menu-section{margin-top:8px;color:var(--teal);font-size:var(--jp)}
+#menu-overlay .menu-theme{margin-top:8px;padding:0}
+#menu-overlay .theme-switch{margin:0}
 </style></head>
   <body>
     <div id="stage">
@@ -1521,10 +1532,11 @@
       </button>
 
       <!-- menu overlay -->
-      <div id="menu-overlay"><button id="return-title" class="btn btn-ghost" style="float:right">タイトルに戻る</button>
-        <div class="scr-en">INDEX</div>
-        <div style="font-size:20px; font-weight:900; margin-top:3px;">出撃メニュー</div>
-        <div class="op-preview">出撃待機</div>
+      <div id="menu-overlay">
+        <div class="menu-head">
+          <strong>出撃メニュー</strong>
+          <button id="return-title" class="btn btn-ghost">タイトルに戻る</button>
+        </div>
         <div class="menu-grid">
           <button class="menu-item" data-open="scr-solo"><span class="mi-name">ソロ</span><br /><span class="mi-en">SOLO</span></button>
           <button class="menu-item" data-open="scr-coop"><span class="mi-name">マルチ</span><br /><span class="mi-en">MULTI</span></button>
@@ -1533,17 +1545,19 @@
           <button class="menu-item" data-open="scr-tutorial"><span class="mi-name">チュートリアル</span><br /><span class="mi-en">TUTORIAL</span></button>
           <button class="menu-item" data-open="scr-settings"><span class="mi-name">設定・操作</span><br /><span class="mi-en">SETTINGS</span></button>
           <button class="menu-item" data-open="scr-decisions"><span class="mi-name">更新履歴</span><br /><span class="mi-en">HISTORY</span></button>
+          <button class="menu-item" data-open="scr-defense"><span class="mi-name">日替わり防衛</span><br /><span class="mi-en">DAILY DEFENSE</span></button>
         </div>
-        <div class="scr-en" style="margin-top:18px;">BASE MENU</div>
-        <div style="font-size:13px; font-weight:900; margin-top:3px;">常設メニュー</div>
+        <div class="menu-section">常設メニュー</div>
         <div class="menu-grid" style="margin-top:8px;">
           <button class="menu-item" data-open="scr-supply"><span class="mi-name">補給</span><br /><span class="mi-en">SUPPLY</span></button>
           <button class="menu-item" data-open="scr-mission"><span class="mi-name">ミッション</span><br /><span class="mi-en">MISSIONS</span></button>
           <button class="menu-item" data-open="scr-workshop"><span class="mi-name">工房</span><br /><span class="mi-en">WORKSHOP</span></button>
+          <button class="menu-item" data-open="scr-box"><span class="mi-name">支給ボックス</span><br /><span class="mi-en">SUPPLY BOX</span></button>
+          <button class="menu-item" data-open="scr-care"><span class="mi-name">お世話</span><br /><span class="mi-en">BUDDY CARE</span></button>
+          <button class="menu-item" data-open="scr-install"><span class="mi-name">ホーム画面に追加</span><br /><span class="mi-en">INSTALL</span></button>
         </div>
         <div class="menu-theme">
-          <div class="scr-en">BACKGROUND THEME</div>
-          <div style="font-size:13px; font-weight:900; margin:3px 0 8px;">背景テーマ（時間帯）</div>
+          <strong>背景テーマ</strong>
           <div class="theme-switch" role="group" aria-label="背景テーマ切替">
             <button class="theme-btn" data-theme="dawn">夜明け<span>DAWN</span></button>
             <button class="theme-btn" data-theme="day">昼<span>DAY</span></button>

@@ -2657,8 +2657,12 @@ function showHome(initialized: boolean) {
   if (mode === "normal" && !developerMode && initialized) {
     mountLiveLobby(ui, {
       stage: STAGES[nextCampaignStage(save) - 1],
-      coins: save.coins,
-      powder: save.powder ?? 0,
+      get coins() {
+        return save.coins;
+      },
+      get powder() {
+        return save.powder ?? 0;
+      },
       unlock,
       supply,
       missions: weeklyMissionsUI,

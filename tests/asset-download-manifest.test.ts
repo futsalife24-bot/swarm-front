@@ -216,6 +216,17 @@ describe("事前保存manifestの生成", () => {
       "movies",
     ]);
     const common = packs.find((p: any) => p.id === "common")!.urls;
+    expect(common).toEqual(
+      expect.arrayContaining([
+        "assets/lobby/m1-standard.glb",
+        "assets/lobby/yosuga.glb",
+        "assets/lobby/soldier-haruto.webp",
+        ...["dawn", "day", "sunset", "night"].flatMap((theme) => [
+          `assets/lobby/${theme}-far.webp`,
+          `assets/lobby/${theme}-mid.webp`,
+        ]),
+      ]),
+    );
     const weaponFiles = common.filter((url: string) =>
       url.startsWith("assets/weapons/"),
     );

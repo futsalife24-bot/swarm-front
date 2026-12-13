@@ -16,6 +16,10 @@ const routes: Record<string, string> = {
   "scr-supply": "home-supply",
   "scr-mission": "home-missions",
   "scr-workshop": "home-workshop",
+  "scr-box": "pt-supply-box",
+  "scr-care": "pt-buddy-care",
+  "scr-defense": "pt-daily-defense",
+  "scr-install": "install",
 };
 function profile() {
   const d = menuDialog(
@@ -45,6 +49,10 @@ let unmount: (() => void) | undefined;
 export function mountLiveLobby(root: HTMLElement, options: Options) {
   unmount?.();
   const home = root.querySelector<HTMLElement>(".home-command")!;
+  // The orientation guard owns the body's direct children, including #ui.
+  const legacy = root.querySelectorAll<HTMLElement>(
+    ":scope > .title, :scope > .home-command, :scope > .home-footer",
+  );
   const controls = root.querySelector<HTMLElement>(".home-utilities")!;
   const entries = options.unlock.entries;
   for (const [id, action, access] of [
@@ -78,7 +86,7 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     observer.disconnect();
     clean.abort();
     frame.remove();
-    root.inert = false;
+    legacy.forEach((section) => (section.inert = false));
     if (unmount === dispose) unmount = undefined;
   }
   unmount = dispose;
@@ -107,20 +115,52 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     const waves = doc.createElement("b");
     waves.textContent = stage.waves.length + " WAVES";
     doc.querySelector(".no-sub")!.append(waves);
-    set('[data-cur="coins"]', options.coins.toLocaleString("ja-JP"));
-    set('[data-cur="shards"]', options.powder.toLocaleString("ja-JP"));
+    const refreshBalance = () => {
+      set('[data-cur="coins"]', options.coins.toLocaleString("ja-JP"));
+      set('[data-cur="shards"]', options.powder.toLocaleString("ja-JP"));
+    };
+    refreshBalance();
+    document.addEventListener("close", refreshBalance, {
+      capture: true,
+      signal: clean.signal,
+    });
     set(
       '[data-cur="tickets"]',
       lastTicketCount()?.toLocaleString("ja-JP") ?? "—",
     );
-    const badge = home.querySelector<HTMLElement>(
-      "#pt-weekly-missions .weekly-notification",
-    );
-    doc.getElementById("mission-dot")!.hidden = !badge || badge.hidden;
+    const refreshNotices = () => {
+      for (const [route, id] of [
+        ["scr-mission", "pt-weekly-missions"],
+        ["scr-box", "pt-supply-box"],
+        ["scr-care", "pt-buddy-care"],
+      ]) {
+        const source = home.querySelector<HTMLElement>("#" + id);
+        const badge = source?.querySelector<HTMLElement>(
+          ".weekly-notification",
+        );
+        const active = !!badge && !badge.hidden;
+        const item = doc.querySelector<HTMLElement>(
+          `#menu-overlay [data-open="${route}"]`,
+        )!;
+        item.toggleAttribute("data-notice", active);
+        if (source?.ariaLabel) item.ariaLabel = source.ariaLabel;
+        if (route === "scr-mission")
+          doc.getElementById("mission-dot")!.hidden = !active;
+      }
+    };
+    const notices = new MutationObserver(refreshNotices);
+    notices.observe(home.querySelector(".home-challenges")!, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden", "aria-label"],
+    });
+    clean.signal.addEventListener("abort", () => notices.disconnect());
+    refreshNotices();
     for (const b of doc.querySelectorAll<HTMLButtonElement>("[data-open]")) {
       const target = root.querySelector<HTMLButtonElement>(
         "#" + routes[b.dataset.open!],
       );
+      if (!target) b.hidden = true;
       b.disabled = !target || target.disabled;
       if (b.disabled) b.title = target?.title || "未解放";
       b.onclick = () => target?.click();
@@ -134,7 +174,7 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     };
     frame.style.visibility = "visible";
     frame.dataset.ready = "true";
-    root.inert = true;
+    legacy.forEach((section) => (section.inert = true));
   };
   frame.src = import.meta.env.BASE_URL + "lobby.html";
   document.body.append(frame);

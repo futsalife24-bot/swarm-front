@@ -50,3 +50,63 @@ test("初回の訓練をスキップしても登録し、ロビーで改名・�
     page.getByText("ソロの作戦を選ぶ", { exact: true }).first(),
   ).toBeVisible();
 });
+
+test("ホームの常設メニューは初回から支給品を開け、解放済みの入口も残す", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const start = page.locator(".title-entry-start");
+  await start.tap();
+  await page.locator('[data-first-choice="skip"]').tap();
+  await page.locator("#pt-offer-later").tap();
+  const form = page.locator("dialog[open] #player-name-form");
+  await form.locator("input").fill("受付確認");
+  await form.locator("button").tap();
+  const lobby = page.frameLocator("#live-lobby");
+  const menu = lobby.getByRole("button", { name: "メニュー", exact: true });
+  const defense = lobby.getByRole("button", { name: /日替わり防衛/ });
+  const care = lobby.getByRole("button", { name: /お世話/ });
+  const coins = lobby.locator('[data-cur="coins"]');
+  await expect(coins).toHaveText(/^\d[\d,]*$/);
+  const initial = Number((await coins.innerText()).replaceAll(",", ""));
+  await menu.tap();
+  await expect(defense).toBeHidden();
+  await expect(care).toBeHidden();
+  await lobby.getByRole("button", { name: /支給ボックス/ }).tap();
+  await expect(page.locator("dialog[open] .sb-list")).toBeVisible();
+  await expect(page.locator(".title-cutin")).toHaveCount(0);
+  const bonus = page.locator('dialog[open] [data-source="login"]');
+  const amount = parseInt(await bonus.locator(".sb-reward").innerText(), 10);
+  expect(amount).toBeGreaterThan(0);
+  await bonus.getByRole("button", { name: "受け取る" }).tap();
+  await expect(bonus).toHaveCount(0);
+  await page.locator("[data-menu-back]:visible").tap();
+  await expect(page.locator("dialog[open] .sb-list")).toHaveCount(0);
+  await expect(coins).toHaveText((initial + amount).toLocaleString("ja-JP"));
+  await page.evaluate(() => {
+    const key = "swarm-front-tutorial-v1";
+    const flags = JSON.parse(localStorage.getItem(key)!);
+    flags.seen.push("ftue:unlock:3");
+    localStorage.setItem(key, JSON.stringify(flags));
+  });
+  await page.reload();
+  await start.tap();
+  await expect(coins).toHaveText((initial + amount).toLocaleString("ja-JP"));
+  await menu.tap();
+  await expect(defense).toBeEnabled();
+  await expect(care).toBeEnabled();
+  await defense.tap();
+  await expect(
+    page.getByText(/日替わり防衛にはクラウド保存が必要/),
+  ).toBeVisible();
+  await expect(page.locator(".title-cutin")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await menu.tap();
+  await care.tap();
+  // カットインの影に残る旧画面を除き、描画先のページを確認する。
+  await expect(page.locator("xpath=/html/body")).toHaveAttribute(
+    "data-screen",
+    "buddy",
+  );
+  await expect(page.locator(".title-cutin, #live-lobby")).toHaveCount(0);
+});

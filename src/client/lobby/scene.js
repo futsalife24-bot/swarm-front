@@ -136,8 +136,9 @@ var SOLDIER_POS = [
          外した f1-standard / f3-recon / r2m2-blast の GLB は assets に残してあり、
          戻す場合はこの配列と SOLDIER_POS / SOLDIERS へ行を足す。 */
 var MODEL_FILES = [
-  "/assets/lobby/m1-standard.glb" /* 兵士（男）m1-standard 凍結原本 */,
-  "/assets/lobby/yosuga.glb" /* ヨスガ（バディ）凍結正本：20261125-motion-audit の yosuga-new.glb（SHA256 3eaf7699…）をそのまま取り込み */,
+  // 兵士（男）m1-standard と 20261125-motion-audit の yosuga-new.glb の凍結原本。
+  import.meta.env.BASE_URL + "assets/lobby/m1-standard.glb",
+  import.meta.env.BASE_URL + "assets/lobby/yosuga.glb",
 ];
 /* ヨスガは実寸（メッシュ実測 高さ約0.78m）のまま：拡大して大きく見せない。
          兵士 m1 は実測 約1.87m × 1.04 ≒ 1.94m で、実寸比（約0.4倍）を保つ。 */
@@ -166,23 +167,23 @@ var BUDDY_POSE_CLIPS = [
          で固定も可。ユーザーが手動で切り替えたら、その選択が優先される。 */
 var BG_THEMES = {
   dawn: {
-    far: "/assets/lobby/dawn-far.webp",
-    mid: "/assets/lobby/dawn-mid.webp",
+    far: import.meta.env.BASE_URL + "assets/lobby/dawn-far.webp",
+    mid: import.meta.env.BASE_URL + "assets/lobby/dawn-mid.webp",
     label: "夜明け",
   },
   day: {
-    far: "/assets/lobby/day-far.webp",
-    mid: "/assets/lobby/day-mid.webp",
+    far: import.meta.env.BASE_URL + "assets/lobby/day-far.webp",
+    mid: import.meta.env.BASE_URL + "assets/lobby/day-mid.webp",
     label: "昼",
   },
   sunset: {
-    far: "/assets/lobby/sunset-far.webp",
-    mid: "/assets/lobby/sunset-mid.webp",
+    far: import.meta.env.BASE_URL + "assets/lobby/sunset-far.webp",
+    mid: import.meta.env.BASE_URL + "assets/lobby/sunset-mid.webp",
     label: "夕焼け",
   },
   night: {
-    far: "/assets/lobby/night-far.webp",
-    mid: "/assets/lobby/night-mid.webp",
+    far: import.meta.env.BASE_URL + "assets/lobby/night-far.webp",
+    mid: import.meta.env.BASE_URL + "assets/lobby/night-mid.webp",
     label: "夜",
   },
 };
