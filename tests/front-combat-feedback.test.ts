@@ -225,6 +225,36 @@ it("画質低下時も自分の撃破を同時に3つまで残し、消滅・作
   fx.clear();
 });
 
+it("画質が下がった瞬間に古い爆発の粒子を整理し、射撃枠と撃破表示を保つ", () => {
+  const scene = new T.Scene();
+  const fx = new CombatEffects(scene);
+  fx.localPlayer = "me";
+  fx.event({ id: 1, type: "kill", x: 1, y: 1, z: 0, owner: "me" });
+  const confirmation = fx.items[0].mesh;
+  for (let id = 2; id <= 4; id++)
+    fx.event({
+      id,
+      type: "burst",
+      frontEffect: "blast",
+      x: id,
+      y: 1,
+      z: 0,
+      radius: 3,
+    });
+  expect(fx.items.length).toBeGreaterThan(120);
+  fx.detail = 0.65;
+  fx.budget = 120;
+  expect(fx.items.length).toBeLessThanOrEqual(96);
+  expect(confirmation.parent).toBe(scene);
+  for (let i = 0; i < 24; i++)
+    expect(fx.add("bullet", 1, 1, 1, 1, 1, 0xffffff)).toBeDefined();
+  expect(fx.items.length).toBeLessThanOrEqual(120);
+  expect(scene.children.length).toBe(fx.items.length);
+  fx.update(2);
+  expect(scene.children).toHaveLength(0);
+  fx.clear();
+});
+
 it("火炎・氷結・電撃は本人の段階で大きくなり、低負荷時と演出軽減時も実際の連鎖経路を保つ", () => {
   const fx = new CombatEffects(new T.Scene());
   const run = createFrontRun({

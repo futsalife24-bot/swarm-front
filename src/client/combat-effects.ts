@@ -260,13 +260,44 @@ type Effect = {
     | "billow";
 };
 
+const shotReserve = 24;
+const decoration = new Set<Effect["kind"]>([
+  "pixel-billow",
+  "pixel-fire",
+  "pixel-smoke",
+  "element-particle",
+  "spark",
+  "smoke",
+  "billow",
+]);
+
 /** Short-lived, bounded visual effects; combat damage remains in shared/game. */
 export class CombatEffects {
   items: Effect[] = [];
   private buddySkills?: BuddySkillEffects;
   private spare: Effect[] = [];
   private impactCount = 0;
-  budget = 180;
+  private capacity = 180;
+  get budget() {
+    return this.capacity;
+  }
+  set budget(limit: number) {
+    if (limit === this.capacity) return;
+    const shrinking = limit < this.capacity;
+    this.capacity = limit;
+    // Falling below the adaptive quality threshold must immediately make
+    // room for the next shot. Retire only expendable particles, oldest first.
+    let excess = this.items.length - Math.max(0, limit - shotReserve);
+    if (!shrinking || excess <= 0) return;
+    let kept = 0;
+    for (const effect of this.items) {
+      if (excess > 0 && decoration.has(effect.kind)) {
+        this.recycle(effect);
+        excess--;
+      } else this.items[kept++] = effect;
+    }
+    this.items.length = kept;
+  }
   detail = 1;
   reduced = false;
   localPlayer?: string;
@@ -334,7 +365,9 @@ export class CombatEffects {
     )
       return;
     const critical = kind === "bullet" || kind === "flash" || kind === "muzzle";
-    const limit = critical ? this.budget : Math.max(0, this.budget - 24);
+    const limit = critical
+      ? this.budget
+      : Math.max(0, this.budget - shotReserve);
     if (this.items.length >= limit) {
       if (!limit || (!critical && kind !== "element-particle")) return;
       let farthest = -1;
