@@ -1,0 +1,65 @@
+{
+  "source": "690e5f505df1d3b0a291903a9e7b62755defceba",
+  "checkedAt": "2026-12-13T12:12:03.777Z",
+  "steps": [
+    "初回データ保存の選択、訓練スキップ後の必須登録",
+    "横画面のロビー、兵士・バディのモデル、出撃札、工房のロック",
+    "プロフィールでの改名と再起動後の表示",
+    "通常モーションで敬礼を選択後の3Dモデルの動き、プロフィール背面の描画停止",
+    "縦向き案内、568×320のメニュー、タイトル往復",
+    "更新履歴にマージ時のプレイヤー向け説明を表示",
+    "ソロ出撃の作戦選択"
+  ],
+  "motion": {
+    "profile": 0,
+    "first": {
+      "draws": 26169,
+      "bones": {
+        "256": {
+          "uploads": 156,
+          "changes": 154,
+          "last": 995549233
+        },
+        "576": {
+          "uploads": 156,
+          "changes": 155,
+          "last": 876352824
+        }
+      }
+    },
+    "end": {
+      "draws": 41152,
+      "bones": {
+        "256": {
+          "uploads": 253,
+          "changes": 251,
+          "last": 107579542
+        },
+        "576": {
+          "uploads": 253,
+          "changes": 252,
+          "last": 248403142
+        }
+      }
+    },
+    "title": 0
+  },
+  "loaded": [
+    "/lobby",
+    "/assets/lobby/dawn-mid.webp",
+    "/assets/lobby-hYD2mz1_.css",
+    "/assets/lobby/soldier-haruto.webp",
+    "/assets/lobby/dawn-far.webp",
+    "/assets/lobby-BeLN9_JK.js",
+    "/assets/lobby/sunset-mid.webp",
+    "/assets/lobby/sunset-far.webp",
+    "/assets/lobby/day-mid.webp",
+    "/assets/lobby/day-far.webp",
+    "/assets/lobby/night-far.webp",
+    "/assets/lobby/night-mid.webp",
+    "/assets/lobby/m1-standard.glb",
+    "/assets/lobby/yosuga.glb"
+  ],
+  "badAssets": [],
+  "errors": []
+}

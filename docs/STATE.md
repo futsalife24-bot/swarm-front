@@ -1,3 +1,11 @@
+## 2026-12-13　[ロビー PR #533](https://github.com/futsalife24-bot/swarm-front/pull/533) の独立監査と本番公開
+
+[通常ChatGPTの独立監査](https://chatgpt.com/c/6b1e7a36-1188-83e8-9eb3-b80847041160)が最終対象 `17f2db317f182b24cb81ef16edd9c15f439cce17` に合格判定。必須指摘0件。比較元 `4397f77248ff007802b111dc5ddeae06721e91a1` に通常マージした [`690e5f50`](https://github.com/futsalife24-bot/swarm-front/commit/690e5f505df1d3b0a291903a9e7b62755defceba) から既存の [Swarm Front](https://swarm-front.melosalife-24.workers.dev/) へ21時10分（日本時間）に公開した。Worker `ddd0ffd4-9dc1-4c98-814d-d21c33abb16d` の配信率は100％。公開後の稼働応答は正常。配信ファイル47件とロビーの別名URLが公開元と一致し、Chromeでの操作確認7項目も合格。[公開記録と証拠](evidence/lobby-release-20261213/release.md)。
+
+タイトルから入る通常のホームに兵士とバディの3Dロビーを導入。訓練スキップ後も名前を登録し、左上のプロフィールで変更できる。左下でモーションを切り替えられる。支給品・防衛・お世話の入口は解放条件を維持した。日替わり防衛の通信待ち中の割り込み、同位置の連打、選択位置の復帰、背面描画、全画面への復帰に対応した。
+
+実スマホの回転・全画面復帰・長時間の描画負荷と、訓練の全課題を操作したあとの登録は本人の公開後確認。今回の配信確認では本番の協力プレイや外部連携は実行していない。以下は公開前の経過記録。
+
 ## 2026-12-13　ロビー PR #533 再監査後の連打とキーボード操作の修正
 
 [PR #533](https://github.com/futsalife24-bot/swarm-front/pull/533)（`swarm-rebuild-p1a/task-lobby-production`、`codex/lobby-production-20261213`、比較元 `4397f77248ff007802b111dc5ddeae06721e91a1`）は草稿で未マージ・未公開。[通常ChatGPTの監査チャット](https://chatgpt.com/c/6b1e7a36-1188-83e8-9eb3-b80847041160)にWindows版Chromeで20時27分に再監査を依頼した。`304594cbb64ba227286f3ecb2b075525cad75425` はコード監査合格、必須0件、P2-01解消。監査側ではGitHubの差分・ソースを確認して実関数を局所実行したが、添付 `lobby-audit-304594cb.zip` は作業環境が未接続で証拠照合が未完了。検証手順・結果・ファイル照合表の本文貼り付けを求められた。
