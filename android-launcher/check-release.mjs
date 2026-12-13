@@ -41,6 +41,7 @@ const id = "com.melosalife24.swarmfront.launcher";
 const origin = "https://swarm-front.melosalife-24.workers.dev";
 const badging = aapt("badging");
 assert.equal(badging.match(/package: name='([^']+)'/)[1], id);
+assert.match(badging, /^application-label:'SWARM FRONT\.'\r?$/m);
 assert.doesNotMatch(badging, /application-debuggable/);
 const relation = ["delegate_permission/common.handle_all_urls"];
 const manifest = aapt("xmltree", "--file", "AndroidManifest.xml");
