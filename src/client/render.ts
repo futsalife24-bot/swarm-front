@@ -415,6 +415,26 @@ export class Renderer {
   consumed(run: string) {
     return run === this.run ? this.lastEvent : 0;
   }
+  /** Only reuse a fully loaded scene for a return to that exact battle. */
+  resumeBattle(previous: World | null, w: World, id: string) {
+    if (
+      !previous ||
+      previous.run !== w.run ||
+      this.run !== w.run ||
+      previous.stage !== w.stage ||
+      w.time < previous.time ||
+      !w.players.some((p) => p.id === id && p.connected) ||
+      !w.players.every((p) => this.players.get(p.id)?.userData.trooper)
+    )
+      return false;
+    this.framePacer.reset();
+    this.feedback.begin(null, id, false);
+    // Consume the snapshot with animation off, just like battle preparation.
+    // Keep current enemy telegraphs without flashing old personal hit marks.
+    this.render(w, id, 0, 0, 0, undefined, false, false, false, false);
+    this.clearDamage();
+    return true;
+  }
   visual = new Map<string, T.Vector3>();
   private crawlerAim = new Map<
     number,

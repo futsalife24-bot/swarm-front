@@ -918,10 +918,13 @@ function connectRoom(code: string, target: string, token = "") {
     if (screen === "lobby") paintLobby();
   };
   net.ready = () => {
+    // A reconnect gets a welcome before its first state. Don't replace the
+    // active scene with a lobby preview while waiting for that state.
+    const returning = screen === "battle" && ready && id === net.id;
     id = net.id;
     mode = net.mode;
     // Welcome/reconnect must not replace an open deck draft or force prep on entry.
-    if (screen !== "prep") returnToLobby();
+    if (screen !== "prep" && !returning) returnToLobby();
   };
   net.onLobby = () => {
     view.enemyMotion.reset();
@@ -940,6 +943,7 @@ function connectRoom(code: string, target: string, token = "") {
     const tradeoffPending = info?.tradeoffPending;
     const evolvedCount = info?.evolved.length ?? 0;
     const previousLevels = info?.levels;
+    const previousWorld = world;
     world = snapshot;
     info = net.frontView;
     if (first || (info.phase !== "combat" && info.phase !== "boss"))
@@ -973,8 +977,18 @@ function connectRoom(code: string, target: string, token = "") {
       // The first snapshot of a reconnected socket can still be the same run.
       // Establish a new audio baseline before consuming its retained events.
       sound.update(null, id, 0, false);
-      void loadBattle();
-    } else if (screen !== "loading") {
+      if (
+        screen !== "battle" ||
+        !ready ||
+        !view.resumeBattle(previousWorld, snapshot, id)
+      ) {
+        void loadBattle();
+        return;
+      }
+      clearInput();
+      lastRenderKey = "";
+    }
+    if (screen !== "loading") {
       screen = "battle";
       paintOverlay();
     }

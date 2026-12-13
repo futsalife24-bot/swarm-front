@@ -161,6 +161,51 @@ it("本人の連続撃破だけを集計し、中断・死亡・途中参加・�
   expect(hud.mark).toBe("");
 });
 
+it("同じ戦闘の復帰時だけ描画を再利用し、前の撃破や切断中の命中を表示し直さない", () => {
+  const { w, hud } = live();
+  const view = Object.create(Renderer.prototype) as Renderer;
+  const me = new T.Group();
+  me.userData.trooper = {};
+  const others = new T.Group();
+  const kill = { type: "kill", owner: "me", id: 1, x: 0, y: 0, z: 0 } as const;
+  hud.observe(kill, w);
+  expect(hud.mark).toBe("kill");
+  const restored = { ...w, time: w.time + 0.1 };
+  let drawn = 0;
+  Object.assign(view, {
+    run: w.run,
+    players: new Map([
+      ["me", me],
+      ["ally", others],
+    ]),
+    feedback: hud,
+    floaters: [],
+    framePacer: { reset() {} },
+    render(...args: Parameters<Renderer["render"]>) {
+      drawn++;
+      hud.begin(restored, "me", args[6] ?? true);
+      hud.observe({ ...kill, id: 2 }, restored);
+    },
+  });
+  expect(view.resumeBattle(w, restored, "me")).toBe(false);
+  others.userData.trooper = {};
+  expect(view.resumeBattle(null, restored, "me")).toBe(false);
+  expect(view.resumeBattle({ ...w, run: "old" }, restored, "me")).toBe(false);
+  expect(view.resumeBattle({ ...w, stage: 2 }, restored, "me")).toBe(false);
+  expect(view.resumeBattle(restored, w, "me")).toBe(false);
+  expect(view.resumeBattle(w, restored, "missing")).toBe(false);
+  expect(drawn).toBe(0);
+  expect(hud.mark).toBe("kill");
+  expect(view.resumeBattle(w, restored, "me")).toBe(true);
+  hud.begin(restored, "me", true);
+  expect(drawn).toBe(1);
+  expect(hud.mark).toBe("");
+  expect(hud.streak).toBe(0);
+  hud.observe({ ...kill, id: 3 }, restored);
+  expect(hud.streak).toBe(1);
+  expect(hud.mark).toBe("kill");
+});
+
 it("3体目で三択に入っても再開後は3連続で、停止中の命中は再生しない", () => {
   const run = createFrontRun({
     seed: 9,
