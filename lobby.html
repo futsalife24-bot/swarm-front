@@ -135,10 +135,10 @@
       .mid-row{ flex:1; display:flex; gap:10px; min-height:0; margin-top:10px; }
       .side-col{ width:262px; flex:none; display:flex; flex-direction:column; gap:8px; min-height:0; }
       .side-col.right{ width:252px; }
-      .char-window{ flex:1; position:relative; min-width:0; cursor:pointer; touch-action:none; }
+      .char-window{ flex:1; position:relative; min-width:0; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
       #scene3d canvas{ touch-action:none; }
       .hero-fallback{ transform-origin:50% 58%; }
-      .char-window button{ cursor:pointer; }
+      .char-window button{ cursor:pointer; -webkit-tap-highlight-color:initial; }
 
       /* control-AI bubble（管制AI：姿なし・文字＋声） */
       .bubble{

@@ -27,7 +27,11 @@ export function summarizeFiles(files) {
       /^public\/.*\.(?:wav|mp3|ogg)$/.test(file)
     )
       labels.add("サウンドを更新しました。");
-    else if (/^src\/client\//.test(file) || /^src\/.*\.css$/.test(file))
+    else if (
+      file === "lobby.html" ||
+      /^src\/client\//.test(file) ||
+      /^src\/.*\.css$/.test(file)
+    )
       labels.add("画面表示・操作を更新しました。");
     else if (
       /^src\//.test(file) ||
