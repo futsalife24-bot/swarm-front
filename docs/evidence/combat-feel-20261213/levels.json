@@ -1,0 +1,108 @@
+{
+  "sections": [
+    {
+      "name": "shot",
+      "at": 23552,
+      "accents": 1,
+      "total": 2,
+      "peak": 0.2215903252363205,
+      "rms": 0.010910277519742969
+    },
+    {
+      "name": "hit",
+      "at": 62848,
+      "accents": 1,
+      "total": 2,
+      "peak": 0.13504129648208618,
+      "rms": 0.008001655497564885
+    },
+    {
+      "name": "kill",
+      "at": 102656,
+      "accents": 1,
+      "total": 2,
+      "peak": 0.13089673221111298,
+      "rms": 0.013615874264886047
+    },
+    {
+      "name": "hit-shot",
+      "at": 142592,
+      "accents": 2,
+      "total": 4,
+      "peak": 0.21396303176879883,
+      "rms": 0.013122451033104644
+    },
+    {
+      "name": "arc-three",
+      "at": 182912,
+      "accents": 3,
+      "total": 6,
+      "peak": 0.24544478952884674,
+      "rms": 0.018650116022399126
+    },
+    {
+      "name": "arc-five",
+      "at": 222720,
+      "accents": 3,
+      "total": 6,
+      "peak": 0.2535332143306732,
+      "rms": 0.019814095667324606
+    },
+    {
+      "name": "mixed",
+      "at": 263040,
+      "accents": 3,
+      "total": 5,
+      "peak": 0.249200701713562,
+      "rms": 0.014422180303043623
+    },
+    {
+      "name": "ally",
+      "at": 302848,
+      "accents": 0,
+      "total": 1,
+      "peak": 0.06397770345211029,
+      "rms": 0.005118096267510197
+    },
+    {
+      "name": "silent",
+      "at": 342272,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    },
+    {
+      "name": "muted",
+      "at": 382080,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    },
+    {
+      "name": "resume",
+      "at": 421888,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    },
+    {
+      "name": "rejoin",
+      "at": 462208,
+      "accents": 0,
+      "total": 0,
+      "peak": 0,
+      "rms": 0
+    }
+  ],
+  "active": 2,
+  "paused": 0,
+  "loaded": [
+    "rifle",
+    "kill",
+    "impactShell"
+  ],
+  "rate": 48000
+}

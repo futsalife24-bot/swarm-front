@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 
+test.use({ viewport: { width: 844, height: 390 } });
+
 // A tiny synthetic PNG checks lifecycle/input only, never the producer artwork.
 const pixel = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
@@ -10,6 +12,8 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ contentType: "image/png", body: pixel }),
   );
   await page.goto("/front");
+  await page.locator(".title-entry-start").click();
+  await page.locator(".title-entry").waitFor({ state: "detached" });
   await page.clock.install();
   await page.evaluate(async () => {
     const { createOperationCueRenderer } = await import(
@@ -51,6 +55,26 @@ test.beforeEach(async ({ page }) => {
       off: () => false,
     });
   });
+});
+
+test("射撃で出撃の帯だけを閉じ、作戦結果はそのまま表示する", async ({
+  page,
+}) => {
+  const remaining = await page.evaluate(() => {
+    const renderer = (window as any).cueRenderer;
+    return ["adv-sortie", "srv-sortie", "srv-ended", "adv-complete"].map(
+      (id) => {
+        renderer.show(id, { key: id });
+        renderer.dismissSortie();
+        return (
+          document
+            .querySelector(".operation-cue")
+            ?.getAttribute("data-event") ?? null
+        );
+      },
+    );
+  });
+  expect(remaining).toEqual([null, null, "srv-ended", "adv-complete"]);
 });
 
 test("new events cancel old timers and repeated result keys announce once", async ({
@@ -133,8 +157,12 @@ for (const [width, height] of [
       );
       expect(bounds.width).toBeLessThanOrEqual(Math.min(width, 960));
       expect(bounds.width / bounds.height).toBeCloseTo(20 / 7, 1);
-      expect(bounds.y).toBeLessThanOrEqual(8.5);
+      expect(bounds.y + bounds.height / 2).toBeCloseTo(height / 2, 0);
       expect(bounds.x + bounds.width / 2).toBeCloseTo(width / 2, 0);
+      await expect(page.locator(".operation-cue img")).toHaveAttribute(
+        "src",
+        `/cue-fixture/${width < 960 ? "mobile" : "standard"}/${id}.apng`,
+      );
     }
   });
 

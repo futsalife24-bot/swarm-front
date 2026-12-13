@@ -1,0 +1,329 @@
+{
+  "initialCards": [
+    {
+      "cards": [
+        "armor-piercer",
+        "interceptor",
+        "magnet"
+      ],
+      "key": "magnet"
+    },
+    {
+      "cards": [
+        "armor-piercer",
+        "interceptor",
+        "magazine"
+      ],
+      "key": "magazine"
+    }
+  ],
+  "checks": [
+    [
+      {
+        "events": {
+          "hit": 16,
+          "shot": 24,
+          "kill": 3
+        },
+        "other": {},
+        "voices": {
+          "kill": 2,
+          "shot": 13,
+          "hit": 7,
+          "sweep": 1
+        },
+        "fps": 30,
+        "frame": 734,
+        "markedFrames": 190,
+        "marks": {
+          "kill": 2.3,
+          "hit": 2.7
+        },
+        "collisionFrames": 0,
+        "allySeen": 0,
+        "allyStreak": 0,
+        "best": 3,
+        "players": 2,
+        "buddies": 0,
+        "elapsed": 6.05,
+        "health": 160,
+        "ammo": 8
+      },
+      {
+        "events": {},
+        "other": {
+          "hit": 16,
+          "shot": 24,
+          "kill": 3
+        },
+        "voices": {},
+        "fps": 30,
+        "frame": 750,
+        "markedFrames": 0,
+        "marks": {},
+        "collisionFrames": 0,
+        "allySeen": 0,
+        "allyStreak": 0,
+        "best": 0,
+        "players": 2,
+        "buddies": 0,
+        "elapsed": 6.05,
+        "health": 160,
+        "ammo": 32
+      }
+    ],
+    [
+      {
+        "events": {
+          "hit": 16,
+          "shot": 24,
+          "kill": 3
+        },
+        "other": {
+          "shot": 31,
+          "hit": 13,
+          "kill": 3
+        },
+        "voices": {
+          "kill": 2,
+          "shot": 13,
+          "hit": 7,
+          "sweep": 1
+        },
+        "fps": 30,
+        "frame": 1256,
+        "markedFrames": 190,
+        "marks": {
+          "kill": 2.3,
+          "hit": 2.7
+        },
+        "collisionFrames": 0,
+        "allySeen": 0,
+        "allyStreak": 0,
+        "best": 3,
+        "players": 2,
+        "buddies": 0,
+        "elapsed": 13.2,
+        "health": 150.53,
+        "ammo": 8
+      },
+      {
+        "events": {
+          "shot": 32,
+          "hit": 13,
+          "kill": 3
+        },
+        "other": {
+          "hit": 16,
+          "shot": 24,
+          "kill": 3
+        },
+        "voices": {
+          "shot": 15,
+          "hit": 6,
+          "kill": 2,
+          "sweep": 1
+        },
+        "fps": 30,
+        "frame": 1269,
+        "markedFrames": 146,
+        "marks": {
+          "hit": 7.4,
+          "kill": 7.7
+        },
+        "collisionFrames": 0,
+        "allySeen": 0,
+        "allyStreak": 0,
+        "best": 3,
+        "players": 2,
+        "buddies": 0,
+        "elapsed": 13.05,
+        "health": 160,
+        "ammo": 36
+      }
+    ]
+  ],
+  "errors": [],
+  "settled": [
+    {
+      "player": 0,
+      "upAt": 4.2,
+      "after": 5.9,
+      "controlsStoppedAtShots": 17,
+      "serverConfirmedShots": 24,
+      "markedBefore": 132,
+      "markedAfter": 190
+    },
+    {
+      "player": 1,
+      "upAt": 11,
+      "after": 13.05,
+      "controlsStoppedAtShots": 31,
+      "serverConfirmedShots": 32,
+      "markedBefore": 126,
+      "markedAfter": 146
+    }
+  ],
+  "beforeDrop": {
+    "time": 13.55,
+    "markedFrames": 146,
+    "voices": {
+      "shot": 15,
+      "hit": 6,
+      "kill": 2,
+      "sweep": 1
+    },
+    "visible": false,
+    "events": {
+      "shot": 32,
+      "hit": 13,
+      "kill": 3
+    }
+  },
+  "onConnect": {
+    "diag": {
+      "connections": 2,
+      "disconnected": 1,
+      "firstStates": 2,
+      "reset": 2,
+      "baselines": [
+        {
+          "sameRun": false,
+          "samePlayer": false,
+          "retained": 0,
+          "added": 0,
+          "present": 2
+        },
+        {
+          "sameRun": true,
+          "samePlayer": true,
+          "retained": 4,
+          "added": 0,
+          "present": 2
+        }
+      ],
+      "states": 11,
+      "hudProgress": [
+        [
+          2.6,
+          98,
+          false,
+          17.4,
+          "combat"
+        ]
+      ],
+      "newest": {
+        "t": 19.25,
+        "battle": "battle",
+        "phase": "combat",
+        "after": 2.52,
+        "active": 1
+      },
+      "resuming": {
+        "t": 17.4,
+        "battle": "battle",
+        "phase": "combat",
+        "after": 1,
+        "active": 2,
+        "retained": 0,
+        "sameRun": true
+      },
+      "soundAt": {
+        "current": 19.25,
+        "phase": "battle",
+        "active": true
+      }
+    },
+    "elapsed": 19.25,
+    "visible": true,
+    "marks": 146
+  },
+  "reconnect": {
+    "connections": 2,
+    "disconnected": 1,
+    "firstStates": 2,
+    "reset": 2,
+    "baselines": [
+      {
+        "sameRun": false,
+        "samePlayer": false,
+        "retained": 0,
+        "added": 0,
+        "present": 2
+      },
+      {
+        "sameRun": true,
+        "samePlayer": true,
+        "retained": 4,
+        "added": 0,
+        "present": 2
+      }
+    ],
+    "states": 13,
+    "hudProgress": [
+      [
+        2.6,
+        98,
+        false,
+        17.4,
+        "combat"
+      ]
+    ],
+    "newest": {
+      "t": 19.6,
+      "battle": "battle",
+      "phase": "combat",
+      "after": 3.01,
+      "active": 1
+    },
+    "resuming": {
+      "t": 17.4,
+      "battle": "battle",
+      "phase": "combat",
+      "after": 1,
+      "active": 2,
+      "retained": 0,
+      "sameRun": true
+    },
+    "soundAt": {
+      "current": 19.25,
+      "phase": "battle",
+      "active": true
+    },
+    "after": {
+      "events": {
+        "shot": 32,
+        "hit": 13,
+        "kill": 3
+      },
+      "other": {
+        "hit": 16,
+        "shot": 24,
+        "kill": 3
+      },
+      "voices": {
+        "shot": 15,
+        "hit": 6,
+        "kill": 2,
+        "sweep": 1
+      },
+      "fps": 30,
+      "frame": 1813,
+      "markedFrames": 146,
+      "marks": {
+        "hit": 7.4,
+        "kill": 7.7
+      },
+      "collisionFrames": 0,
+      "allySeen": 0,
+      "allyStreak": 0,
+      "best": 3,
+      "players": 2,
+      "buddies": 0,
+      "elapsed": 19.6,
+      "health": 8.31,
+      "ammo": 36
+    }
+  },
+  "ok": true
+}

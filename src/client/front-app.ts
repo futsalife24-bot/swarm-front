@@ -80,7 +80,11 @@ import { homeMarkup } from "./home-screen";
 import { mountTitleMotion } from "./title-motion";
 import { openOperationPicker } from "./operation-picker";
 import { navigateMenu, returnToMenuCard } from "./menu-route";
-import { showOperationCue, cancelOperationCue } from "./operation-cue";
+import {
+  showOperationCue,
+  cancelOperationCue,
+  dismissSortie,
+} from "./operation-cue";
 import {
   ensureTutorialFlags,
   hasClearedNormalStage,
@@ -226,6 +230,7 @@ let ready = false,
   previous = performance.now(),
   actionLockUntil = 0,
   choiceFeedbackUntil = 0,
+  selectionHint = false,
   noticeUntil = 0,
   loadSerial = 0,
   requestSerial = 0;
@@ -310,14 +315,17 @@ function leave() {
   $("pause").hidden = true;
   home();
 }
-function notice(text: string, seconds = 3) {
+function notice(text: string, seconds = 3, duringSelection = false) {
+  selectionHint = duringSelection;
   $("rebuild-notice").textContent = text;
   $("rebuild-notice").hidden = false;
   noticeUntil = performance.now() + seconds * 1000;
 }
 /** 生存側の初回ガイド（G2・G11〜G14・G16）。1行の案内は既存の通知欄に出す（止めない）。 */
 const guide = (key: Parameters<typeof showFirstGuide>[0]) =>
-  showFirstGuide(key, sound, (text) => notice(text, 6));
+  showFirstGuide(key, sound, (text) =>
+    notice(text, 6, key === "card" || key === "fusion"),
+  );
 function home() {
   cancelOperationCue();
   document.body.classList.remove("playtest");
@@ -910,10 +918,13 @@ function connectRoom(code: string, target: string, token = "") {
     if (screen === "lobby") paintLobby();
   };
   net.ready = () => {
+    // A reconnect gets a welcome before its first state. Don't replace the
+    // active scene with a lobby preview while waiting for that state.
+    const returning = screen === "battle" && ready && id === net.id;
     id = net.id;
     mode = net.mode;
     // Welcome/reconnect must not replace an open deck draft or force prep on entry.
-    if (screen !== "prep") returnToLobby();
+    if (screen !== "prep" && !returning) returnToLobby();
   };
   net.onLobby = () => {
     view.enemyMotion.reset();
@@ -932,6 +943,7 @@ function connectRoom(code: string, target: string, token = "") {
     const tradeoffPending = info?.tradeoffPending;
     const evolvedCount = info?.evolved.length ?? 0;
     const previousLevels = info?.levels;
+    const previousWorld = world;
     world = snapshot;
     info = net.frontView;
     if (first || (info.phase !== "combat" && info.phase !== "boss"))
@@ -962,8 +974,21 @@ function connectRoom(code: string, target: string, token = "") {
       clearInput();
     localMotion.receive(snapshot, id, performance.now());
     if (first) {
-      void loadBattle();
-    } else if (screen !== "loading") {
+      // The first snapshot of a reconnected socket can still be the same run.
+      // Establish a new audio baseline before consuming its retained events.
+      sound.update(null, id, 0, false);
+      if (
+        screen !== "battle" ||
+        !ready ||
+        !view.resumeBattle(previousWorld, snapshot, id)
+      ) {
+        void loadBattle();
+        return;
+      }
+      clearInput();
+      lastRenderKey = "";
+    }
+    if (screen !== "loading") {
       screen = "battle";
       paintOverlay();
     }
@@ -1673,7 +1698,8 @@ function frame(time: number) {
     available: controls.scopeAvailable,
     scoped: controls.scoped,
   });
-  if (time > noticeUntil) $("rebuild-notice").hidden = true;
+  if (time > noticeUntil || (selectionHint && info?.phase !== "selection"))
+    $("rebuild-notice").hidden = true;
   if (screen === "battle" && ready && world && info) {
     if (
       (info.phase === "victory" || info.phase === "defeat") &&
@@ -1730,6 +1756,7 @@ function frame(time: number) {
       rewardText = rewardStatus.text;
     }
     paintOverlay();
+    if (active && (controls.input.fire || controls.scoped)) dismissSortie();
     paintBattle();
     $("revive").hidden = world.players.length <= 1;
     updateCooldowns(world, id, world.players.length <= 1);
@@ -1741,7 +1768,14 @@ function frame(time: number) {
           .replace(/s$/, "秒");
     }
     sound.controlVoice.mode = network ? "multi" : "solo";
-    sound.update(world, id, controls.input.yaw, active);
+    // A kill can open the reward screen in the very same simulation step.
+    // Count that last batch without playing combat cues over the choices.
+    const rewardPause =
+      !active &&
+      !gate.paused &&
+      !document.hidden &&
+      (info.phase === "selection" || info.phase === "treasure");
+    sound.update(world, id, controls.input.yaw, active, rewardPause);
     if (active) frontVoice(info);
     const renderKey = [
       world.run,
@@ -1769,6 +1803,8 @@ function frame(time: number) {
         active,
         controls.scoped,
         controls.aiming,
+        true,
+        rewardPause,
       );
       soldierLiveReview?.capture(world, id);
       network?.diagnostics.rendered();

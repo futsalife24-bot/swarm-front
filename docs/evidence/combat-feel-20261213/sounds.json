@@ -1,0 +1,30 @@
+[
+  {
+    "frame": 9,
+    "sfx": "hit-shot"
+  },
+  {
+    "frame": 23,
+    "sfx": "hit-shot"
+  },
+  {
+    "frame": 54,
+    "sfx": "hit-shot"
+  },
+  {
+    "frame": 99,
+    "sfx": "hit-shot"
+  },
+  {
+    "frame": 144,
+    "sfx": "arc-three"
+  },
+  {
+    "frame": 189,
+    "sfx": "arc-five"
+  },
+  {
+    "frame": 234,
+    "sfx": "mixed"
+  }
+]

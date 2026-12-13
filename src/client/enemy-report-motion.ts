@@ -10,6 +10,7 @@ import {
 import { harrowLandingSample } from "./harrow-motion-polish";
 import type { Enemy } from "../shared/game";
 import type { ReportEnemyKind } from "../shared/enemy-identity";
+import { hasImpactPose, recoil } from "./combat-reaction";
 import type { HoundClip } from "./hound-motion";
 import { STRUCTURE_TIMING } from "../shared/structure-timing";
 import { ENEMIES } from "../shared/defs";
@@ -50,6 +51,17 @@ import {
 import { PLEAT_STRIKE } from "../shared/pleat-strike";
 
 export type ReportMotion = "idle" | "move" | "attack";
+
+/** Repeat the combat reaction on an idle specimen, without simulating an attack. */
+export function reportImpact(
+  kind: ReportEnemyKind,
+  time: number,
+  reduced: boolean,
+) {
+  const age = (time + 1.3) % 1.65;
+  const hurt = hasImpactPose(kind) && age < 0.15;
+  return { hurt, pulse: hurt && !reduced ? recoil(0.15 - age) : 0 };
+}
 
 const reportFlightHeight = HARROW.flightHeight / HARROW.scale;
 const reportFoundryScale = enemySize({ size: spawnSize("boss", false, 0) });

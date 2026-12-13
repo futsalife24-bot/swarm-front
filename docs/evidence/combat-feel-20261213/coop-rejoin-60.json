@@ -1,0 +1,335 @@
+{
+  "initialCards": [
+    {
+      "cards": [
+        "afterimage-mine",
+        "armor",
+        "blast-core"
+      ],
+      "key": "armor"
+    },
+    {
+      "cards": [
+        "interceptor",
+        "magnet",
+        "reload"
+      ],
+      "key": "reload"
+    }
+  ],
+  "checks": [
+    [
+      {
+        "events": {},
+        "other": {
+          "hit": 4,
+          "shot": 9,
+          "kill": 1
+        },
+        "voices": {},
+        "fps": 60,
+        "frame": 2089,
+        "markedFrames": 0,
+        "marks": {},
+        "collisionFrames": 0,
+        "allySeen": 0,
+        "allyStreak": 0,
+        "best": 0,
+        "players": 2,
+        "buddies": 0,
+        "elapsed": 6.5,
+        "health": 168,
+        "ammo": 32
+      },
+      {
+        "events": {
+          "hit": 4,
+          "shot": 9,
+          "kill": 1
+        },
+        "other": {},
+        "voices": {
+          "hit": 2,
+          "shot": 6,
+          "kill": 1
+        },
+        "fps": 60,
+        "frame": 2154,
+        "markedFrames": 50,
+        "marks": {
+          "hit": 4.05,
+          "kill": 4.2
+        },
+        "collisionFrames": 0,
+        "allySeen": 0,
+        "allyStreak": 0,
+        "best": 0,
+        "players": 2,
+        "buddies": 0,
+        "elapsed": 6.55,
+        "health": 151.45,
+        "ammo": 23
+      }
+    ]
+  ],
+  "errors": [],
+  "settled": [
+    {
+      "player": 1,
+      "upAt": 4.65,
+      "after": 6.55,
+      "controlsStoppedAtShots": 6,
+      "serverConfirmedShots": 9,
+      "markedBefore": 11,
+      "markedAfter": 50
+    }
+  ],
+  "beforeDrop": {
+    "time": 7,
+    "markedFrames": 50,
+    "voices": {
+      "hit": 2,
+      "shot": 6,
+      "kill": 1
+    },
+    "visible": false,
+    "events": {
+      "hit": 4,
+      "shot": 9,
+      "kill": 1
+    }
+  },
+  "onConnect": {
+    "diag": {
+      "connections": 2,
+      "disconnected": 1,
+      "firstStates": 2,
+      "reset": 2,
+      "baselines": [
+        {
+          "sameRun": false,
+          "samePlayer": false,
+          "retained": 0,
+          "added": 0,
+          "present": 2
+        },
+        {
+          "sameRun": true,
+          "samePlayer": true,
+          "retained": 0,
+          "added": 0,
+          "present": 2
+        }
+      ],
+      "forcedAt": 1,
+      "close": {
+        "code": 1000,
+        "normal": true,
+        "afterMs": 2329
+      },
+      "states": 1,
+      "hudProgress": [
+        [
+          2.6,
+          0,
+          false,
+          7,
+          null
+        ],
+        [
+          5.2,
+          0,
+          true,
+          7,
+          null
+        ]
+      ],
+      "firstRender": {
+        "time": 7,
+        "sameScene": true,
+        "modelsReady": true,
+        "active": false
+      },
+      "newest": {
+        "t": 8.3,
+        "battle": "battle",
+        "phase": "combat",
+        "after": 5.24,
+        "active": 2
+      },
+      "resuming": {
+        "t": 8.3,
+        "battle": "battle",
+        "phase": "combat",
+        "after": 5.24,
+        "active": 2,
+        "retained": 0,
+        "sameRun": true
+      },
+      "sceneReturn": {
+        "old": {
+          "effects": {},
+          "personalRims": 0,
+          "particles": 0,
+          "numbers": 0,
+          "mark": "",
+          "streak": 0
+        },
+        "actors": [],
+        "after": {
+          "effects": {},
+          "personalRims": 0,
+          "particles": 0,
+          "numbers": 0,
+          "mark": "",
+          "streak": 0
+        }
+      },
+      "reuse": [
+        {
+          "ready": true,
+          "ms": 1
+        }
+      ],
+      "soundAt": {
+        "current": 8.3,
+        "phase": "battle",
+        "active": true
+      }
+    },
+    "elapsed": 8.3,
+    "visible": true,
+    "marks": 50
+  },
+  "reconnect": {
+    "connections": 2,
+    "disconnected": 1,
+    "firstStates": 2,
+    "reset": 2,
+    "baselines": [
+      {
+        "sameRun": false,
+        "samePlayer": false,
+        "retained": 0,
+        "added": 0,
+        "present": 2
+      },
+      {
+        "sameRun": true,
+        "samePlayer": true,
+        "retained": 0,
+        "added": 0,
+        "present": 2
+      }
+    ],
+    "forcedAt": 1,
+    "close": {
+      "code": 1000,
+      "normal": true,
+      "afterMs": 2329
+    },
+    "states": 2,
+    "hudProgress": [
+      [
+        2.6,
+        0,
+        false,
+        7,
+        null
+      ],
+      [
+        5.2,
+        0,
+        true,
+        7,
+        null
+      ]
+    ],
+    "firstRender": {
+      "time": 7,
+      "sameScene": true,
+      "modelsReady": true,
+      "active": false
+    },
+    "newest": {
+      "t": 8.4,
+      "battle": "battle",
+      "phase": "combat",
+      "after": 5.6,
+      "active": 2
+    },
+    "resuming": {
+      "t": 8.3,
+      "battle": "battle",
+      "phase": "combat",
+      "after": 5.24,
+      "active": 2,
+      "retained": 0,
+      "sameRun": true
+    },
+    "sceneReturn": {
+      "old": {
+        "effects": {},
+        "personalRims": 0,
+        "particles": 0,
+        "numbers": 0,
+        "mark": "",
+        "streak": 0
+      },
+      "actors": [],
+      "after": {
+        "effects": {},
+        "personalRims": 0,
+        "particles": 0,
+        "numbers": 0,
+        "mark": "",
+        "streak": 0
+      }
+    },
+    "reuse": [
+      {
+        "ready": true,
+        "ms": 1
+      }
+    ],
+    "soundAt": {
+      "current": 8.3,
+      "phase": "battle",
+      "active": true
+    },
+    "after": {
+      "events": {
+        "hit": 4,
+        "shot": 9,
+        "kill": 1
+      },
+      "other": {},
+      "voices": {
+        "hit": 2,
+        "shot": 6,
+        "kill": 1
+      },
+      "fps": 60,
+      "frame": 2721,
+      "markedFrames": 50,
+      "marks": {
+        "hit": 4.05,
+        "kill": 4.2
+      },
+      "collisionFrames": 0,
+      "allySeen": 0,
+      "allyStreak": 0,
+      "best": 0,
+      "players": 2,
+      "buddies": 0,
+      "elapsed": 8.4,
+      "health": 151.45,
+      "ammo": 23
+    }
+  },
+  "recoveredInput": {
+    "prior": 9,
+    "after": 11
+  },
+  "ok": true
+}

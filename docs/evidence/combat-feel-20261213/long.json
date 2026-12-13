@@ -1,0 +1,164 @@
+{
+  "status": {
+    "events": {
+      "shot": 1403,
+      "hit": 1594,
+      "kill": 509,
+      "burst": 334
+    },
+    "marks": {
+      "hit": 2.05,
+      "kill": 2.3
+    },
+    "frame": 13260,
+    "high": 126,
+    "chapters": {
+      "early": {
+        "renders": 5635,
+        "minHealth": 156.68200000000004,
+        "maxEnemy": 8,
+        "maxAdded": 2,
+        "maxFX": 126,
+        "quality": 0.65,
+        "peakChain": 22,
+        "excess": 0
+      },
+      "firstWave": {
+        "renders": 701,
+        "minHealth": 156.68200000000004,
+        "maxEnemy": 15,
+        "maxAdded": 12,
+        "maxFX": 98,
+        "quality": 0.65,
+        "peakChain": 33,
+        "excess": 0
+      },
+      "middle": {
+        "renders": 6022,
+        "minHealth": 170.05149999999966,
+        "maxEnemy": 20,
+        "maxAdded": 2,
+        "maxFX": 103,
+        "quality": 0.65,
+        "peakChain": 66,
+        "excess": 0
+      },
+      "secondWave": {
+        "renders": 708,
+        "minHealth": 125.75685416666563,
+        "maxEnemy": 28,
+        "maxAdded": 12,
+        "maxFX": 98,
+        "quality": 0.65,
+        "peakChain": 62,
+        "excess": 0
+      },
+      "end": {
+        "renders": 194,
+        "minHealth": 125.75685416666563,
+        "maxEnemy": 22,
+        "maxAdded": 2,
+        "maxFX": 98,
+        "quality": 0.65,
+        "peakChain": 63,
+        "excess": 0
+      }
+    },
+    "shifts": [
+      {
+        "time": 0,
+        "before": null,
+        "now": 180,
+        "live": 0
+      },
+      {
+        "time": 10.05,
+        "before": 180,
+        "now": 120,
+        "live": 95
+      }
+    ],
+    "fxBudget": 120,
+    "elapsed": 252.05,
+    "count": 18,
+    "xp": 951,
+    "health": 128.30685416666572,
+    "ammo": 34,
+    "lastDt": 0.016599999999976717,
+    "actualQuality": 0.65,
+    "markedFrames": 7586,
+    "blocked": false,
+    "collisionFrames": 0,
+    "streak": 4,
+    "best": 66,
+    "groups": [
+      {
+        "time": 121.65,
+        "count": 12,
+        "nearest": 19.99149268436157,
+        "clustered": 6
+      },
+      {
+        "time": 241.55,
+        "count": 12,
+        "nearest": 16.79885917247367,
+        "clustered": 5
+      }
+    ]
+  },
+  "choices": [
+    {
+      "time": 0,
+      "key": "blast-core"
+    },
+    {
+      "time": 10.3,
+      "key": "blast-core"
+    },
+    {
+      "time": 24.15,
+      "key": "blast-core"
+    },
+    {
+      "time": 40.75,
+      "key": "armor-piercer"
+    },
+    {
+      "time": 63.1,
+      "key": "armor-piercer"
+    },
+    {
+      "time": 78.85,
+      "key": "armor-piercer"
+    },
+    {
+      "time": 107.55,
+      "key": "armor"
+    },
+    {
+      "time": 128.95,
+      "key": "armor"
+    },
+    {
+      "time": 148.95,
+      "key": "interceptor"
+    },
+    {
+      "time": 168.55,
+      "key": "interceptor"
+    },
+    {
+      "time": 191.55,
+      "key": "interceptor"
+    },
+    {
+      "time": 227.5,
+      "key": "magazine"
+    },
+    {
+      "time": 250.85,
+      "key": "magazine"
+    }
+  ],
+  "errors": []
+}

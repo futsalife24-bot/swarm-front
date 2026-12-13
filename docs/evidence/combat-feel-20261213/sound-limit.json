@@ -1,0 +1,38 @@
+{
+  "report": {
+    "during": {
+      "game": 29,
+      "monsters": 2,
+      "added": 3,
+      "sum": 32
+    },
+    "steps": [
+      {
+        "game": 30,
+        "monsters": 2,
+        "added": 2,
+        "sum": 32
+      },
+      {
+        "game": 31,
+        "monsters": 2,
+        "added": 1,
+        "sum": 32
+      },
+      {
+        "game": 32,
+        "monsters": 2,
+        "added": 0,
+        "sum": 32
+      }
+    ],
+    "retained": 2,
+    "paused": {
+      "game": 0,
+      "monsters": 0,
+      "added": 0,
+      "sum": 0
+    }
+  },
+  "errors": []
+}

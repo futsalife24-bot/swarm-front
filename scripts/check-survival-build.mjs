@@ -143,7 +143,7 @@ try {
     await tap("#front-base");
     await expect(page.locator("#front-save-pool")).toBeVisible();
     await expect(page.locator("[data-pool]")).toHaveCount(22);
-    await tap("#base-back");
+    await page.getByRole("button", { name: "戻る", exact: true }).tap();
     await page.locator("#front-mode").selectOption("survival");
     await expect(page.locator("[data-front-slot]")).toHaveCount(1);
     await tap("#front-base");
@@ -205,6 +205,22 @@ try {
     );
     await page.keyboard.press("q");
     await expect(page.locator(".weapon-hud")).toContainText("1/1");
+    const ammo = page.locator(".ammo-line b");
+    const beforeShot = await ammo.innerText();
+    const fire = await page.locator("#fire").boundingBox();
+    await page.mouse.move(fire.x + fire.width / 2, fire.y + fire.height / 2);
+    await page.mouse.down();
+    try {
+      await expect(ammo).not.toHaveText(beforeShot);
+      await expect(page.locator(".operation-cue")).toHaveCount(0);
+      await expect(
+        page
+          .locator("#rebuild-notice:visible")
+          .filter({ hasText: "3枚から1枚を選ぶ" }),
+      ).toHaveCount(0);
+    } finally {
+      await page.mouse.up();
+    }
     await screenshot("battle");
     await tap("#pause");
     await expect(page.locator('.sc-card[data-size="row"]')).toHaveCount(1);
@@ -227,6 +243,7 @@ try {
       defenseTwoWeapons: true,
       cardReturn: true,
       battleOneWeapon: true,
+      firstShotClear: true,
       saveUnchanged: true,
       allOwnedNormalCards: ownedCount,
       lockedNormalCards: 25 - ownedCount,
