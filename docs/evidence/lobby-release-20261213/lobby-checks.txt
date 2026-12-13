@@ -1,0 +1,40 @@
+初回の再現 61ac6ec0
+title pending, interruption true cloud GET 1 POST 0
+title after response, interruption true open dialogs ["日替わり武器庫防衛"]
+profile pending, interruption true cloud GET 1 POST 0
+profile after response, interruption true open dialogs ["プロフィール","日替わり武器庫防衛"]
+PASS reproduced both races
+初回修正 304594cb
+title pending, interruption false cloud GET 1 POST 0
+title after response, interruption false open dialogs ["日替わり武器庫防衛"]
+title control restored after defense closed
+profile pending, interruption false cloud GET 1 POST 0
+profile after response, interruption false open dialogs ["日替わり武器庫防衛"]
+profile control restored after defense closed
+PASS both late interactions prevented, input recovered
+追加修正 17f2db31
+title pending, interruption false cloud GET 1 POST 0
+title after response, interruption false open dialogs ["日替わり武器庫防衛"]
+triple profile after defense: one profile only
+double title total dialogs 1 title 1
+title already started from second touch null
+menu Escape {"parent":"live-lobby","frame":"btn-burger","focused":true,"open":0}
+profile Escape {"parent":"live-lobby","frame":"player-card","focused":true,"open":0}
+defense Escape {"parent":"live-lobby","frame":"btn-burger","focused":true,"open":0}
+return from title {"parent":"live-lobby","frame":"btn-burger","focused":true,"open":0}
+PASS normal rapid inputs, menu keyboard, post-dialog focus returned
+title pending, interruption false cloud GET 1 POST 0
+title after response, interruption false open dialogs ["お知らせ"]
+title control restored after defense closed
+PASS server error shown without overlap, input recovered
+visible {"inert":false,"covered":false,"active":"","dpr":1,"display":[693,390],"pixels":[693,390],"draws":20907,"bones":{"256":{"uploads":126,"changes":125,"last":-57691133},"576":{"uploads":126,"changes":125,"last":1099125002}}}
+motion {"from":{"inert":false,"covered":false,"active":"pose-toggle","dpr":1,"display":[693,390],"pixels":[693,390],"draws":35477,"bones":{"256":{"uploads":220,"changes":218,"last":378381105},"576":{"uploads":220,"changes":219,"last":-1004157818}}},"to":{"inert":false,"covered":false,"active":"pose-toggle","dpr":1,"display":[693,390],"pixels":[693,390],"draws":57502,"bones":{"256":{"uploads":363,"changes":360,"last":1489944123},"576":{"uploads":363,"changes":362,"last":-1556861832}}}}
+profile {"drawDelta":0,"covered":true,"inert":false,"active":""}
+settings {"drawDelta":0,"covered":true,"inert":false,"active":""}
+menu {"drawDelta":0,"covered":false,"inert":true,"active":"return-title"}
+fullscreen {"initialFullscreen":true,"afterExit":false,"synthetic":false,"afterTap":true}
+tabChain ["btn-burger","","btn-burger"]
+title {"drawDelta":0,"covered":true,"inert":false,"active":""}
+small {"inert":false,"covered":false,"active":"btn-burger","dpr":1,"display":[568,320],"pixels":[568,319],"draws":83131,"bones":{"256":{"uploads":528,"changes":524,"last":852101311},"576":{"uploads":528,"changes":527,"last":1868366887}}}
+pageErrors []
+PASS render
