@@ -1,3 +1,10 @@
+## 2026-12-14　Android用「スワフロ 横起動」1.0.0 の配布前確認
+
+サイト連携 [#539](https://github.com/futsalife24-bot/swarm-front/pull/539) と初回実機試験 [#540](https://github.com/futsalife24-bot/swarm-front/pull/540) に続き、実機で動かした版に対応する [Androidのソースと手順](../android-launcher/README.md) を収録。サイトやゲーム本体に追加の変更はない。
+
+- 検証用Xiaomiの既存登録と正式版でセーブの読み書きを往復。テスト用のお気に入りを1件付けて元に戻し、保存回数以外の一致を確認。約57秒・301秒のホーム退避後も固定バーなしで同じ基地画面に復帰。旧 `/front` の登録自体とタスク一覧の絵柄は未確認。
+- [配布前の照合結果](evidence/android-release-20261214/release.md)。再ビルドした内部39ファイルと正式署名版が一致。配布先と配布後の照合記録は実際の公開後に記載する。
+
 ## 2026-12-14　[Androidのサイト連携 #539](https://github.com/futsalife24-bot/swarm-front/pull/539) を既存サイトへ反映
 
 12月14日6時33分（日本時間）、[公開元 f0bae998](https://github.com/futsalife24-bot/swarm-front/commit/f0bae998270e86421335b964ac7995840d24c42d) から [連携ファイル](https://swarm-front.melosalife-24.workers.dev/.well-known/assetlinks.json) を反映。正式署名のAndroidアプリ1件に限定。従来の起動先・マニフェスト・セーブ仕様に変更はない。アプリ本体は一般配布していない。

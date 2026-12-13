@@ -1,0 +1,55 @@
+import groovy.json.JsonOutput
+
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def site = 'https://swarm-front.melosalife-24.workers.dev'
+def statements = [[relation: ['delegate_permission/common.handle_all_urls'],
+                   target: [namespace: 'web', site: site]]]
+
+// PWA と同じ絵を毎回取り込む。署名ファイルはこのプロジェクトに置かない。
+def icons = tasks.register('prepareIcons', Sync) {
+    from('../public') {
+        include 'icon-swarm-v4-192.png', 'icon-swarm-v4-512-maskable.png'
+        rename 'icon-swarm-v4-192.png', 'logo.png'
+        rename 'icon-swarm-v4-512-maskable.png', 'icon_maskable.png'
+    }
+    into layout.buildDirectory.dir('generated/swarm/drawable-nodpi')
+}
+
+android {
+    namespace = 'com.melosalife24.swarmfront.launcher'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.melosalife24.swarmfront.launcher'
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0.0'
+        resValue 'string', 'origin', site
+        resValue 'string', 'asset_statements', JsonOutput.toJson(statements).replace('"', '\\"')
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+        debug {
+            applicationIdSuffix = '.debug'
+        }
+    }
+    sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/swarm')
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+preBuild.dependsOn icons
+
+dependencies {
+    implementation 'androidx.browser:browser:1.10.0'
+    implementation 'androidx.core:core:1.13.0'
+}
