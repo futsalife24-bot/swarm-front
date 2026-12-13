@@ -1,0 +1,59 @@
+{
+  "status": {
+    "events": {
+      "shot": 78,
+      "hit": 54,
+      "kill": 20
+    },
+    "marks": {
+      "hit": 1.8,
+      "kill": 1.95
+    },
+    "frame": 846,
+    "high": 116,
+    "chapters": {
+      "early": {
+        "renders": 846,
+        "minHealth": 160,
+        "maxEnemy": 4,
+        "maxAdded": 2,
+        "maxFX": 116,
+        "quality": 1,
+        "peakChain": 19,
+        "excess": 0
+      }
+    },
+    "shifts": [
+      {
+        "time": 0,
+        "before": null,
+        "now": 180,
+        "live": 0
+      }
+    ],
+    "fxBudget": 180,
+    "elapsed": 15.1,
+    "count": 2,
+    "xp": 20,
+    "health": 168,
+    "ammo": 18,
+    "lastDt": 0.016599999999998546,
+    "actualQuality": 1,
+    "markedFrames": 409,
+    "blocked": false,
+    "collisionFrames": 0,
+    "streak": 19,
+    "best": 19
+  },
+  "choices": [
+    {
+      "time": 0,
+      "key": "interceptor"
+    },
+    {
+      "time": 8.8,
+      "key": "armor"
+    }
+  ],
+  "errors": []
+}

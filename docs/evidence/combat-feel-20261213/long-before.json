@@ -1,0 +1,149 @@
+{
+  "status": {
+    "events": {
+      "hit": 1641,
+      "shot": 1463,
+      "kill": 508,
+      "burst": 331
+    },
+    "marks": {
+      "hit": 1.65,
+      "kill": 1.9
+    },
+    "frame": 13888,
+    "high": 159,
+    "chapters": {
+      "early": {
+        "renders": 6125,
+        "minHealth": 107.518991666667,
+        "maxEnemy": 17,
+        "maxAdded": 2,
+        "maxFX": 159,
+        "quality": 0.65,
+        "peakChain": 39,
+        "excess": 2
+      },
+      "firstWave": {
+        "renders": 781,
+        "minHealth": 111.26899166666715,
+        "maxEnemy": 17,
+        "maxAdded": 12,
+        "maxFX": 98,
+        "quality": 0.7,
+        "peakChain": 47,
+        "excess": 0
+      },
+      "middle": {
+        "renders": 6195,
+        "minHealth": 123.90902500000219,
+        "maxEnemy": 21,
+        "maxAdded": 2,
+        "maxFX": 158,
+        "quality": 0.65,
+        "peakChain": 70,
+        "excess": 0
+      },
+      "secondWave": {
+        "renders": 635,
+        "minHealth": 176,
+        "maxEnemy": 23,
+        "maxAdded": 12,
+        "maxFX": 99,
+        "quality": 0.65,
+        "peakChain": 79,
+        "excess": 0
+      },
+      "end": {
+        "renders": 152,
+        "minHealth": 176,
+        "maxEnemy": 25,
+        "maxAdded": 2,
+        "maxFX": 98,
+        "quality": 0.65,
+        "peakChain": 19,
+        "excess": 0
+      }
+    },
+    "elapsed": 252.05,
+    "count": 23,
+    "xp": 970,
+    "health": 184,
+    "ammo": 4,
+    "lastDt": 0.016699999999953433,
+    "actualQuality": 0.65,
+    "markedFrames": 8188,
+    "blocked": false,
+    "collisionFrames": 0,
+    "streak": 19,
+    "best": 79,
+    "groups": [
+      {
+        "time": 121.65,
+        "count": 12,
+        "nearest": 19.7323439461301,
+        "clustered": 3
+      },
+      {
+        "time": 241.55,
+        "count": 12,
+        "nearest": 26.636273873911033,
+        "clustered": 7
+      }
+    ]
+  },
+  "choices": [
+    {
+      "time": 0,
+      "key": "armor-piercer"
+    },
+    {
+      "time": 10.75,
+      "key": "blast-core"
+    },
+    {
+      "time": 22.95,
+      "key": "blast-core"
+    },
+    {
+      "time": 37.6,
+      "key": "armor-piercer"
+    },
+    {
+      "time": 51.9,
+      "key": "blast-core"
+    },
+    {
+      "time": 74.2,
+      "key": "armor-piercer"
+    },
+    {
+      "time": 98.2,
+      "key": "magazine"
+    },
+    {
+      "time": 119.35,
+      "key": "interceptor"
+    },
+    {
+      "time": 142.3,
+      "key": "reload"
+    },
+    {
+      "time": 170.2,
+      "key": "armor"
+    },
+    {
+      "time": 196.55,
+      "key": "armor"
+    },
+    {
+      "time": 219.15,
+      "key": "interceptor"
+    },
+    {
+      "time": 248.15,
+      "key": "armor"
+    }
+  ],
+  "errors": []
+}
