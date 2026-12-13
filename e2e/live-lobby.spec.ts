@@ -32,7 +32,12 @@ test("初回の訓練をスキップしても登録し、ロビーで改名・�
       page.locator(".split-shutter,.menu-route-shutter,.title-cutin"),
     ).toHaveCount(0);
   await settled();
-  await lobby.locator("#player-card").tap();
+  const profile = lobby.locator("#player-card");
+  await profile.press("Enter");
+  await expect(page.locator("dialog[open] h2")).toHaveText("プロフィール");
+  await page.keyboard.press("Escape");
+  await expect(profile).toBeFocused();
+  await profile.tap();
   await page.getByRole("button", { name: "名前を変更" }).tap();
   await form.locator("input").fill("二人目");
   await settled();
@@ -198,6 +203,14 @@ test("防衛の照会中はプロフィールとタイトルが割り込まず�
   await page.keyboard.press("Escape");
   await expect(dialogs).toHaveCount(0);
   await menu.tap();
-  await back.tap();
+  const bounds = (await back.boundingBox())!;
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
   await expect(title).toBeVisible();
+  await expect(title).toBeEnabled();
+  await title.press("Enter");
+  await expect(title).toHaveCount(0);
+  await expect(menu).toBeFocused();
 });

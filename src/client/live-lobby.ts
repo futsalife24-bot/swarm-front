@@ -166,8 +166,30 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
       if (b.disabled) b.title = target?.title || "未解放";
       b.onclick = () => target?.click();
     }
+    // Native dialog focus restoration stops at the iframe. Remember its control
+    // before the parent dialog hides it and use the menu toggle for closed items.
+    const burger = doc.getElementById("btn-burger")!;
+    let returnFocus: HTMLElement | null = null;
+    doc.addEventListener(
+      "click",
+      () => {
+        const focused = doc.querySelector<HTMLElement>(":focus");
+        returnFocus = focused?.closest("#menu-overlay") ? burger : focused;
+      },
+      { capture: true, signal: clean.signal },
+    );
     const syncCover = () => {
-      doc.body.inert = titleDialogPresent();
+      const covered = titleDialogPresent();
+      if (doc.body.inert === covered) return;
+      doc.body.inert = covered;
+      if (covered) return;
+      if (
+        home.isConnected &&
+        (document.activeElement === frame ||
+          document.activeElement === document.body)
+      )
+        returnFocus?.focus({ preventScroll: true });
+      returnFocus = null;
     };
     const covers = new MutationObserver(syncCover);
     covers.observe(document.body, { childList: true });
@@ -178,9 +200,12 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     };
     doc.getElementById("ticker")!.onclick = () =>
       root.querySelector<HTMLButtonElement>("#changelog")?.click();
-    doc.getElementById("return-title")!.onclick = () => {
-      doc.getElementById("btn-burger")!.click();
-      if (home.isConnected && !titleActionBlocked(root)) returnToTitle(root);
+    const back = doc.getElementById("return-title")!;
+    back.onclick = () => {
+      const bounds = back.getBoundingClientRect();
+      burger.click();
+      if (home.isConnected && !titleActionBlocked(root))
+        returnToTitle(root, bounds);
     };
     frame.style.visibility = "visible";
     frame.dataset.ready = "true";

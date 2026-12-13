@@ -1,5 +1,6 @@
 import "./title-entry.css";
 import {
+  TITLE_TAP_GUARD_MS,
   rememberTitleEntryClick,
   titleEntryInputGate,
 } from "./title-entry-input";
@@ -7,10 +8,10 @@ import { waitForTitleViewport } from "./landscape";
 
 let shown = false;
 
-export function returnToTitle(root: HTMLElement) {
+export function returnToTitle(root: HTMLElement, from: DOMRectReadOnly) {
   if (document.querySelector(".title-entry")) return;
   shown = false;
-  mountTitleEntry(root, undefined, true);
+  mountTitleEntry(root, undefined, from);
 }
 
 export interface FirstTitleEntry {
@@ -23,13 +24,13 @@ export interface FirstTitleEntry {
 export function mountTitleEntry(
   root: HTMLElement,
   first?: FirstTitleEntry,
-  returning = false,
+  returnButton?: DOMRectReadOnly,
 ) {
   if (shown) return;
   shown = true;
   const query = new URL(location.href).searchParams;
   if (
-    !returning &&
+    !returnButton &&
     ["solo", "coop", "frontRoom", "room", "base", "cards"].some((key) =>
       query.has(key),
     )
@@ -274,7 +275,20 @@ export function mountTitleEntry(
       finish();
     }
   };
+  // A second tap on the disappearing return button must not start the game.
+  // The lobby iframe fills this viewport. Other positions and keys work at once.
+  const guardUntil = performance.now() + TITLE_TAP_GUARD_MS;
   button.onclick = (event) => {
+    if (
+      returnButton &&
+      event.detail > 0 &&
+      performance.now() < guardUntil &&
+      event.clientX >= returnButton.left &&
+      event.clientX <= returnButton.right &&
+      event.clientY >= returnButton.top &&
+      event.clientY <= returnButton.bottom
+    )
+      return;
     if (event.detail > 0) rememberTitleEntryClick(root);
     void start();
   };
