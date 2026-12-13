@@ -1,4 +1,4 @@
-# スワフロ 横起動 1.0.0 の配布前確認
+# スワフロ 横起動 1.0.0 の配布と実機確認
 
 2026年12月14日（日本時間）。Android向けの補助アプリで、ゲームは引き続き[既存の公開サイト](https://swarm-front.melosalife-24.workers.dev/)で動く。元のアイコンを消す手順や、サイトデータを消去する処理はない。配布は既存のGitHubリポジトリを使う。
 
@@ -30,3 +30,11 @@
 - セーブが違う、または初回登録が出た場合は進めずに閉じる。古い入口を残したまま、同じAndroidユーザー・同じChromeプロフィール・同じサイトを使っているか確認する。二つの入口の同時進行は避ける。
 
 実装と自己検証はCodex。正確なモデルID・推論設定は未確認。ストア登録やゲーム本体の再配信は行わない。
+
+## 一般公開後の確認
+
+2026年12月14日7時13分54秒（日本時間）に[直接配布版](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.0)を公開した。[PR #541](https://github.com/futsalife24-bot/swarm-front/pull/541) の比較元は `e11b9a9b1dca3a5059666ae5168b1524ad881ead`、実装は `cc10a24be78e94649e118c83747e0c4d2f6b1879`。通常マージ後の [公開元](https://github.com/futsalife24-bot/swarm-front/commit/477458ed3e70d42d3645ea72cffa44fd2e2a693c) とタグ `android-v1.0.0` が一致し、実装とマージ先のツリーも一致した。
+
+- 公開前の下書きと公開後の未ログイン環境の両方で、[正式APK](https://github.com/futsalife24-bot/swarm-front/releases/download/android-v1.0.0/SWARM-FRONT-1.0.0.apk)、[照合値](https://github.com/futsalife24-bot/swarm-front/releases/download/android-v1.0.0/SHA256SUMS.txt)、[ライセンス](https://github.com/futsalife24-bot/swarm-front/releases/download/android-v1.0.0/THIRD-PARTY-NOTICES.txt)を再取得。3件すべて手元の配布用ファイルと一致し、正式署名も有効。APKの応答形式は `application/vnd.android.package-archive`。
+- 未ログインのPC版Chromeでも幅393pxで案内のリンクを押し、ファイル名と全バイトが実機に入れた版と一致。PCでの操作はダウンロードの検証に限定した。実機では同一ファイルをUSBでインストールし、ゲームの動作を確認した。
+- 公開したのは任意で追加するAndroid用アプリ。アプリからの通知やストア配布、Web版の再公開は行っていない。既存アイコンの移行・削除は不要。
