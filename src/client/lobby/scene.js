@@ -386,8 +386,7 @@ stage.addEventListener(
 function initScene3D() {
   var wrap = $("#scene3d");
   var renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(1152, 648, false);
+  var drawRatio = 0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   wrap.appendChild(renderer.domElement);
 
@@ -2561,6 +2560,7 @@ function initScene3D() {
     var loaded = titleOn && units.filter(Boolean).length;
     if (
       document.hidden ||
+      document.body.inert ||
       stage.classList.contains("no-3d") ||
       menuFrozen ||
       (titleOn && prepared === loaded)
@@ -2569,6 +2569,15 @@ function initScene3D() {
       return;
     }
     if (titleOn) prepared = loaded;
+    // 裏でのリサイズで最後の描画を消さず、再描画時に表示倍率に合わせる。
+    var ratio = Math.min(
+      2,
+      (window.devicePixelRatio || 1) * Math.min(1, stageScaleNow),
+    );
+    if (ratio > 0 && ratio !== drawRatio) {
+      renderer.setDrawingBufferSize(1152, 648, ratio);
+      drawRatio = ratio;
+    }
     var dt = Math.min(clock3.getDelta(), titleOn ? 0 : 0.05);
     sceneTime += dt;
     var t = sceneTime;
@@ -2758,11 +2767,18 @@ function initScene3D() {
 }
 
 const menu = $("#menu-overlay");
+const burger = $("#btn-burger");
 function toggleMenu(open) {
+  if (open === menu.classList.contains("open")) return;
   menu.classList.toggle("open", open);
+  $("#lobby").inert = open;
+  if (rotateBtn) rotateBtn.inert = open;
+  burger.setAttribute("aria-expanded", String(open));
+  if (open) $("#return-title").focus({ preventScroll: true });
+  else if (document.hasFocus()) burger.focus({ preventScroll: true });
   camNotify(open ? "menuOpen" : "menuClose");
 }
-$("#btn-burger").onclick = () => toggleMenu(!menu.classList.contains("open"));
+burger.onclick = () => toggleMenu(!menu.classList.contains("open"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") toggleMenu(false);
 });

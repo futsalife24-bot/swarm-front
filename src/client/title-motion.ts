@@ -6,6 +6,17 @@ import { consumeTitleEntryClick } from "./title-entry-input";
 const mounted = new WeakMap<HTMLElement, () => void>();
 const pending = new WeakMap<HTMLElement, number>();
 
+export function titleDialogPresent() {
+  return !!document.querySelector(
+    "dialog.menu-dialog,dialog.title-entry,dialog[open]",
+  );
+}
+
+/** The embedded lobby also has actions that do not dispatch a parent button click. */
+export function titleActionBlocked(root: HTMLElement) {
+  return (pending.get(root) ?? 0) > 0 || titleDialogPresent();
+}
+
 /** Retain the decision guard until the actual action settles, not a motion timer. */
 export function trackTitleAction<T>(root: HTMLElement, action: () => T): T {
   pending.set(root, (pending.get(root) ?? 0) + 1);
@@ -142,8 +153,7 @@ export function mountTitleMotion(root: HTMLElement, first?: FirstTitleEntry) {
       const button = buttonFor(event);
       if (!button) return;
       if (
-        (pending.get(root) ?? 0) > 0 ||
-        document.querySelector("dialog.menu-dialog,dialog[open]") ||
+        titleActionBlocked(root) ||
         (event.detail > 1 && button === lastActivated)
       ) {
         event.preventDefault();

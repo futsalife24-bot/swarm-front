@@ -70,6 +70,14 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
   await expect(coins).toHaveText(/^\d[\d,]*$/);
   const initial = Number((await coins.innerText()).replaceAll(",", ""));
   await menu.tap();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(lobby.locator("#return-title")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
+  await menu.tap();
   await expect(defense).toBeHidden();
   await expect(care).toBeHidden();
   await lobby.getByRole("button", { name: /支給ボックス/ }).tap();
@@ -118,4 +126,78 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
     "buddy",
   );
   await expect(page.locator(".title-cutin, #live-lobby")).toHaveCount(0);
+});
+
+test("防衛の照会中はプロフィールとタイトルが割り込まず、閉じると操作が戻る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const title = page.locator(".title-entry-start");
+  await title.tap();
+  await page.locator('[data-first-choice="skip"]').tap();
+  await page.locator("#pt-offer-later").tap();
+  const form = page.locator("dialog[open] #player-name-form");
+  await form.locator("input").fill("防衛確認");
+  await form.locator("button").tap();
+  const lobby = page.frameLocator("#live-lobby");
+  const name = lobby.locator("#player-name");
+  await expect(name).toHaveText("防衛確認");
+  await page.evaluate(() => {
+    const key = "swarm-front-tutorial-v1";
+    const flags = JSON.parse(localStorage.getItem(key)!);
+    flags.seen.push("ftue:unlock:3");
+    localStorage.setItem(key, JSON.stringify(flags));
+  });
+  await page.reload();
+  await title.tap();
+  await expect(name).toHaveText("防衛確認");
+
+  // このブラウザ内でのみ有効なテスト用の保存状態。実際のクラウドへは接続しない。
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/cloud/**", async (route) => {
+    if (route.request().method() !== "GET") return route.abort();
+    await wait;
+    await route.fulfill({
+      json: { save, version: 1, day: "2026-12-13", daily: null },
+    });
+  });
+  const save = await page.evaluate(() => {
+    const synced = localStorage.getItem("swarm-front-shared-progress-v3")!;
+    const code = ["SF1", "0".repeat(32), "0".repeat(64)].join("-");
+    localStorage.setItem(
+      "swarm-front-cloud-link-v1",
+      JSON.stringify({ code, version: 1, synced }),
+    );
+    return JSON.parse(synced);
+  });
+  const menu = lobby.locator("#btn-burger");
+  const profile = lobby.locator("#player-card");
+  const back = lobby.locator("#return-title");
+  const dialogs = page.locator("dialog[open]");
+  const request = page.waitForRequest("**/api/cloud/*/save");
+  await menu.tap();
+  await lobby.locator('[data-open="scr-defense"]').tap();
+  await request;
+  try {
+    await profile.tap();
+    await expect(dialogs).toHaveCount(0);
+    await menu.tap();
+    await back.tap();
+    await expect(title).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(dialogs.locator("#pt-defense-prepare")).toBeVisible();
+  await expect(dialogs).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialogs).toHaveCount(0);
+  await profile.tap();
+  await expect(dialogs.locator("h2")).toHaveText("プロフィール");
+  await page.keyboard.press("Escape");
+  await expect(dialogs).toHaveCount(0);
+  await menu.tap();
+  await back.tap();
+  await expect(title).toBeVisible();
 });

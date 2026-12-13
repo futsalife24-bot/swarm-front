@@ -2,6 +2,7 @@ import { MAPS, type StagePlan } from "../shared/stages";
 import { menuDialog } from "./menu-ui";
 import { playerName, editPlayerName } from "./player-profile";
 import { returnToTitle } from "./title-entry";
+import { titleActionBlocked, titleDialogPresent } from "./title-motion";
 import type { UnlockState } from "./unlock-stage";
 import { lastTicketCount } from "./supply-menu";
 
@@ -165,12 +166,21 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
       if (b.disabled) b.title = target?.title || "未解放";
       b.onclick = () => target?.click();
     }
-    doc.getElementById("player-card")!.onclick = profile;
+    const syncCover = () => {
+      doc.body.inert = titleDialogPresent();
+    };
+    const covers = new MutationObserver(syncCover);
+    covers.observe(document.body, { childList: true });
+    clean.signal.addEventListener("abort", () => covers.disconnect());
+    syncCover();
+    doc.getElementById("player-card")!.onclick = () => {
+      if (home.isConnected && !titleActionBlocked(root)) profile();
+    };
     doc.getElementById("ticker")!.onclick = () =>
       root.querySelector<HTMLButtonElement>("#changelog")?.click();
     doc.getElementById("return-title")!.onclick = () => {
       doc.getElementById("btn-burger")!.click();
-      returnToTitle(root);
+      if (home.isConnected && !titleActionBlocked(root)) returnToTitle(root);
     };
     frame.style.visibility = "visible";
     frame.dataset.ready = "true";
