@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "./fonts.css";
+import bakedSoldierMotions from "./soldier-motion.generated.json";
 const stage = document.querySelector("#stage");
 var SOLDIERS = [
   { name: "兵士", kind: "soldier", sex: "m", sexLabel: "男" },
@@ -123,13 +124,20 @@ var MODEL_FILES = [
 /* ヨスガは実寸（メッシュ実測 高さ約0.78m）のまま：拡大して大きく見せない。
          兵士 m1 は実測 約1.87m × 1.04 ≒ 1.94m で、実寸比（約0.4倍）を保つ。 */
 var MODEL_SCALE = [1.04, 1.0];
-/* 各ポーズには同梱のクリップを使う。 */
+/* 待機・休憩は持続。点検・敬礼は一度演じてから待機へ戻す。 */
 var POSE_CLIPS = [
-  { clip: "Idle", ts: 1 } /* 待機 */,
-  { clip: "Lobby_WeaponCare", ts: 1 } /* 点検 */,
-  { clip: "Weapon_Idle_Rocket", ts: 1 } /* 敬礼 */,
-  { clip: "Lobby_Rest", ts: 1 } /* 休憩 */,
+  { clip: "Idle", ts: 1, still: 0 },
+  { clip: "Lobby_GearCheck", ts: 1, once: true, still: 1.38 },
+  { clip: "Lobby_Salute", ts: 1, once: true, still: 0.75 },
+  { clip: "Lobby_Rest", ts: 1, still: 0 },
 ];
+function makeBakedSoldierClip(spec) {
+  return new THREE.AnimationClip(spec.name, spec.duration, spec.tracks.map(
+    ([name, times, values]) => name.endsWith(".quaternion")
+      ? new THREE.QuaternionKeyframeTrack(name, times, values)
+      : new THREE.VectorKeyframeTrack(name, times, values),
+  ));
+}
 /* バディ（ヨスガ）のポーズ割当：待機（Idle）クリップのみを使う。
          ヨスガの持つ Attack / Display / Follow / Skill はロビーでは再生しない
          （2026-11-27：バディも待機のみ・移動なし）。どのタブを選んでも Idle に
@@ -1749,34 +1757,40 @@ function initScene3D() {
     hitList.push(hit);
   });
 
-  function setUnitClip(u, name, ts, fade) {
+  function setUnitClip(u, name, ts, fade, def) {
     if (!u.actions[name]) name = "Idle";
     var next = u.actions[name];
     if (!next) return;
-    if (u.currentName === name) {
+    var once = !!(def?.once && name === def.clip);
+    var still = reduced && !u.isBuddy && def;
+    if (u.currentName === name && !once && !still) {
       next.timeScale = ts;
       return;
     }
     var prev = u.currentName ? u.actions[u.currentName] : null;
-    var f = fade == null ? 0.35 : fade;
+    var f = fade == null ? 0.28 : fade;
+    if (still) u.mixer.stopAllAction();
     next.reset();
     next.enabled = true;
-    next.setLoop(THREE.LoopRepeat, Infinity);
+    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    next.clampWhenFinished = once;
     next.timeScale = ts;
-    next.fadeIn(f);
+    if (!still && prev && prev !== next) {
+      next.fadeIn(f);
+      prev.fadeOut(f);
+    }
     next.play();
-    if (prev && prev !== next) prev.fadeOut(f);
     u.currentName = name;
+    u.poseOnce = once && !still ? next : null;
+    if (still) {
+      next.time = def.still;
+      next.paused = true;
+      u.mixer.update(0);
+    }
+    if (!u.isBuddy) stage.dataset.soldierMotion = name;
   }
-  /* ===== 頭部固定角（工程0で確立した方法／工程1で本実装） =====
-           Idle の姿勢を置いた直後に1回だけ、head ボーンをクリップ本来のローカル
-           姿勢（復元値）へ戻してから固定角を適用する。毎フレーム処理は head を
-           書き換えない：読み込み時に全クリップから head ボーンのトラックを外し、
-           ミキサーが head を駆動しないようにしてある。ポーズ適用で Idle が
-           置き直されるたびに、applyPoseToUnit の末尾で同じ手順を再適用する。
-           固定角：ヨスガ head＝上向き25°（顔向きは head の +Z。ワールドX軸の正回転で
-           顔が下を向くため上向きは負方向）＋兵士側へのヨー10°（負方向）。
-           兵士 Head＝下向き12°（顔向きは −Z で、同じく負方向の回転）。 */
+  /* 従来の頭部固定角はヨスガと既存フィジェット用の基準姿勢として残す。
+     兵士の選択モーション4種だけは、焼き込んだ別トラックが頭と首を動かす。 */
   var HEAD_FIX = [
     { x: (-12 * Math.PI) / 180, y: 0 } /* 兵士 Head：下向き12° */,
     {
@@ -1841,9 +1855,19 @@ function initScene3D() {
     /* バディは BUDDY_POSE_CLIPS（全て Idle）を使い、待機以外を再生しない */
     var table = u.isBuddy ? BUDDY_POSE_CLIPS : POSE_CLIPS;
     var def = table[poseIdx] || table[0];
-    setUnitClip(u, def.clip, def.ts);
-    /* 頭部固定角：Idle が置き直されるたびに復元値＋固定角を再適用する */
-    applyHeadFix(u);
+    setUnitClip(u, def.clip, def.ts, undefined, def);
+    if (u.isBuddy) applyHeadFix(u);
+  }
+  function onSoldierMotionFinished(u, action) {
+    if (u.poseOnce !== action) return;
+    u.poseOnce = null;
+    SOLDIERS[0].pose = 0;
+    applyPoseToUnit(u, 0);
+    if (focusedIdx !== 0) return;
+    $all("#fp-poses .fp-pose").forEach(function (b, i) {
+      b.classList.toggle("on", i === 0);
+    });
+    expandPoses(!poseOptions.inert);
   }
   window.__applyPose = function (i) {
     var u = units[i];
@@ -1857,7 +1881,7 @@ function initScene3D() {
            対象は兵士 m1-standard（兵士、units[0]）のみ。バディ（ヨスガ）は対象外で、
            従来どおり自前の Idle ループだけを再生する。
            仕組みの要点：
-           - 基本は本編 Idle（POSE_CLIPS[0]＝待機ポーズ）のループ再生。
+           - 基本はロビー専用 Idle（POSE_CLIPS[0]＝待機ポーズ）のループ再生。
            - 待機ポーズの間だけ 15〜40 秒の一様ランダムでタイマーを数え、満了したら
              GLB 内蔵の作り込みクリップをワンショットで差し込む。手続き的な骨回転
              （旧 applyLife のような層）は使わず、使うのはクリップだけ。
@@ -1979,7 +2003,7 @@ function initScene3D() {
 
   /* ===== ロビーの日常モーション：無効化済み =====
            仮の手続きモーション層（applyLife：呼吸・重心移動・伸び・屈伸・銃の手入れ）は
-           姿勢が壊れるため完全に停止。兵士は GLB の待機クリップ（Idle）の再生のみとする。
+           姿勢が壊れるため完全に停止。兵士はロビー専用の焼き込みクリップを再生する。
            骨への直接回転やグループ位置の上書きは行わない。 */
   function applyLife() {
     /* disabled: no procedural bone offsets */
@@ -2006,11 +2030,20 @@ function initScene3D() {
           /* 頭部固定角の準備（復元値の実測と head トラックの除去）は
                  アクション生成より前に行う */
           setupHeadFix(u, gltf, i);
+          applyHeadFix(u);
           var mixer = new THREE.AnimationMixer(g);
           var actions = {};
           gltf.animations.forEach(function (clip) {
             actions[clip.name] = mixer.clipAction(clip);
           });
+          if (!u.isBuddy) {
+            bakedSoldierMotions.forEach(function (spec) {
+              actions[spec.name] = mixer.clipAction(makeBakedSoldierClip(spec));
+            });
+            mixer.addEventListener("finished", function (event) {
+              onSoldierMotionFinished(u, event.action);
+            });
+          }
           u.mixer = mixer;
           u.actions = actions;
           units[i] = u;
@@ -2045,7 +2078,7 @@ function initScene3D() {
           applyPoseToUnit(u, SOLDIERS[i].pose);
           /* 2体の待機モーションが揃って見えないよう、開始位置をずらす */
           var cur = u.actions[u.currentName];
-          if (cur && cur.getClip())
+          if (u.isBuddy && cur && cur.getClip())
             cur.time = (i * 0.83) % Math.max(cur.getClip().duration, 0.01);
         },
         undefined,
