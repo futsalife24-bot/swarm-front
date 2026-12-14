@@ -74,6 +74,8 @@ export class TutorialStage {
   private readonly finish: HTMLButtonElement;
   private readonly title: HTMLElement;
   private readonly help: HTMLElement;
+  private readonly transition: HTMLElement;
+  private readonly countdown: HTMLElement;
   private readonly zoneLabel: HTMLElement;
   private readonly count: HTMLElement;
   private readonly cutin: HTMLElement;
@@ -108,6 +110,7 @@ export class TutorialStage {
     root.innerHTML = `<section class="tutorial-stage-bar" data-zone="dock">
       <div class="tutorial-stage-location"><span id="tutorial-zone"></span><small id="tutorial-count"></small></div>
       <div class="tutorial-stage-instruction"><strong id="tutorial-step" role="status"></strong><span id="training-stats"></span></div>
+      <div id="tutorial-transition" hidden>次は「体力」<small id="tutorial-countdown" role="timer"></small></div>
       <button id="tutorial-skip" type="button" hidden>この手順を飛ばす</button>
       <button id="tutorial-next" type="button" hidden>次へ</button>
       <button id="tutorial-finish" type="button" class="primary" hidden>${toSortie ? "出撃準備へ" : "訓練を終える"}</button>
@@ -126,6 +129,8 @@ export class TutorialStage {
     this.finish = find("tutorial-finish");
     this.title = find("tutorial-step");
     this.help = find("training-stats");
+    this.transition = find("tutorial-transition");
+    this.countdown = find("tutorial-countdown");
     this.zoneLabel = find("tutorial-zone");
     this.count = find("tutorial-count");
     this.cutin = find("tutorial-cutin");
@@ -220,7 +225,11 @@ export class TutorialStage {
         );
         this.accumulator -= 0.05;
       }
+      const firstTarget = this.run.step.id === "T8" && this.run.progress === 0;
       const actions = this.run.observe(this.world, yaw, elapsed);
+      // すでに標的を倒せている場合、次の回収に古い案内が食い込まないようにする。
+      if (firstTarget && this.run.progress > 0)
+        this.voice.discardPending("tut2-stage-shadow", "tut-kill");
       if (!waiting && this.run.waitingForNext) {
         this.controls.enabled = false;
         this.controls.reset();
@@ -293,21 +302,36 @@ export class TutorialStage {
     if (step?.id === "T10") lines.push("tut-medkit");
     if (step?.id === "T11" && this.toSortie) lines.push("tut2-to-sortie");
     if (!lines.length) return;
-    // 最終区画の案内は順に流す。それまでは帯が出たら相づちを始める。
-    const acknowledgeNow = this.run.waitingForNext && this.zone !== "field";
-    if (acknowledgeNow || this.run.done) this.voice.replace(...lines);
+    // 回収中の発話と、遅れて始まった持ち帰りの説明は切らない。操作・進行は音声を待たない。
+    if (
+      (this.run.step.id === "T9" && this.run.waitingForNext) ||
+      (step?.id === "T11" && this.voice.isPlaying("tut-drop-rule"))
+    )
+      this.voice.afterCurrent(...lines);
+    else if (
+      (this.run.waitingForNext && this.zone !== "field") ||
+      this.run.done
+    )
+      this.voice.replace(...lines);
     else if (source || !step || step.id === "T1" || step.id === "T9")
       this.voice.say(...lines);
     else this.voice.replace(...lines);
   }
 
   private refreshBar() {
+    const seconds = this.run.pickupSecondsLeft;
+    this.transition.toggleAttribute("hidden", !seconds);
+    if (seconds) {
+      const text = this.paused ? "一時停止中" : `あと${seconds}秒で自動開始`;
+      if (this.countdown.textContent !== text)
+        this.countdown.textContent = text;
+    }
     const [title, help = ""] = this.gate
       ? ["区画を移動", "扉が開くまでお待ちください"]
       : this.run.text(this.device).split("｜");
     if (this.title.textContent !== title) {
       this.title.textContent = title;
-      if (!this.reduced)
+      if (!this.reduced && !seconds)
         this.title.animate(
           [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }],
           {

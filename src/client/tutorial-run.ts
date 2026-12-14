@@ -39,6 +39,8 @@ export const DODGE_COOLDOWN_S = 2.2;
 export const NUDGE_AFTER_S = 20;
 export const SKIP_AFTER_S = 10;
 export const STEP_CUTIN_S = 1.1;
+/** すぐに拾えた人には回収指示の声を重ねない。操作と画面の指示は初めから有効。 */
+export const PICKUP_HINT_AFTER_S = 2.5;
 /** 音声が無いときも同じ間で進めるための、台詞の長さの見込み（実測は約5.6字/秒）。 */
 export const lineSeconds = (id: string) =>
   (controlVoiceLine(id)?.text.length ?? 0) / 5.5 + 0.3;
@@ -149,7 +151,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "T9",
     title: "回収",
-    lines: ["tut-drop"],
+    // 同梱の tut-drop から「近づくだけで回収できます。」の一文（4.45～6.62秒）を抜粋。
+    lines: ["tut-drop-hint"],
     after: "tut-drop-rule",
     goal: 1,
     how: {
@@ -255,6 +258,11 @@ export class TutorialRun {
   get waitingForNext() {
     return this.advance !== undefined && !this.done;
   }
+  /** 回収済みの説明だけ。音声・実時間ではなく、次の手順と同じ訓練時計を使う。 */
+  get pickupSecondsLeft() {
+    if (this.step.id !== "T9" || !this.advance || this.done) return 0;
+    return Math.max(1, Math.ceil(this.advance.at - this.elapsed));
+  }
   get cutinTitle() {
     if (!this.done && this.advance && this.elapsed < this.advance.cutinUntil)
       return this.step.title;
@@ -271,6 +279,8 @@ export class TutorialRun {
   }
   /** 1行の案内（字幕を兼ねる画面テキスト）。 */
   text(device: TutorialDevice) {
+    if (this.pickupSecondsLeft)
+      return "回収完了｜実戦で拾った武器は作戦達成後に持ち帰れます。一度の出撃で持ち帰れる数には限りがあります。";
     const s = this.step;
     const count =
       s.goal > 1
@@ -363,6 +373,8 @@ export class TutorialRun {
     }
     base.event = Math.max(base.event, event);
     if (practice(s.id) && this.progress >= s.goal) {
+      // 回収指示の発話予定と達成が同じフレームでも、持ち帰りの説明だけを流す。
+      if (s.id === "T9") return this.achieve();
       actions.push(...this.achieve());
       return actions;
     }
@@ -394,9 +406,9 @@ export class TutorialRun {
     const actions: TutorialAction[] = [];
     const operation = ACHIEVEMENT_BY_STEP[this.step.id];
     if (operation) actions.push({ type: "achievement", operation });
-    actions.push({ type: "say", id: this.pickAck() });
     const after = this.step.after;
-    if (after) actions.push({ type: "say", id: after });
+    // T9では相づちを挟まず、説明を聞ける時間を確保する。
+    actions.push({ type: "say", id: after ?? this.pickAck() });
     this.waitAfterClear(after ? lineSeconds(after) : 0);
     return actions;
   }
@@ -427,9 +439,9 @@ export class TutorialRun {
       { type: "arena", arena: s.arena },
     ];
     // 2本目以降は、前の台詞の長さの見込みだけ遅らせて出す（待ちは最新1本のため）。
-    let at = 0;
-    s.lines.forEach((id, i) => {
-      if (i === 0) actions.push({ type: "say", id });
+    let at = s.id === "T9" ? PICKUP_HINT_AFTER_S : 0;
+    s.lines.forEach((id) => {
+      if (at === 0) actions.push({ type: "say", id });
       else this.queue.push({ at, action: { type: "say", id } });
       at += lineSeconds(id) + 0.3;
     });

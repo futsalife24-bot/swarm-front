@@ -20,6 +20,7 @@ import {
   LOOK_GOAL_DEG,
   MOVE_GOAL_M,
   NUDGE_AFTER_S,
+  PICKUP_HINT_AFTER_S,
   SKIP_AFTER_S,
   STEP_CUTIN_S,
   TUTORIAL_COURSES,
@@ -28,6 +29,8 @@ import {
   lineSeconds,
   type TutorialAction,
 } from "../src/client/tutorial-run";
+import { TutorialVoice } from "../src/client/tutorial-voice";
+import type { Sound } from "../src/client/audio";
 import {
   TUTORIAL_FLAGS_KEY,
   clearTutorialSession,
@@ -223,7 +226,7 @@ describe("tutorial run (W3)", () => {
     run.observe(w, 0, 0.1);
     w.pending[TUTORIAL_PLAYER] = [w.drops[0].weapon];
     const picked = run.observe(w, 0, 0.1);
-    expect(said(picked)).toContain("tut-drop-rule");
+    expect(said(picked)).toEqual(["tut-drop-rule"]);
     expect(run.cutinTitle).toBe("回収");
     expect(finishCutin(run, w)).toEqual([]);
     expect(run.cutinTitle).toBeUndefined();
@@ -231,6 +234,127 @@ describe("tutorial run (W3)", () => {
     expect(run.step.id).toBe("T9");
     run.observe(w, 0, lineSeconds("tut-drop-rule") - STEP_CUTIN_S + 0.1);
     expect(run.step.id).toBe("T10");
+  });
+  it("keeps the pickup rule visible until the original automatic transition", () => {
+    const { run, w } = runTo(9);
+    run.observe(w, 0, 0.1);
+    expect(run.pickupSecondsLeft).toBe(0);
+    expect(run.text("touch")).toContain("近づいて回収");
+    w.pending[TUTORIAL_PLAYER] = [w.drops[0].weapon];
+    const actions = run.observe(w, 0, 0.1);
+    expect(achieved(actions)).toEqual(["pickup"]);
+    expect(said(actions)).toEqual(["tut-drop-rule"]);
+    const duration = lineSeconds("tut-drop-rule");
+    expect(run.pickupSecondsLeft).toBe(Math.ceil(duration));
+    expect(run.skip()).toEqual([]);
+    expect(run.next()).toEqual([]);
+    expect(finishCutin(run, w)).toEqual([]);
+    expect(run.cutinTitle).toBeUndefined();
+    for (const device of ["pc", "touch"] as const) {
+      const text = run.text(device);
+      expect(text).toContain("回収完了");
+      expect(text).toContain("実戦で拾った武器");
+      expect(text).toContain("作戦達成後");
+      expect(text).toContain("数には限り");
+      expect(text).not.toContain("近づいて回収");
+    }
+    const remaining = duration - STEP_CUTIN_S;
+    expect(run.observe(w, 0, 0)).toEqual([]);
+    expect(run.pickupSecondsLeft).toBe(Math.ceil(remaining));
+    expect(run.observe(w, 0, remaining - 0.01)).toEqual([]);
+    expect(run.pickupSecondsLeft).toBe(1);
+    expect(run.step.id).toBe("T9");
+    expect(said(run.observe(w, 0, 0.02))).toEqual(["tut-recover"]);
+    expect(run.pickupSecondsLeft).toBe(0);
+    expect(run.step.id).toBe("T10");
+    expect(run.text("touch")).toContain("救急箱");
+  });
+  function cuePlayer() {
+    const heard: string[] = [];
+    let finish: () => void = () => {};
+    const sound = {
+      context: {},
+      playTutorialVoice(clip: { id: string }, done: () => void) {
+        heard.push(clip.id);
+        finish = done;
+        return true;
+      },
+      stopTutorialVoice: vi.fn(),
+    };
+    const voice = new TutorialVoice(sound as unknown as Sound);
+    return { heard, sound, voice, finish: () => finish() };
+  }
+  it("only retires obsolete cues that have not started playing", () => {
+    const { heard, sound, voice, finish } = cuePlayer();
+    voice.say("tut2-stage-gate", "tut2-stage-shadow", "tut-kill", "tut-ack-1");
+    voice.discardPending("tut2-stage-shadow", "tut-kill");
+    expect(heard).toEqual(["tut2-stage-gate"]);
+    expect(sound.stopTutorialVoice).not.toHaveBeenCalled();
+    finish();
+    expect(heard).toEqual(["tut2-stage-gate", "tut-ack-1"]);
+  });
+  it("speaks the pickup hint once if needed, never over a simultaneous pickup", () => {
+    const { run, w } = runTo(9);
+    expect(run.observe(w, 0, PICKUP_HINT_AFTER_S - 0.01)).toEqual([]);
+    expect(said(run.observe(w, 0, 0.02))).toEqual(["tut-drop-hint"]);
+    expect(run.observe(w, 0, 1)).toEqual([]);
+    expect(run.waitingForNext).toBe(false);
+    const fast = runTo(9);
+    fast.run.observe(fast.w, 0, 0.1);
+    fast.w.pending[TUTORIAL_PLAYER] = [fast.w.drops[0].weapon];
+    const actions = fast.run.observe(fast.w, 0, PICKUP_HINT_AFTER_S);
+    expect(said(actions)).toEqual(["tut-drop-rule"]);
+    expect(achieved(actions)).toEqual(["pickup"]);
+  });
+  it("finishes the live pickup hint and the complete rule before any later cue", () => {
+    const { heard, sound, voice, finish } = cuePlayer();
+    voice.say("tut-drop-hint", "tut-nudge");
+    voice.afterCurrent("tut-drop-rule");
+    expect(voice.isPlaying("tut-drop-hint")).toBe(true);
+    expect(heard).toEqual(["tut-drop-hint"]);
+    finish();
+    expect(voice.isPlaying("tut-drop-rule")).toBe(true);
+    voice.say("tut-recover", "tut-medkit");
+    voice.afterCurrent("tut-complete");
+    expect(heard).toEqual(["tut-drop-hint", "tut-drop-rule"]);
+    finish();
+    expect(heard).toEqual(["tut-drop-hint", "tut-drop-rule", "tut-complete"]);
+    finish();
+    expect(voice.isPlaying("tut-complete")).toBe(false);
+    expect(sound.stopTutorialVoice).not.toHaveBeenCalled();
+  });
+  it("does not replay muted guidance or advance while the game clock is paused", () => {
+    const { run, w } = runTo(9);
+    const sound = { context: {}, playTutorialVoice: vi.fn(() => false) };
+    const voice = new TutorialVoice(sound as unknown as Sound);
+    voice.say(...said(run.observe(w, 0, PICKUP_HINT_AFTER_S + 0.1)));
+    w.pending[TUTORIAL_PLAYER] = [w.drops[0].weapon];
+    voice.afterCurrent(...said(run.observe(w, 0, 0.1)));
+    expect(sound.playTutorialVoice).toHaveBeenCalledTimes(2);
+    expect(voice.isPlaying("tut-drop-rule")).toBe(false);
+    const remaining = run.pickupSecondsLeft;
+    for (let i = 0; i < 180; i++) expect(run.observe(w, 0, 0)).toEqual([]);
+    expect(run.pickupSecondsLeft).toBe(remaining);
+    expect(run.text("touch")).toContain("回収完了");
+    voice.resume();
+    expect(sound.playTutorialVoice).toHaveBeenCalledTimes(2);
+    run.observe(w, 0, lineSeconds("tut-drop-rule") + 0.01);
+    expect(run.step.id).toBe("T10");
+  });
+  it("never implies a pickup when skipping or quitting the step", () => {
+    const { run, w } = runTo(9);
+    run.observe(w, 0, SKIP_AFTER_S);
+    expect(run.canSkip).toBe(true);
+    expect(said(run.skip())).toEqual(["tut-recover"]);
+    expect(run.pickupSecondsLeft).toBe(0);
+    const other = runTo(9);
+    other.run.observe(other.w, 0, 0.1);
+    other.w.pending[TUTORIAL_PLAYER] = [other.w.drops[0].weapon];
+    other.run.observe(other.w, 0, 0.1);
+    expect(other.run.pickupSecondsLeft).toBeGreaterThan(0);
+    expect(said(other.run.quit())).toEqual(["tut-skip"]);
+    expect(other.run.pickupSecondsLeft).toBe(0);
+    expect(other.run.observe(other.w, 0, 30)).toEqual([]);
   });
   it("plays both health lines and waits for a real medkit use", () => {
     const { run, w } = runTo(10);
@@ -521,6 +645,7 @@ describe("C-6 F3: first-sortie short course", () => {
       "tut-jump",
       "tut-kill",
       "tut-drop",
+      "tut-drop-hint",
       "tut-recover",
       "tut-medkit",
     ])
