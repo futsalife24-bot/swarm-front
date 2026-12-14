@@ -1,3 +1,7 @@
+## 2026-12-14　ロビー右下の手動回転ボタンを撤去
+
+[swarm-front](https://github.com/futsalife24-bot/swarm-front) dcb00f1b から codex/lobby-no-rotate-1214（swarm-rebuild-p1a/task-return）。lobby.html と src/client/lobby/scene.js から手動切替・専用余白を撤去。縦長時の自動調整は維持。型検査、配布ビルド、差分検査合格。タッチ対応Chromeでロビー単体を1280×582、390×844、844×390、568×320に切り替え、ボタン不在とメニュー開閉、横画面で右下タップ後の配置不変を確認。Xiaomiは不使用。モデルIDと推論設定は未確認。
+
 ## 2026-12-14　[ロビー復帰時の旧メニュー表示修正 #545](https://github.com/futsalife24-bot/swarm-front/pull/545) を公開
 
 公開元 ae4455fc4db1488183cf7b7f210a9eb46782b29e、既存Worker f2be5b32-c937-4fd7-96cc-5a9fb5da76eb。通常マージ後の配布ビルド・公開予行に合格。稼働応答正常。配信されたゲーム本体JS、ロビーHTML、保存用目録、Androidサイト連携ファイルのSHAが一致。配信版のタッチ対応Chromeでサービスワーカー・外部通信・APIを遮断し、支給ボックス、お世話、基地からロビー復帰時の旧ホーム非表示と読み込み後のメニュー表示を確認。ローカル記録は task-return/dist-validation。
