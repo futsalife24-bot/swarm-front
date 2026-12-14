@@ -455,16 +455,20 @@ mat4 houndBone(float bone,float row) {
   return mat4(texture2D(houndPalette,uv),texture2D(houndPalette,uv+dx),texture2D(houndPalette,uv+dx*2.0),texture2D(houndPalette,uv+dx*3.0));
 }
 mat4 houndPose(float bone,vec3 p) {
-  // Procedural poses use the same row at both ends. Fetch that matrix once;
-  // preserve interpolation for every genuinely intermediate clip sample.
-  if(p.x==p.y || p.z==0.0) return houndBone(bone,p.x);
-  if(p.z==1.0) return houndBone(bone,p.y);
-  return houndBone(bone,p.x)*(1.0-p.z)+houndBone(bone,p.y)*p.z;
+  // Keep just two lookup sites: drivers inline this for every skin weight.
+  // A procedural row or either endpoint still needs exactly one fetch.
+  mat4 pose=houndBone(bone,p.z==1.0?p.y:p.x);
+  if(p.x!=p.y && p.z!=0.0 && p.z!=1.0) {
+    pose=pose*(1.0-p.z)+houndBone(bone,p.y)*p.z;
+  }
+  return pose;
 }
 mat4 houndMatrix(float bone) {
-  if(houndBlend>.9999) return houndPose(bone,houndPoseB);
-  if(houndBlend<.0001) return houndPose(bone,houndPoseA);
-  return houndPose(bone,houndPoseA)*(1.0-houndBlend)+houndPose(bone,houndPoseB)*houndBlend;
+  mat4 pose=houndPose(bone,houndBlend>.9999?houndPoseB:houndPoseA);
+  if(houndBlend>=.0001 && houndBlend<=.9999) {
+    pose=pose*(1.0-houndBlend)+houndPose(bone,houndPoseB)*houndBlend;
+  }
+  return pose;
 }
 `
 }

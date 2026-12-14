@@ -166,12 +166,25 @@ export async function prepareBattle(
   // finishes linking; transparent two-sided variants also need both programs.
   // Finish this work behind the loading screen, preserving shader diagnostics.
   const programs = [...(view.renderer.info.programs ?? [])];
+  // Uniform discovery can be either a cheap lookup or a synchronous link.
+  // Give a slow link its own frame, but don't pay a whole refresh per cached
+  // program. Cap both CPU time and batch size, even on coarse device clocks.
+  let sliceStarted = performance.now(),
+    sliceCount = 0;
   for (let i = 0; i < programs.length; i++) {
     check();
     programs[i].getUniforms();
     pending = `描画の準備（プログラム ${i + 1}/${programs.length}）`;
     report(Math.round(85 + (8 * (i + 1)) / programs.length));
-    await nextPreparationFrame();
+    if (
+      ++sliceCount >= 5 ||
+      performance.now() - sliceStarted >= 3 ||
+      i + 1 === programs.length
+    ) {
+      await nextPreparationFrame();
+      sliceStarted = performance.now();
+      sliceCount = 0;
+    }
   }
   check();
   // Some drivers defer GPU work until an actual draw, even after link/uniform
@@ -232,6 +245,7 @@ export async function prepareBattle(
       view.renderer.setScissor(scissor);
       view.renderer.setScissorTest(scissorTest);
     }
+    let yieldedToGPU = false;
     try {
       while (true) {
         check();
@@ -240,13 +254,15 @@ export async function prepareBattle(
           throw new Error("描画を準備できません。再試行してください。");
         if (result !== gl.TIMEOUT_EXPIRED) break;
         await nextPreparationFrame();
+        yieldedToGPU = true;
       }
     } finally {
       gl.deleteSync(fence);
     }
-    // Allow queued lobby states and input events to run even on a warm GPU.
+    // Yield between groups even when the fence is already signalled. If we
+    // just yielded for this fence, another idle refresh adds no useful work.
     report(Math.round(93 + (6 * (index + 1)) / roots.length));
-    await nextPreparationFrame();
+    if (!yieldedToGPU) await nextPreparationFrame();
   }
   check();
   view.renderer.render(view.scene, view.camera);

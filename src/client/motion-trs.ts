@@ -49,9 +49,11 @@ mat4 motionMatrix(MotionTRS p) {
     vec4(p.t,1.0));
 }
 mat4 motionLocal(float bone) {
-  if(houndBlend>.9999) return motionMatrix(motionPose(bone,houndPoseB));
-  if(houndBlend<.0001) return motionMatrix(motionPose(bone,houndPoseA));
-  return motionMatrix(motionMix(motionPose(bone,houndPoseA),motionPose(bone,houndPoseB),houndBlend));
+  MotionTRS pose=motionPose(bone,houndBlend>.9999?houndPoseB:houndPoseA);
+  if(houndBlend>=.0001 && houndBlend<=.9999) {
+    pose=motionMix(pose,motionPose(bone,houndPoseB),houndBlend);
+  }
+  return motionMatrix(pose);
 }
 mat4 houndMatrix(float bone) {
   mat4 world=motionLocal(bone);
