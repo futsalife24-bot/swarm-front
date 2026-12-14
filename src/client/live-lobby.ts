@@ -54,6 +54,11 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
   const legacy = root.querySelectorAll<HTMLElement>(
     ":scope > .title, :scope > .home-command, :scope > .home-footer",
   );
+  // ロビーの読み込み中も旧ホームを描画しない。遷移演出用の位置は保つ。
+  legacy.forEach((section) => {
+    section.style.visibility = "hidden";
+    section.inert = true;
+  });
   const controls = root.querySelector<HTMLElement>(".home-utilities")!;
   const entries = options.unlock.entries;
   for (const [id, action, access] of [
@@ -87,7 +92,10 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     observer.disconnect();
     clean.abort();
     frame.remove();
-    legacy.forEach((section) => (section.inert = false));
+    legacy.forEach((section) => {
+      section.style.removeProperty("visibility");
+      section.inert = false;
+    });
     if (unmount === dispose) unmount = undefined;
   }
   unmount = dispose;
@@ -209,8 +217,8 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     };
     frame.style.visibility = "visible";
     frame.dataset.ready = "true";
-    legacy.forEach((section) => (section.inert = true));
   };
   frame.src = import.meta.env.BASE_URL + "lobby.html";
+  frame.onerror = dispose;
   document.body.append(frame);
 }
