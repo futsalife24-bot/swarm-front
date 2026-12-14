@@ -26,6 +26,11 @@ test("初回の訓練をスキップしても登録し、ロビーで改名・�
   await expect(lobby.locator("#player-name")).toHaveText("テスト");
   await expect(lobby.locator(".no-sub b")).toHaveText(/^\d+ WAVES$/);
   await expect(lobby.locator("#sortie-label")).toHaveText("出撃");
+  const bounds = await lobby.locator("#stage").boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeCloseTo(0, 0);
+  expect(bounds!.width).toBeCloseTo(844, 0);
+
   await expect(lobby.locator("#lobby [data-open=scr-workshop]")).toBeDisabled();
   const settled = () =>
     expect(

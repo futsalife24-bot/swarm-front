@@ -1028,7 +1028,7 @@
       .ticker{ left:14px; bottom:8px; right:auto; width:435px; height:var(--touch); border:1px solid var(--line); }
       .ticker-label,.ticker-track span,.ticker-clock{ font-size:var(--jp); }
       .ticker-clock{ display:none; }
-      .z8{ left:626px; bottom:calc(8px + var(--touch) / 2); transform:translate(-50%,50%);
+      .z8{ left:calc(626px + var(--lobby-center-offset,0px)); bottom:calc(8px + var(--touch) / 2); transform:translate(-50%,50%);
         font-size:var(--en); letter-spacing:.05em; line-height:1.3; }
       .z10{ bottom:8px; right:112px; }
       .z10 .z10-ico{ width:max(100px,var(--touch)); height:var(--touch); display:flex; justify-content:center;
@@ -1039,8 +1039,8 @@
       .z10-ico:not([data-mode=MANUAL]) svg{ color:var(--teal); }
       html,body{ overflow:clip; touch-action:manipulation; }
       body{ position:fixed; width:100%; inset:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
-      #stage .z7{ left:410px; top:168px; max-width:360px; font-size:var(--jp); line-height:1.25; padding-bottom:14px; }
-      #stage[data-shot="CAM-B"] .z7{ left:345px; top:66px; }
+      #stage .z7{ left:calc(410px + var(--lobby-center-offset,0px)); top:168px; max-width:360px; font-size:var(--jp); line-height:1.25; padding-bottom:14px; }
+      #stage[data-shot="CAM-B"] .z7{ left:calc(345px + var(--lobby-center-offset,0px)); top:66px; }
       #stage.has-screen #lobby .lobby-ui{ visibility:hidden; }
       #title-screen .ts-tagline,#title-screen .ts-tap{ font-size:max(18px,var(--jp)); }
       .scr-head{ min-height:calc(var(--touch) + 18px); align-items:center; padding:8px 220px 8px 150px; }
@@ -1066,7 +1066,7 @@
       #stage.small .z5c-en,#stage.small .ticker-view{ display:none; }
       #stage.small .ticker{ width:auto; }
       #stage.small .ticker-label{ padding:0 22px; }
-      #stage.small .z8{ left:510px; }
+      #stage.small .z8{ left:calc(510px + var(--lobby-center-offset,0px)); }
       #stage.small .title-block{ width:330px; }
       #stage.small .tb-logo{ width:220px; }
       #stage.small .support-col{ top:138px; gap:6px; }
@@ -1082,7 +1082,7 @@
       #stage.tight .no-sub b{ display:inline; margin-left:5px; font-size:var(--en); }
       #stage.tight .no-en,#stage.tight .no-sub{ line-height:1.2; white-space:nowrap; }
       #stage.tight .z10{ right:360px; }
-      #stage.tight .z8{ left:409px; font-size:18px; letter-spacing:0; }
+      #stage.tight .z8{ left:calc(409px + var(--lobby-center-offset,0px)); font-size:18px; letter-spacing:0; }
       #stage.tight .z3 .cur{ padding:4px 6px; min-width:90px; }
       #stage.tight .z3 .cur-name{ white-space:nowrap; }
       #stage.tight .tb-en{ letter-spacing:0; }
@@ -1116,8 +1116,8 @@
       #stage .screen .scr-head .scr-title{ white-space:nowrap; }
       #stage .screen .scr-head{ padding-right:calc(30px + var(--touch)); }
       #stage .z7{ pointer-events:none; }
-      #stage.tight .z7{ left:400px; }
-      #stage.tight[data-shot="CAM-B"] .z7{ top:63px; left:330px; }
+      #stage.tight .z7{ left:calc(400px + var(--lobby-center-offset,0px)); }
+      #stage.tight[data-shot="CAM-B"] .z7{ top:63px; left:calc(330px + var(--lobby-center-offset,0px)); }
       #stage #scene3d canvas{ touch-action:none; }
       #stage .scr-body,#stage #menu-overlay{ overscroll-behavior:contain; }
       #stage.reduced *,#stage.reduced *:after,#stage.reduced *:before{ animation:none !important; transition:none !important; }
