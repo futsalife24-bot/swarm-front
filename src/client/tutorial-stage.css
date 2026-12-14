@@ -50,6 +50,26 @@ body.tutorial-stage-active #ui {
   color: var(--field-light);
   font-size: clamp(10px, 2.6dvh, 13px);
 }
+#tutorial-transition {
+  flex: none;
+  border-inline-start: 1px solid var(--tutorial-accent);
+  padding-inline: clamp(8px, 1.4vw, 16px) 3px;
+  color: var(--tutorial-accent);
+  font-size: clamp(12px, 3.4dvh, 16px);
+  white-space: nowrap;
+}
+#tutorial-countdown {
+  display: block;
+  color: var(--menu-text, white);
+  font-size: clamp(11px, 3dvh, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.tutorial-stage-bar:has(#tutorial-transition:not([hidden])) #training-stats {
+  display: block;
+  font-size: clamp(12px, 3.4dvh, 15px);
+  line-height: 1.45;
+  text-wrap: balance;
+}
 .tutorial-stage-bar button {
   min-height: 40px;
   flex-shrink: 0;
