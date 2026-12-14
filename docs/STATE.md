@@ -1,3 +1,9 @@
+## 2026-12-14　[ロビー復帰時の旧メニュー表示修正 #545](https://github.com/futsalife24-bot/swarm-front/pull/545) を公開
+
+公開元 ae4455fc4db1488183cf7b7f210a9eb46782b29e、既存Worker f2be5b32-c937-4fd7-96cc-5a9fb5da76eb。通常マージ後の配布ビルド・公開予行に合格。稼働応答正常。配信されたゲーム本体JS、ロビーHTML、保存用目録、Androidサイト連携ファイルのSHAが一致。配信版のタッチ対応Chromeでサービスワーカー・外部通信・APIを遮断し、支給ボックス、お世話、基地からロビー復帰時の旧ホーム非表示と読み込み後のメニュー表示を確認。ローカル記録は task-return/dist-validation。
+
+別件でAPKのタイトル上端に無地の帯があるとの報告。今回の修正対象外。APKの再配布や実機での再現確認は行っていない。
+
 ## 2026-12-14　ロビー復帰中の旧ホーム表示を防止
 
 [swarm-front](https://github.com/futsalife24-bot/swarm-front) の a635b143 から codex/lobby-return-1214（ローカル swarm-rebuild-p1a/task-return）。src/client/live-lobby.ts でロビー作成時に旧ホームを非表示・操作不可にし、読み込み失敗時は戻す。配置は遷移演出のため保持。
