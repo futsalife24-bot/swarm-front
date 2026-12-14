@@ -864,26 +864,6 @@
       }
     </style>
     <style>
-      /* ===== 回転表示トグル（2026-12-08）：横画面設計のロビーを縦枠の中で90°回転表示する。
-         ボタンは #stage の外に置き、回転の影響を受けず常に正位置・同じ隅に出す ===== */
-      #btn-rotate{
-        position:fixed; z-index:200;
-        right:calc(12px + env(safe-area-inset-right, 0px));
-        bottom:calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-        display:flex; align-items:center; gap:9px;
-        min-height:48px; padding:8px 14px 8px 11px; text-align:left;
-        background:rgba(10,20,38,.94); border:1px solid var(--line-teal);
-        clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
-        box-shadow:0 6px 22px rgba(0,0,0,.55);
-      }
-      #btn-rotate svg{ flex:none; transition:transform .35s ease; }
-      #btn-rotate .rot-main{ display:block; font-size:13.5px; font-weight:900; letter-spacing:.04em; line-height:1.25; }
-      #btn-rotate .rot-sub{ display:block; font-size:9.5px; font-weight:700; color:var(--dim); letter-spacing:.05em; margin-top:1px; }
-      body.view-rotated #btn-rotate{ border-color:var(--amber); }
-      body.view-rotated #btn-rotate svg{ transform:rotate(90deg); }
-      @media (prefers-reduced-motion: reduce){
-        #btn-rotate svg{ transition:none; }
-      }
     </style>
     <style>
       /* ===== 公式ロゴ＋タイトル画面（2026-12-09） =====
@@ -1000,16 +980,13 @@
     </style>
       <style>
       /* 1152×648 の横長構図は維持。タップ領域と文字は縮小率で補正する。 */
-      #stage{ --touch:52px; --jp:14px; --en:11px; --corner:0px; }
-      #btn-rotate{ right:calc(3px + env(safe-area-inset-right,0px)); bottom:calc(3px + env(safe-area-inset-bottom,0px));
-        width:46px; height:46px; min-height:44px; padding:0; justify-content:center; }
-      #btn-rotate>span{ display:none; }
-      #stage.ui-hidden ~ #btn-rotate, #stage.ui-hidden #btn-burger{ visibility:hidden; }
+      #stage{ --touch:52px; --jp:14px; --en:11px; }
+      #stage.ui-hidden #btn-burger{ visibility:hidden; }
       .chrome-btn{ top:6px; width:var(--touch); height:var(--touch); }
       .chrome-btn svg,.z10-ico svg{ width:calc(.4 * var(--touch)); height:calc(.4 * var(--touch)); }
-      #btn-burger{ right:calc(8px + var(--corner)); }
+      #btn-burger{ right:8px; }
       #btn-back{ width:calc(var(--touch) * 1.42); font-size:var(--jp); white-space:nowrap; }
-      .z3{ right:calc(16px + var(--corner) + var(--touch)); top:8px; }
+      .z3{ right:calc(16px + var(--touch)); top:8px; }
       .z3 .cur{ gap:8px; padding:7px 11px; min-width:115px; }
       .cur .cur-name{ font-size:var(--jp); color:#bed0de; }
       .cur .cur-val{ font-size:calc(var(--jp) * 1.18); letter-spacing:0; }
@@ -1137,7 +1114,7 @@
       #stage.tight .z10-ico span{ letter-spacing:-.06em; white-space:nowrap; }
       #stage .scr-head .op-preview{ text-align:right; }
       #stage .screen .scr-head .scr-title{ white-space:nowrap; }
-      #stage .screen .scr-head{ padding-right:calc(30px + var(--corner) + var(--touch)); }
+      #stage .screen .scr-head{ padding-right:calc(30px + var(--touch)); }
       #stage .z7{ pointer-events:none; }
       #stage.tight .z7{ left:400px; }
       #stage.tight[data-shot="CAM-B"] .z7{ top:63px; left:330px; }
@@ -1321,7 +1298,6 @@
         transform-origin:0 0;
       }
       #stage .screen.open.from-home{ animation:none; }
-      #stage.in-cutin ~ #btn-rotate{ visibility:hidden; }
     </style>
 
   <style>
@@ -1332,7 +1308,7 @@
 #menu-overlay .menu-head,#menu-overlay .menu-theme{
   display:flex;align-items:center;gap:16px;min-height:var(--touch);font-size:var(--jp)
 }
-#menu-overlay .menu-head{padding-right:calc(var(--touch) + var(--corner))}
+#menu-overlay .menu-head{padding-right:var(--touch)}
 #return-title{margin-left:auto;font-size:var(--jp)}
 #menu-overlay .menu-grid{margin-top:8px;gap:8px}
 #menu-overlay .menu-item{padding:6px 14px;min-width:0}
@@ -1572,9 +1548,4 @@
       <div id="toast" role="status"></div>
     </div>
 
-    <!-- 回転表示の切り替え（#stage の外：回転してもボタン自体は正位置のまま） -->
-    <button id="btn-rotate" type="button" aria-pressed="false" aria-label="表示の向きを切り替える">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2" stroke="#2fe6c8" stroke-width="1.8"/><path d="M17.5 15.5a6.5 6.5 0 1 1-1.8-4.4" stroke="#ffb340" stroke-width="1.8" stroke-linecap="round"/><path d="M19.4 7.6l-.4 3.8-3.6-1.2z" fill="#ffb340"/></svg>
-      <span><span class="rot-main" id="rot-main">90°回転で見る</span><span class="rot-sub" id="rot-sub">スマホを横に倒すと画面いっぱいに表示</span></span>
-    </button>
 <script type="module" src="/src/client/lobby/scene.js"></script></body></html>

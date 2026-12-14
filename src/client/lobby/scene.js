@@ -20,12 +20,8 @@ var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ステージを画面に合わせてスケール（1152×648 全体が必ず1画面に収まる contain フィット。
          ズームで切れる表示にはしない。visualViewport 優先でスマホの実表示領域に合わせる）
-         回転表示（viewRotated）：縦枠の中でステージを90°回転させ、幅と高さを入れ替えて
-         フィットさせる。スマホを横に倒して持つと、ロビー全体が正しい向きで画面いっぱいに
-         見える。初期値は「縦長の画面では回転ON」——横長・PCでは通常表示のまま。
-         一度ボタンで切り替えたら、その選択をリサイズで上書きしない。 */
-var viewRotated = false,
-  manualRotation = null;
+         縦長の表示領域では幅と高さを入れ替え、横向きの構図を保つ。 */
+var viewRotated = false;
 var stageScaleNow = 1; /* 現在の表示倍率（3D側のドラッグ計算が参照する） */
 function fitStage() {
   var el = $("#stage");
@@ -37,18 +33,7 @@ function fitStage() {
     (vv ? vv.width : window.innerWidth) - x - parseFloat(safe.paddingRight);
   var h =
     (vv ? vv.height : window.innerHeight) - y - parseFloat(safe.paddingBottom);
-  viewRotated = manualRotation === null ? h > w : manualRotation;
-  document.body.classList.toggle("view-rotated", !!viewRotated);
-  var rb = $("#btn-rotate");
-  if (rb) {
-    rb.setAttribute("aria-pressed", viewRotated ? "true" : "false");
-    $("#rot-main").textContent = viewRotated
-      ? "通常表示に戻す"
-      : "90°回転で見る";
-    $("#rot-sub").textContent = viewRotated
-      ? "縦持ちのまま読む表示に切り替え"
-      : "スマホを横に倒すと画面いっぱいに表示";
-  }
+  viewRotated = h > w;
   var s = viewRotated
     ? Math.min(w / 648, h / 1152)
     : Math.min(w / 1152, h / 648);
@@ -69,13 +54,8 @@ function fitStage() {
     "--en",
     Math.min(19, Math.max(11, Math.ceil(9 / s))) + "px",
   );
-  el.style.setProperty(
-    "--corner",
-    viewRotated && (h - 1152 * s) / 2 < 50 ? Math.ceil(50 / s) + "px" : "0px",
-  );
   el.classList.toggle("small", s < 0.69);
   el.classList.toggle("tight", s < 0.59);
-  if (rb) rb.setAttribute("aria-label", $("#rot-main").textContent);
 }
 window.addEventListener("resize", fitStage);
 window.addEventListener("orientationchange", function () {
@@ -84,12 +64,6 @@ window.addEventListener("orientationchange", function () {
 });
 if (window.visualViewport)
   window.visualViewport.addEventListener("resize", fitStage);
-var rotateBtn = $("#btn-rotate");
-if (rotateBtn)
-  rotateBtn.addEventListener("click", function () {
-    manualRotation = !viewRotated;
-    fitStage();
-  });
 
 function $(s, r) {
   return (r || document).querySelector(s);
@@ -2772,7 +2746,6 @@ function toggleMenu(open) {
   if (open === menu.classList.contains("open")) return;
   menu.classList.toggle("open", open);
   $("#lobby").inert = open;
-  if (rotateBtn) rotateBtn.inert = open;
   burger.setAttribute("aria-expanded", String(open));
   if (open) $("#return-title").focus({ preventScroll: true });
   else if (document.hasFocus()) burger.focus({ preventScroll: true });
