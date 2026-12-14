@@ -1,3 +1,11 @@
+## 2026-12-14　ロビー兵士・4モーションを新規制作（公開前）
+
+基準 `e766ea61`。兵士の待機は浅い呼吸と姿勢の揺れ、点検は前腕を見てうなずく、敬礼はバイザー脇に手を上げ一拍止める、休憩は肩と顎を落として一息つく動き。点検・敬礼は1回で待機へ、待機・休憩は持続する。「動きを減らす」は代表ポーズを静止表示する。足とルートは固定し、ヨスガ・戦闘アニメ・原本GLBは変更していない。
+
+原本の骨格から `node scripts/bake-lobby-soldier-motion.mjs` で再生成し、`node scripts/check-lobby-soldier-motion.mjs` で接地、境界、各姿勢の差を確認できる。動きは新規制作。演出資料は [Disney Animation](https://disneyanimation.com/process/animation/)、[Blender Studio](https://studio.blender.org/training/blender-fundamentals-45-lts/blender-5-2-keyframes/)、[Toon Boom](https://helpcentre.toonboom.com/hc/en-ca/articles/57087608774931-About-the-12-Principles-of-Animation)。
+
+Android実機・本番配信は未実施。
+
 ## 2026-12-14　横長端末の3Dロビーを左右いっぱいに表示（公開前）
 
 基準 `86afd8e6`。16:9固定の余白を、横長表示の時だけステージと3D描画の横幅を広げて解消。UIとキャラを引き伸ばさず、セーフエリアと縦画面時の回転案内は維持。描画ピクセル総量は従来の上限を維持する。セーブ・戦闘・APK・PWA設定は変更なし。
