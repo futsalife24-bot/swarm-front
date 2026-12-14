@@ -1,3 +1,11 @@
+## 2026-12-14　ロビー復帰中の旧ホーム表示を防止
+
+[swarm-front](https://github.com/futsalife24-bot/swarm-front) の a635b143 から codex/lobby-return-1214（ローカル swarm-rebuild-p1a/task-return）。src/client/live-lobby.ts でロビー作成時に旧ホームを非表示・操作不可にし、読み込み失敗時は戻す。配置は遷移演出のため保持。
+
+npm run typecheck、npm run build:production、保存目録288件のサイズとSHA、git diff --check 合格。タッチ対応Chrome、サービスワーカー無効で配布版を確認。e2e/live-lobby.spec.ts の改名・出撃と防衛は通常の待ち時間で合格。常設メニューは初期表示や再読み込みが時間切れになり、ローカルだけ全体300秒・表示待ち40秒で合格。お世話から基地へ戻り、ロビー応答を保留中に旧ホーム3要素の表示0件、再開後メニュー表示を確認。開発サーバーは応答待ちで時間切れ。実機未確認。モデルID・推論設定未確認。
+
+本人から公開の明示承認を受け、通常PRと既存Worker公開へ進む。
+
 ## 2026-12-14　[Android版 1.0.1「SWARM FRONT.」を直接配布](https://github.com/futsalife24-bot/swarm-front/releases/tag/android-v1.0.1)
 
 8時22分17秒（日本時間）に[PR #543](https://github.com/futsalife24-bot/swarm-front/pull/543)のマージ先 `ff7b42171f0f6529d63ca9f4e39798ff12576dd9` をタグ `android-v1.0.1` で公開。表示名と起動案内に半角ピリオド付きの正式名を使用。版番号は2。旧版も配布を継続し、Web版は再配信していない。

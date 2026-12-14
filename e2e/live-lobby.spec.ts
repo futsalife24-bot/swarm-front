@@ -131,6 +131,23 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
     "buddy",
   );
   await expect(page.locator(".title-cutin, #live-lobby")).toHaveCount(0);
+  await page.locator("[data-menu-back]:visible").tap();
+  await expect(page.locator(".pt-base-menu")).toBeVisible();
+  // 基地から戻る際にロビーの応答を保留し、読み込み中の画面を確認する。
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => (resume = resolve));
+  await page.route("**/lobby.html", async (route) => {
+    await paused;
+    await route.continue();
+  }, { times: 1 });
+  const loading = page.waitForRequest("**/lobby.html");
+  await page.locator("[data-menu-back]:visible").tap();
+  await loading;
+  await expect(page.locator(".home-command")).toBeAttached();
+  const legacy = page.locator(".title:visible,.home-command:visible,.home-footer:visible");
+  expect(await legacy.count()).toBe(0);
+  resume();
+  await expect(menu).toBeVisible();
 });
 
 test("防衛の照会中はプロフィールとタイトルが割り込まず、閉じると操作が戻る", async ({
