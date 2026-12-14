@@ -1,3 +1,7 @@
+## 2026-12-14　[ロビーの回転ボタン撤去 #547](https://github.com/futsalife24-bot/swarm-front/pull/547) を公開
+
+公開元 ba3e4d8ca52971efda170609b0b2b676be181ccd、既存Worker ff6e697f-ef3d-4367-a029-13f29dfe613d。配布ビルド、公開予行、稼働応答正常。ロビーHTML・JS・保存目録の配信SHA一致。本番ロビー単体で下記4サイズのタッチ操作を再確認して合格。APKの変更なし。仮想Android 15でのAPK 1.0.1タイトルの上端確認は別件・変更前であり、公開後のロビー確認はPCのタッチ対応Chrome。
+
 ## 2026-12-14　ロビー右下の手動回転ボタンを撤去
 
 [swarm-front](https://github.com/futsalife24-bot/swarm-front) dcb00f1b から codex/lobby-no-rotate-1214（swarm-rebuild-p1a/task-return）。lobby.html と src/client/lobby/scene.js から手動切替・専用余白を撤去。縦長時の自動調整は維持。型検査、配布ビルド、差分検査合格。タッチ対応Chromeでロビー単体を1280×582、390×844、844×390、568×320に切り替え、ボタン不在とメニュー開閉、横画面で右下タップ後の配置不変を確認。Xiaomiは不使用。モデルIDと推論設定は未確認。
