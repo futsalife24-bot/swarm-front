@@ -1,4 +1,19 @@
-## 2026-12-18　基地で端末の戻る操作後に旧出撃メニューが出る件（[PR #560](https://github.com/futsalife24-bot/swarm-front/pull/560)・統合承認待ち）
+## 2026-12-18　[基地からの復帰修正 #560](https://github.com/futsalife24-bot/swarm-front/pull/560) を公開
+
+本人の公開指示に基づき、統合済み10件を含む [main 50c9689b](https://github.com/futsalife24-bot/swarm-front/commit/50c9689b9b5ca23cbd5e5057cc1b159ddd4d155d) から既存[本番](https://swarm-front.melosalife-24.workers.dev/)へ配信。作業場所は swarm-rebuild-p1a/task-base-back-1217。下記の統合・公開待ちは解消。Xiaomi実機は本人指定で省略。
+
+1. 機能　関連64件、兵士モーション2件、配信後の基地往復・再訪と画面回転2件が通過。全ステージの再試験は未実施。
+2. 性能　通常キャッシュで兵士と背景の表示を確認。低端末の長時間負荷は未測定。
+3. 互換性　PC Chromeタッチで1280×582の上端0px、旧画面表示0件。背景押下前・押下中に全面発光なし。横幅・回転は標準倍率で合格。下記の倍率0.5の差は残る。
+4. 異常時　読込失敗からの再試行、基地の離脱確認受諾、再訪時の名前保持を配信後に確認。障害注入時のみService Workerを無効化。
+5. データ　保存形式・認証・課金の変更なし。独立したテスト用プロフィールで確認。
+6. 素材　今回の修正は新規素材なし。先行分の兵士モーションは下記の制作記録を参照。全素材の再監査は未実施。
+7. 広告　広告処理の変更なし。
+8. 配信先　既存Workerのみ。APKと端末権限は変更なし。
+9. 計測　既存計測の変更なし。再訪時の画面を確認し、集計は未検証。
+10. 配信　公開用ビルド・dry-run成功。Worker c356270d-5107-436a-a75a-d019961b8dd4 に100%切替。/api/health は ok。入口・生存・ロビーのHTML、資産目録、JS 5件の計9件がSHA-256一致。直前版は 31772f2d-c76d-467f-b1c1-f139003c110d。
+
+## 2026-12-18　基地で端末の戻る操作後に旧出撃メニューが出る件（[PR #560](https://github.com/futsalife24-bot/swarm-front/pull/560)・公開前の記録）
 
 - [swarm-front](https://github.com/futsalife24-bot/swarm-front) の main 551f0046 から fix/base-back-lobby-1217。作業場所は swarm-rebuild-p1a/task-base-back-1217。
 - ゲーム内ページの往復は履歴を置換。生存側は本番で旧メニューを生成せず共通入口へ戻す。戦果から別画面を選ぶ場合は選択先だけへ進む。開発時の /front.html 単独プレビューは維持。ロビーの読込失敗は再試行、画面復帰時は文書位置を復元せず、背景・描画面・埋込枠のタップ発光を抑制。
