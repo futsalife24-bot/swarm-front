@@ -4,6 +4,7 @@ import {
   installMenuNavigation,
   visitCampaignMenu,
 } from "./menu-navigation";
+import { createFrontExit } from "./front-exit";
 import "./boot-screen";
 import { installExitConfirmation } from "./exit-confirmation";
 installExitConfirmation();
@@ -295,7 +296,8 @@ function setView() {
     observeFusions();
   }
 }
-function leave() {
+const { leave, leaveToHome, leaveForMenu } = createFrontExit(clearRun, home);
+function clearRun() {
   releaseResultWeaponActions();
   loadSerial++;
   pendingSortieRun = "";
@@ -313,7 +315,6 @@ function leave() {
   lastHud = "";
   $("controls").hidden = true;
   $("pause").hidden = true;
-  home();
 }
 function notice(text: string, seconds = 3, duringSelection = false) {
   selectionHint = duringSelection;
@@ -550,7 +551,7 @@ function weaponPrep(coop: boolean) {
         prep(coop);
       };
     });
-  $("front-back").onclick = coop ? leave : home;
+  $("front-back").onclick = coop ? leaveToHome : home;
   $("front-base").onclick = () => base(() => prep(coop));
   if (!coop) {
     $("front-mode").onchange = () => {
@@ -1358,8 +1359,8 @@ function paintOverlay() {
     $("front-leave-cancel").onclick = () => exitDialog.close();
     $("front-leave-confirm").onclick = () => {
       exitDialog.close();
-      leave();
       void sound.say("retire-ack");
+      leave();
     };
     if (localRun?.fusion && localRun.mode === "survival" && world.time >= 60) {
       const back = document.createElement("button");
@@ -1482,8 +1483,7 @@ function paintOverlay() {
         $("front-retry-save").focus();
         return;
       }
-      leave();
-      proceed();
+      leaveForMenu(proceed);
     });
     if (survivalResult)
       releaseResultWeaponActions = bindResultWeaponActions(
