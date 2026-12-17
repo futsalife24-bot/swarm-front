@@ -19,11 +19,12 @@ var SOLDIER_LINES = [
 ];
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* 1152×648 を基準に等倍比率で縮小し、横長端末では設計幅だけを広げる。
+/* 1152×648 を等比で収め、横画面では余った方向にステージを広げる。
          ズームや横引き伸ばしはせず、ポートレート時の回転と安全領域は維持する。 */
 var LOBBY_WIDTH = 1152;
 var LOBBY_HEIGHT = 648;
 var stageWidthNow = LOBBY_WIDTH;
+var stageHeightNow = LOBBY_HEIGHT;
 var viewRotated = false;
 var stageScaleNow = 1; /* 現在の表示倍率（3D側のドラッグ計算が参照する） */
 function fitStage() {
@@ -43,10 +44,12 @@ function fitStage() {
     : Math.min(w / LOBBY_WIDTH, h / LOBBY_HEIGHT);
   stageScaleNow = s;
   stageWidthNow = viewRotated ? LOBBY_WIDTH : Math.max(LOBBY_WIDTH, w / s);
+  stageHeightNow = viewRotated ? LOBBY_HEIGHT : Math.max(LOBBY_HEIGHT, h / s);
   el.style.width = stageWidthNow + "px";
+  el.style.height = stageHeightNow + "px";
   el.style.setProperty("--lobby-center-offset", (stageWidthNow - LOBBY_WIDTH) / 2 + "px");
   el.style.left = x + (viewRotated ? w + LOBBY_HEIGHT * s : w - stageWidthNow * s) / 2 + "px";
-  el.style.top = y + (h - (viewRotated ? LOBBY_WIDTH : LOBBY_HEIGHT) * s) / 2 + "px";
+  el.style.top = y + (viewRotated ? (h - LOBBY_WIDTH * s) / 2 : 0) + "px";
   el.style.transform =
     (viewRotated ? "rotate(90deg) " : "") + "scale(" + s + ")";
   el.style.setProperty(
@@ -374,7 +377,7 @@ stage.addEventListener(
 function initScene3D() {
   var wrap = $("#scene3d");
   var renderer = new THREE.WebGLRenderer({ antialias: true });
-  var drawRatio = 0, drawWidth = 0;
+  var drawRatio = 0, drawWidth = 0, drawHeight = 0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   wrap.appendChild(renderer.domElement);
 
@@ -2581,19 +2584,21 @@ function initScene3D() {
     }
     if (titleOn) prepared = loaded;
     // 裏でのリサイズで最後の描画を消さず、再描画時に表示倍率に合わせる。
-    // 横長化で描画ピクセルの総量が従来より増えすぎないようにする。
+    // 拡張方向にかかわらず描画ピクセルの総量を抑える。
     var ratio = Math.min(
       2,
       (window.devicePixelRatio || 1) * Math.min(1, stageScaleNow),
-    ) * Math.sqrt(LOBBY_WIDTH / stageWidthNow);
-    if (ratio > 0 && (ratio !== drawRatio || stageWidthNow !== drawWidth)) {
-      camera.aspect = stageWidthNow / LOBBY_HEIGHT;
-      // 縦画角とフィルム高を固定し、横方向の映る範囲だけを広げる。
+    ) * Math.sqrt((LOBBY_WIDTH * LOBBY_HEIGHT) / (stageWidthNow * stageHeightNow));
+    if (ratio > 0 && (ratio !== drawRatio || stageWidthNow !== drawWidth || stageHeightNow !== drawHeight)) {
+      camera.aspect = stageWidthNow / stageHeightNow;
+      // 基準構図の大きさを保ち、高さが増えた分だけ上下も映す。
+      camera.zoom = LOBBY_HEIGHT / stageHeightNow;
       camera.filmGauge = 19.6875 * camera.aspect;
       camera.updateProjectionMatrix();
-      renderer.setDrawingBufferSize(stageWidthNow, LOBBY_HEIGHT, ratio);
+      renderer.setDrawingBufferSize(stageWidthNow, stageHeightNow, ratio);
       drawRatio = ratio;
       drawWidth = stageWidthNow;
+      drawHeight = stageHeightNow;
     }
     var dt = Math.min(clock3.getDelta(), titleOn ? 0 : 0.05);
     sceneTime += dt;
