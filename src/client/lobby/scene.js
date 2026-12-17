@@ -847,7 +847,15 @@ function initScene3D() {
   function farGeometry() {
     var right = BG_IM_X + BG_IM_W,
       bottom = BG_IM_Y + BG_IM_H;
-    var xs = [0, right, BG_CV_W + 160];
+    // 右は夜の月（列1582〜1668付近）に届く前に再度折り返す。
+    var end = BG_CV_W + 384;
+    var turn = 2 * right - 1720;
+    var cols = [
+      [0, 0],
+      [right, right],
+      [turn, 1720],
+      [end, 1720 + (end - turn)],
+    ];
     // 夜空の月まで複製しないよう、上側だけ元絵の先頭40pxを折り返す。
     // 各行は板上の位置と、そこに対応するテクスチャの行。
     var rows = [
@@ -858,11 +866,10 @@ function initScene3D() {
       [bottom, bottom],
       [BG_CV_H + 384, 2 * bottom - (BG_CV_H + 384)],
     ];
-    var plane = new THREE.PlaneGeometry(93.24, 46.8, xs.length - 1, rows.length - 1);
+    var plane = new THREE.PlaneGeometry(93.24, 46.8, cols.length - 1, rows.length - 1);
     var i = 0;
     for (var [y, v] of rows) {
-      for (var x of xs) {
-        var u = x > right ? 2 * right - x : x;
+      for (var [x, u] of cols) {
         plane.attributes.position.setXY(
           i,
           (x / BG_CV_W - 0.5) * 93.24,
