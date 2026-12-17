@@ -12,8 +12,7 @@ export function createFrontExit(cleanup: () => void, home: () => void) {
   }
 
   function leaveForMenu(proceed: () => void) {
-    // レポートなど同じ文書内のダイアログには閉じた後の画面が必要。
-    leaveToHome();
+    cleanup();
     proceed();
   }
 

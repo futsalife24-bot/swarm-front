@@ -40,6 +40,9 @@ export function showModalAfterFullscreen(dialog: HTMLDialogElement) {
 
 // CSS blocks portrait before JavaScript loads; inert also blocks keyboard focus.
 export function installLandscapeGuard(onPortrait: () => void) {
+  // スクロールは各パネル内だけ。戻る・再起動で文書全体のずれを持ち越さない。
+  if ("scrollRestoration" in window.history)
+    window.history.scrollRestoration = "manual";
   const portrait = matchMedia("(orientation: portrait)");
   // Only actual fullscreen display replaces DOM fullscreen. Installed apps
   // may still use standalone (e.g. before their manifest update is applied).
@@ -159,6 +162,7 @@ export function installLandscapeGuard(onPortrait: () => void) {
   });
   const restoreDisplay = () => {
     if (document.hidden) return;
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
     sync();
     if (restoreOnReturn) {
       restoreOnReturn = false;

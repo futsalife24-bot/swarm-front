@@ -2654,19 +2654,19 @@ function showHome(initialized: boolean) {
     bind("pt-developer-exit", () => exitDeveloperMode());
   }
   let resumeMusic: (() => void) | undefined;
-  if (mode === "normal" && !developerMode && initialized) {
+  if (mode === "normal" && !developerMode && (initialized || !firstTitleOpening)) {
     mountLiveLobby(ui, {
-      stage: STAGES[nextCampaignStage(save) - 1],
+      stage: STAGES[nextCampaignStage(initialized ? save : null) - 1],
       get coins() {
-        return save.coins;
+        return initialized ? save.coins : 0;
       },
       get powder() {
-        return save.powder ?? 0;
+        return initialized ? save.powder ?? 0 : 0;
       },
       unlock,
-      supply,
-      missions: weeklyMissionsUI,
-      workshop: openBaseWorkshop,
+      supply: () => enter(supply),
+      missions: () => enter(weeklyMissionsUI),
+      workshop: () => enter(openBaseWorkshop),
     });
   }
   mountTitleMotion(
