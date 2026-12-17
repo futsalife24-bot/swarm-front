@@ -19,6 +19,8 @@
     "test:save:browser": "node scripts/run-save-regression.mjs",
     "test:integration": "vitest run --config=vitest.integration.config.ts",
     "test:offline": "node scripts/check-offline.mjs",
+    "perf:baseline": "node scripts/perf-baseline.mjs",
+    "test:perf-baseline": "node --test scripts/perf-baseline-stats.test.mjs",
     "format:check": "prettier --check src server tests e2e *.ts *.json *.jsonc",
     "setup:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-windows.ps1",
     "server:test": "wrangler dev --local --config wrangler.test.jsonc --ip 127.0.0.1 --port 8789",
