@@ -29,11 +29,14 @@ test("横長ではロビーと背景が左右いっぱいまで広がり、回�
     await expect(menu).toHaveAttribute("aria-expanded", "false");
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  // 設計幅は回転前後とも1152なので、実際の表示幅で回転完了を待つ。
+  await expect.poll(async () => (await stage.boundingBox())?.width).toBeCloseTo(390, 0);
   await expect.poll(() => stage.evaluate((el) => el.clientWidth)).toBe(1152);
   const portrait = (await stage.boundingBox())!;
   expect(portrait.width).toBeCloseTo(390, 0);
   expect(portrait.height).toBeLessThan(844);
   await page.setViewportSize({ width: 568, height: 320 });
+  await expect.poll(async () => (await stage.boundingBox())?.width).toBeCloseTo(568, 0);
   await expect.poll(() => stage.evaluate((el) => el.clientWidth)).toBe(1152);
   await menu.tap();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
