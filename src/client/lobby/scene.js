@@ -841,7 +841,46 @@ function initScene3D() {
     bgApplyPair(key);
   };
   bgMats.far = new THREE.MeshBasicMaterial({ fog: false, depthWrite: true });
-  var farImg = new THREE.Mesh(new THREE.PlaneGeometry(93.24, 46.8), bgMats.far);
+  /* 正方形では上下、横長では右にも遠景を延ばす。単位は既存キャンバスのpx。
+     両ショットの移動・パン込みで上187、下361、右113が必要（768角〜844×390）。
+     元絵の端でUVを折り返し、鮮明版・ぼかし版とも既存テクスチャをそのまま使う。 */
+  function farGeometry() {
+    var right = BG_IM_X + BG_IM_W,
+      bottom = BG_IM_Y + BG_IM_H;
+    // 右は夜の月（列1582〜1668付近）に届く前に再度折り返す。
+    var end = BG_CV_W + 384;
+    var turn = 2 * right - 1720;
+    var cols = [
+      [0, 0],
+      [right, right],
+      [turn, 1720],
+      [end, 1720 + (end - turn)],
+    ];
+    // 夜空の月まで複製しないよう、上側だけ元絵の先頭40pxを折り返す。
+    // 各行は板上の位置と、そこに対応するテクスチャの行。
+    var rows = [
+      [-224, BG_IM_Y + 40],
+      [-80, BG_IM_Y],
+      [40, BG_IM_Y + 40],
+      [BG_IM_Y, BG_IM_Y],
+      [bottom, bottom],
+      [BG_CV_H + 384, 2 * bottom - (BG_CV_H + 384)],
+    ];
+    var plane = new THREE.PlaneGeometry(93.24, 46.8, cols.length - 1, rows.length - 1);
+    var i = 0;
+    for (var [y, v] of rows) {
+      for (var [x, u] of cols) {
+        plane.attributes.position.setXY(
+          i,
+          (x / BG_CV_W - 0.5) * 93.24,
+          (0.5 - y / BG_CV_H) * 46.8,
+        );
+        plane.attributes.uv.setXY(i++, u / BG_CV_W, 1 - v / BG_CV_H);
+      }
+    }
+    return plane;
+  }
+  var farImg = new THREE.Mesh(farGeometry(), bgMats.far);
   farImg.position.set(0, 2.34, -58);
   farImg.renderOrder = 1;
   farGroup.add(farImg);
