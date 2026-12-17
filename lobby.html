@@ -16,12 +16,12 @@
         --fd:'Rajdhani',sans-serif; --fj:'Zen Kaku Gothic New',sans-serif;
       }
       *{ box-sizing:border-box; }
-      html,body{ height:100%; }
+      html,body{ height:100%; -webkit-tap-highlight-color:transparent; }
       body{
         margin:0; background:#03060c; color:var(--ink); font-family:var(--fj);
         -webkit-font-smoothing:antialiased; overflow:hidden; position:relative; height:100dvh;
       }
-      button{ font-family:inherit; color:inherit; background:none; border:none; cursor:pointer; min-height:2.25rem; }
+      button{ -webkit-tap-highlight-color:initial; font-family:inherit; color:inherit; background:none; border:none; cursor:pointer; min-height:2.25rem; }
       button:focus-visible, [tabindex]:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
 
       /* ===== stage（横画面・固定設計サイズ 1152×648 を画面に合わせてスケール） ===== */
