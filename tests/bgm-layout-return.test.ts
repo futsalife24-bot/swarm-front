@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { createContext, runInContext } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { destinationLabel } from "../src/client/menu-navigation";
 
 // Execute the actual pause/layout-return callback, so a transient battleUI()
 // call cannot be hidden by restoring only the final screen afterwards.
@@ -34,6 +35,7 @@ describe("solo layout return screen routing", () => {
       let returnFromLayout: () => void;
       let cueCancels = 0;
       const context = createContext({
+        destinationLabel,
         screen: original,
         paused: false,
         // pause() は作戦表示を止め、進撃ソロ以外では共通の一時停止ボタンを出す。
@@ -46,10 +48,13 @@ describe("solo layout return screen routing", () => {
         controls: { enabled: false, reset() {} },
         view: {},
         checkpointNow() {},
-        preferences: {
-          mount(_dialog: unknown, editLayout: () => void) {
-            buttons.set("#pt-layout", { onclick: editLayout });
-          },
+        preferences: {},
+        sound: {},
+        mountSettingsPage(
+          _dialog: unknown,
+          options: { editLayout: () => void },
+        ) {
+          buttons.set("#pt-layout", { onclick: options.editLayout });
         },
         $: () => element,
         document: {
