@@ -64,6 +64,10 @@ import {
   VoiceClipResolver,
   type VoiceVariations,
 } from "./voice-clip-resolver";
+const sharedLimit = 32;
+const killLimit = 16;
+const cueInterval = 0.045;
+
 const LEVELS: Record<string, number> = {
   ...Object.fromEntries(ANOMALY_VOICE_KEYS.map((key) => [key, 0.24])),
   rifle: 0.62,
@@ -121,6 +125,7 @@ export class Sound {
   private decoding?: Promise<void>;
   private last = new Map<string, number>();
   private voices = new Set<AudioBufferSourceNode>();
+  private killVoices = new Set<AudioBufferSourceNode>();
   private menuVoices = new Set<AudioBufferSourceNode>();
   private tracker = new CombatAudio();
   private soldier = new SoldierVoice();
@@ -815,6 +820,8 @@ export class Sound {
   }
   stop(combatOnly = false) {
     this.accents.stop(!combatOnly);
+    for (const voice of this.killVoices) voice.stop();
+    this.killVoices.clear();
     this.resetSpeech();
     if (!combatOnly) {
       this.controlVoice.stop();
@@ -945,7 +952,8 @@ export class Sound {
         consumed,
         this.context,
         this.master,
-        32 - this.voices.size,
+        sharedLimit - this.voices.size,
+        killLimit - this.killVoices.size,
       );
     }
   }
@@ -1021,17 +1029,21 @@ export class Sound {
     // Per cue/source: pellets coalesce, but a shot never suppresses a hit or dodge.
     if (
       now - (this.last.get(key) ?? -Infinity) <
-      (isImpact(type) ? 0.075 : 0.045)
+      (isImpact(type) ? 0.075 : cueInterval)
     )
       return;
     this.last.set(key, now);
     if (this.last.size > 256)
       for (const [k, t] of this.last) if (now - t > 2) this.last.delete(k);
-    if (this.voices.size >= 32) {
-      const oldest = this.voices.values().next().value;
-      oldest?.stop();
-      if (oldest) this.voices.delete(oldest);
+    const kill = type === "kill";
+    const pool = kill ? this.killVoices : this.voices;
+    const limit = kill ? killLimit : sharedLimit;
+    if (pool.size >= limit) {
+      const oldest = pool.values().next().value!;
+      pool.delete(oldest);
+      oldest.stop();
     }
+    this.accents.trim(kill, limit - pool.size - 1);
     const source = c.createBufferSource(),
       g = c.createGain(),
       stereo = c.createStereoPanner();
@@ -1061,12 +1073,12 @@ export class Sound {
     g.gain.value = LEVELS[type] * Math.max(0, Math.min(1, gain));
     stereo.pan.value = pan;
     source.connect(g).connect(stereo).connect(this.master!);
-    this.voices.add(source);
+    pool.add(source);
     if (monster) this.anomalyVoices.add(source);
     if (["menu", "equip", "unequip"].includes(type))
       this.menuVoices.add(source);
     source.onended = () => {
-      this.voices.delete(source);
+      pool.delete(source);
       this.anomalyVoices.delete(source);
       this.menuVoices.delete(source);
       source.disconnect();

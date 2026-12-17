@@ -228,6 +228,12 @@ export function poseSoldier(
   gun.position.set(0.45 - 0.15 * tuck, 1.05 + 0.08 * tuck, -0.6 + 0.4 * tuck);
   gun.rotation.x = -0.65 * tuck;
 }
+const lowBudget = 120,
+  fullBudget = 180;
+const debrisCount = 4,
+  debrisLimit = 100,
+  debrisLife = 0.45;
+
 export class Renderer {
   private readonly feedback = new CombatFeedback();
   private readonly reducedQuery = globalThis.matchMedia?.(
@@ -745,7 +751,7 @@ export class Renderer {
         transparent: true,
         opacity: 0.85,
       }),
-      100,
+      debrisLimit,
     );
     this.projectiles = new T.InstancedMesh(
       ico,
@@ -1147,7 +1153,7 @@ export class Renderer {
     this.combat.detail = this.quality * this.adaptiveQuality.scale;
     this.combat.reduced = reduced;
     this.combat.localPlayer = local?.id;
-    this.combat.budget = this.combat.detail < 0.9 ? 120 : 180;
+    this.combat.budget = this.combat.detail < 0.9 ? lowBudget : fullBudget;
     if (local) this.combat.origin.set(local.x, local.y ?? 0, local.z);
     const droneActive =
       !!this.drone?.enabled && !!local && w?.phase === "battle";
@@ -2032,12 +2038,16 @@ export class Renderer {
           e.owner ? w.front?.players[e.owner]?.levels : undefined,
         );
         if (e.type === "kill") {
-          for (let n = 0; n < 4 && this.effects.length < 100; n++)
+          for (
+            let n = 0;
+            n < debrisCount && this.effects.length < debrisLimit;
+            n++
+          )
             this.effects.push({
               x: e.x + (Math.random() - 0.5) * 2,
               y: e.y + Math.random() * 2,
               z: e.z + (Math.random() - 0.5) * 2,
-              life: 0.45,
+              life: debrisLife,
               size: 0.5,
             });
         }
@@ -2127,9 +2137,9 @@ export class Renderer {
     ])
       syncDynamicInstances(beam);
     this.effects.forEach((e, i) => {
-      const age = 0.45 - e.life;
+      const age = debrisLife - e.life;
       e.life = Math.max(0, e.life - (animate ? dt : 0));
-      const next = 0.45 - e.life;
+      const next = debrisLife - e.life;
       const angle = (e.angle ??= i * 2.399963);
       const spread = reduced
         ? 0
