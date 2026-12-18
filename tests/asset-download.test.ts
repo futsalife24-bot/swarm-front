@@ -71,6 +71,12 @@ describe("事前保存の範囲と整合性", () => {
     expect(assetUrl("assets/a.glb?v=123", base)).toBe(
       "https://game.example/swarm-front/assets/a.glb?v=123",
     );
+    expect(assetUrl("rebuild/card-art/real34/armor-bg.png", base)).toBe(
+      "https://game.example/swarm-front/rebuild/card-art/real34/armor-bg.png",
+    );
+    expect(() =>
+      assetUrl("rebuild/card-art/real34/armor-source.png", base),
+    ).toThrow();
     expect(() =>
       validateDownloadManifest(
         manifest([asset("assets/a.glb"), asset("assets/a.glb", "other")]),

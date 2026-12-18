@@ -5,7 +5,7 @@ import {
 } from "../shared/front-tradeoffs";
 import type { FrontRunView } from "../shared/front-run";
 import { FRONT_ELEMENT_RULES } from "../shared/front-elements";
-import { survivalCardArt } from "./survival-card-art";
+import { survivalCardArt, survivalCardLayers } from "./survival-card-art";
 import {
   renderSurvivalCardL,
   renderSurvivalCardM,
@@ -149,6 +149,16 @@ const icon = (
   card = false,
   large = false,
 ) => {
+  const layers = card && large ? survivalCardLayers(id, base) : undefined;
+  if (layers) {
+    const images = layers
+      .map(
+        (src, index) =>
+          `<img class="sc-parallax-layer" data-layer="${["bg", "mid", "fg"][index]}" src="${esc(src)}" alt="" width="352" height="320" decoding="async" draggable="false">`,
+      )
+      .join("");
+    return `<span class="sc-parallax-viewport sc-illustration" aria-hidden="true"><span class="sc-parallax">${images}</span></span>`;
+  }
   const artwork = survivalCardArt(id, base, large);
   if (artwork)
     return `<img class="sc-illustration${card ? " rebuild-card-icon" : ""}" src="${esc(artwork)}" alt="" width="${large ? 640 : 128}" height="${large ? 640 : 128}" decoding="async">`;

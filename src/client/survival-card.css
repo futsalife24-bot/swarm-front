@@ -335,6 +335,33 @@ button.sc-card {
   max-width: none;
   object-fit: contain;
 }
+.sc-card[data-size="L"] .sc-art .sc-parallax-viewport {
+  display: block;
+  position: relative;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 300 / 308;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sc-card[data-size="L"] .sc-art .sc-parallax {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+}
+.sc-card[data-size="L"] .sc-art img.sc-parallax-layer {
+  position: absolute;
+  left: -8.666667%;
+  top: -1.948052%;
+  width: 117.333333%;
+  height: auto;
+  max-width: none;
+  aspect-ratio: 352 / 320;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+}
 .sc-card[data-size="L"] .sc-family {
   font-size: 10px;
 }

@@ -44,6 +44,7 @@ import "./gear-weapon-list.css";
 import "./front.css";
 import "./front-prep-deck.css";
 import "./survival-card.css";
+import { installSurvivalCardParallax } from "./survival-card-parallax";
 import "./front-reward-ui.css";
 import "./front-result-ui.css";
 import { frontResultRewardsMarkup } from "./front-result-ui";
@@ -163,6 +164,7 @@ import {
   resumeRebuildUi,
 } from "./rebuild-ui-state";
 const $ = (id: string) => document.getElementById(id)!;
+installSurvivalCardParallax($("ui"));
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
