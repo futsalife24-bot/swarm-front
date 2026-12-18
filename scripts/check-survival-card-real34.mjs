@@ -228,6 +228,31 @@ try {
       });
     return { idle: await sample(false), moving: await sample(true) };
   });
+  const touch = await game.context().newCDPSession(game);
+  const touchPoint = (x) => [
+    { x, y: liveBounds.y + liveBounds.height / 2, id: 1 },
+  ];
+  const touchMove = (type, points) =>
+    touch.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  const liveShifts = () =>
+    liveArt
+      .locator(".sc-parallax-layer")
+      .evaluateAll((images) => images.map((image) => image.style.transform));
+  await touchMove(
+    "touchStart",
+    touchPoint(liveBounds.x + liveBounds.width / 2),
+  );
+  await touchMove(
+    "touchMove",
+    touchPoint(liveBounds.x + liveBounds.width - 0.2),
+  );
+  await expect.poll(liveShifts).toEqual(right);
+  const touchRight = await liveShifts();
+  await touchMove("touchMove", touchPoint(liveBounds.x + 0.2));
+  await expect.poll(liveShifts).toEqual(left);
+  const touchLeft = await liveShifts();
+  await touchMove("touchEnd", []);
+  await expect(liveCards).toHaveCount(3);
   const pickedId = await liveCards.first().getAttribute("data-card");
   const description = await liveCards.first().locator(".sc-desc").innerText();
   expect(description.length).toBeGreaterThan(0);
@@ -250,6 +275,8 @@ try {
       description,
       liveRight,
       liveFrameTime,
+      touchRight,
+      touchLeft,
       errors: gameErrors,
     },
   };

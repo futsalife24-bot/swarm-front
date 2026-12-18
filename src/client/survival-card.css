@@ -286,6 +286,7 @@ button.sc-card {
 
 /* L: the three choices. */
 .sc-card[data-size="L"] {
+  touch-action: pan-y;
   width: 100%;
   min-height: 0;
   animation: sc-enter 240ms ease-out both;
