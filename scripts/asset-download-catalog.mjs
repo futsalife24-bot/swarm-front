@@ -164,6 +164,25 @@ export function collectCurrentAssetPacks(root) {
   const artFiles = matches(cardArt, /"(rebuild\/card-art\/[^"\n]+\.webp)"/g);
   if (artIds.size !== artFiles.length || !artFiles.length)
     throw new Error("Survival card art catalog changed");
+  const layerIds = matches(
+    section(
+      cardArt,
+      "export const SURVIVAL_CARD_LAYER_IDS = [",
+      "] as const satisfies readonly FrontUpgradeId[];",
+    ),
+    /"([a-z-]+)"/g,
+  );
+  if (
+    layerIds.length !== ids.length ||
+    new Set(layerIds).size !== layerIds.length ||
+    layerIds.some((id) => !ids.includes(id))
+  )
+    throw new Error("Survival card layers differ from the upgrade catalog");
+  const layerFiles = layerIds.flatMap((id) =>
+    ["bg", "mid", "fg"].map(
+      (layer) => `rebuild/card-art/real34/${id}-${layer}.png`,
+    ),
+  );
   const cardFrames = matches(
     source("src/client/survival-card.css"),
     /url\("\/(rebuild\/card-art\/[^"\n]+\.webp)"\)/g,
@@ -196,6 +215,7 @@ export function collectCurrentAssetPacks(root) {
     ...icons,
     ...tradeoffIds.map((id) => `rebuild/tradeoffs/${id}.png`),
     ...artFiles.flatMap((file) => [file, file.replace(".webp", "-thumb.webp")]),
+    ...layerFiles,
     ...cardFrames,
   ];
   const mapSource = source("src/shared/stages.ts");
