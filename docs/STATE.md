@@ -1,3 +1,11 @@
+## 2026-12-19　三択カード34種を既存Workerへ公開
+
+- [PR #563](https://github.com/futsalife24-bot/swarm-front/pull/563) の通常マージ後main `cc32a039f9de17079aec2949c05ac40b27c9c8c5` を固定して公開。最初の新規cloneが停滞したため、既存組み込みリポジトリからfetchと別worktreeを作成。元ブランチとソースコードは変更していない。
+- 型検査、公開用ビルド、Workerの本番設定dry-runが成功。全テストは2,460件中2,455件成功・既知5件失敗で、新規失敗0件。三択カード34種の3層PNG計102枚はソースと配布物、配信物が全件SHA-256一致。
+- 既存 `swarm-front` WorkerのVersion `2faed0aa-f3c7-499e-84c5-29082e5d2b05` が配信割合100%。本番トップHTTP 200、入口JS `assets/legacy-odj2ZHOr.js` は配布物と一致、`/api/health` は `ok:true`。
+- 本番の隔離Chrome 844×390でロビーから生存モードの三択まで進み、3枚・9層の画像を確認。背景・中景・前景は左右の傾きでそれぞれ `-14/+6/+24px` 相当、反対方向では符号が反転。ページエラー0件。写真・102枚のHTTPとハッシュ照合・公開結果は `C:/Users/futsa/bibi-bridge/outbox/swarm-card34-20261219/` と `C:/Users/futsa/bibi-bridge/outbox/swarm-card34-deploy2-20261219-results.md`。
+- 実スマートフォン、協力プレイ、長時間負荷は今回未確認。変更前からのテスト失敗5件も残る。
+
 ## 2026-12-18　三択カード34種の三層アートを本体へ組み込み（[PR #563](https://github.com/futsalife24-bot/swarm-front/pull/563)・未統合）
 
 - main `50c9689b9b5ca23cbd5e5057cc1b159ddd4d155d` から `codex/card34-parallax-20261218`。実装 `91c979ef`・タッチ修正 `a8e46eca`。ローカル `C:\Users\futsa\bibi-bridge\work\card34-integrate-20261218\swarm-front`、検証記録 `C:\Users\futsa\bibi-bridge\work\card34-integrate-20261218\report-integrate.md`。
