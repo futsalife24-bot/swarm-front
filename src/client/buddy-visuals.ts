@@ -19,6 +19,18 @@ import {
 import { mapFor } from "../shared/stages";
 import { eye, visible, type World } from "../shared/game";
 import { supportHeight } from "../shared/terrain";
+import {
+  buddyGroundSpeed,
+  buddyUsesGroundMovement,
+} from "../shared/buddy-locomotion";
+import { buddyFollowTimeScale } from "./buddy-gait";
+
+/**
+ * 接地移動の個体の表示補間の係数（1/s）。権威側は 20Hz（dt 0.05）で進むので、
+ * 時定数 1/20 秒 = 1 snapshot 区間ぶんだけ均す。巡航 5.6 単位/s での表示の遅れは
+ * 約 0.28 単位（体高の約0.4倍）で、吸着（従来の 7: 時定数約0.14秒・目標へ寄せる）は起きない。
+ */
+export const BUDDY_GROUND_SMOOTHING = 20;
 
 /** 素材の原点から足元までの高さ（m）。既存の採用GLBは足元原点なので0。 */
 export function buddyModelLift(kind: BuddyKind) {
@@ -54,6 +66,10 @@ interface Entry extends BuddyAppearance {
   skillPlaybackAt?: number;
   tataraLeap?: { startedAt: number; landing: BuddyPoint };
   position?: BuddyPoint;
+  /** 接地移動の個体: 最後に見た権威側の寄せ直し時刻。 */
+  relocatedAt?: number;
+  /** 直近の移動速度（検証用。Idle/Follow の判定に使った値）。 */
+  speed?: number;
   error?: string;
   loading?: Promise<void>;
 }
@@ -325,9 +341,17 @@ export class BuddyVisuals {
         world.time,
         reducedMotion,
       );
-      const before = e.position;
+      const ground =
+        !!authoritative && buddyUsesGroundMovement(authoritative.buddyId);
+      // 寄せ直し（安全弁）は権威側の瞬間移動なので、補間で画面を横切らせず合わせる。
+      const relocated = ground && authoritative!.relocatedAt !== e.relocatedAt;
+      if (ground) e.relocatedAt = authoritative!.relocatedAt;
+      const before = relocated ? undefined : e.position;
       // 発動中は権威側で固定した地点へ合わせ、補間の残りで横滑りさせない。
-      const t = before && !skill.casting ? 1 - Math.exp(-7 * delta) : 1;
+      // 接地移動の個体は権威側が速度つきで歩くので、補間は通信補正（20Hz snapshot の
+      // 1区間 ≒ 時定数 1/20 秒）だけにする。従来の 7 は目標への吸着を作る値。
+      const rate = ground ? BUDDY_GROUND_SMOOTHING : 7;
+      const t = before && !skill.casting ? 1 - Math.exp(-rate * delta) : 1;
       const position = before
         ? {
             x: T.MathUtils.lerp(before.x, target.x, t),
@@ -335,10 +359,13 @@ export class BuddyVisuals {
             z: T.MathUtils.lerp(before.z, target.z, t),
           }
         : { x: target.x, y: target.y, z: target.z };
-      const speed =
-        before && delta > 0
+      // 接地移動の個体は権威側の実移動速度（補間で鈍らない）で Idle/Follow と再生倍率を決める。
+      const speed = ground
+        ? buddyGroundSpeed(authoritative!)
+        : before && delta > 0
           ? Math.hypot(position.x - before.x, position.z - before.z) / delta
           : 0;
+      e.speed = speed;
       e.position = position;
       e.root.position.set(position.x, position.y + skill.jump, position.z);
       if (skill.casting && e.kind === "tatara" && authoritative) {
@@ -372,9 +399,11 @@ export class BuddyVisuals {
         skill.scaleXZ * skill.giant,
       );
       const yaw =
-        speed > 0.15 && before
-          ? Math.atan2(position.x - before.x, -(position.z - before.z))
-          : p.yaw;
+        ground && speed > 0.15
+          ? Math.atan2(authoritative!.vx ?? 0, -(authoritative!.vz ?? 0))
+          : speed > 0.15 && before
+            ? Math.atan2(position.x - before.x, -(position.z - before.z))
+            : p.yaw;
       if (!before) e.root.rotation.y = Math.PI - yaw;
       if (!skill.casting)
         e.root.rotation.y +=
@@ -400,6 +429,12 @@ export class BuddyVisuals {
               ? "Follow"
               : "Idle"),
       );
+      // 二層の速度: Follow の再生倍率 = 実移動速度 ÷ 宣言地面速度（buddy-gait）。
+      // 接地移動を有効化していない個体は従来どおり等倍。
+      if (ground && e.motion === "Follow")
+        e.actions
+          ?.get("Follow")
+          ?.setEffectiveTimeScale(buddyFollowTimeScale(e.kind, speed));
       e.mixer?.update(delta);
     }
   }

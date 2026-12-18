@@ -63,6 +63,17 @@ export function buddyPathClear(
   return true;
 }
 
+/** 素材の全周半径（足元の衝突・立ち位置の判定）。表示側 BUDDY_ASSETS.radius と同じ値。 */
+export const BUDDY_BODY_RADIUS = {
+  tatara: 0.93,
+  yosuga: 0.52,
+  tobari: 0.43,
+  oriha: 0.88,
+  hitomi: 0.35,
+  shizuku: 0.45,
+  tsugiho: 0.4,
+} as const;
+
 export function buddyFollowTarget(
   owner: BuddyPoint & { yaw: number },
   radius: number,
