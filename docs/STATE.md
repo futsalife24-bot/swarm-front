@@ -1,3 +1,11 @@
+## 2026-12-18　三択カード34種の三層アートを本体へ組み込み（[PR #563](https://github.com/futsalife24-bot/swarm-front/pull/563)・未統合）
+
+- main `50c9689b9b5ca23cbd5e5057cc1b159ddd4d155d` から `codex/card34-parallax-20261218`。実装 `91c979ef`・タッチ修正 `a8e46eca`。ローカル `C:\Users\futsa\bibi-bridge\work\card34-integrate-20261218\swarm-front`、検証記録 `C:\Users\futsa\bibi-bridge\work\card34-integrate-20261218\report-integrate.md`。
+- 本人が承認した通常25・融合9種の102 PNGを無加工で配置。元画像と全件バイト一致。既存三択の大カードに300:308の窓とポインター操作による3層移動を追加。カードID・名称・分類・融合区分は本体定義と全件一致。既存の選択・効果・説明文・小アイコンは維持。
+- 追加PNG 4,194,135 B。配布 `dist` は変更前1,017,621,243 Bから1,021,838,152 Bへ4,216,909 B増。通常の三択は表示された3カード分9画像を読み込み、利用者が選ぶ事前保存の目録には102画像を含める。
+- 型検査、対象テスト、変更前後の配布ビルド、Chromeの出撃→三択→選択→戦闘、配布ビルドの指操作を含む同操作に成功。画面写真・120フレーム計測は作業フォルダー `shots/real34/`。全テストは2,460件中2,455件成功・5件失敗。5件は変更前mainでも再現し、新規失敗なし。変更前mainでは別途、移動1件の時間切れも確認。
+- 実スマートフォン、協力プレイ、長時間負荷は未確認。mainへの統合・公開・デプロイは本人依頼により未実施。
+
 ## 2026-12-18　基地で端末の戻る操作後に旧出撃メニューが出る件（[PR #560](https://github.com/futsalife24-bot/swarm-front/pull/560)・統合承認待ち）
 
 - [swarm-front](https://github.com/futsalife24-bot/swarm-front) の main 551f0046 から fix/base-back-lobby-1217。作業場所は swarm-rebuild-p1a/task-base-back-1217。
