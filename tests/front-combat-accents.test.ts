@@ -60,10 +60,18 @@ function fixture() {
   tracker.collect(w);
   const send = (type: Event["type"], extra: Partial<Event> = {}) =>
     event(w, { type, x: 0, y: 0, z: 1, owner: "me", ...extra });
-  const consume = (room = 32) => {
+  const consume = (room = 32, killRoom = 16) => {
     const last = tracker.consumed(w.run);
     tracker.collect(w);
-    mixer.update(w, "me", last, c as unknown as AudioContext, bus, room);
+    mixer.update(
+      w,
+      "me",
+      last,
+      c as unknown as AudioContext,
+      bus,
+      room,
+      killRoom,
+    );
   };
   return {
     w,
@@ -105,9 +113,12 @@ it("同時の撃破・連鎖・発射を合わせて3音まで。元の音の枠
   f.consume();
   expect(f.playing()).toHaveLength(3);
   expect(f.voices[0].rate).toBeGreaterThan(1);
-  f.consume(1);
+  f.consume(1, 1);
+  expect(f.playing()).toHaveLength(2);
+  f.consume(0, 1);
+  expect(f.playing()[0]).toBe(f.voices[0]);
   expect(f.playing()).toHaveLength(1);
-  f.consume(0);
+  f.consume(0, 0);
   expect(f.playing()).toHaveLength(0);
   f.consume(32);
   expect(f.playing()).toHaveLength(0);
