@@ -151,11 +151,11 @@ var BUDDY_POSE_CLIPS = [
   { clip: "Idle", ts: 1 } /* 敬礼 → Idle のまま */,
   { clip: "Idle", ts: 0.7 } /* 休憩：Idle をゆっくりに */,
 ];
-/* 背景テーマ対応表：時間帯テーマ（夜明け／昼／夕焼け／夜）ごとに、遠層（far＝
+/* 背景テーマ対応表：時間帯と画風のテーマごとに、遠層（far＝
          空と山だけの不透明画像）と中層（mid＝建物だけの透過画像）の実画像ペアを持つ。
          far と mid は同じ構図の対で、同じ大きさ・位置・拡大率で重ねて表示する。
-         初期表示は sunset（採用確定した A 案＝CAM-A 夕景）。?theme=dawn|day|sunset|night
-         で固定も可。ユーザーが手動で切り替えたら、その選択が優先される。 */
+         初期表示は sunset（採用確定した A 案＝CAM-A 夕景）。URL の ?theme で
+         固定も可。ユーザーが手動で切り替えたら、その選択が優先される。 */
 var BG_THEMES = {
   dawn: {
     far: import.meta.env.BASE_URL + "assets/lobby/dawn-far.webp",
@@ -177,9 +177,19 @@ var BG_THEMES = {
     mid: import.meta.env.BASE_URL + "assets/lobby/night-mid.webp",
     label: "夜",
   },
+  seiryoku: {
+    far: import.meta.env.BASE_URL + "assets/lobby/seiryoku-far.webp",
+    mid: import.meta.env.BASE_URL + "assets/lobby/seiryoku-mid.webp",
+    label: "青緑",
+  },
+  sumi: {
+    far: import.meta.env.BASE_URL + "assets/lobby/sumi-far.webp",
+    mid: import.meta.env.BASE_URL + "assets/lobby/sumi-mid.webp",
+    label: "水墨",
+  },
 };
 /* 初期テーマは採用確定した A 案（CAM-A 夕景）に合わせて sunset を既定にする。
-         ?theme=dawn|day|sunset|night の指定と、ハンバーガー内での手動切替は従来どおり。 */
+         ?theme の指定と、ハンバーガー内での手動切替は従来どおり。 */
 var themeKey = "sunset";
 try {
   var themeParam = new URLSearchParams(window.location.search).get("theme");
@@ -192,6 +202,7 @@ function setBgTheme(key) {
   if (!BG_THEMES[key]) return;
   themeKey = key;
   BG_THEME = BG_THEMES[key];
+  stage.dataset.bgTheme = key;
   var z2t = $("#z2-theme");
   if (z2t) z2t.textContent = BG_THEME.label;
   $all(".theme-btn").forEach(function (b) {

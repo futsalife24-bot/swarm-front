@@ -231,10 +231,12 @@ describe("事前保存manifestの生成", () => {
         "assets/lobby/m1-standard.glb",
         "assets/lobby/yosuga.glb",
         "assets/lobby/soldier-haruto.webp",
-        ...["dawn", "day", "sunset", "night"].flatMap((theme) => [
-          `assets/lobby/${theme}-far.webp`,
-          `assets/lobby/${theme}-mid.webp`,
-        ]),
+        ...["dawn", "day", "sunset", "night", "seiryoku", "sumi"].flatMap(
+          (theme) => [
+            `assets/lobby/${theme}-far.webp`,
+            `assets/lobby/${theme}-mid.webp`,
+          ],
+        ),
       ]),
     );
     const weaponFiles = common.filter((url: string) =>
