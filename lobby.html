@@ -206,6 +206,12 @@
         text-shadow:0 1px 4px rgba(0,0,0,.85); line-height:1.5; white-space:nowrap;
       }
       .cam-hud b{ color:var(--teal); font-weight:700; }
+      #stage[data-bg-theme="sumi"] .cam-hud,
+      #stage[data-bg-theme="sumi"] #cam-info{
+        padding:4px 10px; background:rgba(9,19,31,.74); color:#fff;
+        text-shadow:0 1px 4px #000;
+      }
+      #stage[data-bg-theme="sumi"] .cam-hud b{ color:#fff; }
       .tool-btn{
         min-width:52px; height:46px; padding:4px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
         background:var(--panel); border:1px solid var(--line);
@@ -1541,6 +1547,8 @@
             <button class="theme-btn" data-theme="day">昼<span>DAY</span></button>
             <button class="theme-btn" data-theme="sunset">夕焼け<span>SUNSET</span></button>
             <button class="theme-btn" data-theme="night">夜<span>NIGHT</span></button>
+            <button class="theme-btn" data-theme="seiryoku">青緑<span>SEIRYOKU</span></button>
+            <button class="theme-btn" data-theme="sumi">水墨<span>SUMI</span></button>
           </div>
         </div>
 
