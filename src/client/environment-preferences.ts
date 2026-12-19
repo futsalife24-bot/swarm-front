@@ -6,6 +6,7 @@ export const FRONT_SETTINGS_KEY = "swarm-front-rebuild-settings-v1";
 export const PLAYTEST_PREFERENCES_KEY = "swarm-front-playtest-preferences-v1";
 
 export type GameFeelLevel = "subtle" | "standard" | "strong";
+export type OptionalGameFeelLevel = "off" | GameFeelLevel;
 
 export interface EnvironmentPreferences {
   sensitivity: number;
@@ -27,6 +28,9 @@ export interface EnvironmentPreferences {
   buddySquash: GameFeelLevel;
   landingDust: GameFeelLevel;
   predictionLine: GameFeelLevel;
+  delayedHp: OptionalGameFeelLevel;
+  invincibleBlink: OptionalGameFeelLevel;
+  hitStop: OptionalGameFeelLevel;
 }
 
 export const defaultEnvironmentPreferences = (): EnvironmentPreferences => ({
@@ -49,6 +53,9 @@ export const defaultEnvironmentPreferences = (): EnvironmentPreferences => ({
   buddySquash: "standard",
   landingDust: "standard",
   predictionLine: "standard",
+  delayedHp: "off",
+  invincibleBlink: "off",
+  hitStop: "off",
 });
 
 export function parseEnvironmentPreferences(
@@ -78,6 +85,10 @@ export function parseEnvironmentPreferences(
       "predictionLine",
     ].some(
       (key) => ![undefined, "subtle", "standard", "strong"].includes(p[key]),
+    ) ||
+    ["delayedHp", "invincibleBlink", "hitStop"].some(
+      (key) =>
+        ![undefined, "off", "subtle", "standard", "strong"].includes(p[key]),
     )
   )
     throw new Error("描画・ジャイロ設定が破損しています。");
@@ -121,6 +132,8 @@ export function environmentPreferencesForCoopWrite(
     "landingDust",
     "predictionLine",
   ] as const)
+    value[key] = current[key];
+  for (const key of ["delayedHp", "invincibleBlink", "hitStop"] as const)
     value[key] = current[key];
   return value;
 }

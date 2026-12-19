@@ -1585,12 +1585,20 @@ function paintBattle() {
   if (!world || !info) return;
   const p = world.players.find((p) => p.id === id);
   if (!p) return;
-  const hud = hudMarkup(world, id, status, info.maxHp, undefined, {
-    mission: `${modeNames[info.mode]} · ${formatRebuildTime(world.time)}`,
-    detail: `経験値 ${info.xp}${info.nextXpThreshold === null ? "" : `/${info.nextXpThreshold}`}${world.defense ? ` · 拠点 ${Math.max(0, Math.ceil(world.defense.armory.hp))}` : ""}${info.returnAt != null && info.returnAt - now() <= 300 ? ` · 帰還まで ${formatRebuildTime(Math.max(0, info.returnAt - now()))}` : ""}${!(info.growthVersion === 3 && info.mode === "survival") && world.time >= 480 ? ` · 残り ${Math.max(0, Math.ceil(540 - world.time))}秒` : ""}`,
-    weapon: `強化 ${info.growthVersion === 3 ? `${frontOwnedTypes(info)}/6枠` : `${info.picks}/${info.maxPicks}`}${info.growthVersion !== 3 && info.evolved.length ? ` · ${info.evolved.map((f) => FRONT_EVOLUTIONS[f].name).join("・")}` : ""}`,
-    help: `WASD 移動 · マウス 照準/射撃 · R 装填${world.front?.survivalBuildVersion === 1 ? "" : " · Q 切替"} · SPACE 回避 · F ジャンプ${world.players.length > 1 ? " · E 蘇生" : ""}`,
-  });
+  const hud = hudMarkup(
+    world,
+    id,
+    status,
+    info.maxHp,
+    undefined,
+    {
+      mission: `${modeNames[info.mode]} · ${formatRebuildTime(world.time)}`,
+      detail: `経験値 ${info.xp}${info.nextXpThreshold === null ? "" : `/${info.nextXpThreshold}`}${world.defense ? ` · 拠点 ${Math.max(0, Math.ceil(world.defense.armory.hp))}` : ""}${info.returnAt != null && info.returnAt - now() <= 300 ? ` · 帰還まで ${formatRebuildTime(Math.max(0, info.returnAt - now()))}` : ""}${!(info.growthVersion === 3 && info.mode === "survival") && world.time >= 480 ? ` · 残り ${Math.max(0, Math.ceil(540 - world.time))}秒` : ""}`,
+      weapon: `強化 ${info.growthVersion === 3 ? `${frontOwnedTypes(info)}/6枠` : `${info.picks}/${info.maxPicks}`}${info.growthVersion !== 3 && info.evolved.length ? ` · ${info.evolved.map((f) => FRONT_EVOLUTIONS[f].name).join("・")}` : ""}`,
+      help: `WASD 移動 · マウス 照準/射撃 · R 装填${world.front?.survivalBuildVersion === 1 ? "" : " · Q 切替"} · SPACE 回避 · F ジャンプ${world.players.length > 1 ? " · E 蘇生" : ""}`,
+    },
+    view.delayedHp,
+  );
   const upgradeStrip = frontUpgradeStrip(info, import.meta.env.BASE_URL);
   if (lastHud !== hud + upgradeStrip) {
     $("hud").innerHTML = hud;

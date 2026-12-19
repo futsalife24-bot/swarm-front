@@ -1,6 +1,9 @@
 import { mapFor, stageFor } from "../shared/stages";
 import { reloadDuration, WAVE_INTERVAL, stats } from "../shared/defs";
 import { visible, type Player, type World } from "../shared/game";
+import { advanceHpTrail, type HpTrailState } from "./low-risk-game-feel";
+import type { OptionalGameFeelLevel } from "./environment-preferences";
+let hpTrail: HpTrailState | undefined;
 // Mirrors the authoritative revive rule in src/shared/game.ts (range and hold time).
 const REVIVE_RANGE = 3.5,
   REVIVE_TIME = 2.5;
@@ -120,8 +123,17 @@ export function hudMarkup(
   hpMax = 160,
   waveStatus?: string,
   labels?: { mission: string; detail: string; weapon: string; help: string },
+  delayedHp: OptionalGameFeelLevel = "off",
 ) {
   const p = w.players.find((p) => p.id === id)!;
+  hpTrail = advanceHpTrail(
+    hpTrail,
+    p.hp,
+    hpMax,
+    performance.now(),
+    `${w.run}:${id}`,
+    delayedHp,
+  );
   const def = stats(p.weapons[p.slot]),
     bosses = w.enemies.filter(
       (e) => (e.kind === "boss" || e.kind === "harrow") && e.hp > 0,
@@ -143,7 +155,9 @@ export function hudMarkup(
     Math.ceil(p.hp) +
     "<small> / " +
     Math.round(hpMax) +
-    '</small></b></div><div class="hp"><i style="width:' +
+    '</small></b></div><div class="hp"><i class="hp-trail" style="width:' +
+    (hpTrail.trail / hpMax) * 100 +
+    '%"></i><i class="hp-current" style="width:' +
     (p.hp / hpMax) * 100 +
     '%"></i></div><div class="squad-strip">' +
     w.players
