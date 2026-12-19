@@ -60,8 +60,26 @@ export function validSupplyReceipt(value: unknown): value is SupplyReceipt {
   });
 }
 
+/** 受領記録には回数を含める。単発（:1）と10連（:10）を表示判定で分けるため。 */
 export const supplyReceiptKey = (receipt: SupplyReceipt) =>
+  `supply:${receipt.requestId}:${receipt.count}`;
+
+/** 回数を含まない旧形式の受領記録キー（二重付与防止の照合用）。 */
+export const legacySupplyReceiptKey = (receipt: SupplyReceipt) =>
   `supply:${receipt.requestId}`;
+
+/**
+ * 初回10連を実施済みとみなせるか。
+ * 新形式は :10 の記録がある場合のみ。単発（:1）だけでは実施済みにしない。
+ * 旧形式（回数なし）は単発か10連か判別できないため、従来どおり実施済みとして扱う
+ * （案内を再表示して既実施者を迷わせないための後方互換）。
+ */
+export const hasFirstSupplyTen = (receipts: readonly string[] | undefined) =>
+  (receipts ?? []).some(
+    (receipt) =>
+      /^supply:[a-f0-9-]{36}:10$/.test(receipt) ||
+      /^supply:[a-f0-9-]{36}$/.test(receipt),
+  );
 
 export function validSupplyCredit(value: unknown): boolean {
   if (value === undefined) return true;

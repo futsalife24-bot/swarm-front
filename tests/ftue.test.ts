@@ -31,7 +31,7 @@ function stage1Buddy() {
 
 function supplyDone() {
   const save = stage1Buddy();
-  save.receipts.push("supply:first10");
+  save.receipts.push("supply:123e4567-e89b-42d3-a456-426614174000:10");
   return save;
 }
 
@@ -143,8 +143,15 @@ describe("nextFtueStep (C-6 F5)", () => {
     const save = stage1Buddy();
     save.receipts.push("login:day1");
     expect(nextFtueStep(save).kind).toBe("supply");
-    save.receipts.push("supply:first10");
+    // 単発だけでは初回10連を実施済みにしない
+    save.receipts.push("supply:123e4567-e89b-42d3-a456-426614174001:1");
+    expect(nextFtueStep(save).kind).toBe("supply");
+    save.receipts.push("supply:123e4567-e89b-42d3-a456-426614174000:10");
     expect(nextFtueStep(save).kind).toBe("none");
+    // 旧形式（回数なし）は判別不能のため実施済み扱い（後方互換）
+    const legacy = stage1Buddy();
+    legacy.receipts.push("supply:123e4567-e89b-42d3-a456-426614174002");
+    expect(nextFtueStep(legacy).kind).toBe("none");
   });
 
   it("does not mutate its inputs", () => {

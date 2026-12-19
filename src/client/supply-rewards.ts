@@ -3,6 +3,7 @@ import { freshBuddyProgress } from "../shared/buddy-progression";
 import { SUPPLY_RULES } from "../shared/supply-policy";
 import {
   validSupplyReceipt,
+  legacySupplyReceiptKey,
   supplyReceiptKey,
   type SupplyReceipt,
 } from "../shared/supply-contract";
@@ -14,7 +15,8 @@ export function applySupplyReceipt(save: ProgressSave, receipt: SupplyReceipt) {
   if (save.mode !== "normal")
     throw Error("補給は通常プレイの基地で行ってください");
   const key = supplyReceiptKey(receipt);
-  if (save.receipts.includes(key)) return save;
+  if (save.receipts.includes(key) || save.receipts.includes(legacySupplyReceiptKey(receipt)))
+    return save;
   if (
     receipt.rewards.some((r) => r.type === "buddy") &&
     !save.buddies?.starterChosen
