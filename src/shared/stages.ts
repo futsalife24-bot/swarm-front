@@ -367,9 +367,9 @@ const plans = [
     map: 0,
     brief: "分散した群れを短い三波で掃討。",
     waves: [
-      wave({ crawler: 22, ant: 16 }),
-      wave({ spider: 18, spitter: 14, bastion: 2 }),
-      wave({ hornet: 18, ant: 12, calyx: 3 }),
+      wave({ crawler: 28, ant: 15 }, [], 0.96),
+      wave({ spider: 24, spitter: 16, bastion: 2 }, [], 1.03),
+      wave({ hornet: 16, ant: 11, calyx: 4 }, [], 1.03),
     ],
   },
   {
@@ -377,8 +377,8 @@ const plans = [
     map: 2,
     brief: "護衛の増援を突破して双炉へ。",
     waves: [
-      wave({ ant: 22, spitter: 12, calyx: 2 }),
-      wave({ spider: 14, hornet: 10 }, ["crown", "worm"], 1.1),
+      wave({ ant: 16, spitter: 9, calyx: 1 }, [], 1.02),
+      wave({ spider: 12, hornet: 10 }, ["crown", "worm"], 1.3),
     ],
   },
   {
@@ -386,9 +386,9 @@ const plans = [
     map: 4,
     brief: "空中群と地上群が交互に押し寄せる。",
     waves: [
-      wave({ hornet: 22, spitter: 10 }),
-      wave({ ant: 24, spider: 18, calyx: 3, bastion: 2 }),
-      wave({ crawler: 16, hornet: 12 }, ["worm"], 1),
+      wave({ hornet: 23, spitter: 10 }, [], 0.8),
+      wave({ ant: 18, spider: 12, calyx: 3, bastion: 2 }, [], 0.89),
+      wave({ crawler: 15, hornet: 11 }, ["worm"], 1.3),
     ],
   },
   {
@@ -396,9 +396,9 @@ const plans = [
     map: 3,
     brief: "前衛を崩し、最後の双炉を突破する。",
     waves: [
-      wave({ crawler: 20, spider: 16, calyx: 3 }),
-      wave({ ant: 18, spitter: 12, bastion: 3 }),
-      wave({ hornet: 12, spitter: 8 }, ["worm", "crown"], 1.1),
+      wave({ crawler: 20, spider: 10, calyx: 3 }, [], 0.77),
+      wave({ ant: 17, spitter: 7, bastion: 2 }, [], 1.07),
+      wave({ hornet: 12, spitter: 5 }, ["worm", "crown"], 1.3),
     ],
   },
   {
@@ -406,9 +406,9 @@ const plans = [
     map: 3,
     brief: "混成群の奥でHARROWとの最終戦に挑む。",
     waves: [
-      wave({ ant: 20, spider: 16, calyx: 3 }),
-      wave({ hornet: 16, spitter: 12, bastion: 2 }),
-      wave({ crawler: 16, spitter: 8 }, ["harrow"], 1.1),
+      wave({ ant: 27, spider: 12, calyx: 3 }, [], 1.06),
+      wave({ hornet: 13, spitter: 16, bastion: 2 }, [], 0.95),
+      wave({ crawler: 17, spitter: 10 }, ["harrow"], 1.3),
     ],
   },
 ];

@@ -97,6 +97,7 @@ export default defineConfig({
       "tests/structure-v2.test.ts",
       "tests/enemies.test.ts",
       "tests/stages.test.ts",
+      "tests/stage-st2125-paced.test.ts",
       "tests/armory.test.ts",
       "tests/game.test.ts",
       "tests/game-step-equivalence.test.ts",
