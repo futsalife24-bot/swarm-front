@@ -643,7 +643,7 @@ footer span {
 }
 .pc-help {
   position: absolute;
-  bottom: 20px;
+  bottom: calc(64px + env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   text-align: center;
