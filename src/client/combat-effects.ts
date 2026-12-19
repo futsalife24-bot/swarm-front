@@ -265,6 +265,15 @@ type Effect = {
 };
 
 const shotReserve = 24;
+const confirmationLimit = 10;
+const lowPersonalLimit = 3;
+const ringLife = 0.23;
+const bossRingLife = 0.53;
+const flashLife = 0.08;
+const bossSmokeLife = 0.66;
+const bossWaveLife = 0.35;
+const ringGold = new T.Color(0xffdb88);
+const flashWhite = 0xffffff;
 const decoration = new Set<Effect["kind"]>([
   "pixel-billow",
   "pixel-fire",
@@ -295,7 +304,7 @@ export class CombatEffects {
     if (this.detail < 0.9) {
       // Keep the newest three personal confirmations. Boss and ground
       // indicators do not consume these slots, even if they use a ring mesh.
-      let older = this.personalRims - 3;
+      let older = this.personalRims - lowPersonalLimit;
       this.retire(
         (e) =>
           e.confirmation === "other" ||
@@ -329,6 +338,7 @@ export class CombatEffects {
   reduced = false;
   localPlayer?: string;
   private personalRims = 0;
+  private lastKill = -1;
   private lastImpact?: Event;
   origin = new T.Vector3();
   trailTime = 0;
@@ -381,7 +391,7 @@ export class CombatEffects {
     size: number,
     duration: number,
     color: number,
-    velocity = new T.Vector3(),
+    velocity?: T.Vector3,
     shotAnchor?: T.Vector3,
     element?: FrontElement,
   ) {
@@ -413,6 +423,32 @@ export class CombatEffects {
       if (farthest < 0) return;
       this.recycle(this.items.splice(farthest, 1)[0]);
     }
+    return this.spawn(
+      kind,
+      x,
+      y,
+      z,
+      size,
+      duration,
+      color,
+      velocity,
+      shotAnchor,
+      element,
+    );
+  }
+
+  private spawn(
+    kind: Effect["kind"],
+    x: number,
+    y: number,
+    z: number,
+    size: number,
+    duration: number,
+    color: number,
+    velocity = new T.Vector3(),
+    shotAnchor?: T.Vector3,
+    element?: FrontElement,
+  ): Effect {
     const flat =
       kind === "ring" || kind === "tatara-crack" || kind === "tatara-wave";
     const soft =
@@ -581,7 +617,10 @@ export class CombatEffects {
     levels?: FrontPlayerCombat["levels"],
   ) {
     if (e.type === "hit") this.lastImpact = e;
-    if (e.type === "kill" && !this.reduced) {
+    if (e.type === "kill") {
+      if (e.id <= this.lastKill) return;
+      this.lastKill = e.id;
+      if (this.reduced) return;
       // A lethal impact and its confirmation are adjacent. Never infer a boss
       // from an unrelated hit if an older event was dropped in transit.
       const hit = this.lastImpact;
@@ -595,17 +634,34 @@ export class CombatEffects {
         (hit.enemyKind === "boss" || hit.enemyKind === "harrow");
       // Keep a small number of personal confirmations as quality scales down.
       const personal = !!e.owner && e.owner === this.localPlayer;
-      if (big || this.detail >= 0.9 || (personal && this.personalRims < 3)) {
-        const rim = this.add(
+      if (
+        big ||
+        this.detail >= 0.9 ||
+        (personal && this.personalRims < lowPersonalLimit)
+      ) {
+        // 大型、本人、他者の順。予告や射撃を追い出さない。
+        const rims = this.items.filter((item) => item.confirmation);
+        let replace: Effect | undefined;
+        if (rims.length >= confirmationLimit) {
+          if (big || personal)
+            replace = rims.find((item) => item.confirmation === "other");
+          if (big && !replace)
+            replace = rims.find((item) => item.confirmation === "personal");
+          if (!replace) return;
+        }
+        const args = [
           "ring",
           e.x,
           e.y,
           e.z,
           big ? 4.2 : 1.32,
-          big ? 0.53 : 0.23,
-          0xffdb88,
-        );
+          big ? bossRingLife : ringLife,
+          flashWhite,
+        ] as const;
+        // 置換は総数が増えない。新規受付の制限を通さず、新しい輪を確保してから退役させる。
+        const rim = replace ? this.spawn(...args) : this.add(...args);
         if (rim) {
+          if (replace) this.retire((item) => item === replace);
           rim.mesh.geometry = fracture;
           rim.faceCamera = true;
           rim.confirmation = big ? "boss" : personal ? "personal" : "other";
@@ -619,11 +675,19 @@ export class CombatEffects {
           e.y,
           e.z,
           2.3,
-          0.66,
+          bossSmokeLife,
           0xff9e45,
           new T.Vector3(0, 1.5, 0),
         );
-        this.add("tatara-wave", e.x, e.y + 0.3, e.z, 2.5, 0.35, 0xffefbf);
+        this.add(
+          "tatara-wave",
+          e.x,
+          e.y + 0.3,
+          e.z,
+          2.5,
+          bossWaveLife,
+          0xffefbf,
+        );
       }
     }
     if (e.frontEffect === "burn") {
@@ -1139,6 +1203,11 @@ export class CombatEffects {
       const previousAge = e.age;
       e.age += advance;
       const t = Math.min(1, e.age / e.duration);
+      // 輪そのものを光らせる。別の板やタイマーは作らない。
+      if (e.confirmation && previousAge < flashLife)
+        e.mesh.material.color
+          .setHex(flashWhite)
+          .lerp(ringGold, Math.min(1, e.age / flashLife));
       const expand = (age: number) =>
         1 - Math.pow(1 - Math.min(1, age / 0.16), 3);
       if (e.trail && advance > 0) {
@@ -1271,6 +1340,7 @@ export class CombatEffects {
     this.buddySkills?.update(world, buddies, positions, camera);
   }
   clear() {
+    this.lastKill = -1;
     this.lastImpact = undefined;
     this.buddySkills?.clear();
     for (const effect of this.firstDraw.keys()) this.cancelFirstDraw(effect);

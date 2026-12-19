@@ -64,6 +64,11 @@ import {
   VoiceClipResolver,
   type VoiceVariations,
 } from "./voice-clip-resolver";
+const sharedLimit = 32;
+const killLimit = 16;
+const anomalyLimit = 2;
+const cueInterval = 0.045;
+
 const LEVELS: Record<string, number> = {
   ...Object.fromEntries(ANOMALY_VOICE_KEYS.map((key) => [key, 0.24])),
   rifle: 0.62,
@@ -121,6 +126,9 @@ export class Sound {
   private decoding?: Promise<void>;
   private last = new Map<string, number>();
   private voices = new Set<AudioBufferSourceNode>();
+  private killVoices = new Set<AudioBufferSourceNode>();
+  // 案Aの敵声判定用。共有音と本人の撃破音の受付順だけを持ち、無音の音源は増やさない。
+  private enemyVoiceOrder = new Set<AudioBufferSourceNode>();
   private menuVoices = new Set<AudioBufferSourceNode>();
   private tracker = new CombatAudio();
   private soldier = new SoldierVoice();
@@ -815,6 +823,9 @@ export class Sound {
   }
   stop(combatOnly = false) {
     this.accents.stop(!combatOnly);
+    for (const voice of this.killVoices) voice.stop();
+    this.killVoices.clear();
+    this.enemyVoiceOrder.clear();
     this.resetSpeech();
     if (!combatOnly) {
       this.controlVoice.stop();
@@ -822,7 +833,10 @@ export class Sound {
       this.stopControlPreview();
     }
     for (const voice of this.voices) {
-      if (combatOnly && this.menuVoices.has(voice)) continue;
+      if (combatOnly && this.menuVoices.has(voice)) {
+        this.enemyVoiceOrder.add(voice);
+        continue;
+      }
       voice.stop();
       this.voices.delete(voice);
       this.menuVoices.delete(voice);
@@ -836,6 +850,7 @@ export class Sound {
     for (const voice of this.anomalyVoices) {
       voice.stop();
       this.voices.delete(voice);
+      this.enemyVoiceOrder.delete(voice);
     }
     this.anomalyVoices.clear();
     this.soldier.suspend();
@@ -926,7 +941,7 @@ export class Sound {
               (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(6, d),
             ),
           );
-      this.play(cue.type, gain, pan, cue.key);
+      this.play(cue.type, gain, pan, cue.key, 0, mine && cue.type === "kill");
     }
     const reset = listenerChanged || !p?.connected || p.hp <= 0;
     if (!reset && countOnly) this.accents.finishStep(w, id, consumed);
@@ -945,7 +960,8 @@ export class Sound {
         consumed,
         this.context,
         this.master,
-        32 - this.voices.size,
+        sharedLimit - this.voices.size,
+        killLimit - this.killVoices.size,
       );
     }
   }
@@ -1003,7 +1019,30 @@ export class Sound {
     source.start();
     return true;
   }
-  play(type: string, gain = 1, pan = 0, key = type, delay = 0) {
+  private trackEnemyVoiceOrder(source: AudioBufferSourceNode) {
+    if (this.enemyVoiceOrder.size >= sharedLimit) {
+      const oldest = this.enemyVoiceOrder.values().next().value!;
+      this.enemyVoiceOrder.delete(oldest);
+      // 旧共有枠から押し出される最古の敵声だけを止める。敵声枠は終了通知まで残す。
+      if (
+        this.anomalyVoices.size === anomalyLimit &&
+        this.anomalyVoices.has(oldest) &&
+        oldest === this.voices.values().next().value
+      ) {
+        this.voices.delete(oldest);
+        oldest.stop();
+      }
+    }
+    this.enemyVoiceOrder.add(source);
+  }
+  play(
+    type: string,
+    gain = 1,
+    pan = 0,
+    key = type,
+    delay = 0,
+    ownKill = false,
+  ) {
     const c = this.context;
     if (
       !c ||
@@ -1017,23 +1056,29 @@ export class Sound {
     const monster = type.startsWith("anomaly:");
     // Missing voice assets stay silent; never replace a vocal with a click.
     if (monster && !this.buffers.has(type)) return;
-    if (monster && this.anomalyVoices.size >= 2) return;
+    if (monster && this.anomalyVoices.size >= anomalyLimit) return;
     // Per cue/source: pellets coalesce, but a shot never suppresses a hit or dodge.
     if (
       now - (this.last.get(key) ?? -Infinity) <
-      (isImpact(type) ? 0.075 : 0.045)
+      (isImpact(type) ? 0.075 : cueInterval)
     )
       return;
     this.last.set(key, now);
     if (this.last.size > 256)
       for (const [k, t] of this.last) if (now - t > 2) this.last.delete(k);
-    if (this.voices.size >= 32) {
-      const oldest = this.voices.values().next().value;
-      oldest?.stop();
-      if (oldest) this.voices.delete(oldest);
+    const kill = type === "kill";
+    const pool = kill ? this.killVoices : this.voices;
+    const limit = kill ? killLimit : sharedLimit;
+    const source = c.createBufferSource();
+    if (!kill || ownKill) this.trackEnemyVoiceOrder(source);
+    if (pool.size >= limit) {
+      const oldest = pool.values().next().value!;
+      pool.delete(oldest);
+      this.enemyVoiceOrder.delete(oldest);
+      oldest.stop();
     }
-    const source = c.createBufferSource(),
-      g = c.createGain(),
+    this.accents.trim(kill, limit - pool.size - 1);
+    const g = c.createGain(),
       stereo = c.createStereoPanner();
     const buffer = this.buffers.get(type);
     if (buffer) source.buffer = buffer;
@@ -1061,12 +1106,13 @@ export class Sound {
     g.gain.value = LEVELS[type] * Math.max(0, Math.min(1, gain));
     stereo.pan.value = pan;
     source.connect(g).connect(stereo).connect(this.master!);
-    this.voices.add(source);
+    pool.add(source);
     if (monster) this.anomalyVoices.add(source);
     if (["menu", "equip", "unequip"].includes(type))
       this.menuVoices.add(source);
     source.onended = () => {
-      this.voices.delete(source);
+      pool.delete(source);
+      this.enemyVoiceOrder.delete(source);
       this.anomalyVoices.delete(source);
       this.menuVoices.delete(source);
       source.disconnect();

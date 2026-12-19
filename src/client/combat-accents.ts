@@ -50,14 +50,36 @@ export function accentSamples(kind: Accent, rate: number) {
   return data;
 }
 
+const accentLimit = 3;
+
 export class CombatAccents {
   private buffers = new Map<Accent, AudioBuffer>();
-  private active = new Set<AudioBufferSourceNode>();
+  private active = new Map<AudioBufferSourceNode, boolean>();
+
   private last = new Map<Accent, number>();
   private streak = new CombatStreak();
 
+  // 追加音も所属先の上限に含め、通常音源の開始前に必要な分だけ譲る。
+  trim(kill: boolean, room: number) {
+    if (this.active.size <= room) return;
+    let excess = this.count(kill) - room;
+    for (const [voice, dedicated] of this.active) {
+      if (excess <= 0) break;
+      if (dedicated !== kill) continue;
+      this.active.delete(voice);
+      voice.stop();
+      excess--;
+    }
+  }
+
+  private count(kill: boolean) {
+    let n = 0;
+    for (const dedicated of this.active.values()) if (dedicated === kill) n++;
+    return n;
+  }
+
   stop(reset = true) {
-    for (const voice of this.active) voice.stop();
+    for (const voice of this.active.keys()) voice.stop();
     this.active.clear();
     this.last.clear();
     if (reset) this.streak.reset();
@@ -86,14 +108,10 @@ export class CombatAccents {
     c: AudioContext,
     bus: GainNode,
     room: number,
+    killRoom: number,
   ) {
-    // Any original sound (including an enemy's tell) takes precedence. No room
-    // is reserved in Sound.voices and we never interrupt an existing game cue.
-    for (const voice of this.active) {
-      if (this.active.size <= room) break;
-      this.active.delete(voice);
-      voice.stop();
-    }
+    this.trim(false, room);
+    this.trim(true, killRoom);
     let fired = false,
       hit = false,
       arcs = 0,
@@ -108,13 +126,12 @@ export class CombatAccents {
       if (e.type === "kill") kills++;
     }
     const milestone = this.streak.advance(w.time, kills);
-    if (room <= this.active.size) return;
     if (kills)
       this.play(
         milestone || kills > 1 ? "sweep" : "kill",
         c,
         bus,
-        room,
+        killRoom,
         milestone,
       );
     else if (hit) this.play("hit", c, bus, room);
@@ -130,14 +147,18 @@ export class CombatAccents {
     milestone = 0,
   ) {
     const now = c.currentTime;
+    const kill = kind === "kill" || kind === "sweep";
+    if (room <= 0) return;
     // A milestone may replace one of our own tails, never a game cue.
-    if (milestone && this.active.size >= 3) {
-      const tail = this.active.values().next().value!;
+    if (milestone && this.active.size >= accentLimit) {
+      const tail = [...this.active].find(([, dedicated]) => dedicated)?.[0];
+      if (!tail) return;
       tail.stop();
       this.active.delete(tail);
     }
     if (
-      this.active.size >= Math.min(3, room) ||
+      this.active.size >= accentLimit ||
+      this.count(kill) >= room ||
       (!milestone &&
         now - (this.last.get(kind) ?? -Infinity) <
           (kind === "arc" ? 0.12 : 0.075))
@@ -159,7 +180,7 @@ export class CombatAccents {
       this.active.delete(source);
       source.disconnect();
     };
-    this.active.add(source);
+    this.active.set(source, kill);
     this.last.set(kind, now);
     source.start(now);
   }
