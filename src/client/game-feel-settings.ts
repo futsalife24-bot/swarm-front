@@ -10,7 +10,14 @@ export function applyGameFeelPreferences(
     Partial<
       Pick<
         Renderer,
-        "hitFlash" | "buddySquash" | "predictionLine" | "combat" | "buddies"
+        | "hitFlash"
+        | "buddySquash"
+        | "predictionLine"
+        | "combat"
+        | "buddies"
+        | "delayedHp"
+        | "invincibleBlink"
+        | "hitStop"
       >
     >,
   value: EnvironmentPreferences,
@@ -21,6 +28,9 @@ export function applyGameFeelPreferences(
   view.hitFlash = value.hitFlash;
   view.buddySquash = value.buddySquash;
   view.predictionLine = value.predictionLine;
+  view.delayedHp = value.delayedHp;
+  view.invincibleBlink = value.invincibleBlink;
+  view.hitStop = value.hitStop;
   if (view.combat) {
     view.combat.hitFlash = value.hitFlash;
     view.combat.landingDust = value.landingDust;

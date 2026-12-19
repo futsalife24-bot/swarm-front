@@ -611,6 +611,7 @@ footer span {
   color: #a8c3cb;
 }
 .hp {
+  position: relative;
   height: 4px;
   background: #4d5860;
   margin: 7px 0 11px;
@@ -619,6 +620,17 @@ footer span {
   display: block;
   background: var(--mint);
   height: 100%;
+}
+.hp .hp-trail {
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: var(--gold);
+}
+.hp .hp-current {
+  position: relative;
+}
+#hud .critical .hp .hp-trail {
+  background: var(--gold);
 }
 .weapon-hud {
   position: absolute;

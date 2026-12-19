@@ -138,6 +138,7 @@ export class WeaponRarityGlow {
   private readonly core: T.MeshBasicMaterial;
   private readonly halo: T.MeshBasicMaterial;
   private readonly lines: T.Mesh[] = [];
+  private opacityMultiplier = 1;
 
   constructor(root: T.Object3D, weapon: Weapon) {
     this.color = new T.Color(COLORS[weaponVisualTier(weapon)]);
@@ -170,7 +171,16 @@ export class WeaponRarityGlow {
   update(seconds: number) {
     const breath = 0.5 + 0.5 * Math.sin((seconds * Math.PI) / 2);
     this.core.color.copy(this.color).multiplyScalar(0.78 + 0.22 * breath);
-    this.halo.opacity = 0.1 + 0.08 * breath;
+    this.halo.opacity = (0.1 + 0.08 * breath) * this.opacityMultiplier;
+  }
+
+  setOpacityMultiplier(alpha: number) {
+    this.opacityMultiplier = alpha;
+    this.core.opacity = alpha;
+    if (this.core.transparent !== (alpha < 1)) {
+      this.core.transparent = alpha < 1;
+      this.core.needsUpdate = true;
+    }
   }
 
   dispose() {

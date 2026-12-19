@@ -8,6 +8,14 @@ import {
   predictionOpacity,
 } from "./game-feel-settings";
 import type { GameFeelLevel } from "./environment-preferences";
+import type { OptionalGameFeelLevel } from "./environment-preferences";
+import {
+  emptyHitStop,
+  hitStopTimeScale,
+  invincibleOpacity,
+  isHitStopEvent,
+  triggerHitStop,
+} from "./low-risk-game-feel";
 import { applyGroundedRecoil, impactPulse } from "./combat-reaction";
 import { EnemyGait } from "./enemy-gait";
 import { BuddyVisuals } from "./buddy-visuals";
@@ -77,6 +85,48 @@ export function interpolatedBossWalking(
 }
 
 const mats = new Map<number, T.MeshStandardMaterial>();
+const blinkMaterials = new WeakMap<
+  T.Object3D,
+  { mesh: T.Mesh; original: T.Material | T.Material[]; copies: T.Material[] }[]
+>();
+function setLocalBlink(model: T.Object3D, opacity: number) {
+  if (opacity === 1 && !blinkMaterials.has(model)) return;
+  let cache = blinkMaterials.get(model);
+  if (!cache) blinkMaterials.set(model, (cache = []));
+  // Only the legacy primitive uses shared materials. Its copies stay on the
+  // primitive pivot, so an asynchronously loaded trooper keeps its own skin.
+  const pivot = model.userData.pivot as T.Object3D;
+  pivot.traverse((part) => {
+    if (!(part instanceof T.Mesh) || cache!.some((entry) => entry.mesh === part)) return;
+    const original = part.material;
+    const copies = (Array.isArray(original) ? original : [original]).map((material) => {
+      const copy = material.clone();
+      copy.onBeforeCompile = material.onBeforeCompile;
+      copy.customProgramCacheKey = material.customProgramCacheKey;
+      return copy;
+    });
+    part.material = Array.isArray(original) ? copies : copies[0];
+    cache!.push({ mesh: part, original, copies });
+  });
+  for (const entry of cache) {
+    const sources = Array.isArray(entry.original) ? entry.original : [entry.original];
+    entry.copies.forEach((material, index) => {
+      material.opacity = sources[index].opacity * opacity;
+      const transparent = sources[index].transparent || opacity < 1;
+      if (material.transparent !== transparent) {
+        material.transparent = transparent;
+        material.needsUpdate = true;
+      }
+    });
+  }
+}
+function disposeLocalBlink(model: T.Object3D) {
+  for (const entry of blinkMaterials.get(model) ?? []) {
+    entry.mesh.material = entry.original;
+    for (const copy of entry.copies) copy.dispose();
+  }
+  blinkMaterials.delete(model);
+}
 function material(color: number) {
   if (!mats.has(color))
     mats.set(
@@ -424,6 +474,10 @@ export class Renderer {
   hitFlash: GameFeelLevel = "standard";
   buddySquash: GameFeelLevel = "standard";
   predictionLine: GameFeelLevel = "standard";
+  invincibleBlink: OptionalGameFeelLevel = "off";
+  hitStop: OptionalGameFeelLevel = "off";
+  delayedHp: OptionalGameFeelLevel = "off";
+  private hitStopState = emptyHitStop();
   spawnEffects = new EnemySpawnEffects(this.scene);
   lastEvent = 0;
   run = "";
@@ -1153,6 +1207,13 @@ export class Renderer {
     const reduced =
       document.documentElement.dataset.menuReducedMotion === "true" ||
       !!this.reducedQuery?.matches;
+    const visualTimeScale = hitStopTimeScale(
+      this.hitStopState,
+      performance.now(),
+      this.hitStop,
+      reduced,
+    );
+    dt *= visualTimeScale;
     this.feedback.begin(
       w,
       id,
@@ -1233,6 +1294,7 @@ export class Renderer {
       this.clearFoundryWorms();
       this.foundryTime = w.time;
       this.run = w.run;
+      this.hitStopState = emptyHitStop();
       this.playerAccentSlots.clear();
       this.lastEvent = 0;
       this.effects.length = 0;
@@ -1273,6 +1335,7 @@ export class Renderer {
     for (const [key, m] of this.players)
       if (!active.has(key)) {
         m.userData.disposed = true;
+        disposeLocalBlink(m);
         (m.userData.trooper as StandardTrooper | undefined)?.dispose();
         this.scene.remove(m);
         this.players.delete(key);
@@ -1323,6 +1386,17 @@ export class Renderer {
           );
           this.players.set(p.id, m);
           this.scene.add(m);
+        }
+        if (p.id === id) {
+          const opacity = invincibleOpacity(
+            performance.now(),
+            p.hp > 0 && (p.evade > 0 || (w.solo?.invincible ?? 0) > 0),
+            this.invincibleBlink,
+            reduced,
+          );
+          const trooper = m.userData.trooper as StandardTrooper | undefined;
+          if (trooper) trooper.setBlinkOpacity(opacity);
+          else setLocalBlink(m, opacity);
         }
         // Snapshot slots agree across clients; cache legacy slots by identity.
         const accentSlot =
@@ -2041,6 +2115,18 @@ export class Renderer {
       syncDynamicInstances(this.healDrops);
       syncDynamicInstances(this.powderDrops);
       for (const e of w.events.filter((e) => e.id > this.lastEvent)) {
+        if (
+          animate &&
+          !rewardPause &&
+          e.owner === id &&
+          isHitStopEvent(e.type)
+        )
+          this.hitStopState = triggerHitStop(
+            this.hitStopState,
+            performance.now(),
+            this.hitStop,
+            reduced,
+          );
         this.lastEvent = Math.max(this.lastEvent, e.id);
         this.feedback.observe(e, w);
         const shooter = e.owner ? this.players.get(e.owner) : undefined;
@@ -2251,7 +2337,7 @@ export class Renderer {
     }
     this.combat.updateBuddySkills(w, this.buddies, this.visual, this.camera);
     this.buddyReview?.update(w, id, animate ? dt : 0);
-    if (draw) {
+    if (draw && visualTimeScale > 0) {
       const began = this.buddyReview ? performance.now() : 0;
       this.renderer.render(this.scene, this.camera);
       this.buddyReview?.afterRender(performance.now() - began);

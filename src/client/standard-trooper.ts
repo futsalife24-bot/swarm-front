@@ -334,6 +334,7 @@ export class StandardTrooper {
   >();
   private weaponIds: string[] = [];
   private weaponGlows: WeaponRarityGlow[] = [];
+  private blinkOpacity = 1;
   private prior?: {
     x: number;
     z: number;
@@ -394,6 +395,18 @@ export class StandardTrooper {
   private downTime = 0;
   setPlayerAccent(index: number) {
     for (const set of this.accentSetters) set(index);
+  }
+  /** The skin materials already belong to this player; keep their accent shader. */
+  setBlinkOpacity(alpha: number) {
+    this.blinkOpacity = alpha;
+    for (const material of this.skinMaterials.values()) {
+      material.opacity = alpha;
+      if (material.transparent !== (alpha < 1)) {
+        material.transparent = alpha < 1;
+        material.needsUpdate = true;
+      }
+    }
+    for (const glow of this.weaponGlows) glow.setOpacityMultiplier(alpha);
   }
   constructor(readonly assets: Assets) {
     this.model = clone(assets.character.scene) as T.Group;
@@ -724,6 +737,7 @@ export class StandardTrooper {
     this.weaponGlows = this.weapons.map(
       (root, i) => new WeaponRarityGlow(root, weapons[i]),
     );
+    for (const glow of this.weaponGlows) glow.setOpacityMultiplier(this.blinkOpacity);
     this.selectedSlot = slot;
     this.switchTime = 10;
     // The body variant follows the bulkiest family carried, so a grenadier

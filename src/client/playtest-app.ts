@@ -1800,6 +1800,7 @@ function frame(now: number) {
           ? `次波まで ${Math.max(0, Math.ceil(warn))}秒`
           : undefined,
       anomalyLabels,
+      view.delayedHp,
     );
     if (screen === "battle" && !world.defense && warn > 0 && warn <= 10)
       sound.announce("wave-incoming", `${world.run}:incoming:${world.wave}`);

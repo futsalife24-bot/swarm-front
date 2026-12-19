@@ -2110,6 +2110,10 @@ function updateFrame(now: number) {
           status +
             (caption ? ` · ${caption}` : "") +
             (showFps ? ` · ${Math.round(view.fps)}FPS` : ""),
+          160,
+          undefined,
+          undefined,
+          view.delayedHp,
         );
         updateCooldowns(world, myId);
       }
