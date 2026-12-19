@@ -387,7 +387,7 @@ export class CombatEffects {
     size: number,
     duration: number,
     color: number,
-    velocity = new T.Vector3(),
+    velocity?: T.Vector3,
     shotAnchor?: T.Vector3,
     element?: FrontElement,
   ) {
@@ -419,6 +419,32 @@ export class CombatEffects {
       if (farthest < 0) return;
       this.recycle(this.items.splice(farthest, 1)[0]);
     }
+    return this.spawn(
+      kind,
+      x,
+      y,
+      z,
+      size,
+      duration,
+      color,
+      velocity,
+      shotAnchor,
+      element,
+    );
+  }
+
+  private spawn(
+    kind: Effect["kind"],
+    x: number,
+    y: number,
+    z: number,
+    size: number,
+    duration: number,
+    color: number,
+    velocity = new T.Vector3(),
+    shotAnchor?: T.Vector3,
+    element?: FrontElement,
+  ): Effect {
     const flat =
       kind === "ring" || kind === "tatara-crack" || kind === "tatara-wave";
     const soft =
@@ -611,15 +637,15 @@ export class CombatEffects {
       ) {
         // 大型、本人、他者の順。予告や射撃を追い出さない。
         const rims = this.items.filter((item) => item.confirmation);
+        let replace: Effect | undefined;
         if (rims.length >= confirmationLimit) {
-          const replace =
-            ((big || personal) &&
-              rims.find((item) => item.confirmation === "other")) ||
-            (big && rims.find((item) => item.confirmation === "personal"));
+          if (big || personal)
+            replace = rims.find((item) => item.confirmation === "other");
+          if (big && !replace)
+            replace = rims.find((item) => item.confirmation === "personal");
           if (!replace) return;
-          this.retire((item) => item === replace);
         }
-        const rim = this.add(
+        const args = [
           "ring",
           e.x,
           e.y,
@@ -627,8 +653,11 @@ export class CombatEffects {
           big ? 4.2 : 1.32,
           big ? bossRingLife : ringLife,
           flashWhite,
-        );
+        ] as const;
+        // 置換は総数が増えない。新規受付の制限を通さず、新しい輪を確保してから退役させる。
+        const rim = replace ? this.spawn(...args) : this.add(...args);
         if (rim) {
+          if (replace) this.retire((item) => item === replace);
           rim.mesh.geometry = fracture;
           rim.faceCamera = true;
           rim.confirmation = big ? "boss" : personal ? "personal" : "other";
