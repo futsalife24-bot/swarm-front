@@ -552,6 +552,23 @@
  "src/client/screen-transition.css": {
   "#080e13": 1
  },
+ "src/client/sortie-load.css": {
+  "#9ee2cb": 1,
+  "#071419": 1,
+  "#102931": 1,
+  "#8ddac5": 1,
+  "#f7c585": 1,
+  "#f0f7f5": 1,
+  "#d6ebe4": 1,
+  "#081a20": 1,
+  "#263f46": 2,
+  "#4da993": 1,
+  "#a6edd1": 1,
+  "#a3b7bd": 1,
+  "#ffd595": 1,
+  "#b0c4c9": 1,
+  "#122831f5": 1
+ },
  "src/client/stage-clear.css": {
   "#07192315": 1,
   "#030d1899": 1,
@@ -660,6 +677,7 @@
   "#79422f": 1
  },
  "src/client/title-entry.css": {
+  "#e2eeef": 1,
   "#000": 2,
   "#000b": 1,
   "#50e3cd55": 1,

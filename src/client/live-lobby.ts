@@ -79,6 +79,17 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
   frame.id = "live-lobby";
   frame.style.cssText =
     "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:25;pointer-events:auto;visibility:hidden;background:#040911";
+  frame.style.setProperty("-webkit-tap-highlight-color", "transparent");
+  const retry = document.createElement("button");
+  retry.textContent = "ロビーを読み込めませんでした。再試行";
+  retry.style.cssText =
+    "position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;z-index:25";
+  retry.onclick = () => mountLiveLobby(root, options);
+  const failed = () => {
+    if (!home.isConnected || clean.signal.aborted) return;
+    frame.remove();
+    document.body.append(retry);
+  };
   const clean = new AbortController();
   const observer = new MutationObserver(() => {
     if (
@@ -92,10 +103,9 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     observer.disconnect();
     clean.abort();
     frame.remove();
-    legacy.forEach((section) => {
-      section.style.removeProperty("visibility");
-      section.inert = false;
-    });
+    retry.remove();
+    for (const id of ["home-supply", "home-missions", "home-workshop"])
+      controls.querySelector("#" + id)?.remove();
     if (unmount === dispose) unmount = undefined;
   }
   unmount = dispose;
@@ -106,10 +116,8 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
   });
   frame.onload = () => {
     const doc = frame.contentDocument;
-    if (!doc?.documentElement.dataset.lobbyReady || !home.isConnected) {
-      dispose();
-      return;
-    }
+    if (!home.isConnected || clean.signal.aborted) return;
+    if (!doc?.documentElement.dataset.lobbyReady) return failed();
     const set = (selector: string, value: string) =>
       doc.querySelectorAll(selector).forEach((el) => (el.textContent = value));
     const name = () => set("#player-name", playerName() || "未登録");
@@ -219,6 +227,6 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     frame.dataset.ready = "true";
   };
   frame.src = import.meta.env.BASE_URL + "lobby.html";
-  frame.onerror = dispose;
+  frame.onerror = failed;
   document.body.append(frame);
 }

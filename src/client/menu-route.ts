@@ -1,5 +1,5 @@
 import { guardMenuTransitionInput } from "./menu-transition-input";
-import { navigateGameMenu } from "./exit-confirmation";
+import { isGameMenuDestination, navigateGameMenu } from "./exit-confirmation";
 import {
   findMenuCard,
   playMenuCardTransition,
@@ -43,6 +43,12 @@ export function navigateMenu(url: string, card?: MenuRouteCard) {
   } catch {
     // Storage restrictions must never prevent the original navigation.
   }
+  // ゲーム内の往復を端末の戻る履歴に積むと、退出後に古い作戦画面が復元される。
+  const replace = isGameMenuDestination(
+    url,
+    location.href,
+    import.meta.env.BASE_URL,
+  );
   if (card) {
     departingCard = true;
     const release = guardMenuTransitionInput(() => departingCard);
@@ -56,12 +62,12 @@ export function navigateMenu(url: string, card?: MenuRouteCard) {
     const expiry = setTimeout(clear, LIFETIME);
     window.addEventListener("pagehide", clear, { once: true });
     try {
-      navigateGameMenu(url);
+      navigateGameMenu(url, replace);
     } catch (error) {
       clear();
       throw error;
     }
-  } else navigateGameMenu(url);
+  } else navigateGameMenu(url, replace);
 }
 
 export function returnToMenuCard(url: string, id: string) {

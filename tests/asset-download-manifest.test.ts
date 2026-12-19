@@ -289,6 +289,13 @@ describe("事前保存manifestの生成", () => {
       expect(common).not.toContain(`rebuild/upgrades/${id}.svg`);
       expect(common).not.toContain(`rebuild/upgrades/${id}.png`);
     }
+    expect(
+      common.filter((url: string) =>
+        url.startsWith("rebuild/card-art/real34/"),
+      ),
+    ).toHaveLength(102);
+    for (const layer of ["bg", "mid", "fg"])
+      expect(common).toContain(`rebuild/card-art/real34/armor-${layer}.png`);
     expect(common).toContain("rebuild/card-art/frame-normal-v1.webp");
     expect(common).toContain("rebuild/card-art/frame-fusion-v1.webp");
     expect(

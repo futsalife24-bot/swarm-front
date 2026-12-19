@@ -4,6 +4,7 @@ import {
   installMenuNavigation,
   visitCampaignMenu,
 } from "./menu-navigation";
+import { createFrontExit } from "./front-exit";
 import "./boot-screen";
 import { installExitConfirmation } from "./exit-confirmation";
 installExitConfirmation();
@@ -43,6 +44,7 @@ import "./gear-weapon-list.css";
 import "./front.css";
 import "./front-prep-deck.css";
 import "./survival-card.css";
+import { installSurvivalCardParallax } from "./survival-card-parallax";
 import "./front-reward-ui.css";
 import "./front-result-ui.css";
 import { frontResultRewardsMarkup } from "./front-result-ui";
@@ -162,6 +164,7 @@ import {
   resumeRebuildUi,
 } from "./rebuild-ui-state";
 const $ = (id: string) => document.getElementById(id)!;
+installSurvivalCardParallax($("ui"));
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -295,7 +298,8 @@ function setView() {
     observeFusions();
   }
 }
-function leave() {
+const { leave, leaveToHome, leaveForMenu } = createFrontExit(clearRun, home);
+function clearRun() {
   releaseResultWeaponActions();
   loadSerial++;
   pendingSortieRun = "";
@@ -313,7 +317,6 @@ function leave() {
   lastHud = "";
   $("controls").hidden = true;
   $("pause").hidden = true;
-  home();
 }
 function notice(text: string, seconds = 3, duringSelection = false) {
   selectionHint = duringSelection;
@@ -326,18 +329,30 @@ const guide = (key: Parameters<typeof showFirstGuide>[0]) =>
   showFirstGuide(key, sound, (text) =>
     notice(text, 6, key === "card" || key === "fusion"),
   );
+// 旧画面を直接使う開発用の単体確認に限る。通常の生存ルートには生成しない。
+const standalonePreview =
+  import.meta.env.DEV &&
+  location.pathname.endsWith("/front.html") &&
+  !location.search;
 function home() {
+  if (!standalonePreview) return visitCampaignMenu("title");
+  previewHome();
+}
+function recoverRewards() {
+  try {
+    recoverFrontCampaignRewards(localStorage);
+    return "";
+  } catch (error) {
+    return (error as Error).message;
+  }
+}
+function previewHome() {
   cancelOperationCue();
   document.body.classList.remove("playtest");
   screen = "home";
   document.body.dataset.screen = "title";
   const progress = readFrontProgress(progressStorage);
-  let recoveryError = "";
-  try {
-    recoverFrontCampaignRewards(localStorage);
-  } catch (error) {
-    recoveryError = (error as Error).message;
-  }
+  const recoveryError = recoverRewards();
   const campaign = readFrontCampaign(progressStorage);
   $("ui").innerHTML = homeMarkup({
     stage: STAGES[nextCampaignStage(campaign.save) - 1],
@@ -490,6 +505,7 @@ function prep(coop = false) {
       initializeProgress("normal", localStorage);
   } catch (error) {
     notice((error as Error).message, 5);
+    if (!$("ui").childElementCount) home();
     return;
   }
   document.body.classList.add("playtest");
@@ -550,7 +566,7 @@ function weaponPrep(coop: boolean) {
         prep(coop);
       };
     });
-  $("front-back").onclick = coop ? leave : home;
+  $("front-back").onclick = coop ? leaveToHome : home;
   $("front-base").onclick = () => base(() => prep(coop));
   if (!coop) {
     $("front-mode").onchange = () => {
@@ -1358,8 +1374,8 @@ function paintOverlay() {
     $("front-leave-cancel").onclick = () => exitDialog.close();
     $("front-leave-confirm").onclick = () => {
       exitDialog.close();
-      leave();
       void sound.say("retire-ack");
+      leave();
     };
     if (localRun?.fusion && localRun.mode === "survival" && world.time >= 60) {
       const back = document.createElement("button");
@@ -1482,8 +1498,10 @@ function paintOverlay() {
         $("front-retry-save").focus();
         return;
       }
-      leave();
-      proceed();
+      leaveForMenu(() => {
+        screen = "home";
+        proceed();
+      });
     });
     if (survivalResult)
       releaseResultWeaponActions = bindResultWeaponActions(
@@ -1888,6 +1906,9 @@ installLandscapeGuard(() => {
 installMenuNavigation($("ui"), {
   back: home,
   go: (destination, source) => {
+    // 戦果から開くダイアログも閉じた先が共通ロビーになるようにする。
+    if (screen === "home" && !standalonePreview && destination !== "gear")
+      return visitCampaignMenu(destination, source);
     if (destination === "report")
       return openFrontBestiary(progressStorage, sound.effectsVolume, sound);
     if (destination === "settings") {
@@ -1924,8 +1945,16 @@ startWithSaveWriter(async () => {
   }
   frontLoadout = readModeLoadout();
   placeControls(settings.layout);
-  home();
   const navigation = new URL(location.href).searchParams;
+  const invitation = navigation.get("frontRoom");
+  const invited = invitation && validRoomId(normalizeRoomId(invitation));
+  if (standalonePreview) previewHome();
+  else {
+    const error = recoverRewards() || campaignBootError;
+    if (error) notice(error, 6);
+    if (!invited && !["cards", "solo", "coop"].some((key) => navigation.get(key) === "1"))
+      return navigateMenu(import.meta.env.BASE_URL + (navigation.get("base") === "1" ? "?base=1" : ""));
+  }
   if (navigation.get("cards") === "1") {
     base(() =>
       returnToMenuCard(import.meta.env.BASE_URL + "?base=1", "menu-survival"),
@@ -1935,8 +1964,7 @@ startWithSaveWriter(async () => {
       panel.setAttribute("data-menu-card-destination", "menu-survival");
   } else if (navigation.get("solo") === "1") prep();
   else if (navigation.get("coop") === "1") rooms();
-  const invitation = new URL(location.href).searchParams.get("frontRoom");
-  if (invitation && validRoomId(normalizeRoomId(invitation))) {
+  if (invited) {
     rooms();
     ($("room-id") as HTMLInputElement).value = invitation;
     notice("招待先を確認し、参加を押してください", 5);
