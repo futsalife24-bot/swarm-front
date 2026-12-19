@@ -1,3 +1,11 @@
+## 2026-12-19　ロビー背景「青緑・水墨」を既存Workerへ公開（PR #568）
+
+- [PR #568](https://github.com/futsalife24-bot/swarm-front/pull/568) のhead `817260086a53bd44fc642b31eb611bc009828874` を通常マージ。公開元mainは `767774675c77bee7966a30f93df2cbf9c307babe`。既存4テーマに青緑・水墨を同列で追加し、初期値sunsetを維持。完成WebP4枚は無加工で配置。
+- `foundry-movement` の30秒時間切れは作業ブランチ・素のmainの単独実行で再現せず、全件の追加実行でも通過。関連38件・型検査・本番ビルド・Worker予行は成功。全件2,502件中2,497件成功、既知5件のみ失敗。
+- 既存Worker Version `76c1f050-acef-4b39-bc6d-534cce8e5925` が100%配信。トップ・health・入口JS・新WebP4枚を実HTTPで確認し、入口JSと4枚のサイズ・SHAは最終ビルドに一致。
+- 本番Chrome 844×390・1024×768・1280×800で青緑と水墨のURL指定、両テーマボタン、6ボタン、カメラ情報、上下のフィットを確認。15枚撮影、ページエラー0件。実スマートフォンの描画・タッチと長時間負荷は未確認。
+- 公開後に別タスクのPR #567がmainを `3db28df481dce4cde0a1ab2861e1d3a1158004ed` へ進めた。今回のWorker公開元は上記 `76777467`。詳細記録: `C:/Users/futsa/bibi-bridge/outbox/swarm-lobby-theme-20261219c-results.md`、画像と生ログ: `C:/Users/futsa/bibi-bridge/outbox/swarm-lobby-theme-20261219c/`。作業場所: `C:/Users/futsa/bibi-bridge/work/swarm-lobby-theme-20261219b/game` と `C:/Users/futsa/bibi-bridge/work/swarm-lobby-theme-20261219c/main-origin`。
+
 ## 2026-12-19　三択カード34種を既存Workerへ公開
 
 - [PR #563](https://github.com/futsalife24-bot/swarm-front/pull/563) の通常マージ後main `cc32a039f9de17079aec2949c05ac40b27c9c8c5` を固定して公開。最初の新規cloneが停滞したため、既存組み込みリポジトリからfetchと別worktreeを作成。元ブランチとソースコードは変更していない。
