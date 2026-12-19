@@ -5,6 +5,8 @@ export const ENVIRONMENT_PREFERENCES_KEY =
 export const FRONT_SETTINGS_KEY = "swarm-front-rebuild-settings-v1";
 export const PLAYTEST_PREFERENCES_KEY = "swarm-front-playtest-preferences-v1";
 
+export type GameFeelLevel = "subtle" | "standard" | "strong";
+
 export interface EnvironmentPreferences {
   sensitivity: number;
   fireSensitivity: number;
@@ -17,6 +19,14 @@ export interface EnvironmentPreferences {
   frameRate: 30 | 60;
   mapRotates: boolean;
   damageNumbers: "self" | "all" | "off";
+  killParticles: GameFeelLevel;
+  damageMotion: GameFeelLevel;
+  comboMotion: GameFeelLevel;
+  hitFlash: GameFeelLevel;
+  levelUpEffect: GameFeelLevel;
+  buddySquash: GameFeelLevel;
+  landingDust: GameFeelLevel;
+  predictionLine: GameFeelLevel;
 }
 
 export const defaultEnvironmentPreferences = (): EnvironmentPreferences => ({
@@ -31,6 +41,14 @@ export const defaultEnvironmentPreferences = (): EnvironmentPreferences => ({
   frameRate: 60,
   mapRotates: false,
   damageNumbers: "self",
+  killParticles: "standard",
+  damageMotion: "standard",
+  comboMotion: "standard",
+  hitFlash: "standard",
+  levelUpEffect: "standard",
+  buddySquash: "standard",
+  landingDust: "standard",
+  predictionLine: "standard",
 });
 
 export function parseEnvironmentPreferences(
@@ -48,7 +66,19 @@ export function parseEnvironmentPreferences(
     ![0.65, 1].includes(p.quality) ||
     ![30, 60].includes(p.frameRate) ||
     ![undefined, true, false].includes(p.mapRotates) ||
-    ![undefined, "self", "all", "off"].includes(p.damageNumbers)
+    ![undefined, "self", "all", "off"].includes(p.damageNumbers) ||
+    [
+      "killParticles",
+      "damageMotion",
+      "comboMotion",
+      "hitFlash",
+      "levelUpEffect",
+      "buddySquash",
+      "landingDust",
+      "predictionLine",
+    ].some(
+      (key) => ![undefined, "subtle", "standard", "strong"].includes(p[key]),
+    )
   )
     throw new Error("描画・ジャイロ設定が破損しています。");
   return Object.fromEntries(
@@ -68,6 +98,32 @@ export const environmentPreferencesFromSave = (save: Save) =>
       fireSensitivity: save.fireSensitivity ?? save.sensitivity,
     }),
   );
+
+/** Coop progress does not store game-feel settings; keep the shared values on a settings write. */
+export function environmentPreferencesForCoopWrite(
+  save: Save,
+  storage: StorageAccess = localStorage,
+): EnvironmentPreferences {
+  const value = environmentPreferencesFromSave(save);
+  let current = value;
+  try {
+    current = loadEnvironmentPreferences(storage, value).value;
+  } catch {
+    // A broken shared value must not prevent a settings write from repairing it.
+  }
+  for (const key of [
+    "killParticles",
+    "damageMotion",
+    "comboMotion",
+    "hitFlash",
+    "levelUpEffect",
+    "buddySquash",
+    "landingDust",
+    "predictionLine",
+  ] as const)
+    value[key] = current[key];
+  return value;
+}
 
 /** No timestamps exist on legacy keys. Front wins a conflict, then base, then old Save. */
 export function loadEnvironmentPreferences(

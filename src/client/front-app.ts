@@ -1435,7 +1435,7 @@ function paintOverlay() {
     ui.innerHTML =
       '<section class="pause-card field-panel rebuild-panel" role="status">部隊が代償カードを選択中</section>';
   } else if (levelUp) {
-    ui.innerHTML = frontLevelUpMarkup();
+    ui.innerHTML = frontLevelUpMarkup(settings.snapshot().levelUpEffect);
     sound.announce("levelup", `${world.run}:levelup:${info.picks}`);
   } else if (info.phase === "selection" && offer) {
     // G12: 初めてのカード3択。G13: 融合が初めて候補に出た。

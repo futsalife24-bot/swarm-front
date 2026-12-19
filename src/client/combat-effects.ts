@@ -9,6 +9,8 @@ import type {
 } from "../shared/front-combat";
 import type { Event, Projectile, World } from "../shared/game";
 import { pixelImpactTextures } from "./pixel-impact";
+import type { GameFeelLevel } from "./environment-preferences";
+import { gameFeelScale, landingDustValues } from "./game-feel-settings";
 import { pixelDustTexture, pixelFireTexture } from "./pixel-particles";
 import { pixelFxFrame } from "./pixelfx-atlas";
 import type { BuddyVisuals } from "./buddy-visuals";
@@ -275,6 +277,8 @@ const decoration = new Set<Effect["kind"]>([
 
 /** Short-lived, bounded visual effects; combat damage remains in shared/game. */
 export class CombatEffects {
+  hitFlash: GameFeelLevel = "standard";
+  landingDust: GameFeelLevel = "standard";
   items: Effect[] = [];
   private buddySkills?: BuddySkillEffects;
   private spare: Effect[] = [];
@@ -759,7 +763,15 @@ export class CombatEffects {
       return;
     }
     if (e.type === "hit" && !e.guard && (e.amount ?? 0) > 0) {
-      const hit = this.add("impact", e.x, e.y, e.z, 0.9, 0.2, 0xffffff);
+      const hit = this.add(
+        "impact",
+        e.x,
+        e.y,
+        e.z,
+        0.9 * gameFeelScale(this.hitFlash),
+        0.2,
+        0xffffff,
+      );
       if (hit && e.enemyKind && hasImpactPose(e.enemyKind))
         hit.towardCamera = 1.25;
     }
@@ -790,7 +802,12 @@ export class CombatEffects {
       this.add("spark", x, y + 0.78, z, 0.17, 0.18, 0xffedc8);
       this.add("tatara-wave", x, y + 0.1, z, 2.45, 0.42, 0xffbd76);
       this.add("ring", x, y + 0.16, z, 1.75, 0.3, 0xffe0a0);
-      const puffs = this.detail < 0.9 ? 3 : 5;
+      const dust = landingDustValues(
+        this.detail,
+        this.landingDust,
+        this.reduced,
+      );
+      const puffs = dust.count;
       for (let i = 0; i < puffs; i++) {
         const a = angle + i * 2.4;
         const dx = Math.cos(a),
@@ -800,7 +817,7 @@ export class CombatEffects {
           x + dx * 0.91,
           y + 0.31,
           z + dz * 0.91,
-          0.4,
+          dust.size,
           0.54,
           0xc39b83,
           new T.Vector3(dx * 1.6, 0.85, dz * 1.6),

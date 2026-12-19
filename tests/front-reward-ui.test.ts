@@ -32,6 +32,9 @@ it("初回はカットインなし、XP選択では0.8秒後にカードへ進�
   v.phase = "combat";
   expect(frontLevelUpActive(v, 12)).toBe(false);
   expect(frontLevelUpMarkup()).not.toContain("data-card");
+  expect(frontLevelUpMarkup()).toContain('data-feel="standard"');
+  expect(frontLevelUpMarkup("subtle")).toContain('data-feel="subtle"');
+  expect(frontLevelUpMarkup("strong")).toContain('data-feel="strong"');
 });
 it("宝箱カードは選択操作を持たず、取得前後の段階を表示する", () => {
   const v = view();

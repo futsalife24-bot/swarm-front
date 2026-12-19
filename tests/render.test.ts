@@ -122,6 +122,39 @@ it("uses a short moving bullet, bounds the blast ring and releases finished effe
   expect(scene.children).toHaveLength(0);
 });
 
+it("命中impactとタタラ着地煙は選択した強さでだけ生成値が変わる", () => {
+  const fx = new CombatEffects(new T.Scene());
+  const hit = { id: 1, type: "hit" as const, x: 0, y: 0, z: 0, amount: 1 };
+  fx.event(hit);
+  expect(fx.items.find((item) => item.kind === "impact")?.size).toBe(0.9);
+  fx.clear();
+  fx.hitFlash = "strong";
+  fx.event(hit);
+  expect(fx.items.find((item) => item.kind === "impact")?.size).toBeCloseTo(
+    1.35,
+  );
+  fx.clear();
+  const landing = {
+    id: 2,
+    type: "burst" as const,
+    x: 0,
+    y: 0,
+    z: 0,
+    buddyEffect: "fire" as const,
+  };
+  fx.event(landing, undefined, undefined, { kind: "tatara" });
+  expect(fx.items.filter((item) => item.kind === "pixel-smoke")).toHaveLength(
+    5,
+  );
+  fx.clear();
+  fx.landingDust = "subtle";
+  fx.event(landing, undefined, undefined, { kind: "tatara" });
+  expect(fx.items.filter((item) => item.kind === "pixel-smoke")).toHaveLength(
+    3,
+  );
+  fx.clear();
+});
+
 it("reuses expired visual effects and releases pooled materials when clearing", () => {
   const scene = new T.Scene(),
     fx = new CombatEffects(scene);
