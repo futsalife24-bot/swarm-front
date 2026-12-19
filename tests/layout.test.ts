@@ -1,4 +1,5 @@
 import { afterEach, it, expect, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   defaultLayout,
   parseLayout,
@@ -10,6 +11,39 @@ import {
   placeControls,
 } from "../src/client/layout";
 afterEach(() => vi.unstubAllGlobals());
+it("keeps the PC help above the default pause control, including the bottom safe area", () => {
+  const css = readFileSync(
+    new URL("../src/style.css", import.meta.url),
+    "utf8",
+  );
+  const helpRule = css.match(/\.pc-help\s*\{([^}]*)\}/s)?.[1];
+  const baseBottom = Number(
+    helpRule?.match(
+      /bottom:\s*calc\((\d+)px\s*\+\s*env\(safe-area-inset-bottom\)\)/,
+    )?.[1],
+  );
+  expect(baseBottom).toBeGreaterThan(0);
+  for (const [width, height] of [
+    [640, 280],
+    [844, 320],
+    [844, 390],
+    [1280, 720],
+  ]) {
+    for (const bottomInset of [0, 6]) {
+      const pause = resolveLayout(defaultLayout(), width, height, {
+        left: 16,
+        right: 8,
+        top: 0,
+        bottom: bottomInset,
+      }).find((rect) => rect.id === "pause")!;
+      const helpBottom = height - baseBottom - bottomInset;
+      expect(
+        helpBottom,
+        `${width}x${height}, bottom inset ${bottomInset}`,
+      ).toBeLessThan(pause.top);
+    }
+  }
+});
 it("keeps default controls visible, separated and below information at short landscape sizes", () => {
   for (const [w, h] of [
     [640, 280],
