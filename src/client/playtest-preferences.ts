@@ -14,6 +14,7 @@ import type { Controls } from "./input";
 import type { Sound } from "./audio";
 import type { Renderer } from "./render";
 import type { Minimap } from "./minimap";
+import { applyGameFeelPreferences } from "./game-feel-settings";
 
 type Preferences = EnvironmentPreferences;
 export function createPlaytestPreferences(
@@ -41,6 +42,7 @@ export function createPlaytestPreferences(
     view.frameRate = value.frameRate ?? 60;
     view.mapAssets.setQuality(value.quality);
     view.damageNumbers = value.damageNumbers ?? "self";
+    applyGameFeelPreferences(view, value);
     minimap.rotates = value.mapRotates === true;
     view.resize();
   };
@@ -62,7 +64,20 @@ export function createPlaytestPreferences(
         step = 0.1,
       ) =>
         `<label class="setting-row"><span class="setting-name">${label}</span><span class="setting-control"><input data-preference="${key}" aria-label="${label}" type="range" min="${min}" max="${max}" step="${step}" value="${value[key]}"><output>${displayValue(key, value[key])}</output></span></label>`;
-      body.innerHTML = `<p class="settings-status" role="status"></p><div class="settings-content settings-columns"><section id="settings-preferences" aria-labelledby="preferences-heading"><h3 id="preferences-heading">環境設定</h3>${range("sensitivity", "視点感度")}${range("fireSensitivity", "射撃ボタンの視点感度")}<label class="setting-row"><span class="setting-name">ジャイロ</span><span class="setting-control"><button id="pt-gyro" role="switch" aria-checked="${value.gyroEnabled}">${value.gyroEnabled ? "オン" : "オフ"}</button></span></label>${range("gyroSensitivity", "ジャイロ感度")}${range("volume", "全体音量", 0, 1, 0.05)}${range("bgmVolume", "BGM音量", 0, 1, 0.05)}${range("seVolume", "SE音量", 0, 1, 0.05)}<label class="setting-row"><span class="setting-name">描画品質</span><span class="setting-control"><select data-preference="quality"><option value="1">標準</option><option value="0.65">軽量</option></select></span></label><label class="setting-row"><span class="setting-name">描画上限</span><span class="setting-control"><select data-preference="frameRate" aria-label="描画上限"><option value="60">60fps（なめらか）</option><option value="30">30fps（省電力）</option></select></span></label><label class="setting-row"><span class="setting-name">動きを抑える</span><span class="setting-control"><button id="pt-reduced-motion" role="switch" aria-label="動きを抑える" aria-checked="${getMenuReducedMotion()}">${getMenuReducedMotion() ? "オン" : "オフ"}</button></span></label><label class="setting-row"><span class="setting-name">ミニマップ</span><span class="setting-control"><select data-preference="mapRotates"><option value="false">北を上に固定</option><option value="true">視点に合わせて回す</option></select></span></label><label class="setting-row"><span class="setting-name">ダメージ表示</span><span class="setting-control"><select data-preference="damageNumbers"><option value="self">自分のみ</option><option value="all">味方も表示</option><option value="off">表示しない</option></select></span></label><button id="pt-layout">操作ボタンの配置</button></section><section id="settings-save" aria-labelledby="save-heading"><h3 id="save-heading">メニュー</h3></section></div>`;
+      const feel = (
+        key:
+          | "killParticles"
+          | "damageMotion"
+          | "comboMotion"
+          | "hitFlash"
+          | "levelUpEffect"
+          | "buddySquash"
+          | "landingDust"
+          | "predictionLine",
+        label: string,
+      ) =>
+        `<label class="setting-row"><span class="setting-name">${label}</span><span class="setting-control"><select data-preference="${key}" aria-label="${label}"><option value="subtle">控えめ</option><option value="standard">標準</option><option value="strong">強め</option></select></span></label>`;
+      body.innerHTML = `<p class="settings-status" role="status"></p><div class="settings-content settings-columns"><section id="settings-preferences" aria-labelledby="preferences-heading"><h3 id="preferences-heading">環境設定</h3>${range("sensitivity", "視点感度")}${range("fireSensitivity", "射撃ボタンの視点感度")}<label class="setting-row"><span class="setting-name">ジャイロ</span><span class="setting-control"><button id="pt-gyro" role="switch" aria-checked="${value.gyroEnabled}">${value.gyroEnabled ? "オン" : "オフ"}</button></span></label>${range("gyroSensitivity", "ジャイロ感度")}${range("volume", "全体音量", 0, 1, 0.05)}${range("bgmVolume", "BGM音量", 0, 1, 0.05)}${range("seVolume", "SE音量", 0, 1, 0.05)}<label class="setting-row"><span class="setting-name">描画品質</span><span class="setting-control"><select data-preference="quality"><option value="1">標準</option><option value="0.65">軽量</option></select></span></label><label class="setting-row"><span class="setting-name">描画上限</span><span class="setting-control"><select data-preference="frameRate" aria-label="描画上限"><option value="60">60fps（なめらか）</option><option value="30">30fps（省電力）</option></select></span></label><label class="setting-row"><span class="setting-name">動きを抑える</span><span class="setting-control"><button id="pt-reduced-motion" role="switch" aria-label="動きを抑える" aria-checked="${getMenuReducedMotion()}">${getMenuReducedMotion() ? "オン" : "オフ"}</button></span></label><label class="setting-row"><span class="setting-name">ミニマップ</span><span class="setting-control"><select data-preference="mapRotates"><option value="false">北を上に固定</option><option value="true">視点に合わせて回す</option></select></span></label><label class="setting-row"><span class="setting-name">ダメージ表示</span><span class="setting-control"><select data-preference="damageNumbers"><option value="self">自分のみ</option><option value="all">味方も表示</option><option value="off">表示しない</option></select></span></label><div class="game-feel-grid" role="group" aria-label="演出の強さ">${feel("killParticles", "飛散片")}${feel("damageMotion", "数字の動き")}${feel("comboMotion", "連続撃破")}${feel("hitFlash", "ヒットフラッシュ")}${feel("levelUpEffect", "レベルアップ")}${feel("buddySquash", "バディ変形")}${feel("landingDust", "着地の煙")}${feel("predictionLine", "敵予告線")}</div><button id="pt-layout">操作ボタンの配置</button></section><section id="settings-save" aria-labelledby="save-heading"><h3 id="save-heading">メニュー</h3></section></div>`;
       const status = d.querySelector<HTMLElement>(".settings-status")!;
       status.textContent = loadError || "変更はこの端末に自動保存されます。";
       mountControlVoiceVolume(
@@ -96,8 +111,18 @@ export function createPlaytestPreferences(
           const next =
             key === "mapRotates"
               ? el.value === "true"
-              : key === "damageNumbers"
-                ? (el.value as Preferences["damageNumbers"])
+              : [
+                    "damageNumbers",
+                    "killParticles",
+                    "damageMotion",
+                    "comboMotion",
+                    "hitFlash",
+                    "levelUpEffect",
+                    "buddySquash",
+                    "landingDust",
+                    "predictionLine",
+                  ].includes(key)
+                ? (el.value as Preferences[typeof key])
                 : Number(el.value);
           if (!update({ ...value, [key]: next })) el.value = String(value[key]);
           const output = el.parentElement?.querySelector("output");

@@ -2687,6 +2687,20 @@ body .settings-columns #settings-preferences .setting-row {
   grid-template-columns: minmax(145px, 0.9fr) minmax(0, 1.25fr);
   gap: 2px 12px;
 }
+body #settings-preferences .game-feel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+body .settings-columns #settings-preferences .game-feel-grid .setting-row {
+  grid-template-columns: minmax(0, 1fr) 92px;
+  gap: 4px;
+  min-width: 0;
+}
+body #settings-preferences .game-feel-grid .setting-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 body .menu-dialog .settings-status {
   margin: 0 0 8px;
   font-size: 11px;
@@ -2695,6 +2709,9 @@ body .menu-dialog:has(.settings-columns) .reading-guide {
   display: none;
 }
 @media (orientation: portrait), (max-width: 520px) {
+  body #settings-preferences .game-feel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   body .is-full-height-dialog:has(.settings-columns) .menu-dialog-body {
     overflow-y: auto;
   }

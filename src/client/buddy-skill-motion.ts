@@ -1,4 +1,6 @@
 import type { BuddyKind } from "./buddy-assets";
+import type { GameFeelLevel } from "./environment-preferences";
+import { gameFeelMotionScale } from "./game-feel-settings";
 import {
   BUDDY_COMBAT,
   buddyChargeState,
@@ -41,6 +43,7 @@ export function sampleBuddySkillPose(
   state: BuddySkillMotionState | undefined,
   time: number,
   reducedMotion = false,
+  squashLevel: GameFeelLevel = "standard",
 ): BuddySkillPose {
   const pose: BuddySkillPose = {
     casting: false,
@@ -59,7 +62,9 @@ export function sampleBuddySkillPose(
     : 0;
   const start = state.skillStartedAt ?? -1;
   const impact = state.skillImpactAt ?? -1;
-  const strength = reducedMotion ? 0.25 : 1;
+  const strength =
+    (reducedMotion ? 0.25 : 1) *
+    gameFeelMotionScale(squashLevel, reducedMotion);
   if (
     Number.isFinite(start) &&
     Number.isFinite(impact) &&

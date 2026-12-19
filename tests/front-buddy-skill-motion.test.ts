@@ -22,6 +22,17 @@ const rest = {
 };
 
 describe("バディ発動の絶対時刻モーション", () => {
+  it("変形の強さだけを変え、跳躍と抑制モードの上限を守る", () => {
+    const standard = sampleBuddySkillPose("tatara", cast, 10.08);
+    const subtle = sampleBuddySkillPose("tatara", cast, 10.08, false, "subtle");
+    const strong = sampleBuddySkillPose("tatara", cast, 10.08, false, "strong");
+    expect(subtle.scaleY).toBeGreaterThan(standard.scaleY);
+    expect(strong.scaleY).toBeLessThan(standard.scaleY);
+    expect(subtle.jump).toBe(standard.jump);
+    expect(sampleBuddySkillPose("tatara", cast, 10.35, true, "strong")).toEqual(
+      sampleBuddySkillPose("tatara", cast, 10.35, true),
+    );
+  });
   it("タタラは屈んでから跳び、衝撃より前に頂点を越えて接地する", () => {
     const crouch = sampleBuddySkillPose("tatara", cast, 10.08);
     expect(crouch.jump).toBe(0);

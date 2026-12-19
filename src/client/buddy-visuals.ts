@@ -12,6 +12,7 @@ import {
   type BuddyPoint,
 } from "./buddy-follow";
 import { sampleBuddySkillPose } from "./buddy-skill-motion";
+import type { GameFeelLevel } from "./environment-preferences";
 import {
   buddySkillNumbers,
   type BuddyCombatEntry,
@@ -102,6 +103,7 @@ function reducedMotionReader() {
 }
 /** 外観のみ。所有者の位置は実World／既存兵士描画を参照し、戦闘・保存を変更しない。 */
 export class BuddyVisuals {
+  squashLevel: GameFeelLevel = "standard";
   readonly entries = new Map<string, Entry>();
   private run = "";
   private disposed = false;
@@ -324,6 +326,7 @@ export class BuddyVisuals {
         reviewMotion ? undefined : authoritative,
         world.time,
         reducedMotion,
+        this.squashLevel,
       );
       const before = e.position;
       // 発動中は権威側で固定した地点へ合わせ、補間の残りで横滑りさせない。

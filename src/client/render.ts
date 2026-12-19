@@ -1,6 +1,13 @@
 import { FRONT_TRADEOFFS, hasFrontTradeoff } from "../shared/front-tradeoffs";
 import { FrontEnemyMotion } from "./front-enemy-motion";
 import { CombatFeedback } from "./combat-feedback";
+import {
+  gameFeelMotionScale,
+  hitFlashColor,
+  killParticleCount,
+  predictionOpacity,
+} from "./game-feel-settings";
+import type { GameFeelLevel } from "./environment-preferences";
 import { applyGroundedRecoil, impactPulse } from "./combat-reaction";
 import { EnemyGait } from "./enemy-gait";
 import { BuddyVisuals } from "./buddy-visuals";
@@ -230,8 +237,7 @@ export function poseSoldier(
 }
 const lowBudget = 120,
   fullBudget = 180;
-const debrisCount = 4,
-  debrisLimit = 100,
+const debrisLimit = 100,
   debrisLife = 0.45;
 
 export class Renderer {
@@ -262,7 +268,7 @@ export class Renderer {
     ambient: number;
     sun: number;
   };
-  private buddies?: BuddyVisuals;
+  buddies?: BuddyVisuals;
   private buddyPreparationRun = "";
   async prepareBuddies(world: World) {
     if (
@@ -276,6 +282,7 @@ export class Renderer {
       return;
     this.buddyPreparationRun = world.run;
     this.buddies ??= new BuddyVisuals(this.scene);
+    this.buddies.squashLevel = this.buddySquash;
     await this.buddies.prepare(world, this.players);
   }
   cancelBuddyPreparation(world: World) {
@@ -414,6 +421,9 @@ export class Renderer {
     angle?: number;
   }[] = [];
   combat = new CombatEffects(this.scene);
+  hitFlash: GameFeelLevel = "standard";
+  buddySquash: GameFeelLevel = "standard";
+  predictionLine: GameFeelLevel = "standard";
   spawnEffects = new EnemySpawnEffects(this.scene);
   lastEvent = 0;
   run = "";
@@ -459,6 +469,9 @@ export class Renderer {
   onSound: (type: string) => void = () => {};
   // "self" shows only your own hits; four players' numbers at once bury the fight.
   damageNumbers: "self" | "all" | "off" = "self";
+  killParticles: GameFeelLevel = "standard";
+  damageMotion: GameFeelLevel = "standard";
+  comboMotion: GameFeelLevel = "standard";
   damageLayer = document.getElementById("damage")!;
   // Pooled: a rifle lands about eight hits a second and churning nodes is worse
   // than keeping a few dozen around.
@@ -530,7 +543,14 @@ export class Renderer {
       }
       const age = 1 - f.life / 0.75;
       const v = this.damageProjection
-        .set(f.x, f.y + age * 1.4, f.z)
+        .set(
+          f.x,
+          f.y +
+            age *
+              1.4 *
+              gameFeelMotionScale(this.damageMotion, this.combat.reduced),
+          f.z,
+        )
         .project(this.camera);
       if (v.z > 1) {
         f.screenX = NaN;
@@ -1659,19 +1679,19 @@ export class Renderer {
               : undefined,
             crawlerAttacking ? 0 : impact,
           );
+          const normalColor =
+            (e.fabrication ?? 0) > 0
+              ? 0x65edff
+              : e.wind > 0
+                ? e.kind === "hornet" && e.wind > 0.4
+                  ? 0xffce68
+                  : 0xff8866
+                : 0xffffff;
           mesh.setColorAt(
             n++,
-            new T.Color(
-              e.hurt > 0
-                ? 0xffe8b0
-                : (e.fabrication ?? 0) > 0
-                  ? 0x65edff
-                  : e.wind > 0
-                    ? e.kind === "hornet" && e.wind > 0.4
-                      ? 0xffce68
-                      : 0xff8866
-                    : 0xffffff,
-            ),
+            e.hurt > 0
+              ? hitFlashColor(normalColor, this.hitFlash)
+              : new T.Color(normalColor),
           );
           if (e.segments) {
             let previous = e;
@@ -1712,7 +1732,9 @@ export class Renderer {
               );
               (front ? mesh : this.bossBody).setColorAt(
                 front ? n++ : bodyCount++,
-                new T.Color(e.hurt > 0 ? 0xffe8b0 : 0xc98f6a),
+                e.hurt > 0
+                  ? hitFlashColor(0xc98f6a, this.hitFlash)
+                  : new T.Color(0xc98f6a),
               );
               previous = { ...e, ...segment };
             }
@@ -1883,6 +1905,14 @@ export class Renderer {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
       this.aimWarnings.count = ai;
+      (this.aimWarnings.material as T.MeshBasicMaterial).opacity =
+        predictionOpacity(0.7, this.predictionLine);
+      (this.houndWarnings.material as T.MeshBasicMaterial).opacity =
+        predictionOpacity(0.3, this.predictionLine);
+      (this.rings.material as T.MeshBasicMaterial).opacity = predictionOpacity(
+        0.75,
+        this.predictionLine,
+      );
       syncDynamicInstances(this.aimWarnings);
       if (this.aimWarnings.instanceColor)
         this.aimWarnings.instanceColor.needsUpdate = true;
@@ -2040,7 +2070,8 @@ export class Renderer {
         if (e.type === "kill") {
           for (
             let n = 0;
-            n < debrisCount && this.effects.length < debrisLimit;
+            n < killParticleCount(this.killParticles, this.combat.reduced) &&
+            this.effects.length < debrisLimit;
             n++
           )
             this.effects.push({
@@ -2166,7 +2197,7 @@ export class Renderer {
     syncDynamicInstances(this.particles);
     this.effects = this.effects.filter((e) => e.life > 0);
     this.drawDamage(dt);
-    this.feedback.draw(this.damageLayer, reduced);
+    this.feedback.draw(this.damageLayer, reduced, this.comboMotion);
     for (const [kind, debug] of this.enemyGlbDebug)
       debug.sync(this.enemies.get(kind as Enemy["kind"])!);
     this.houndDebug?.sync(
@@ -2204,6 +2235,7 @@ export class Renderer {
       if (!w || w.run !== this.buddyPreparationRun)
         this.buddyPreparationRun = "";
       this.buddies ??= new BuddyVisuals(this.scene);
+      this.buddies.squashLevel = this.buddySquash;
       this.buddies.update(
         w,
         Object.entries(w?.buddies?.entries ?? {}).map(([owner, b]) => ({

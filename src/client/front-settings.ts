@@ -63,6 +63,9 @@ export function parseFrontPreferences(raw: string | null): FrontPreferences {
 }
 
 export class FrontSettings {
+  snapshot() {
+    return this.preferences.snapshot();
+  }
   opened = false;
   layout = defaultLayout();
   private layoutWarning = "";

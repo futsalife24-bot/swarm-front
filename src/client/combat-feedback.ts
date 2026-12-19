@@ -1,6 +1,8 @@
 import type { Event, World } from "../shared/game";
 import { getAdvanceBuddyView } from "./buddy-presentation";
 import { CombatStreak, STREAK_WINDOW, streakTier } from "./combat-streak";
+import { gameFeelMotionScale } from "./game-feel-settings";
+import type { GameFeelLevel } from "./environment-preferences";
 import "./combat-feedback.css";
 
 export class CombatFeedback {
@@ -81,7 +83,11 @@ export class CombatFeedback {
   private combo?: HTMLElement;
   private value?: HTMLElement;
   private assist?: HTMLElement;
-  draw(layer: HTMLElement | null, reduced: boolean) {
+  draw(
+    layer: HTMLElement | null,
+    reduced: boolean,
+    comboMotion: GameFeelLevel = "standard",
+  ) {
     const mark = this.mark;
     const tier = streakTier(this.streak);
     if (!layer || (!mark && !tier && !this.support)) {
@@ -128,7 +134,7 @@ export class CombatFeedback {
       combo.style.opacity = String(Math.min(1, (STREAK_WINDOW - elapsed) * 3));
       combo.style.transform = reduced
         ? ""
-        : `scale(${1 + Math.max(0, 1 - elapsed / 0.18) ** 2 * 0.16})`;
+        : `scale(${1 + Math.max(0, 1 - elapsed / 0.18) ** 2 * 0.16 * gameFeelMotionScale(comboMotion, reduced)})`;
     }
     assist.hidden = !this.support;
     if (this.support && assist.dataset.name !== this.support) {

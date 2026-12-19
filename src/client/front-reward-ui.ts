@@ -7,6 +7,7 @@ import {
   frontTradeoffCardView,
 } from "./front-upgrade-ui";
 import { renderSurvivalCardL } from "./survival-card";
+import type { GameFeelLevel } from "./environment-preferences";
 
 /** 再抽選・再接続では同じ演出を最初からやり直さない。 */
 export function frontLevelUpActive(view: FrontRunView, now: number) {
@@ -18,8 +19,8 @@ export function frontLevelUpActive(view: FrontRunView, now: number) {
   );
 }
 
-export const frontLevelUpMarkup = () =>
-  '<section class="front-level-up" role="status" aria-label="レベルアップ。強化カードを表示します"><span class="front-level-line" aria-hidden="true"></span><small>レベルアップ</small><strong>LEVEL UP</strong><p>強化カードを選択</p></section>';
+export const frontLevelUpMarkup = (level: GameFeelLevel = "standard") =>
+  `<section class="front-level-up" data-feel="${level}" role="status" aria-label="レベルアップ。強化カードを表示します"><span class="front-level-line" aria-hidden="true"></span><small>レベルアップ</small><strong>LEVEL UP</strong><p>強化カードを選択</p></section>`;
 
 type TreasureUpgradeReward = Extract<
   NonNullable<FrontRunView["treasure"]>["reward"],

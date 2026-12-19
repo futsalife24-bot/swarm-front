@@ -45,9 +45,11 @@ import {
 import { prepareBattle } from "./client/battle-loading";
 import {
   environmentPreferencesFromSave,
+  environmentPreferencesForCoopWrite,
   loadEnvironmentPreferences,
   saveEnvironmentPreferences,
 } from "./client/environment-preferences";
+import { applyGameFeelPreferences } from "./client/game-feel-settings";
 import { playerName, addPlayerNameSetting } from "./client/player-profile";
 import { enhanceGameSelects, syncGameSelects } from "./client/game-select";
 import { updateScopeButtons } from "./client/layout";
@@ -487,6 +489,7 @@ function configured() {
   view.mapAssets.setQuality(save.quality);
   minimap.rotates = save.mapRotates === true;
   view.damageNumbers = save.damageNumbers ?? "self";
+  applyGameFeelPreferences(view, environmentPreferencesFromSave(save));
   view.resize();
   placeControls(layout);
 }
@@ -506,7 +509,7 @@ function write(next: Save) {
 function writePreferences(next: Save) {
   try {
     const value = saveEnvironmentPreferences(
-      environmentPreferencesFromSave(next),
+      environmentPreferencesForCoopWrite(next),
     );
     Object.assign(save, value);
     return true;
