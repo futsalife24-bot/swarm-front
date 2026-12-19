@@ -865,14 +865,14 @@ describe("BASTION の出現（生存戦）", () => {
 
 describe("BASTION の出現（攻略）", () => {
   const BASTION_STAGES = [5, 9, 13, 15, 21, 23, 24, 25];
-  it("ST5から8作戦（計14体）に入り、第1波・高所・洞窟・増援・デイリー防衛には入らない", () => {
+  it("ST5から8作戦（計13体）に入り、第1波・高所・洞窟・増援・デイリー防衛には入らない", () => {
     const stages = STAGES.filter((s) => s.waves.some((w) => w.troops.bastion));
     expect(stages.map((s) => s.id)).toEqual(BASTION_STAGES);
     expect(
       stages
         .flatMap((s) => s.waves)
         .reduce((sum, w) => sum + (w.troops.bastion ?? 0), 0),
-    ).toBe(14);
+    ).toBe(13);
     // 未検証の高所マップ・洞窟（天井）には出さない。
     for (const stage of stages) {
       expect(stage.elevated, String(stage.id)).toBe(false);
