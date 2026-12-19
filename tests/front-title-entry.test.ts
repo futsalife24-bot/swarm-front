@@ -63,7 +63,7 @@ describe("shared title entry", () => {
     const buddyMissing = clearedSave();
     const supplyMissing = buddyChosenSave();
     const supplyDone = buddyChosenSave();
-    supplyDone.receipts.push("supply:first10");
+    supplyDone.receipts.push("supply:123e4567-e89b-42d3-a456-426614174000:10");
 
     expect(homeNextEntrance(nextFtueStep(null))).toBe("solo");
     expect(homeNextEntrance(nextFtueStep(buddyMissing))).toBe("base");
@@ -89,7 +89,7 @@ describe("shared title entry", () => {
 
   it("leaves the existing emphasis off when the supply-box badge is the marker", () => {
     const save = buddyChosenSave();
-    save.receipts.push("supply:first10");
+    save.receipts.push("supply:123e4567-e89b-42d3-a456-426614174000:10");
     const html = markupFor(save, true);
     expect(nextFtueStep(save, { supplyBoxClaimable: true }).kind).toBe(
       "supplyBox",
@@ -100,7 +100,7 @@ describe("shared title entry", () => {
 
   it("keeps the current home display once every step is done", () => {
     const save = buddyChosenSave();
-    save.receipts.push("supply:first10");
+    save.receipts.push("supply:123e4567-e89b-42d3-a456-426614174000:10");
     expect(markupFor(save)).toBe(
       homeMarkup({ stage: STAGES[0], inventoryCount: 0 }),
     );
