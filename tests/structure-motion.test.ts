@@ -1,5 +1,9 @@
 import { it, expect } from "vitest";
-import { reportPose } from "../src/client/enemy-report-motion";
+import {
+  HARROW_REPORT_SEQUENCE,
+  reportPose,
+} from "../src/client/enemy-report-motion";
+import { HARROW } from "../src/shared/harrow";
 import {
   harrowLandingSample,
   harrowWalkTime,
@@ -85,6 +89,59 @@ it("HARROWは通常降下の接地とダイブ後の沈み込みを別の表示�
   c.update(b, [ground], 0);
   expect(c.states.get(7)?.time).toBeCloseTo(1.12);
   expect(poses.at(-1)?.[5]).toBeGreaterThanOrEqual(1);
+});
+it("急降下の次の着地は戦闘・レポートとも衝撃姿勢から連続して戻る", () => {
+  const controller = new StructureMotionController("harrow");
+  const dive = HARROW_REPORT_SEQUENCE.findIndex((p) => p.clip === "Dive");
+  const impact = HARROW_REPORT_SEQUENCE.slice(0, dive + 1).reduce(
+    (sum, phase) => sum + phase.duration,
+    0,
+  );
+  const update = (kind: "Dive" | "Land", age: number) => {
+    let pose: unknown[] = [];
+    controller.update(
+      {
+        setPose(...args) {
+          pose = args;
+        },
+      },
+      [
+        sample({
+          worldTime: age,
+          harrow: { kind, started: 0, fired: false, yaw: Math.PI },
+        }),
+      ],
+      1 / 60,
+    );
+    return pose;
+  };
+  update("Dive", HARROW.diveDuration - 1 / 60);
+  let previous = 0;
+  for (let frame = 0; frame <= 36; frame++) {
+    const age = frame / 60;
+    const [, clip, time, from, fromTime, mix] = update("Land", age);
+    expect([clip, from, fromTime]).toEqual([
+      "Land",
+      "Dive",
+      HARROW.diveDuration,
+    ]);
+    if (!frame) expect(mix).toBe(0);
+    expect(mix).toBeGreaterThanOrEqual(previous);
+    expect(mix).toBeLessThanOrEqual(previous + 0.055);
+    previous = Number(mix);
+    const report = reportPose("harrow", "attack", impact + age + 1e-8);
+    expect(report.clip).toBe("Land");
+    expect(report.sample).toBeCloseTo(Number(time), 6);
+    expect(report).toHaveProperty(
+      "diveLandingMix",
+      expect.closeTo(previous, 6),
+    );
+  }
+  expect(previous).toBe(1);
+  expect(reportPose("harrow", "attack", 0, "Land")).not.toHaveProperty(
+    "diveLandingMix",
+    expect.any(Number),
+  );
 });
 it("LEAPER displays the attack through recovery before restarting travel jumps", () => {
   const world = createWorld("leaper-attack", 11, 1);

@@ -12,6 +12,7 @@ import { foundryWalkSeconds } from "./foundry-walk";
 import { HARROW } from "../shared/harrow";
 import {
   harrowWalkTime,
+  harrowDiveLandingMix,
   harrowLandingSample,
   HARROW_LANDING_RECOVERY,
 } from "./harrow-motion-polish";
@@ -159,6 +160,19 @@ export class StructureMotionController {
           : s.time +
             (desired === "Locomotion" ? harrowWalkTime(e.distance) : dt);
         s.blend = e.harrow ? Math.max(s.blend + dt, age) : s.blend + dt;
+        if (desired === "Land" && s.from === "Dive" && !descendingLand) {
+          // The simulation switches clips on impact. Sample the exact end,
+          // even when the last rendered Dive was one or more frames earlier.
+          batch.setPose(
+            i,
+            "Land",
+            s.time,
+            "Dive",
+            HARROW.diveDuration,
+            harrowDiveLandingMix(age),
+          );
+          return;
+        }
         const blendTime =
           s.from === "Land" && (desired === "Idle" || desired === "Locomotion")
             ? HARROW_LANDING_RECOVERY

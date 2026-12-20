@@ -4,7 +4,11 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { HARROW, harrowMissileOrigins } from "../src/shared/harrow";
+import {
+  HARROW,
+  harrowDiveClawCircles,
+  harrowMissileOrigins,
+} from "../src/shared/harrow";
 import {
   HARROW_FLIGHT_CYCLE,
   harrowSpinRotation,
@@ -537,6 +541,44 @@ it("地上回転は戦闘の向きと合わせて一周し、両翼が攻撃中�
     expect(Math.abs(turn - harrowSpinRotation(t))).toBeLessThan(0.25);
   }
   expect(turn).toBeCloseTo(2 * Math.PI, 1);
+});
+
+it("急降下の接地直前と衝撃時に左右の前爪が実際の予兆・ダメージ円に入る", async () => {
+  const asset = await model();
+  const sample = play(asset, "Dive");
+  // Heading PI has zero instance rotation. Measure the deformed surface,
+  // not a bone pivot or the bounding box of the undeformed mesh.
+  const circles = harrowDiveClawCircles({ x: 0, y: 0, z: 0 }, Math.PI);
+  const gap = (p: T.Vector3) =>
+    Math.min(
+      ...circles.map((c) => Math.hypot(p.x - c.x, p.z - c.z) - c.radius),
+    );
+  for (const t of [0.85, HARROW.diveDuration - 1 / 60, HARROW.diveDuration]) {
+    sample(t);
+    const u = t / HARROW.diveDuration;
+    const height = HARROW.flightHeight * (1 - u * u * (3 - 2 * u));
+    const vertices: T.Vector3[] = [];
+    asset.scene.traverse((mesh) => {
+      if (!(mesh instanceof T.SkinnedMesh)) return;
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        const p = mesh
+          .getVertexPosition(i, new T.Vector3())
+          .applyMatrix4(mesh.matrixWorld)
+          .multiplyScalar(HARROW.scale);
+        p.y += height;
+        vertices.push(p);
+      }
+    });
+    const lowest = vertices.reduce((a, b) => (a.y < b.y ? a : b));
+    expect(lowest.y).toBeGreaterThanOrEqual(0);
+    expect(lowest.y).toBeLessThan(t === HARROW.diveDuration ? 0.003 : 0.12);
+    expect(gap(lowest)).toBeLessThan(0);
+    const contacts = vertices.filter((p) => p.y <= lowest.y + 0.25);
+    for (const side of [-1, 1]) {
+      const gaps = contacts.filter((p) => side * p.x > 0).map(gap);
+      expect(Math.min(...gaps), `t=${t}, side=${side}`).toBeLessThan(-0.4);
+    }
+  }
 });
 
 it("急降下と落下はワールドの移動を足して接地し、着地後に浮き上がらない", async () => {

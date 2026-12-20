@@ -6,6 +6,7 @@ import { omegaPads } from "../shared/catena-omega";
 import { WORM_UNIT_COUNT } from "../shared/worm";
 import type { ReportEnemyKind } from "../shared/enemy-identity";
 import { harrowSpinRotation } from "../shared/harrow-motion";
+import { HARROW } from "../shared/harrow";
 import {
   HARROW_LANDING_RECOVERY,
   HARROW_LAND_PEAK,
@@ -99,6 +100,24 @@ export function createEnemyViewer(host: HTMLElement) {
       camera.fov,
       camera.aspect,
     );
+    if (
+      "diveLandingMix" in pose &&
+      pose.diveLandingMix !== undefined &&
+      pose.diveLandingMix < 1
+    ) {
+      const strike = harrowMotionFrame(
+        "Dive",
+        HARROW.diveDuration,
+        camera.fov,
+        camera.aspect,
+      );
+      frame.center.lerp(strike.center, 1 - pose.diveLandingMix);
+      frame.distance = T.MathUtils.lerp(
+        strike.distance,
+        frame.distance,
+        pose.diveLandingMix,
+      );
+    }
     frame.center.add(model.position);
     frame.center.y += pose.height;
     frame.center.z += "z" in pose ? (pose.z ?? 0) : 0;
@@ -116,7 +135,16 @@ export function createEnemyViewer(host: HTMLElement) {
   function animatePose() {
     if (motion) {
       const pose = reportPose(kind, mode, time, selectedHarrowAttack);
-      if ("landingRecovery" in pose && pose.landingRecovery)
+      if ("diveLandingMix" in pose && pose.diveLandingMix !== undefined)
+        motion.setPose(
+          0,
+          pose.clip,
+          pose.sample,
+          "Dive",
+          HARROW.diveDuration,
+          pose.diveLandingMix,
+        );
+      else if ("landingRecovery" in pose && pose.landingRecovery)
         motion.setPose(
           0,
           pose.clip,

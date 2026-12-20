@@ -7,7 +7,11 @@ import {
   foundryWarningPose,
   foundryLaserWarningLine,
 } from "./foundry-laser-warning";
-import { harrowLandingSample, harrowWalkTime } from "./harrow-motion-polish";
+import {
+  harrowDiveLandingMix,
+  harrowLandingSample,
+  harrowWalkTime,
+} from "./harrow-motion-polish";
 import type { Enemy } from "../shared/game";
 import type { ReportEnemyKind } from "../shared/enemy-identity";
 import { hasImpactPose, recoil } from "./combat-reaction";
@@ -295,6 +299,10 @@ function reportHarrowPhase(time: number, selected?: HoundClip) {
     if (sample < phase.duration)
       return {
         ...phase,
+        diveLandingMix:
+          phase.clip === "Land" && previous?.clip === "Dive"
+            ? harrowDiveLandingMix(sample)
+            : undefined,
         landingRecovery:
           phase.clip === "Idle" &&
           previous?.clip === "Land" &&
@@ -427,6 +435,10 @@ export function reportPose(
             ? harrowWalkTime(time * HARROW.speed)
             : time,
       landingRecovery: mode === "attack" && phase.landingRecovery,
+      diveLandingMix:
+        mode === "attack" && "diveLandingMix" in phase
+          ? phase.diveLandingMix
+          : undefined,
       height: mode === "attack" ? phase.height : 0,
       z: mode === "attack" ? phase.z : 0,
       impact: phase.threat ? HARROW.markerLead : HARROW.spinWind,

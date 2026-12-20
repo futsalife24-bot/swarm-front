@@ -16,6 +16,28 @@ function smooth(x: number) {
   return x * x * (3 - 2 * x);
 }
 
+// The front claws strike first. Let the hind legs settle into Land without
+// snapping the whole body back to its standing pivot on the damage frame.
+export const harrowDiveLandingMix = (age: number) => smooth(age / 0.5);
+
+function alignDiveClaws(p: T.Vector3, q: T.Quaternion, u: number) {
+  // In the -Z combat frame the front tips end near Z=-13.35 m. Aim for
+  // the penultimate pair of middle marks (±7.1, -2.8), before instance yaw.
+  const approach = smooth(u) / HARROW_SCALE;
+  // Level the 1.43 m height difference at the end of the bank. Pivot about
+  // the planted left tip so rolling the right claw down doesn't lift it.
+  const roll = -T.MathUtils.degToRad(5) * smooth((u - 0.8) / 0.15);
+  const level = new T.Quaternion().setFromAxisAngle(
+    new T.Vector3(0, 0, 1),
+    roll,
+  );
+  const pivot = new T.Vector3(-7.75 / HARROW_SCALE, 0, 0);
+  p.sub(pivot).applyQuaternion(level).add(pivot);
+  p.x += 0.25 * approach;
+  p.z += 10.55 * approach;
+  q.premultiply(level);
+}
+
 export function harrowLandingSample(
   age: number,
   duration: number,
@@ -60,6 +82,7 @@ export function prepareHarrowModel(model: T.Group, clips: T.AnimationClip[]) {
     if (clip.name === "Walk") clip.name = "Locomotion";
     if (clip.name === "Attack") clip.name = "Lunge";
     const spin = clip.name === "Spin";
+    const dive = clip.name === "Dive";
     if (!spin && !altitude(clip.name, 0) && !altitude(clip.name, 1)) continue;
     // The world supplies travel, altitude and one rotation. Undo that turn about
     // the torso before applying the instance heading, without editing the rig.
@@ -76,13 +99,13 @@ export function prepareHarrowModel(model: T.Group, clips: T.AnimationClip[]) {
         -altitude(clip.name, t / clip.duration),
         0,
       );
-      positions.push(
-        ...p.applyQuaternion(q).multiplyScalar(modelScale).toArray(),
-      );
-      if (spin) rotations.push(...q.toArray());
+      p.applyQuaternion(q).multiplyScalar(modelScale);
+      if (dive) alignDiveClaws(p, q, t / clip.duration);
+      positions.push(...p.toArray());
+      if (spin || dive) rotations.push(...q.toArray());
     }
     clip.tracks.push(new T.VectorKeyframeTrack(".position", times, positions));
-    if (spin)
+    if (spin || dive)
       clip.tracks.push(
         new T.QuaternionKeyframeTrack(".quaternion", times, rotations),
       );
