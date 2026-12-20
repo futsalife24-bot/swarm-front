@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import type { Enemy, World } from "../shared/game";
 import { BASTION_SCALE, enemySize } from "../shared/enemy-size";
 import {
@@ -191,7 +191,7 @@ export class BastionView {
 
   /** GLB の読込を一度だけ始める。読込前・失敗時は描画側が既存の簡易形状を描く。 */
   load() {
-    this.loading ??= new GLTFLoader()
+    this.loading ??= createGltfLoader()
       .loadAsync(this.url)
       .then((gltf) => {
         const root = gltf.scene.getObjectByName("BASTION_ROOT");

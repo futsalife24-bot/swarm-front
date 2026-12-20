@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import { BUDDY_ASSETS, type BuddyMotion } from "./buddy-assets";
 import { gardenContactShadow, makeBuddyGarden } from "./buddy-care-garden";
 import { buddyCareReaction, type BuddyCareReaction } from "./buddy-care";
@@ -264,7 +264,7 @@ export function mountOrihaPlaza(
   document.addEventListener("swarm-motion-preference", wake);
   reduced.addEventListener("change", wake);
   const url = `${import.meta.env.BASE_URL}assets/buddy/${BUDDY_ASSETS.oriha.file}`;
-  void new GLTFLoader()
+  void createGltfLoader()
     .loadAsync(url)
     .then((gltf) => {
       if (dead) {

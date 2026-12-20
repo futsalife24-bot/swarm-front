@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import { WEAPONS, stats } from "../shared/defs";
 import { weaponModelUrl } from "./weapon-model-url";
 import {
@@ -36,7 +36,7 @@ async function sceneFor(
   light.position.set(2, 4, 3);
   scene.add(light);
   try {
-    const gltf = await new GLTFLoader().loadAsync(
+    const gltf = await createGltfLoader().loadAsync(
       weaponModelUrl(w.kind, weaponTier(w)),
     );
     const box = new T.Box3().setFromObject(gltf.scene),

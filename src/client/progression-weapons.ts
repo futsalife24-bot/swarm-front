@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import { modelOf, type Weapon } from "../shared/defs";
 import { weaponVisualTier } from "../shared/progression";
 import { weaponModelUrl } from "./weapon-model-url";
@@ -26,7 +26,7 @@ export function loadProgressionWeapons(weapons: Weapon[]) {
       if (models.has(id)) return Promise.resolve();
       let p = pending.get(id);
       if (!p) {
-        p = new GLTFLoader()
+        p = createGltfLoader()
           .loadAsync(weaponModelUrl(w.kind, weaponVisualTier(w)))
           .then((gltf) => {
             models.set(id, gltf.scene);

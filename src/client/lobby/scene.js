@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "../gltf-loader";
 import "./fonts.css";
 import bakedSoldierMotions from "./soldier-motion.generated.json";
 const stage = document.querySelector("#stage");
@@ -2062,8 +2062,8 @@ function initScene3D() {
     /* disabled: no procedural bone offsets */
   }
 
-  if (GLTFLoader) {
-    var gltfLoader = new GLTFLoader();
+  if (createGltfLoader) {
+    var gltfLoader = createGltfLoader();
     MODEL_FILES.forEach(function (url, i) {
       gltfLoader.load(
         url,

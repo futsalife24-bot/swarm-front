@@ -1,5 +1,6 @@
 import * as T from "three";
-import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import {
   BUDDY_ASSETS,
   type BuddyAppearance,
@@ -112,7 +113,7 @@ export class BuddyVisuals {
   constructor(
     private scene: T.Scene,
     private load: (kind: BuddyKind) => Promise<GLTF> = (kind) =>
-      new GLTFLoader().loadAsync(
+      createGltfLoader().loadAsync(
         `${import.meta.env.BASE_URL}assets/buddy/${BUDDY_ASSETS[kind].file}`,
       ),
     private reducedMotion: () => boolean = reducedMotionReader(),
