@@ -151,6 +151,7 @@ import { openBestiary } from "./bestiary";
 import { highestClearedStage, nextCampaignStage } from "./front-campaign";
 import { readFrontProgress } from "./front-progress";
 import { firstVictoryRoute, nextFtueStep } from "./ftue";
+import { hasFirstSupplyTen } from "../shared/supply-contract";
 import { currentCampaignUnlock } from "./unlock-wiring";
 import {
   baseCardView,
@@ -1193,9 +1194,7 @@ function result() {
           firstVictory: r.first,
           stage: r.stage,
           firstBuddyChosen: save.buddies?.starterChosen === true,
-          firstSupplyDone: (save.receipts ?? []).some((receipt) =>
-            receipt.startsWith("supply:"),
-          ),
+          firstSupplyDone: hasFirstSupplyTen(save.receipts),
           ticketsAvailable: snapshot.tickets,
         });
         if (
@@ -3093,9 +3092,7 @@ function base(tab?: "care") {
   const unlock = currentUnlock();
   const ftueStatus = !developerMode && mode === "normal";
   const buddyUnchosen = save.buddies?.starterChosen !== true;
-  const firstSupplyDone = (save.receipts ?? []).some((receipt) =>
-    receipt.startsWith("supply:"),
-  );
+  const firstSupplyDone = hasFirstSupplyTen(save.receipts);
   const pendingCount = save.pending.length;
   const card = (
     id: string,

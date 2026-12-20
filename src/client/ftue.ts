@@ -1,4 +1,5 @@
 import { highestClearedStage } from "./front-campaign";
+import { hasFirstSupplyTen } from "../shared/supply-contract";
 import type { ProgressSave } from "./progression-save";
 
 export type FtueNextStep =
@@ -37,7 +38,7 @@ export function nextFtueStep(
       label: "最初のバディを選ぶ",
       destination: "base → buddy card",
     };
-  if (!(save.receipts ?? []).some((receipt) => receipt.startsWith("supply:")))
+  if (!hasFirstSupplyTen(save.receipts))
     return {
       kind: "supply",
       label: "初回補給10連",
