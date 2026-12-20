@@ -228,6 +228,8 @@ export function hudMarkup(
     (p.reload > 0 ? " reloading" : p.ammo[p.slot] === 0 ? " empty" : "") +
     '" data-ammo="' +
     p.ammo[p.slot] +
+    '" data-weapon-slot="' +
+    p.slot +
     '"><span class="hud-kicker" aria-hidden="true">AMMO</span><span class="weapon-name">' +
     esc(def.name) +
     " · " +

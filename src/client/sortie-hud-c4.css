@@ -114,7 +114,7 @@ body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face::after {
 }
 body:is(.front-game, .playtest) #hud :is(.vitals, .mission-hud, .weapon-hud),
 body:is(.front-game, .playtest) .radar-panel {
-  opacity: 0.6;
+  opacity: var(--c4-panel-opacity, 0.6);
 }
 body:is(.front-game, .playtest) #hud .vitals {
   width: min(28vw, 232px);
@@ -662,6 +662,10 @@ body.hud-settling:is(.front-game, .playtest) #hud .weapon-hud {
 body.hud-settling:is(.front-game, .playtest) .radar-panel {
   animation: c4-page-y 1s 300ms both;
 }
+body:is(.front-game, .playtest) #hud .weapon-hud.c4-weapon-swap {
+  z-index: 3;
+  animation: c4-weapon-swap 850ms both;
+}
 body.hud-settling:is(.front-game, .playtest) #move > .c4-control-face {
   animation:
     c4-materialize 900ms 420ms both,
@@ -713,7 +717,18 @@ body.hud-settling:is(.front-game, .playtest)
     animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
   }
   100% {
-    opacity: 0.6;
+    opacity: var(--c4-panel-opacity, 0.6);
+    transform: perspective(360px) rotateY(var(--c4-tilt));
+  }
+}
+@keyframes c4-weapon-swap {
+  0% {
+    opacity: 0;
+    transform: perspective(360px) rotateY(var(--c4-fold));
+    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
+  }
+  100% {
+    opacity: var(--c4-panel-opacity, 0.6);
     transform: perspective(360px) rotateY(var(--c4-tilt));
   }
 }
@@ -796,7 +811,7 @@ body.hud-settling:is(.front-game, .playtest)
     animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
   }
   100% {
-    opacity: 0.6;
+    opacity: var(--c4-panel-opacity, 0.6);
     transform: perspective(360px) rotateX(var(--c4-tilt));
   }
 }
@@ -818,6 +833,7 @@ body.hud-settling:is(.front-game, .playtest)
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  body:is(.front-game, .playtest) #hud .weapon-hud.c4-weapon-swap,
   body.hud-settling:is(.front-game, .playtest) #hud .hud-rail > div,
   body.hud-settling:is(.front-game, .playtest)
     :is(
@@ -836,6 +852,10 @@ body.hud-settling:is(.front-game, .playtest)
     animation: none !important;
   }
 }
+:root[data-menu-reduced-motion="true"]
+  body:is(.front-game, .playtest)
+  #hud
+  .weapon-hud.c4-weapon-swap,
 :root[data-menu-reduced-motion="true"]
   body.hud-settling:is(.front-game, .playtest)
   #hud
