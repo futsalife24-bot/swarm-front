@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import {
   loadHoundMotion,
   HoundMotionBatch,
@@ -47,7 +47,7 @@ export class HoundGlbDebug {
         });
       return;
     }
-    this.loading = new GLTFLoader()
+    this.loading = createGltfLoader()
       .loadAsync(
         `${import.meta.env.BASE_URL}assets/enemies/hound_blockout_${version}.glb`,
       )

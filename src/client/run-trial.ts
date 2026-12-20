@@ -1,4 +1,4 @@
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 
 /** Explicit local development opt-in; assets are outside public and production builds. */
 export async function loadRunTrial(key: "jog" | "sprint") {
@@ -8,7 +8,7 @@ export async function loadRunTrial(key: "jog" | "sprint") {
   const response = await fetch(`${base}${key}.json`);
   if (!response.ok) throw new Error(`Run trial metadata: ${response.status}`);
   const data = await response.json();
-  const gltf = await new GLTFLoader().loadAsync(`${base}${key}.glb`);
+  const gltf = await createGltfLoader().loadAsync(`${base}${key}.glb`);
   const clip = gltf.animations.find((c) => c.name === `UAL_${key}`);
   if (!clip || !Number.isFinite(data.stride) || data.stride <= 0)
     throw new Error("Invalid run trial");

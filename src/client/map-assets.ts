@@ -4,7 +4,7 @@ import { addMapDetail, weatherMapMaterials } from "./map-detail";
 import { softenNaturalNormals } from "./map-surfaces";
 import mapFiles from "./assets/map-files.json";
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import {
   MAPS,
   TRAINING_MAP,
@@ -87,7 +87,7 @@ export class MapAssets {
   readonly status = VIEW_MAPS.map(() => ({ state: "idle", error: "" }));
   readonly distantGroups = VIEW_MAPS.map(() => new T.Group());
   readonly distantStatus = VIEW_MAPS.map(() => ({ state: "idle", error: "" }));
-  private loader = new GLTFLoader();
+  private loader = createGltfLoader();
   shadowDirty = true;
   private selected = -1;
   private detailed = true;

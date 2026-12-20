@@ -1,5 +1,6 @@
 import * as T from "three";
-import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import { progressionWeaponModel } from "./progression-weapons";
 import { WeaponRarityGlow } from "./weapon-rarity-glow";
 import { weaponVisualTier } from "../shared/progression";
@@ -150,7 +151,7 @@ function trooperEnvironment() {
 }
 export function loadStandardTrooper(reviewAssetUrl?: string) {
   const load = async () => {
-    const loader = new GLTFLoader(),
+    const loader = createGltfLoader(),
       base = `${import.meta.env.BASE_URL}assets/characters/`;
     const [character, rifle, shotgun, rocket] = await Promise.all([
       // The installed shell caches asset URLs. Change this content digest with

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 /** DEV-only static visual adapter. Receives instance transforms, never World state. */
 export class EnemyGlbDebug {
   readonly group = new T.Group();
@@ -16,7 +16,7 @@ export class EnemyGlbDebug {
     this.group.name = `${name.toUpperCase()}_V1_DEBUG`;
     this.group.visible = false;
     scene.add(this.group);
-    this.loading = new GLTFLoader()
+    this.loading = createGltfLoader()
       .loadAsync(`${import.meta.env.BASE_URL}assets/enemies/${name}_v1.glb`)
       .then(({ scene: model }) => {
         model.updateMatrixWorld(true);

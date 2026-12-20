@@ -1,10 +1,2 @@
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-
-/**
- * Enemy GLBs store geometry and animation with lossless EXT_meshopt_compression
- * (scripts/optimize-enemy-glb.mjs). Every loader of those files must decode it.
- */
-export function enemyGltfLoader(): GLTFLoader {
-  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-}
+/** Keep existing enemy callers on the shared meshopt-enabled loader. */
+export { createGltfLoader as enemyGltfLoader } from "./gltf-loader";

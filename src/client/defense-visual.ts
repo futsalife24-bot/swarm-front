@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "./gltf-loader";
 import type { World } from "../shared/game";
 
 /** Authored Blender model; must load before daily admission is consumed. */
@@ -28,7 +28,7 @@ export class DefenseVisual {
   }
   load(): Promise<void> {
     if (this.model) return Promise.resolve();
-    return (this.pending ??= new GLTFLoader()
+    return (this.pending ??= createGltfLoader()
       .loadAsync(`${import.meta.env.BASE_URL}assets/maps/armory_v2.glb`)
       .then(({ scene }) => {
         if (!scene.getObjectByName("INTACT_shell"))
