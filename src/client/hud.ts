@@ -41,6 +41,11 @@ const RESCUE_NOTE: Record<Rescue["state"], string> = {
   blocked: "遮蔽物",
   ready: "長押し",
 };
+export function setControlMarkup(button: HTMLElement, markup: string) {
+  const face = button.querySelector<HTMLElement>(":scope > .c4-control-face");
+  if (face) face.innerHTML = markup;
+  else button.innerHTML = markup;
+}
 function updateRevive(w: World, id: string) {
   const r = rescue(w, id),
     b = document.getElementById("revive")!,
@@ -57,7 +62,7 @@ function updateRevive(w: World, id: string) {
   b.dataset.remaining = String(ratio);
   b.dataset.rescue = r.state;
   b.setAttribute("aria-label", "蘇生 · " + RESCUE_NOTE[r.state]);
-  b.innerHTML = "<span>蘇生</span><small>" + note + "</small>";
+  setControlMarkup(b, "<span>蘇生</span><small>" + note + "</small>");
 }
 export function updateCooldowns(w: World, id: string, solo = false) {
   const p = w.players.find((x) => x.id === id)!;
@@ -67,22 +72,27 @@ export function updateCooldowns(w: World, id: string, solo = false) {
     ["reload", "装填", p.reload, duration],
   ] as const) {
     const b = document.getElementById(id)!;
+    const wasCooling = b.classList.contains("cooling");
     const remaining = Math.max(0, left),
       ratio = Math.max(0, Math.min(1, remaining / total));
     b.style.setProperty("--remaining", String(ratio));
     b.classList.toggle("cooling", remaining > 0);
+    if (remaining > 0) b.classList.remove("ready-pulse");
+    else if (wasCooling) b.classList.add("ready-pulse");
     b.setAttribute(
       "aria-label",
       label +
         (remaining > 0 ? " 残り" + remaining.toFixed(1) + "秒" : " 準備完了"),
     );
     b.dataset.remaining = String(ratio);
-    b.innerHTML =
+    setControlMarkup(
+      b,
       "<span>" +
-      label +
-      "</span><small>" +
-      (remaining > 0 ? remaining.toFixed(1) + "s" : "READY") +
-      "</small>";
+        label +
+        "</span><small>" +
+        (remaining > 0 ? remaining.toFixed(1) + "s" : "READY") +
+        "</small>",
+    );
   }
   if (!solo) updateRevive(w, id);
 }
@@ -122,7 +132,15 @@ export function hudMarkup(
   status: string,
   hpMax = 160,
   waveStatus?: string,
-  labels?: { mission: string; detail: string; weapon: string; help: string },
+  labels?: {
+    mission: string;
+    detail: string;
+    weapon: string;
+    help: string;
+    time?: string;
+    englishMission?: string;
+    expRatio?: number;
+  },
   delayedHp: OptionalGameFeelLevel = "off",
 ) {
   const p = w.players.find((p) => p.id === id)!;
@@ -151,7 +169,7 @@ export function hudMarkup(
     (p.hp <= 40 ? " critical" : "") +
     '"><div class="vital-number"><small>' +
     (p.hp <= 0 ? "DOWN" : p.hp <= 40 ? "HP · 危険" : "HP") +
-    "</small><b>" +
+    '</small><span class="hud-kicker" aria-hidden="true">VITALS</span><b>' +
     Math.ceil(p.hp) +
     "<small> / " +
     Math.round(hpMax) +
@@ -171,7 +189,9 @@ export function hudMarkup(
           "</span>",
       )
       .join("") +
-    '</div></div><div class="mission-hud"><div class="mission-line"><b>' +
+    '</div></div><div class="mission-hud"><div class="mission-line"><span class="hud-kicker" aria-hidden="true">' +
+    esc(labels?.englishMission ?? "MISSION") +
+    "</span><b>" +
     (labels
       ? esc(labels.mission)
       : "ST " +
@@ -183,14 +203,19 @@ export function hudMarkup(
         (boss ? " · ボス " + bosses.length + "体" : "")) +
     // The pause control lives outside this markup: everything here is replaced
     // ten times a second, which drops taps that land mid-rewrite.
-    "</b></div><small>" +
-    (labels
-      ? esc(labels.detail)
-      : next +
-        " · " +
-        Math.floor(w.time / 60) +
-        ":" +
-        String(Math.floor(w.time % 60)).padStart(2, "0")) +
+    '</b><span class="mission-clock">' +
+    esc(
+      labels?.time ??
+        `${Math.floor(w.time / 60)}:${String(Math.floor(w.time % 60)).padStart(2, "0")}`,
+    ) +
+    "</span></div>" +
+    (labels?.expRatio === undefined
+      ? ""
+      : '<div class="exp-meter" aria-hidden="true"><span>EXP</span><i><b style="width:' +
+        Math.round(Math.max(0, Math.min(1, labels.expRatio)) * 100) +
+        '%"></b></i></div>') +
+    "<small>" +
+    (labels ? esc(labels.detail) : next) +
     "</small>" +
     (boss
       ? '<div class="boss-meter"><i style="width:' +
@@ -201,7 +226,9 @@ export function hudMarkup(
       : "") +
     '</div><div class="weapon-hud' +
     (p.reload > 0 ? " reloading" : p.ammo[p.slot] === 0 ? " empty" : "") +
-    '"><span>' +
+    '" data-ammo="' +
+    p.ammo[p.slot] +
+    '"><span class="hud-kicker" aria-hidden="true">AMMO</span><span class="weapon-name">' +
     esc(def.name) +
     " · " +
     (p.slot + 1) +
@@ -213,7 +240,7 @@ export function hudMarkup(
     (p.reload > 0 ? p.reload.toFixed(1) : p.ammo[p.slot]) +
     " <small>" +
     (p.reload > 0 ? "秒" : "/ " + def.mag) +
-    "</small></b></div><small>" +
+    '</small></b></div><div class="ammo-ticks" aria-hidden="true"></div><small>' +
     (labels
       ? esc(labels.weapon)
       : "未確定 " + (w.pending[id] ?? []).length + " · " + esc(status)) +

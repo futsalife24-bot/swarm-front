@@ -87,7 +87,14 @@
     <canvas id="world" aria-label="三人称3D戦場"></canvas>
     <div id="damage" aria-hidden="true"></div>
     <div id="hud" data-testid="rebuild-hud"></div>
-    <canvas id="minimap" aria-label="戦場のミニマップ" hidden></canvas>
+    <div id="radar-hinge">
+      <div class="radar-panel">
+        <span class="radar-label" aria-hidden="true">RADAR</span>
+        <div class="radar-well">
+          <canvas id="minimap" aria-label="戦場のミニマップ" hidden></canvas>
+        </div>
+      </div>
+    </div>
     <div id="scope-overlay" aria-hidden="true" hidden><span>2×</span></div>
     <div id="controls" hidden>
       <div id="move" aria-label="移動スティック"><span></span></div>
@@ -102,14 +109,16 @@
         スコープ
       </button>
     </div>
-    <button
-      id="pause"
-      data-testid="rebuild-pause"
-      aria-label="一時停止（Esc）"
-      hidden
-    >
-      | |
-    </button>
+    <div id="pause-hinge">
+      <button
+        id="pause"
+        data-testid="rebuild-pause"
+        aria-label="一時停止（Esc）"
+        hidden
+      >
+        | |
+      </button>
+    </div>
     <main id="ui" data-testid="rebuild-overlay"></main>
     <div id="rebuild-notice" role="status" aria-live="polite" hidden></div>
     <div
