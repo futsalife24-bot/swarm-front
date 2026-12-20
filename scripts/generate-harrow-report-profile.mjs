@@ -8,14 +8,14 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 const assetPath = fileURLToPath(
-  new URL("../public/assets/enemies/harrow_motion_v17.glb", import.meta.url),
+  new URL("../public/assets/enemies/harrow_motion_v18.glb", import.meta.url),
 );
 const outputPath = fileURLToPath(
   new URL("../src/client/harrow-report-camera-profile.ts", import.meta.url),
 );
 const bytes = readFileSync(assetPath);
 const sha256 = createHash("sha256").update(bytes).digest("hex");
-// Geometry and bones suffice; Node does not decode the embedded 4K textures.
+// Geometry and bones suffice; Node does not decode the embedded textures.
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(() => ({
   name: "HEADLESS_GEOMETRY_ONLY",
   loadTexture: async () => new T.Texture(),
@@ -24,11 +24,7 @@ const asset = await loader.parseAsync(
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
   "",
 );
-const rotationY = -Math.PI / 2;
-asset.scene.rotation.y = rotationY;
-asset.scene.updateMatrixWorld(true);
-// Use the same load-time Flight articulation as production. No texture decoding
-// or skeleton evaluation is added to the report's runtime camera.
+// Use the combat adapter for every profile sample.
 const helperDirectory = fileURLToPath(
   new URL("../dist-validation/harrow-report-generator/", import.meta.url),
 );
@@ -46,17 +42,10 @@ await build({
   external: ["three"],
   outfile: helperPath,
 });
-const { polishHarrowFlight } = await import(pathToFileURL(helperPath).href);
-let skeleton;
-asset.scene.traverse((object) => {
-  if (object instanceof T.SkinnedMesh && !skeleton) skeleton = object.skeleton;
-});
-polishHarrowFlight(
-  asset.scene,
-  skeleton.bones,
-  asset.animations.find((c) => c.name === "Flight"),
-);
-const viewDirection = [0.65, 0.4, -0.65];
+const { prepareHarrowModel } = await import(pathToFileURL(helperPath).href);
+prepareHarrowModel(asset.scene, asset.animations);
+const rotationY = asset.scene.rotation.y;
+const viewDirection = [0.15, 0.21, -1];
 const forward = new T.Vector3(...viewDirection).normalize();
 const right = new T.Vector3(forward.z, 0, -forward.x).normalize();
 const up = forward.clone().cross(right);
@@ -86,7 +75,7 @@ const reportClips = [
   "TakeoffD",
   "StaggerFall",
 ];
-const motionClips = ["Idle", "Locomotion", ...reportClips];
+const motionClips = ["Idle", "Locomotion", "Lunge", ...reportClips];
 const loopingClips = new Set(["Idle", "Locomotion", "Flight"]);
 function spinRotation(age) {
   const turn = Math.max(0, Math.min(1, (age - spinWind) / spinTurn));
@@ -292,7 +281,7 @@ function motionProfile(clipName) {
 
 const data = {
   source: {
-    asset: "harrow_motion_v17.glb",
+    asset: "harrow_motion_v18.glb",
     sha256,
     rotationY,
     viewDirection,
@@ -300,7 +289,7 @@ const data = {
     spinSamples: spinSteps + 1,
     motionSamples: motionSteps + 1,
     flightSamples: flightSteps + 1,
-    flightPolishSha256: createHash("sha256")
+    adapterSha256: createHash("sha256")
       .update(
         readFileSync(
           new URL("../src/client/harrow-motion-polish.ts", import.meta.url),

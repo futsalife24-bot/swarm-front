@@ -10,7 +10,7 @@ export const ENEMY_MOTION_FILES = {
   foundry_zero:
     "assets/enemies/foundry_zero_motion_v4.glb?rev=f5d2ae50a587d23f",
   calyx: "assets/enemies/calyx_motion_v1.glb?rev=d1a7573d5976e284",
-  harrow: "assets/enemies/harrow_motion_v17.glb?rev=cb3fbb8ff6d3de5f",
+  harrow: "assets/enemies/harrow_motion_v18.glb?rev=cacc38f7a4ad30d9",
 } as const;
 export type EnemyMotionName = keyof typeof ENEMY_MOTION_FILES;
 export const FOUNDRY_WORM_FILE =

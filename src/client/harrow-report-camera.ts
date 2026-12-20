@@ -31,7 +31,7 @@ const hydrate = (profile: RawProfile): HarrowPoseFrame => ({
   vertical: profile.vertical,
 });
 
-/** Generated from v14's actual skinned poses; no skeleton work runs in the viewer. */
+/** Generated from v18's actual skinned poses; no skeleton work runs in the viewer. */
 export const HARROW_POSE_FRAMES = {
   idle: hydrate(HARROW_REPORT_PROFILE.idle),
   move: hydrate(HARROW_REPORT_PROFILE.move),

@@ -6,7 +6,11 @@ import { omegaPads } from "../shared/catena-omega";
 import { WORM_UNIT_COUNT } from "../shared/worm";
 import type { ReportEnemyKind } from "../shared/enemy-identity";
 import { harrowSpinRotation } from "../shared/harrow-motion";
-import { HARROW_LANDING_RECOVERY } from "./harrow-motion-polish";
+import { HARROW } from "../shared/harrow";
+import {
+  HARROW_LANDING_RECOVERY,
+  HARROW_LAND_PEAK,
+} from "./harrow-motion-polish";
 import {
   loadEnemyMotion,
   HoundMotionBatch,
@@ -96,6 +100,24 @@ export function createEnemyViewer(host: HTMLElement) {
       camera.fov,
       camera.aspect,
     );
+    if (
+      "diveLandingMix" in pose &&
+      pose.diveLandingMix !== undefined &&
+      pose.diveLandingMix < 1
+    ) {
+      const strike = harrowMotionFrame(
+        "Dive",
+        HARROW.diveDuration,
+        camera.fov,
+        camera.aspect,
+      );
+      frame.center.lerp(strike.center, 1 - pose.diveLandingMix);
+      frame.distance = T.MathUtils.lerp(
+        strike.distance,
+        frame.distance,
+        pose.diveLandingMix,
+      );
+    }
     frame.center.add(model.position);
     frame.center.y += pose.height;
     frame.center.z += "z" in pose ? (pose.z ?? 0) : 0;
@@ -113,13 +135,22 @@ export function createEnemyViewer(host: HTMLElement) {
   function animatePose() {
     if (motion) {
       const pose = reportPose(kind, mode, time, selectedHarrowAttack);
-      if ("landingRecovery" in pose && pose.landingRecovery)
+      if ("diveLandingMix" in pose && pose.diveLandingMix !== undefined)
+        motion.setPose(
+          0,
+          pose.clip,
+          pose.sample,
+          "Dive",
+          HARROW.diveDuration,
+          pose.diveLandingMix,
+        );
+      else if ("landingRecovery" in pose && pose.landingRecovery)
         motion.setPose(
           0,
           pose.clip,
           pose.sample,
           "Land",
-          motion.asset.ranges.Land.duration * 0.22,
+          motion.asset.ranges.Land.duration * HARROW_LAND_PEAK,
           Math.min(1, pose.sample / HARROW_LANDING_RECOVERY),
         );
       else motion.setPose(0, pose.clip, pose.sample);
@@ -182,7 +213,7 @@ export function createEnemyViewer(host: HTMLElement) {
     if (bastion) bastion.update(mode, time);
     if (kind === "bastion") return;
     effects.root.position.copy(model.position);
-    effects.update(kind, wormForm, mode, time, selectedHarrowAttack);
+    effects.update(kind, wormForm, mode, time, selectedHarrowAttack, motion);
   }
   renderer.setAnimationLoop((now) => {
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
