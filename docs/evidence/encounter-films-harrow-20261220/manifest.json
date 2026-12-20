@@ -1,0 +1,32 @@
+{
+  "recorded": "2026-12-20",
+  "rows": [
+    {
+      "key": "harrow",
+      "name": "HARROW",
+      "file": "public/assets/encounters/report-v3/harrow-20261220.mp4",
+      "sha256": "5c70f8cf32510d9f914a6b87f49b5cab6182c5d658cf03965609a13a300c3888",
+      "bytes": 3516760,
+      "duration": 20,
+      "stage": 20,
+      "camera": {
+        "distance": 125.96063349545003,
+        "fov": 40
+      },
+      "assets": [
+        {
+          "file": "public/assets/enemies/harrow_motion_v17.glb",
+          "sha256": "cb3fbb8ff6d3de5fe48f14c7b49aae0c3afa1acefbc71c6fa65045fcd20e86cb"
+        }
+      ],
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "capture": "webcodecs-vp9-frames",
+      "frameCount": 600,
+      "worldFrozen": true,
+      "allDecoded": true,
+      "idleAnimated": true
+    }
+  ]
+}
