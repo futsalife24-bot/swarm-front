@@ -688,11 +688,23 @@ body.hud-settling:is(.front-game, .playtest)
     c4-materialize 900ms 600ms both,
     c4-holo-ripple 650ms 680ms both;
 }
-/* バディは独自の輪・紋章を保つため、ボタン本体を中心で拡大する。 */
+/* バディの入力面は固定し、輪・紋章・背景だけを実体化する。 */
 body.hud-settling:is(.front-game, .playtest) #controls #buddy:not([hidden]) {
   animation:
     c4-buddy-materialize 900ms 480ms both,
     c4-holo-ripple 650ms 560ms both;
+}
+body.hud-settling:is(.front-game, .playtest)
+  #controls
+  #buddy:not([hidden])
+  > :is(.bd-skill-ring, .bd-skill-icon, .bd-skill-sec) {
+  animation: c4-buddy-face 900ms 480ms both;
+}
+body.hud-settling:is(.front-game, .playtest)
+  #controls
+  #buddy:not([hidden])
+  > :is(.bd-skill-name, .bd-skill-key) {
+  animation: c4-buddy-label 900ms 480ms both;
 }
 @keyframes c4-page-y {
   0% {
@@ -740,19 +752,45 @@ body.hud-settling:is(.front-game, .playtest) #controls #buddy:not([hidden]) {
 @keyframes c4-buddy-materialize {
   0% {
     filter: brightness(0.55);
-    scale: 0.72 0.55;
+    background-color: transparent;
   }
   45% {
     filter: brightness(0.95);
-    scale: 0.97;
   }
   76% {
     filter: brightness(1.12);
-    scale: 1.06;
   }
   100% {
     filter: brightness(1);
-    scale: 1;
+  }
+}
+@keyframes c4-buddy-face {
+  0% {
+    filter: brightness(0.55) opacity(0);
+    transform: scale(0.72, 0.55);
+  }
+  45% {
+    filter: brightness(0.95) opacity(0.9);
+    transform: scale(0.97);
+  }
+  76% {
+    filter: brightness(1.12) opacity(1);
+    transform: scale(1.06);
+  }
+  100% {
+    filter: brightness(1) opacity(1);
+    transform: scale(1);
+  }
+}
+@keyframes c4-buddy-label {
+  0% {
+    filter: opacity(0);
+  }
+  45% {
+    filter: opacity(0.9);
+  }
+  100% {
+    filter: opacity(1);
   }
 }
 @keyframes c4-holo-ripple {

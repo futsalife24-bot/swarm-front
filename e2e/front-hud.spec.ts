@@ -322,6 +322,165 @@ for (const [width, height] of [
   });
 }
 
+async function enterAdvanceWithBuddy(
+  page: import("@playwright/test").Page,
+  gameReduced = false,
+) {
+  await page.goto("/?solo=1", { waitUntil: "domcontentloaded" });
+  await page.locator("#pt-start").waitFor();
+  await page.evaluate(async (gameReduced) => {
+    const { initializeProgress, persistProgress } =
+      await import("/src/client/progression-save.ts");
+    const { chooseStarterBuddy, freshBuddyProgress } =
+      await import("/src/shared/buddy-progression.ts");
+    const { defaultLayout } = await import("/src/client/layout.ts");
+    const save = initializeProgress("normal");
+    save.buddies = chooseStarterBuddy(
+      save.buddies ?? freshBuddyProgress(),
+      "yosuga",
+    );
+    persistProgress(save);
+    const layout = defaultLayout();
+    layout.buttons.buddy = { x: 0.87, y: 0.68, size: 1.1, opacity: 0.7 };
+    localStorage.setItem("swarm-front-controls-v1", JSON.stringify(layout));
+    if (gameReduced)
+      localStorage.setItem("swarm-front-menu-reduced-motion-v1", "true");
+  }, gameReduced);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#pt-start").tap();
+  const nameDialog = page.locator("dialog[open] #player-name-form");
+  if (await nameDialog.isVisible()) {
+    await nameDialog.locator("input").fill("検証");
+    await nameDialog.locator("button").tap();
+  }
+  await page.waitForTimeout(1800);
+  if (!(await page.locator("#pt-enter").count()))
+    await page.locator("#pt-start").tap();
+  await page.locator("#pt-enter").tap({ timeout: 80000 });
+  if (await page.locator("#pt-tutorial-skip").isVisible())
+    await page.locator("#pt-tutorial-skip").tap();
+  await expect(page.locator("#buddy")).toBeVisible();
+  await expect(page.locator("#buddy")).toHaveAttribute(
+    "data-buddy-active",
+    "true",
+  );
+}
+
+test("保存配置の実戦バディは入場中も外周まで入力面を保つ", async ({ page }) => {
+  await enterAdvanceWithBuddy(page);
+  await page.evaluate(() => document.body.classList.add("hud-settling"));
+  const measured = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>("#buddy")!;
+    const animations = [button, ...button.children].flatMap((element) =>
+      element.getAnimations(),
+    );
+    for (const animation of animations) animation.pause();
+    const read = () => {
+      const r = button.getBoundingClientRect();
+      const points = {
+        center: [r.x + r.width / 2, r.y + r.height / 2],
+        left4: [r.x + 4, r.y + r.height / 2],
+        right4: [r.right - 4, r.y + r.height / 2],
+        top4: [r.x + r.width / 2, r.y + 4],
+        bottom4: [r.x + r.width / 2, r.bottom - 4],
+      };
+      return {
+        rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+        hits: Object.fromEntries(
+          Object.entries(points).map(([name, [x, y]]) => [
+            name,
+            document.elementFromPoint(x, y)?.closest("#buddy") === button,
+          ]),
+        ),
+        transform: getComputedStyle(button).transform,
+        scale: getComputedStyle(button).scale,
+        opacity: getComputedStyle(button).opacity,
+      };
+    };
+    const phases = [];
+    for (const progress of [0, 0.2, 0.45, 0.76, 1]) {
+      for (const animation of animations) {
+        const name = (animation as CSSAnimation).animationName;
+        animation.currentTime =
+          name === "c4-holo-ripple"
+            ? 560 + 650 * progress
+            : 480 + 900 * progress;
+      }
+      phases.push(read());
+    }
+    document.body.classList.remove("hud-settling");
+    return { phases, settled: read() };
+  });
+  for (const phase of measured.phases) {
+    expect(phase.hits).toEqual({
+      center: true,
+      left4: true,
+      right4: true,
+      top4: true,
+      bottom4: true,
+    });
+    expect(phase.transform).toBe("none");
+    expect(phase.scale).toBe("none");
+    expect(Number(phase.opacity)).toBeCloseTo(0.7, 2);
+    for (const key of ["x", "y", "width", "height"] as const)
+      expect(phase.rect[key]).toBeCloseTo(measured.settled.rect[key], 1);
+  }
+  expect(measured.settled.hits.left4).toBe(true);
+  const touchPoints = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>("#buddy")!;
+    const r = button.getBoundingClientRect();
+    (
+      window as typeof window & { buddyTouchTargets: string[] }
+    ).buddyTouchTargets = [];
+    document.addEventListener("pointerdown", (event) => {
+      (
+        window as typeof window & { buddyTouchTargets: string[] }
+      ).buddyTouchTargets.push(
+        `${document.body.classList.contains("hud-settling")}:${(event.target as Element).closest("#buddy")?.id ?? "none"}`,
+      );
+    });
+    document.body.classList.add("hud-settling");
+    return {
+      center: { x: r.x + r.width / 2, y: r.y + r.height / 2 },
+      left4: { x: r.x + 4, y: r.y + r.height / 2 },
+    };
+  });
+  await page.touchscreen.tap(touchPoints.center.x, touchPoints.center.y);
+  await page.touchscreen.tap(touchPoints.left4.x, touchPoints.left4.y);
+  const touchTargets = await page.evaluate(
+    () =>
+      (window as typeof window & { buddyTouchTargets: string[] })
+        .buddyTouchTargets,
+  );
+  expect(touchTargets).toEqual(["true:buddy", "true:buddy"]);
+});
+
+for (const source of ["OS", "ゲーム内"] as const) {
+  test(`保存配置の実戦バディは${source}の動き軽減で即時配置する`, async ({
+    page,
+  }) => {
+    if (source === "OS") await page.emulateMedia({ reducedMotion: "reduce" });
+    await enterAdvanceWithBuddy(page, source === "ゲーム内");
+    const measured = await page.evaluate(() => {
+      const button = document.querySelector<HTMLElement>("#buddy")!;
+      const r = button.getBoundingClientRect();
+      return {
+        settling: document.body.classList.contains("hud-settling"),
+        animation: getComputedStyle(button).animationName,
+        rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+        left4:
+          document
+            .elementFromPoint(r.x + 4, r.y + r.height / 2)
+            ?.closest("#buddy") === button,
+      };
+    });
+    expect(measured.settling).toBe(false);
+    expect(measured.animation).toBe("none");
+    expect(measured.rect.width).toBeGreaterThan(50);
+    expect(measured.left4).toBe(true);
+  });
+}
+
 test("OSの動き軽減設定でC4入場を即時配置する", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/front?solo=1", { waitUntil: "domcontentloaded" });
