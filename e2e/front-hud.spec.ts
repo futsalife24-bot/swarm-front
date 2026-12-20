@@ -10,7 +10,7 @@ for (const [width, height] of [
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width, height });
-    await page.goto("/front?solo=1");
+    await page.goto("/front?solo=1", { waitUntil: "domcontentloaded" });
     await page.locator(".front-prep").waitFor();
     await page.locator("#front-launch").tap();
     const card = page.locator('.sc-card[data-size="L"][data-card]').first();
@@ -59,6 +59,12 @@ for (const [width, height] of [
           .fontFamily,
         panelTransform: getComputedStyle(document.querySelector(".vitals")!)
           .transform,
+        missionTransform: getComputedStyle(
+          document.querySelector(".mission-hud")!,
+        ).transform,
+        missionAngle: getComputedStyle(document.querySelector(".mission-hud")!)
+          .getPropertyValue("--c4-tilt")
+          .trim(),
         buttonTransform: getComputedStyle(document.querySelector("#fire")!)
           .transform,
         fontReady:
@@ -79,6 +85,33 @@ for (const [width, height] of [
     expect(measured.sockets).toBe(6);
     expect(measured.panelFont).toContain("C4Zen");
     expect(measured.panelTransform).toContain("matrix3d");
+    expect(measured.missionTransform).toContain("matrix3d");
+    expect(measured.missionAngle).toBe("-18deg");
+    const cdp = await page.context().newCDPSession(page);
+    const { root } = await cdp.send("DOM.getDocument", { depth: 1 });
+    const { nodeId } = await cdp.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: ".mission-hud",
+    });
+    const { model } = await cdp.send("DOM.getBoxModel", { nodeId });
+    const [
+      topLeftX,
+      topLeftY,
+      topRightX,
+      topRightY,
+      bottomRightX,
+      bottomRightY,
+      bottomLeftX,
+      bottomLeftY,
+    ] = model.border;
+    const topWidth = Math.hypot(topRightX - topLeftX, topRightY - topLeftY);
+    const bottomWidth = Math.hypot(
+      bottomRightX - bottomLeftX,
+      bottomRightY - bottomLeftY,
+    );
+    expect(bottomWidth).toBeLessThan(topWidth * 0.93);
+    expect(bottomLeftX).toBeGreaterThan(topLeftX + 5);
+    expect(bottomRightX).toBeLessThan(topRightX - 5);
     expect(measured.buttonTransform).toBe("none");
     expect(measured.fontReady).toBe(true);
     expect(measured.fireHit).toBe(true);
@@ -90,7 +123,7 @@ for (const [width, height] of [
 
 test("OSの動き軽減設定でC4入場を即時配置する", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/front?solo=1");
+  await page.goto("/front?solo=1", { waitUntil: "domcontentloaded" });
   await page.locator(".front-prep").waitFor();
   await page.locator("#front-launch").tap();
   const card = page.locator('.sc-card[data-size="L"][data-card]').first();
