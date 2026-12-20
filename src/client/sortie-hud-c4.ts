@@ -45,8 +45,8 @@ export function renderSortieHud(
 const enteredRuns = new Set<string>();
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
-// Visual children turn like hinged pages; the untransformed hosts keep their
-// original touch targets and pointer handlers throughout the entrance.
+// Control faces materialize over stationary touch targets. Buddy keeps its
+// own renderer and receives the same non-hinged entrance through CSS.
 function prepareControlFaces() {
   for (const element of document.querySelectorAll<HTMLElement>(
     "#controls > :is(button:not(#buddy), #move), #pause",

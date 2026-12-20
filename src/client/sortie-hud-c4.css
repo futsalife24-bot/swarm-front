@@ -118,11 +118,9 @@ body:is(.front-game, .playtest) #hud .vitals {
   padding: 8px 11px 9px;
   transform-origin: left center;
   --c4-fold: -102deg;
-  --c4-overshoot: 17deg;
-  --c4-tilt: 15deg;
-  --c4-roll: 3deg;
-  --c4-roll-over: 3.4deg;
-  transform: rotateY(var(--c4-tilt)) rotateZ(var(--c4-roll));
+  --c4-overshoot: 20deg;
+  --c4-tilt: 18deg;
+  transform: perspective(360px) rotateY(var(--c4-tilt));
 }
 body:is(.front-game, .playtest) #hud .vital-number {
   display: grid;
@@ -284,12 +282,10 @@ body:is(.front-game, .playtest) #hud .weapon-hud {
   border-right: 1px solid #81e8ef;
   text-align: right;
   --c4-fold: 102deg;
-  --c4-overshoot: -17deg;
-  --c4-tilt: -15deg;
-  --c4-roll: -3deg;
-  --c4-roll-over: -3.4deg;
+  --c4-overshoot: -20deg;
+  --c4-tilt: -18deg;
   transform-origin: right center;
-  transform: rotateY(var(--c4-tilt)) rotateZ(var(--c4-roll));
+  transform: perspective(360px) rotateY(var(--c4-tilt));
 }
 body:is(.front-game, .playtest) #hud .weapon-hud > .hud-kicker,
 body:is(.front-game, .playtest) #hud .weapon-name,
@@ -426,11 +422,9 @@ body:is(.front-game, .playtest) .radar-panel {
   padding: 7px 8px;
   transform-origin: left center;
   --c4-fold: -102deg;
-  --c4-overshoot: 11deg;
-  --c4-tilt: 9deg;
-  --c4-roll: 3deg;
-  --c4-roll-over: 3.4deg;
-  transform: rotateY(var(--c4-tilt)) rotateZ(var(--c4-roll));
+  --c4-overshoot: 20deg;
+  --c4-tilt: 18deg;
+  transform: perspective(360px) rotateY(var(--c4-tilt));
 }
 body:is(.front-game, .playtest) .radar-label {
   display: block;
@@ -481,15 +475,8 @@ body:is(.front-game, .playtest) .radar-well::after {
 }
 
 /* 既存の配置座標と入力要素を維持し、球面と目盛り環だけを描く。 */
-body:is(.front-game, .playtest) #controls {
-  perspective: 700px;
-}
 body:is(.front-game, .playtest) #controls button {
-  --c4-fold: 102deg;
-  --c4-overshoot: -11deg;
-  --c4-tilt: -9deg;
   transform: none;
-  perspective: 700px;
 }
 body:is(.front-game, .playtest) #controls button:has(> .c4-control-face) {
   border-color: transparent;
@@ -509,8 +496,8 @@ body:is(.front-game, .playtest) #controls button > .c4-control-face {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  transform-origin: right center;
-  transform: rotateY(var(--c4-tilt));
+  transform-origin: center;
+  transform: none;
   color: #f3ffff;
   border: 2px solid #83dfec;
   background:
@@ -525,18 +512,6 @@ body:is(.front-game, .playtest) #controls button > .c4-control-face {
   text-shadow: 0 1px 3px #00111b;
   backface-visibility: hidden;
   pointer-events: none;
-  --c4-final-opacity: 1;
-}
-body:is(.front-game, .playtest) #controls button[data-hud-side="left"] {
-  --c4-fold: -102deg;
-  --c4-overshoot: 11deg;
-  --c4-tilt: 9deg;
-}
-body:is(.front-game, .playtest)
-  #controls
-  button[data-hud-side="left"]
-  > .c4-control-face {
-  transform-origin: left center;
 }
 body:is(.front-game, .playtest) #controls #fire > .c4-control-face {
   border-color: #ffd198;
@@ -607,14 +582,10 @@ body:is(.front-game, .playtest) #controls button.cooling > .c4-control-face {
   background-color: #132c3c;
 }
 body:is(.front-game, .playtest) #move {
-  --c4-fold: -102deg;
-  --c4-overshoot: 11deg;
-  --c4-tilt: 9deg;
   transform: none;
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  perspective: 700px;
 }
 body:is(.front-game, .playtest) #move > .c4-control-face {
   position: absolute;
@@ -623,8 +594,8 @@ body:is(.front-game, .playtest) #move > .c4-control-face {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  transform-origin: left center;
-  transform: rotateY(var(--c4-tilt));
+  transform-origin: center;
+  transform: none;
   border: 2px solid #80ddeb;
   background:
     radial-gradient(circle, #163c4c 0 64%, transparent 65%),
@@ -636,7 +607,6 @@ body:is(.front-game, .playtest) #move > .c4-control-face {
     0 5px 10px #000a;
   backface-visibility: hidden;
   pointer-events: none;
-  --c4-final-opacity: 1;
 }
 body:is(.front-game, .playtest) #move > .c4-control-face span {
   border: 2px solid #ddfbff;
@@ -655,20 +625,15 @@ body:is(.front-game, .playtest) #pause-hinge {
   inset: 0;
   z-index: 4;
   pointer-events: none;
-  perspective: 700px;
 }
 body:is(.front-game, .playtest) #pause:not([hidden]) {
   position: absolute;
   z-index: 0;
   pointer-events: auto;
-  --c4-fold: -102deg;
-  --c4-overshoot: 11deg;
-  --c4-tilt: 8deg;
   background: transparent;
   border-color: transparent;
   box-shadow: none;
   transform: none;
-  perspective: 700px;
 }
 body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
   position: absolute;
@@ -679,15 +644,14 @@ body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
   justify-content: center;
   padding: 2px;
   pointer-events: none;
-  --c4-final-opacity: 1;
-  transform-origin: center bottom;
-  transform: rotateX(var(--c4-tilt));
+  transform-origin: center;
+  transform: none;
 }
 body.playtest:has(.pt-cutscene[open]) #radar-hinge {
   display: none;
 }
 
-/* Motion: stagger + spring. 軸回転で0度まで開き、ゆっくり傾け、2度だけ収める。 */
+/* Motion: 四つの板は端軸で水平まで開き、短く保持して反対辺だけを奥へ傾ける。 */
 body.hud-settling:is(.front-game, .playtest) #hud .mission-hud {
   animation: c4-page-mission 1.15s 0ms both;
 }
@@ -699,67 +663,106 @@ body.hud-settling:is(.front-game, .playtest) .radar-panel {
   animation: c4-page-y 1s 300ms both;
 }
 body.hud-settling:is(.front-game, .playtest) #move > .c4-control-face {
-  animation: c4-page-y 1s 420ms both;
+  animation:
+    c4-materialize 900ms 420ms both,
+    c4-holo-ripple 650ms 500ms both;
 }
 body.hud-settling:is(.front-game, .playtest)
   #controls
-  button:not([hidden])
+  button:not([hidden]):not(#buddy)
   > .c4-control-face {
-  animation: c4-page-y 1s 480ms both;
+  animation:
+    c4-materialize 900ms 480ms both,
+    c4-holo-ripple 650ms 560ms both;
 }
 body.hud-settling:is(.front-game, .playtest)
   #controls
   #fire:not([hidden])
   > .c4-control-face {
-  animation-delay: 550ms;
+  animation-delay: 550ms, 630ms;
 }
 body.hud-settling:is(.front-game, .playtest)
   #pause:not([hidden])
   > .c4-control-face {
-  animation: c4-page-x 1s 600ms both;
+  animation:
+    c4-materialize 900ms 600ms both,
+    c4-holo-ripple 650ms 680ms both;
+}
+/* バディは独自の輪・紋章を保つため、ボタン本体を中心で拡大する。 */
+body.hud-settling:is(.front-game, .playtest) #controls #buddy:not([hidden]) {
+  animation:
+    c4-buddy-materialize 900ms 480ms both,
+    c4-holo-ripple 650ms 560ms both;
 }
 @keyframes c4-page-y {
   0% {
     opacity: 0;
-    transform: rotateY(var(--c4-fold)) rotateZ(0deg);
+    transform: perspective(360px) rotateY(var(--c4-fold));
     animation-timing-function: cubic-bezier(0.42, 0.02, 0.18, 1);
   }
   10% {
     opacity: var(--c4-final-opacity, 1);
   }
-  45% {
-    transform: rotateY(0deg) rotateZ(0deg);
+  39% {
+    transform: perspective(360px) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(360px) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.22, 0.62, 0.25, 1);
   }
   82% {
-    transform: rotateY(var(--c4-overshoot)) rotateZ(var(--c4-roll-over, 0deg));
+    transform: perspective(360px) rotateY(var(--c4-overshoot));
     animation-timing-function: ease-out;
   }
   100% {
-    opacity: var(--c4-final-opacity, 1);
-    transform: rotateY(var(--c4-tilt)) rotateZ(var(--c4-roll, 0deg));
+    opacity: 1;
+    transform: perspective(360px) rotateY(var(--c4-tilt));
   }
 }
-@keyframes c4-page-x {
+@keyframes c4-materialize {
   0% {
     opacity: 0;
-    transform: rotateX(var(--c4-fold)) rotateZ(0deg);
-    animation-timing-function: cubic-bezier(0.42, 0.02, 0.18, 1);
-  }
-  10% {
-    opacity: var(--c4-final-opacity, 1);
+    transform: scale(0.72, 0.55);
   }
   45% {
-    transform: rotateX(0deg) rotateZ(0deg);
-    animation-timing-function: cubic-bezier(0.22, 0.62, 0.25, 1);
+    opacity: 0.9;
+    transform: scale(0.97);
   }
-  82% {
-    transform: rotateX(var(--c4-overshoot)) rotateZ(var(--c4-roll-over, 0deg));
-    animation-timing-function: ease-out;
+  76% {
+    opacity: 1;
+    transform: scale(1.06);
   }
   100% {
-    opacity: var(--c4-final-opacity, 1);
-    transform: rotateX(var(--c4-tilt)) rotateZ(var(--c4-roll, 0deg));
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes c4-buddy-materialize {
+  0% {
+    filter: brightness(0.55);
+    scale: 0.72 0.55;
+  }
+  45% {
+    filter: brightness(0.95);
+    scale: 0.97;
+  }
+  76% {
+    filter: brightness(1.12);
+    scale: 1.06;
+  }
+  100% {
+    filter: brightness(1);
+    scale: 1;
+  }
+}
+@keyframes c4-holo-ripple {
+  0% {
+    outline: 2px solid color-mix(in srgb, var(--c4-cyan) 80%, transparent);
+    outline-offset: -7px;
+  }
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 14px;
   }
 }
 @keyframes c4-page-mission {
@@ -811,6 +814,7 @@ body.hud-settling:is(.front-game, .playtest)
       .radar-panel,
       #move > .c4-control-face,
       #controls button > .c4-control-face,
+      #controls #buddy,
       #pause > .c4-control-face
     ),
   body:is(.front-game, .playtest)
@@ -833,6 +837,7 @@ body.hud-settling:is(.front-game, .playtest)
     .radar-panel,
     #move > .c4-control-face,
     #controls button > .c4-control-face,
+    #controls #buddy,
     #pause > .c4-control-face
   ),
 :root[data-menu-reduced-motion="true"]
