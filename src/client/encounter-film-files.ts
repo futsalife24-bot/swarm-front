@@ -9,5 +9,5 @@ export const ENCOUNTER_FILM_FILES = {
   bastion: "assets/encounters/report-v3/bastion-20261018.mp4?v=79f14d199441",
   worm: "assets/encounters/report-v3/worm-20261111.mp4?v=c712e47513cc",
   calyx: "assets/encounters/report-v3/calyx-20261015.mp4?v=8557f0143310",
-  harrow: "assets/encounters/report-v3/harrow-20261220.mp4?v=5c70f8cf3251",
+  harrow: "assets/encounters/report-v3/harrow-20261220-v18.mp4?v=9c7617e12dd4",
 } as const;

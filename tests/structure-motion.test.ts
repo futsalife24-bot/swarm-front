@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { reportPose } from "../src/client/enemy-report-motion";
 import {
   harrowLandingSample,
-  harrowWingStroke,
+  harrowWalkTime,
 } from "../src/client/harrow-motion-polish";
 import {
   addPlayer,
@@ -30,38 +30,19 @@ const sample = (changes: Partial<StructureInput> = {}): StructureInput => ({
   cool: 0,
   ...changes,
 });
-it("HARROWは横から上へ動き、横位置で止まらず羽先へ遅れてしなる", () => {
-  expect(harrowWingStroke(0)).toBe(0);
-  expect(harrowWingStroke(1)).toBe(0);
-  expect(harrowWingStroke(0.01)).toBeLessThan(0);
-  expect(harrowWingStroke(0.25)).toBeCloseTo(-0.65);
-  expect(harrowWingStroke(0.75)).toBeCloseTo(0.45);
-  const velocity = (p: number, lag = 0) =>
-    (harrowWingStroke(p + 1e-5, lag) - harrowWingStroke(p - 1e-5, lag)) / 2e-5;
-  expect(velocity(0)).toBeLessThan(-3);
-  expect(velocity(0.5)).toBeGreaterThan(3);
-  expect(velocity(0)).toBeCloseTo(velocity(1), 5);
-  const peaks = [];
-  for (const lag of [0, 0.04, 0.08]) {
-    expect(harrowWingStroke(0, lag)).toBe(0);
-    expect(harrowWingStroke(1, lag)).toBeCloseTo(0, 7);
-    let at = 0;
-    for (let i = 0; i <= 1000; i++)
-      if (harrowWingStroke(i / 2000, lag) < harrowWingStroke(at, lag))
-        at = i / 2000;
-    expect(harrowWingStroke(at, lag)).toBeCloseTo(-0.65, 4);
-    expect(velocity(at - 0.005, lag)).toBeLessThan(0);
-    expect(velocity(at + 0.005, lag)).toBeGreaterThan(0);
-    peaks.push(at);
-  }
-  expect(peaks[1]).toBeGreaterThan(peaks[0] + 0.03);
-  expect(peaks[2]).toBeGreaterThan(peaks[1] + 0.03);
+it("HARROWの一歩分の実移動は戦闘とレポートで同じ歩行位相になる", () => {
+  const distance = 0.12 * 18.75 * 1.95;
+  expect(harrowWalkTime(distance)).toBeCloseTo(1.2, 6);
+  expect(reportPose("harrow", "move", distance / 1.92).sample).toBeCloseTo(
+    1.2,
+    6,
+  );
 });
 it("HARROWは通常降下の接地とダイブ後の沈み込みを別の表示時刻にする", () => {
   const normal = harrowLandingSample(1.75, 1.75, true);
-  expect(normal).toBeCloseTo(0.385);
-  expect(harrowLandingSample(0.8, 1.75, true)).toBe(0);
-  expect(harrowLandingSample(0.14, 1.75, false)).toBeCloseTo(0.385);
+  expect(normal).toBeCloseTo(1.12);
+  expect(harrowLandingSample(0.8, 1.75, true)).toBeCloseTo(0.512);
+  expect(harrowLandingSample(0.14, 1.75, false)).toBeCloseTo(1.12);
   expect(harrowLandingSample(1.75, 1.75, false)).toBe(1.75);
   const c = new StructureMotionController("harrow"),
     poses: unknown[][] = [];
@@ -84,11 +65,11 @@ it("HARROWは通常降下の接地とダイブ後の沈み込みを別の表示�
   });
   const before = JSON.stringify(input);
   c.update(b, [input], 0);
-  expect(c.states.get(7)?.time).toBeCloseTo(0.385);
+  expect(c.states.get(7)?.time).toBeCloseTo(1.12);
   expect(JSON.stringify(input)).toBe(before);
   c.update(b, [sample()], 0.1);
   expect(poses.at(-1)?.[3]).toBe("Land");
-  expect(poses.at(-1)?.[4]).toBeCloseTo(0.385);
+  expect(poses.at(-1)?.[4]).toBeCloseTo(1.12);
   expect(poses.at(-1)?.[5]).toBeCloseTo(1 / 3);
   const ground = sample({
     worldTime: 20.14,
@@ -102,7 +83,7 @@ it("HARROWは通常降下の接地とダイブ後の沈み込みを別の表示�
     },
   });
   c.update(b, [ground], 0);
-  expect(c.states.get(7)?.time).toBeCloseTo(0.385);
+  expect(c.states.get(7)?.time).toBeCloseTo(1.12);
   expect(poses.at(-1)?.[5]).toBeGreaterThanOrEqual(1);
 });
 it("LEAPER displays the attack through recovery before restarting travel jumps", () => {
@@ -332,7 +313,7 @@ it("HARROWは4.2秒で8.064m歩き、停止中は歩行位相を進めない", (
       0.05,
     );
   expect(controller.states.get(7)).toMatchObject({ clip: "Locomotion" });
-  expect(controller.states.get(7)?.time).toBeCloseTo(4.2);
+  expect(controller.states.get(7)?.time).toBeCloseTo(8.064 / (1.95 * 1.875));
   const before = controller.states.get(7)?.time;
   controller.update(batch, [sample({ moving: true, distance: 0 })], 0);
   expect(controller.states.get(7)?.time).toBe(before);

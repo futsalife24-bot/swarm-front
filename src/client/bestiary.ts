@@ -107,7 +107,7 @@ export function openBestiary(
   playback.setAttribute("role", "group");
   playback.setAttribute("aria-label", "モーション再生");
   playback.innerHTML =
-    '<div class="motion-buttons"><button type="button" data-motion="move" aria-pressed="false" disabled>移動を見る</button><button type="button" data-motion="attack" aria-pressed="false" disabled>攻撃を見る</button><button type="button" data-motion="idle" aria-pressed="true" disabled>待機を見る</button><select class="harrow-attack-picker" aria-label="HARROWの攻撃を選択" hidden><option value="">全攻撃を連続再生</option><option value="Dash">短距離ダッシュ</option><option value="Threat">山なり弾</option><option value="Snipe">直射弾</option><option value="Spin">低姿勢回転</option><option value="Takeoff">離陸 A</option><option value="TakeoffB">離陸 B</option><option value="TakeoffC">離陸 C</option><option value="TakeoffD">離陸 D</option><option value="AirThreat">空中山なり弾</option><option value="BombPass">爆撃通過</option><option value="Dive">爪先行急降下</option></select></div><p class="motion-status" role="status">モデルを読み込み中…</p>';
+    '<div class="motion-buttons"><button type="button" data-motion="move" aria-pressed="false" disabled>移動を見る</button><button type="button" data-motion="attack" aria-pressed="false" disabled>攻撃を見る</button><button type="button" data-motion="idle" aria-pressed="true" disabled>待機を見る</button><select class="harrow-attack-picker" aria-label="HARROWの攻撃を選択" hidden><option value="">全攻撃を連続再生</option><option value="Dash">短距離ダッシュ</option><option value="Threat">山なり弾</option><option value="Snipe">直射弾</option><option value="Spin">低姿勢回転</option><option value="Takeoff">離陸 A</option><option value="TakeoffB">離陸 B</option><option value="TakeoffC">離陸 C</option><option value="TakeoffD">離陸 D</option><option value="AirThreat">空中山なり弾</option><option value="BombPass">爆撃通過</option><option value="Dive">急降下</option><option value="Flight">飛行</option><option value="Glide">滑空</option><option value="StaggerFall">被弾落下</option><option value="Land">着地</option><option value="Lunge">単体攻撃</option></select></div><p class="motion-status" role="status">モデルを読み込み中…</p>';
   viewport.after(playback);
   const status = playback.querySelector<HTMLElement>(".motion-status")!;
   const impactButton = document.createElement("button");
@@ -259,11 +259,19 @@ export function openBestiary(
       const slug = commentarySlugs[key];
       const commentary = document.createElement("p");
       commentary.className = "report-commentary";
-      commentary.textContent = ENEMY_REPORT_COMMENTARY[slug];
+      // The archived voice pack predates HARROW's asymmetric wings.
+      commentary.textContent =
+        key === "harrow"
+          ? "単眼が光る四肢の異構型。左には裂けた翼膜、右には重なった刃があり、形の違う両翼をしならせて飛びます。地上では突進と回転、上空では爆撃と急降下を行います。"
+          : ENEMY_REPORT_COMMENTARY[slug];
       const readCommentary = document.createElement("button");
       readCommentary.type = "button";
-      readCommentary.textContent = "解説を聴く";
-      readCommentary.setAttribute("aria-label", `${name}の解説を聴く`);
+      readCommentary.textContent =
+        key === "harrow" ? "旧記録を聴く" : "解説を聴く";
+      readCommentary.setAttribute(
+        "aria-label",
+        `${name}の${readCommentary.textContent}`,
+      );
       readCommentary.onclick = () => {
         playback++;
         stopVoice();

@@ -1,3 +1,10 @@
+## 2026-12-20　HARROW 確定版18動作の本体・エネミーレポート組み込み（本人確認用）
+
+- `codex/harrow-integrate-20261220`、起点 `579cb24a`。四肢と左右非対称の翼を持つ確定版をmeshoptで格納し、HARROWだけv18へ切替。外側の向き、接地、歩調、回転と発射時の光を戦闘に合わせた。判定・速度・発射座標と旧素材は保持。
+- レポートの説明と読み上げ用本文、全18動作の選択、描画とカメラを更新。収録済みの解説は旧記録と明示。作戦20の[会敵映像の記録](evidence/encounter-films-harrow-20261220-v18/manifest.json)と[抜粋](evidence/encounter-films-harrow-20261220-v18/harrow-contact.jpg)を追加。
+- Chromeで戦闘の歩行・飛行・着地・発射、レポートの姿勢と動画を横画面で確認。関連171件と追加確認86件、型検査を通過。全件の初回で発射表示の個数と読み上げ用本文の2件が失敗し、修正後に該当検査を含め再確認。全件再実行・ビルド・PR照合の結果は作業記録に集約。
+- 本人指定でPRまで。画像判断を待ち、マージ・公開は行わない。スマートフォン実機と本番は未確認。専用作業場所 `C:/Users/futsa/bibi-bridge/work/swarm-harrow-integrate-20261220/repo`。確認記録 `C:/Users/futsa/bibi-bridge/outbox/swarm-harrow-integrate-20261220-status.md`。
+
 ## 2026-12-19　ロビー背景「青緑・水墨」を既存Workerへ公開（PR #568）
 
 - [PR #568](https://github.com/futsalife24-bot/swarm-front/pull/568) のhead `817260086a53bd44fc642b31eb611bc009828874` を通常マージ。公開元mainは `767774675c77bee7966a30f93df2cbf9c307babe`。既存4テーマに青緑・水墨を同列で追加し、初期値sunsetを維持。完成WebP4枚は無加工で配置。

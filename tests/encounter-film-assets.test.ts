@@ -14,7 +14,7 @@ import { BASTION_ASSET } from "../src/client/bastion-view";
 // 個別に再収録した種を優先し、他種は既存manifestを報告順に照合する。
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 const rows = [
-  ...read("docs/evidence/encounter-films-harrow-20261220/manifest.json").rows,
+  ...read("docs/evidence/encounter-films-harrow-20261220-v18/manifest.json").rows,
   ...read("docs/evidence/encounter-films-boss-20261126/manifest.json").rows,
   ...read("docs/evidence/catena-report-20261111/worm-manifest.json").rows,
   ...read("docs/evidence/encounter-films-current-20261015/manifest.json").rows,

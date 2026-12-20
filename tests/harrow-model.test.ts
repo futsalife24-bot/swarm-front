@@ -17,12 +17,17 @@ import {
   projectedBoxDistance,
 } from "../src/client/harrow-report-camera";
 import { HARROW_REPORT_PROFILE } from "../src/client/harrow-report-camera-profile";
-import { polishHarrowFlight } from "../src/client/harrow-motion-polish";
+import { HarrowEffects } from "../src/client/harrow-effects";
+import {
+  prepareHarrowModel,
+  harrowWalkTime,
+  harrowLandingSample,
+} from "../src/client/harrow-motion-polish";
 import { HARROW_REPORT_SEQUENCE } from "../src/client/enemy-report-motion";
 
-async function model() {
-  const bytes = readFileSync("public/assets/enemies/harrow_motion_v17.glb");
-  // CPU geometry/animation checks only: Node has no image decoder. Actual 4K
+async function model(adapt = true) {
+  const bytes = readFileSync("public/assets/enemies/harrow_motion_v18.glb");
+  // CPU geometry/animation checks only: Node has no image decoder. Actual
   // texture decoding and rendering are verified separately in the browser.
   const loader = new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
@@ -30,239 +35,179 @@ async function model() {
       name: "HEADLESS_GEOMETRY_ONLY",
       loadTexture: async () => new T.Texture(),
     }));
-  return loader.parseAsync(
+  const asset = await loader.parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     "",
   );
+  if (adapt) prepareHarrowModel(asset.scene, asset.animations);
+  return asset;
 }
 
-it("HARROWは両脚を一周期に一回ずつ高く運び、接地した爪を支点にする", async () => {
-  const asset = await model();
-  asset.scene.rotation.y = -Math.PI / 2;
-  const walk = asset.animations.find((clip) => clip.name === "Locomotion")!;
+function play(asset: Awaited<ReturnType<typeof model>>, name: string) {
   const mixer = new T.AnimationMixer(asset.scene);
-  const action = mixer.clipAction(walk).setLoop(T.LoopOnce, 1);
+  const clip = asset.animations.find((c) => c.name === name)!;
+  const action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1);
   action.clampWhenFinished = true;
   action.play();
-  const point = new T.Vector3();
-  for (const side of ["L", "R"]) {
-    action.reset().play();
-    mixer.setTime(0);
+  return (time: number) => {
+    mixer.setTime(time);
     asset.scene.updateMatrixWorld(true);
-    const mesh = asset.scene.getObjectByName(
-      "Hindlimb" + side,
-    ) as T.SkinnedMesh;
-    const attributes = mesh.geometry.attributes;
-    const digits = new Map<string, number[]>();
-    for (let i = 0; i < attributes.position.count; i++) {
-      for (let j = 0; j < 4; j++) {
-        const name =
-          mesh.skeleton.bones[attributes.skinIndex.getComponent(i, j)].name;
-        if (
-          !name.startsWith("Toe") ||
-          attributes.skinWeight.getComponent(i, j) <= 0.01
-        )
-          continue;
-        if (!digits.has(name)) digits.set(name, []);
-        digits.get(name)!.push(i);
-      }
-    }
-    expect(digits.size).toBe(4);
-    let lifts = 0,
-      lifted = false,
-      peak = 0;
-    const anchors = new Map<string, { vertex: number; x: number; z: number }>();
-    for (let frame = 0; frame <= Math.round(walk.duration * 60); frame++) {
-      const time = frame / 60;
-      const phase = (time / walk.duration + (side === "R" ? 0.5 : 0)) % 1;
-      mixer.setTime(time);
-      asset.scene.updateMatrixWorld(true);
-      let clearance = Infinity,
-        highestToe = -Infinity;
-      for (const [digit, vertices] of digits) {
-        let low = Infinity,
-          lowest = 0,
-          contactVertices = 0;
-        for (const vertex of vertices) {
-          mesh
-            .getVertexPosition(vertex, point)
-            .applyMatrix4(mesh.matrixWorld)
-            .multiplyScalar(HARROW.scale);
-          if (point.y < low) {
-            low = point.y;
-            lowest = vertex;
-          }
-          if (point.y < 0.16) contactVertices++;
+  };
+}
+
+it("四肢を一周期に一回ずつ運び、実移動中に接地した爪が滑らない", async () => {
+  const asset = await model();
+  const sample = play(asset, "Locomotion");
+  const mesh = asset.scene.getObjectByName(
+    "HARROW｜外殻と四肢",
+  ) as T.SkinnedMesh;
+  const { position, skinIndex } = mesh.geometry.attributes;
+  const p = new T.Vector3();
+  const distance = 0.12 * 18.75 * HARROW.scale;
+  expect(harrowWalkTime(distance)).toBeCloseTo(1.2, 6);
+  for (const [bone, start, end, lift] of [
+    ["tripo0_Left_Limb_3", 0, 0.65, 2.17],
+    ["tripo0_Right_Limb_3", 0.6, 1.2, 2.12],
+    ["tripo1_Left_Limb_5", 0.7, 1.18, 1.46],
+    ["tripo1_Right_Limb_5", 0, 0.55, 1.49],
+  ] as const) {
+    const ids = [];
+    for (let i = 0; i < position.count; i++)
+      if (mesh.skeleton.bones[skinIndex.getX(i)].name === bone) ids.push(i);
+    expect(ids.length).toBeGreaterThan(200);
+    let peak = 0,
+      lifts = 0,
+      raised = false,
+      vertex: number | undefined,
+      anchor: T.Vector3 | undefined;
+    for (let i = 0; i <= 72; i++) {
+      const travel = (distance * i) / 72;
+      const t = harrowWalkTime(travel);
+      sample(t);
+      let low = Infinity,
+        lowest = 0,
+        contacts = 0;
+      for (const j of ids) {
+        mesh
+          .getVertexPosition(j, p)
+          .applyMatrix4(mesh.matrixWorld)
+          .multiplyScalar(HARROW.scale);
+        if (p.y < low) {
+          low = p.y;
+          lowest = j;
         }
-        clearance = Math.min(clearance, low);
-        highestToe = Math.max(highestToe, low);
-        if (phase < 0.72) {
-          // A patch of each of the four claws carries weight on the same plane.
-          expect(low).toBeGreaterThanOrEqual(0);
-          expect(low).toBeLessThan(0.06);
-          expect(contactVertices).toBeGreaterThan(5);
-          const anchor = anchors.get(digit);
-          mesh
-            .getVertexPosition(anchor?.vertex ?? lowest, point)
-            .applyMatrix4(mesh.matrixWorld)
-            .multiplyScalar(HARROW.scale);
-          const z = point.z - time * HARROW.speed;
-          if (anchor)
-            expect(Math.hypot(point.x - anchor.x, z - anchor.z)).toBeLessThan(
-              0.01,
-            );
-          else anchors.set(digit, { vertex: lowest, x: point.x, z });
-        } else anchors.delete(digit);
+        if (p.y < 0.16) contacts++;
       }
-      // Once the digits articulate, it is the lowest part of the entire foot
-      // that has to clear the ground. Its identity changes as the toes uncurl.
-      expect(clearance).toBeGreaterThanOrEqual(0);
-      // Curled claws sit at different heights during swing. All four arrive
-      // on the same plane before the leg reaches the ground.
-      if (phase > 0.835 && phase < 0.86)
-        expect(highestToe - clearance).toBeGreaterThan(1.5);
-      if (phase > 0.967 && phase < 0.99)
-        expect(highestToe - clearance).toBeLessThan(0.02);
-      if (!lifted && clearance > 1) lifts++;
-      lifted = clearance > 1;
-      peak = Math.max(peak, clearance);
+      expect(low).toBeGreaterThanOrEqual(0);
+      if (!raised && low > 1) lifts++;
+      raised = low > 1;
+      peak = Math.max(low, peak);
+      if (t < start || t > end) continue;
+      expect(low).toBeLessThan(0.11);
+      expect(contacts).toBeGreaterThan(5);
+      vertex ??= lowest;
+      mesh
+        .getVertexPosition(vertex, p)
+        .applyMatrix4(mesh.matrixWorld)
+        .multiplyScalar(HARROW.scale);
+      p.z -= travel;
+      anchor ??= p.clone();
+      expect(p.distanceTo(anchor)).toBeLessThan(0.01);
     }
     expect(lifts).toBe(1);
-    expect((walk.duration * HARROW.speed) / lifts).toBeCloseTo(8.064);
-    expect(peak).toBeGreaterThan(1.9);
-    expect(peak).toBeLessThan(2.2);
+    expect(peak).toBeCloseTo(lift, 1);
   }
 });
 
-it("羽ばたき加工は翼だけを変え、左右非交差と上下主体の翼端軌道を保つ", async () => {
-  const asset = await model();
-  const meshes: T.SkinnedMesh[] = [];
-  asset.scene.traverse((o) => {
-    if (o instanceof T.SkinnedMesh) meshes.push(o);
+it("Flightの原版トラックを保ち、両翼が胴の反対側に分かれ、翼端が遅れて動く", async () => {
+  const asset = await model(false);
+  const digest = () =>
+    createHash("sha256")
+      .update(
+        JSON.stringify(
+          asset.animations.map((c) =>
+            c.tracks
+              .filter((t) => !t.name.startsWith("."))
+              .map((t) => [t.name, t.times, t.values]),
+          ),
+        ),
+      )
+      .digest("hex");
+  const original = digest();
+  prepareHarrowModel(asset.scene, asset.animations);
+  expect(digest()).toBe(original);
+  const sample = play(asset, "Flight");
+  const wings: T.SkinnedMesh[] = [];
+  asset.scene.traverse((m) => {
+    if (m instanceof T.SkinnedMesh && /^[左右]｜/.test(m.name)) wings.push(m);
   });
-  const bones = meshes[0].skeleton.bones;
-  const clip = asset.animations.find((c) => c.name === "Flight")!;
-  const digest = (c: T.AnimationClip) =>
-    createHash("sha256").update(JSON.stringify(c.toJSON())).digest("hex");
-  const untouched = asset.animations
-    .filter((c) => c !== clip)
-    .map((c) => [c, digest(c)] as const);
-  const tracks = clip.tracks
-    .filter((t) => !/^Wing_(upper|fore|fan)[LR]\.quaternion$/.test(t.name))
-    .map((t) => [t, Array.from(t.values)] as const);
-  const rest = bones.map(
-    (b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()] as const,
+  expect(wings.filter((m) => m.name.startsWith("左｜翼膜"))).toHaveLength(4);
+  expect(wings.filter((m) => m.name.startsWith("右｜鋼刃"))).toHaveLength(
+    13 * 3,
   );
-  const duration = clip.duration;
-  polishHarrowFlight(asset.scene, bones, clip);
-  for (const track of clip.tracks.filter((t) =>
-    /^Wing_(upper|fore|fan)[LR]\.quaternion$/.test(t.name),
-  )) {
-    // Constant authored elbow tracks were STEP. Articulated elbows must not
-    // hold each baked sample and jump to the next one.
-    expect(track.getInterpolation()).toBe(T.InterpolateLinear);
-    const interpolant = track.createInterpolant();
-    const midpoint = Array.from(interpolant.evaluate(1 / 60));
-    expect(midpoint).not.toEqual(Array.from(track.values.slice(0, 4)));
-  }
-  expect(clip.duration).toBe(duration);
-  expect(bones).toHaveLength(47);
-  for (const [c, hash] of untouched) expect(digest(c)).toBe(hash);
-  for (const [t, values] of tracks)
-    expect(Array.from(t.values)).toEqual(values);
-  bones.forEach((b, i) => {
-    expect(b.position.equals(rest[i][0])).toBe(true);
-    expect(b.quaternion.equals(rest[i][1])).toBe(true);
-    expect(b.scale.equals(rest[i][2])).toBe(true);
-  });
-  const vertices: { mesh: T.SkinnedMesh; index: number; sign: number }[] = [];
-  for (const mesh of meshes)
-    for (
-      let index = 0;
-      index < mesh.geometry.attributes.position.count;
-      index++
-    )
-      for (let n = 0; n < 4; n++) {
-        const name =
-          bones[mesh.geometry.attributes.skinIndex.getComponent(index, n)].name;
-        if (
-          mesh.geometry.attributes.skinWeight.getComponent(index, n) > 0.99 &&
-          /^Wing_/.test(name)
-        ) {
-          vertices.push({ mesh, index, sign: name.endsWith("L") ? 1 : -1 });
-          break;
-        }
-      }
-  expect(vertices.length).toBeGreaterThan(12000);
-  const mixer = new T.AnimationMixer(asset.scene);
-  const action = mixer.clipAction(clip);
-  action.setLoop(T.LoopOnce, 1);
-  action.clampWhenFinished = true;
-  action.play();
-  const p = new T.Vector3();
+  const tips = [
+    ["L", "左｜翼膜_03", 1199],
+    ["R", "右｜鋼刃_04_2", 60],
+  ].map(([side, name, index]) => ({
+    upper: asset.scene.getObjectByName("Wing_Upper" + side)!,
+    mesh: asset.scene.getObjectByName(String(name)) as T.SkinnedMesh,
+    index: Number(index),
+    base: [] as number[],
+    tip: [] as number[],
+    bounds: new T.Box3(),
+  }));
+  const root = asset.scene.getObjectByName("tripoRoot")!;
+  const v = new T.Vector3(),
+    inverse = new T.Matrix4();
   let minimum = Infinity;
-  const tips = [1, -1].map((sign) => {
-    const candidates = vertices.filter((v) => v.sign === sign);
-    return candidates.reduce(
-      (best, v) => {
-        const span =
-          v.mesh.getVertexPosition(v.index, p).applyMatrix4(v.mesh.matrixWorld)
-            .z * sign;
-        return span > best.span
-          ? {
-              v,
-              span,
-              minX: Infinity,
-              maxX: -Infinity,
-              minY: Infinity,
-              maxY: -Infinity,
-            }
-          : best;
-      },
-      {
-        v: candidates[0],
-        span: -Infinity,
-        minX: Infinity,
-        maxX: -Infinity,
-        minY: Infinity,
-        maxY: -Infinity,
-      },
-    );
-  });
-  for (let frame = 0; frame <= Math.round(duration * 120); frame++) {
-    mixer.setTime(frame / 120);
-    asset.scene.updateMatrixWorld(true);
-    for (const v of vertices) {
-      v.mesh.getVertexPosition(v.index, p).applyMatrix4(v.mesh.matrixWorld);
-      minimum = Math.min(minimum, p.z * v.sign);
+  for (let frame = 0; frame <= 2016; frame++) {
+    sample(frame / 120);
+    const a = asset.scene
+      .getObjectByName("Wing_BaseL")!
+      .getWorldPosition(new T.Vector3());
+    const b = asset.scene
+      .getObjectByName("Wing_BaseR")!
+      .getWorldPosition(new T.Vector3());
+    const mid = a.clone().lerp(b, 0.5),
+      axis = b.sub(a).normalize();
+    inverse.copy(root.matrixWorld).invert();
+    for (const mesh of wings) {
+      const sign = mesh.name.startsWith("左") ? -1 : 1;
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+        minimum = Math.min(minimum, v.sub(mid).dot(axis) * sign);
+      }
     }
-    for (const tip of tips) {
-      tip.v.mesh
-        .getVertexPosition(tip.v.index, p)
-        .applyMatrix4(tip.v.mesh.matrixWorld);
-      tip.minX = Math.min(tip.minX, p.x);
-      tip.maxX = Math.max(tip.maxX, p.x);
-      tip.minY = Math.min(tip.minY, p.y);
-      tip.maxY = Math.max(tip.maxY, p.y);
+    for (const t of tips) {
+      t.mesh.getVertexPosition(t.index, v).applyMatrix4(t.mesh.matrixWorld);
+      t.bounds.expandByPoint(v);
+      t.tip.push(v.applyMatrix4(inverse).y);
+      t.base.push(t.upper.getWorldPosition(v).applyMatrix4(inverse).y);
     }
   }
-  // A positive separating plane also separates all triangle interiors.
-  expect(minimum).toBeGreaterThan(0.05);
-  for (const tip of tips) {
-    const vertical = tip.maxY - tip.minY;
-    expect(vertical).toBeGreaterThan(3);
-    expect(vertical).toBeGreaterThan((tip.maxX - tip.minX) * 2.5);
+  expect(minimum).toBeGreaterThan(0.2);
+  // Compare peaks in the second uninterrupted beat, removing the torso's bank.
+  const peak = (ys: number[]) => ys.indexOf(Math.max(...ys.slice(155, 265)));
+  for (const t of tips) {
+    const lag = (peak(t.tip) - peak(t.base)) / 120;
+    expect(lag).toBeGreaterThan(0.19);
+    expect(lag).toBeLessThan(0.26);
+    expect(t.bounds.getSize(v).y).toBeGreaterThan(14);
+    expect(t.tip[2016]).toBeCloseTo(t.tip[0], 5);
   }
-  mixer.stopAllAction();
-  mixer.uncacheRoot(asset.scene);
 }, 60000);
 
 it("matches the shipped HARROW asset and frames both complete motion clips", async () => {
-  const bytes = readFileSync("public/assets/enemies/harrow_motion_v17.glb");
+  const bytes = readFileSync("public/assets/enemies/harrow_motion_v18.glb");
   expect(createHash("sha256").update(bytes).digest("hex")).toBe(
     HARROW_REPORT_PROFILE.source.sha256,
   );
-  expect(HARROW_REPORT_PROFILE.source.rotationY).toBe(-Math.PI / 2);
+  expect(HARROW_REPORT_PROFILE.source.rotationY).toBe(Math.PI / 2);
+  expect(
+    createHash("sha256")
+      .update(readFileSync("src/client/harrow-motion-polish.ts"))
+      .digest("hex"),
+  ).toBe(HARROW_REPORT_PROFILE.source.adapterSha256);
   expect(HARROW_REPORT_PROFILE.source.samplesPerClip).toBe(13);
   expect(HARROW_REPORT_PROFILE.source.spinWind).toBe(HARROW.spinWind);
   expect(HARROW_REPORT_PROFILE.source.spinTurn).toBe(HARROW.spinTurn);
@@ -293,10 +238,10 @@ it("matches the shipped HARROW asset and frames both complete motion clips", asy
         aspect,
       );
       const distance = harrowProfileDistance(frame, 38, aspect);
-      expect(boxDistance).toBeGreaterThan(55);
-      expect(boxDistance).toBeLessThan(60);
+      expect(boxDistance).toBeGreaterThan(36);
+      expect(boxDistance).toBeLessThan(40);
       expect(distance).toBeGreaterThan(30);
-      expect(distance).toBeLessThan(36);
+      expect(distance).toBeLessThan(34);
       const camera = new T.PerspectiveCamera(38, aspect, 0.01, 500);
       camera.position
         .copy(HARROW_REPORT_DIRECTION)
@@ -345,15 +290,6 @@ it("tracks every report clip's actual intermediate skinned poses", async () => {
   const asset = await model();
   asset.scene.rotation.y = HARROW_REPORT_PROFILE.source.rotationY;
   asset.scene.updateMatrixWorld(true);
-  let skeleton: T.Skeleton | undefined;
-  asset.scene.traverse((o) => {
-    if (o instanceof T.SkinnedMesh && !skeleton) skeleton = o.skeleton;
-  });
-  polishHarrowFlight(
-    asset.scene,
-    skeleton!.bones,
-    asset.animations.find((c) => c.name === "Flight")!,
-  );
   const meshes: T.SkinnedMesh[] = [];
   asset.scene.traverse((object) => {
     if (object instanceof T.SkinnedMesh) meshes.push(object);
@@ -366,6 +302,7 @@ it("tracks every report clip's actual intermediate skinned poses", async () => {
   const clips = new Set([
     "Idle",
     "Locomotion",
+    "Lunge",
     ...HARROW_REPORT_SEQUENCE.map((phase) => phase.clip),
   ]);
   expect(Object.keys(HARROW_REPORT_PROFILE.motion).sort()).toEqual(
@@ -377,7 +314,9 @@ it("tracks every report clip's actual intermediate skinned poses", async () => {
     const steps =
       clipName === "Spin"
         ? HARROW_REPORT_PROFILE.source.spinSamples - 1
-        : HARROW_REPORT_PROFILE.source.motionSamples - 1;
+        : clipName === "Flight"
+          ? HARROW_REPORT_PROFILE.source.flightSamples - 1
+          : HARROW_REPORT_PROFILE.source.motionSamples - 1;
     mixer.stopAllAction();
     const action = mixer.clipAction(clip).reset();
     if (!["Idle", "Locomotion", "Flight"].includes(clipName)) {
@@ -487,7 +426,9 @@ it("the shipped HARROW clips finish at their authoritative attack transitions", 
     Spin: HARROW.spinDuration,
     Takeoff: HARROW.takeoffDuration,
     Flight: HARROW_FLIGHT_CYCLE,
-    Locomotion: 4.2,
+    Locomotion: 1.2,
+    Idle: 3,
+    Lunge: 1.8,
     Glide: HARROW.glideDuration,
     Dive: HARROW.diveDuration,
     StaggerFall: HARROW.staggerFallDuration,
@@ -505,15 +446,15 @@ it("the shipped HARROW clips finish at their authoritative attack transitions", 
     ).toBeCloseTo(duration, 5);
 });
 
-it("joins landing and both walk boundaries without a skeleton discontinuity", async () => {
+it("離陸・飛行・歩行と復帰の境界で全108骨が連続する", async () => {
   const asset = await model();
-  const mixer = new T.AnimationMixer(asset.scene);
   const bones: T.Bone[] = [];
-  asset.scene.traverse((object) => {
-    if (object instanceof T.Bone) bones.push(object);
+  asset.scene.traverse((o) => {
+    if (o instanceof T.Bone) bones.push(o);
   });
-  expect(bones).toHaveLength(47);
-  const pose = (name: string, end: boolean) => {
+  expect(bones).toHaveLength(108);
+  const mixer = new T.AnimationMixer(asset.scene);
+  function pose(name: string, end = false) {
     mixer.stopAllAction();
     const clip = asset.animations.find((c) => c.name === name)!;
     const action = mixer.clipAction(clip).reset().setLoop(T.LoopOnce, 1);
@@ -521,158 +462,157 @@ it("joins landing and both walk boundaries without a skeleton discontinuity", as
     action.play();
     mixer.setTime(end ? clip.duration : 0);
     asset.scene.updateMatrixWorld(true);
-    return bones.map((bone) => bone.matrixWorld.clone());
-  };
-  for (const [from, fromEnd, to, toEnd] of [
-    ["Dive", true, "Land", false],
-    ["StaggerFall", true, "Land", false],
-    ["Idle", false, "Locomotion", false],
-    ["Locomotion", true, "Idle", false],
-  ] as const) {
-    const destination = pose(to, toEnd);
-    pose(from, fromEnd).forEach((matrix, i) => {
-      expect(
-        Math.max(
-          ...matrix.elements.map((v, j) =>
-            Math.abs(v - destination[i].elements[j]),
-          ),
-        ),
-        `${from}→${to}: ${bones[i].name}`,
-      ).toBeLessThan(0.00001);
-    });
+    return bones.flatMap((b) => b.matrixWorld.elements);
   }
-});
-
-it("plants both articulated wings before the authoritative single sweep while keeping root motion external", async () => {
-  const asset = await model();
-  asset.scene.rotation.y = -Math.PI / 2;
-  const mixer = new T.AnimationMixer(asset.scene);
-  const clip = asset.animations.find((a) => a.name === "Spin")!;
-  const action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1);
-  action.clampWhenFinished = true;
-  action.play();
-  const root = asset.scene.getObjectByName("Root")!;
-  const torso = asset.scene.getObjectByName("Torso")!;
-  mixer.setTime(0);
-  asset.scene.updateMatrixWorld(true);
-  const rootRest = root.matrix.clone(),
-    torsoRest = torso.matrix.clone();
-  mixer.setTime(0.8);
-  asset.scene.updateMatrixWorld(true);
-  expect(
-    Math.max(
-      ...torso.matrix.elements.map((v, i) =>
-        Math.abs(v - torsoRest.elements[i]),
-      ),
-    ),
-  ).toBeGreaterThan(0.1);
-  for (const time of [
-    HARROW.spinWind,
-    HARROW.spinWind + HARROW.spinTurn / 2,
-    HARROW.spinWind + HARROW.spinTurn,
+  const idle = pose("Idle"),
+    flight = pose("Flight");
+  for (const name of [
+    "Locomotion",
+    "Idle",
+    "Land",
+    "StaggerFall",
+    "Spin",
+    "Takeoff",
+    "TakeoffB",
+    "TakeoffC",
+    "TakeoffD",
+    "Flight",
+    "Glide",
+    "AirThreat",
+    "BombPass",
   ]) {
-    mixer.setTime(time);
-    asset.scene.updateMatrixWorld(true);
-    expect(root.matrix.elements).toEqual(rootRest.elements);
-    const wings = {
-      L: { min: Infinity, radius: 0 },
-      R: { min: Infinity, radius: 0 },
-    };
-    asset.scene.traverse((object) => {
-      const mesh = object as T.SkinnedMesh;
-      if (!mesh.isSkinnedMesh || !mesh.name.startsWith("Wing")) return;
-      mesh.skeleton.update();
-      const side = mesh.name.endsWith("L") ? "L" : "R";
-      const wing = wings[side];
-      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
-        const p = mesh
-          .getVertexPosition(i, new T.Vector3())
-          .applyMatrix4(mesh.matrixWorld)
-          .multiplyScalar(HARROW.scale);
-        wing.min = Math.min(wing.min, p.y);
-        if (p.y < 2) wing.radius = Math.max(wing.radius, Math.hypot(p.x, p.z));
-      }
-    });
-    for (const wing of Object.values(wings)) {
-      expect(wing.min).toBeGreaterThan(-0.004);
-      expect(wing.min).toBeLessThan(0.1);
-      expect(wing.radius).toBeGreaterThanOrEqual(21.2);
+    for (const end of [false, true]) {
+      const air = name.startsWith("Takeoff")
+        ? end
+        : ["Land", "StaggerFall"].includes(name)
+          ? !end
+          : ["Flight", "Glide", "AirThreat", "BombPass"].includes(name);
+      const reference = air ? flight : idle;
+      const difference = Math.max(
+        ...pose(name, end).map((x, i) => Math.abs(x - reference[i])),
+      );
+      expect(difference, name + " " + end).toBeLessThan(0.00002);
     }
   }
-  mixer.setTime(clip.duration);
-  asset.scene.updateMatrixWorld(true);
-  expect(
-    Math.max(
-      ...torso.matrix.elements.map((v, i) =>
-        Math.abs(v - torsoRest.elements[i]),
-      ),
-    ),
-  ).toBeLessThan(0.0001);
 });
 
-it.each([false, true])(
-  "ten authoritative missile origins match the shipped warhead tips (airborne %s)",
-  async (airborne) => {
-    const asset = await model();
-    asset.scene.rotation.y = -Math.PI / 2;
-    const mixer = new T.AnimationMixer(asset.scene);
-    mixer
-      .clipAction(
-        asset.animations.find(
-          (clip) => clip.name === (airborne ? "AirThreat" : "Threat"),
-        )!,
+it("地上回転は戦闘の向きと合わせて一周し、両翼が攻撃中に伸びる", async () => {
+  const asset = await model(),
+    sample = play(asset, "Spin"),
+    v = new T.Vector3();
+  const wings: T.SkinnedMesh[] = [];
+  asset.scene.traverse((o) => {
+    if (o instanceof T.SkinnedMesh && /^[左右]｜/.test(o.name)) wings.push(o);
+  });
+  let previous = 0,
+    turn = 0;
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 20;
+    sample(t);
+    const direction = asset.scene
+      .getObjectByName("tripoSpine_3")!
+      .getWorldPosition(v)
+      .sub(
+        asset.scene
+          .getObjectByName("tripoSpine_0")!
+          .getWorldPosition(new T.Vector3()),
       )
-      .play();
-    mixer.setTime(HARROW.threatWind);
-    asset.scene.updateMatrixWorld(true);
-    const actual: T.Vector3[] = [];
-    const sides = { L: 0, R: 0 };
-    asset.scene.traverse((object) => {
-      const mesh = object as T.SkinnedMesh;
-      if (!mesh.isSkinnedMesh || !mesh.name.startsWith("Launcher")) return;
-      expect(mesh.name).toMatch(/^Launcher[LR]_/);
-      sides[mesh.name.startsWith("LauncherL_") ? "L" : "R"]++;
-      mesh.skeleton.update();
-      const position = mesh.geometry.attributes.position;
-      // Each of the ten independent missiles has one highest rest-Y warhead tip.
-      let index = 0;
-      for (let i = 1; i < position.count; i++)
-        if (position.getY(i) > position.getY(index)) index = i;
-      const tip = mesh
-        .getVertexPosition(index, new T.Vector3())
-        .applyMatrix4(mesh.matrixWorld)
-        .multiplyScalar(HARROW.scale);
-      // Renderer applies -(PI - heading): at heading 0 both X and Z reverse.
-      tip.applyAxisAngle(new T.Vector3(0, 1, 0), -Math.PI);
-      actual.push(tip);
-    });
-    expect(actual).toHaveLength(10);
-    expect(sides).toEqual({ L: 5, R: 5 });
-    for (const { x, y, z, yaw } of [
-      { x: 0, y: 0, z: 0, yaw: 0 },
-      { x: 12, y: 4, z: -9, yaw: 0.73 },
-    ]) {
-      const expected = harrowMissileOrigins(
-        { x, y, z, harrowAirborne: airborne },
-        yaw,
-      );
-      const transformed = actual.map((tip) =>
-        tip
-          .clone()
-          .applyAxisAngle(new T.Vector3(0, 1, 0), yaw)
-          .add(new T.Vector3(x, y, z)),
-      );
-      const matched = new Set<number>();
-      for (const point of expected) {
-        const target = new T.Vector3(point.x, point.y, point.z);
-        const matches = transformed
-          .map((tip, i) => (tip.distanceTo(target) < 0.0001 ? i : -1))
-          .filter((i) => i >= 0);
-        expect(matches).toHaveLength(1);
-        expect(matched.has(matches[0])).toBe(false);
-        matched.add(matches[0]);
+      .applyAxisAngle(new T.Vector3(0, 1, 0), harrowSpinRotation(t));
+    const angle = Math.atan2(-direction.x, -direction.z);
+    turn += Math.atan2(Math.sin(angle - previous), Math.cos(angle - previous));
+    previous = angle;
+    if (t < HARROW.spinWind || t > HARROW.spinWind + HARROW.spinTurn) continue;
+    const radii = [0, 0];
+    for (const m of wings) {
+      const side = m.name.startsWith("左") ? 0 : 1;
+      for (let j = 0; j < m.geometry.attributes.position.count; j++) {
+        m.getVertexPosition(j, v).applyMatrix4(m.matrixWorld);
+        radii[side] = Math.max(
+          radii[side],
+          Math.hypot(v.x, v.z) * HARROW.scale,
+        );
       }
-      expect(matched.size).toBe(10);
+    }
+    expect(Math.min(...radii)).toBeGreaterThan(HARROW.spinTriggerRadius);
+    expect(Math.abs(turn - harrowSpinRotation(t))).toBeLessThan(0.25);
+  }
+  expect(turn).toBeCloseTo(2 * Math.PI, 1);
+});
+
+it("急降下と落下はワールドの移動を足して接地し、着地後に浮き上がらない", async () => {
+  for (const name of ["Dive", "StaggerFall", "Land"]) {
+    const asset = await model(),
+      sample = play(asset, name);
+    const duration = asset.animations.find((c) => c.name === name)!.duration;
+    const parts: T.SkinnedMesh[] = [];
+    asset.scene.traverse((o) => {
+      if (o instanceof T.SkinnedMesh) parts.push(o);
+    });
+    const v = new T.Vector3();
+    for (let frame = 0; frame <= 60; frame++) {
+      const u = frame / 60;
+      sample(
+        name === "Land"
+          ? harrowLandingSample(u * duration, duration, true)
+          : u * duration,
+      );
+      let low = Infinity;
+      for (const m of parts)
+        for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+          m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+          low = Math.min(low, v.y);
+        }
+      const height =
+        low * HARROW.scale + HARROW.flightHeight * (1 - u * u * (3 - 2 * u));
+      expect(height, name + " " + frame).toBeGreaterThanOrEqual(0);
+      if (frame === 60) expect(height).toBeLessThan(0.003);
+    }
+  }
+}, 30000);
+
+it.each([false, true])(
+  "地上・空中で10発すべての表示開始点が実弾と一致する（空中 %s）",
+  (airborne) => {
+    const effects = new HarrowEffects();
+    try {
+      for (const yaw of [0, 0.73]) {
+        const source = {
+          x: 12,
+          y: airborne ? HARROW.flightHeight : 0,
+          z: -9,
+          harrowAirborne: airborne,
+        };
+        const origins = harrowMissileOrigins(source, yaw);
+        const missiles = origins.map((origin, i) => ({
+          id: i + 1,
+          owner: 1,
+          origin,
+          launch: HARROW.threatWind,
+          impact: HARROW.threatWind + HARROW.missileFlight,
+          target: { x: 0, y: 0, z: 0 },
+          damage: 36,
+          radius: HARROW.missileRadius,
+        }));
+        const bodies = effects.root.children[1] as T.InstancedMesh;
+        effects.update({
+          time: HARROW.threatWind - 0.001,
+          harrowMissiles: missiles,
+        });
+        expect(bodies.count).toBe(0);
+        effects.update({ time: HARROW.threatWind, harrowMissiles: missiles });
+        expect(bodies.count).toBe(10);
+        const matrix = new T.Matrix4();
+        for (const [i, origin] of origins.entries()) {
+          bodies.getMatrixAt(i, matrix);
+          expect(
+            new T.Vector3()
+              .setFromMatrixPosition(matrix)
+              .distanceTo(new T.Vector3(origin.x, origin.y, origin.z)),
+          ).toBeLessThan(0.0001);
+        }
+      }
+    } finally {
+      effects.dispose();
     }
   },
 );

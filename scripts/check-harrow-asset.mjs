@@ -6,7 +6,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
-const source = "public/assets/enemies/harrow_motion_v17.glb";
+const source = "public/assets/enemies/harrow_motion_v18.glb";
 const bytes = readFileSync(source);
 // The headless check inspects geometry and animation; browser QA decodes the textures.
 const loader = new GLTFLoader()
@@ -40,15 +40,19 @@ const expected = [
   "TakeoffD",
 ];
 const names = animations.map((clip) =>
-  clip.name === "Attack" ? "Lunge" : clip.name,
+  clip.name === "Attack"
+    ? "Lunge"
+    : clip.name === "Walk"
+      ? "Locomotion"
+      : clip.name,
 );
 assert.deepEqual(names.slice().sort(), expected.slice().sort(), "HARROW clips");
 const meshes = [];
 scene.traverse((object) => {
   if (object instanceof T.SkinnedMesh) meshes.push(object);
 });
-assert.equal(meshes.length, 22, "HARROW skinned mesh primitives");
-assert.equal(meshes[0].skeleton.bones.length, 47, "HARROW bones");
+assert.equal(meshes.length, 55, "HARROW skinned mesh primitives");
+assert.equal(meshes[0].skeleton.bones.length, 108, "HARROW bones");
 for (const mesh of meshes) {
   assert.ok(
     mesh.bindMatrix.equals(meshes[0].bindMatrix),
@@ -81,7 +85,7 @@ const result = {
 };
 mkdirSync("dist-validation/harrow", { recursive: true });
 writeFileSync(
-  "dist-validation/harrow/v16-asset.json",
+  "dist-validation/harrow/v18-asset.json",
   JSON.stringify(result, null, 2),
 );
 console.log(JSON.stringify(result));

@@ -7,11 +7,11 @@ import {
   foundryWarningPose,
   foundryLaserWarningLine,
 } from "./foundry-laser-warning";
-import { harrowLandingSample } from "./harrow-motion-polish";
+import { harrowLandingSample, harrowWalkTime } from "./harrow-motion-polish";
 import type { Enemy } from "../shared/game";
 import type { ReportEnemyKind } from "../shared/enemy-identity";
 import { hasImpactPose, recoil } from "./combat-reaction";
-import type { HoundClip } from "./hound-motion";
+import type { HoundClip, HoundMotionBatch } from "./hound-motion";
 import { STRUCTURE_TIMING } from "../shared/structure-timing";
 import { ENEMIES } from "../shared/defs";
 import { enemySize, enemySpeedFactor, spawnSize } from "../shared/enemy-size";
@@ -273,9 +273,10 @@ function reportHarrowPosition(
 }
 function reportHarrowPhase(time: number, selected?: HoundClip) {
   if (selected) {
-    const phase = HARROW_REPORT_SEQUENCE.find(
-      (phase) => phase.clip === selected,
-    );
+    const phase =
+      selected === "Lunge"
+        ? { clip: selected, duration: 1.8, from: 0, to: 0, threat: false }
+        : HARROW_REPORT_SEQUENCE.find((phase) => phase.clip === selected);
     if (phase) {
       const sample = time % phase.duration;
       return {
@@ -422,7 +423,9 @@ export function reportPose(
                 (phase.from ?? 0) > (phase.to ?? 0) + 0.1,
               )
             : phase.sample
-          : time,
+          : mode === "move"
+            ? harrowWalkTime(time * HARROW.speed)
+            : time,
       landingRecovery: mode === "attack" && phase.landingRecovery,
       height: mode === "attack" ? phase.height : 0,
       z: mode === "attack" ? phase.z : 0,
@@ -628,6 +631,7 @@ export class ReportEffects {
     mode: ReportMotion,
     time: number,
     selectedHarrowAttack?: HoundClip,
+    harrowBatch?: HoundMotionBatch,
   ) {
     this.root.children.forEach((o) => (o.visible = false));
     this.harrow.update(null);
@@ -665,20 +669,23 @@ export class ReportEffects {
             },
           ]
         : [];
-      this.harrow.update({
-        time: phase.sample,
-        harrowMissiles:
-          phase.clip === "Snipe"
-            ? this.harrowSnipeMissiles
-            : phase.clip === "BombPass"
-              ? this.harrowBombMissiles
-              : phase.threat
-                ? phase.clip === "AirThreat"
-                  ? this.harrowAirMissiles
-                  : this.harrowMissiles
-                : [],
-        enemies,
-      });
+      this.harrow.update(
+        {
+          time: phase.sample,
+          harrowMissiles:
+            phase.clip === "Snipe"
+              ? this.harrowSnipeMissiles
+              : phase.clip === "BombPass"
+                ? this.harrowBombMissiles
+                : phase.threat
+                  ? phase.clip === "AirThreat"
+                    ? this.harrowAirMissiles
+                    : this.harrowMissiles
+                  : [],
+          enemies,
+        },
+        harrowBatch,
+      );
       return;
     }
     const age = pose.cycle - pose.impact;

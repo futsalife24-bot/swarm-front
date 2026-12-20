@@ -1329,7 +1329,6 @@ export class Renderer {
     this.foundryWarnings.count = 0;
     this.defenseVisual.update(w, dt);
     this.calyxEffects.update(w);
-    this.harrowEffects.update(w);
     this.bastion.begin(w, activeMap.blocks, animate ? dt : 0);
     const active = new Set(w?.players.map((p) => p.id));
     for (const [key, m] of this.players)
@@ -2305,6 +2304,11 @@ export class Renderer {
         w ? this.structureInputs.get(kind)! : [],
         animate ? dt : 0,
       );
+    this.harrowEffects.update(
+      w,
+      this.structures.get("harrow")?.batch,
+      this.structureInputs.get("harrow"),
+    );
     for (const id of this.crawlerAim.keys()) {
       if (!w?.enemies.some((e) => e.kind === "crawler" && e.id === id))
         this.crawlerAim.delete(id);

@@ -6,7 +6,10 @@ import { omegaPads } from "../shared/catena-omega";
 import { WORM_UNIT_COUNT } from "../shared/worm";
 import type { ReportEnemyKind } from "../shared/enemy-identity";
 import { harrowSpinRotation } from "../shared/harrow-motion";
-import { HARROW_LANDING_RECOVERY } from "./harrow-motion-polish";
+import {
+  HARROW_LANDING_RECOVERY,
+  HARROW_LAND_PEAK,
+} from "./harrow-motion-polish";
 import {
   loadEnemyMotion,
   HoundMotionBatch,
@@ -119,7 +122,7 @@ export function createEnemyViewer(host: HTMLElement) {
           pose.clip,
           pose.sample,
           "Land",
-          motion.asset.ranges.Land.duration * 0.22,
+          motion.asset.ranges.Land.duration * HARROW_LAND_PEAK,
           Math.min(1, pose.sample / HARROW_LANDING_RECOVERY),
         );
       else motion.setPose(0, pose.clip, pose.sample);
@@ -182,7 +185,7 @@ export function createEnemyViewer(host: HTMLElement) {
     if (bastion) bastion.update(mode, time);
     if (kind === "bastion") return;
     effects.root.position.copy(model.position);
-    effects.update(kind, wormForm, mode, time, selectedHarrowAttack);
+    effects.update(kind, wormForm, mode, time, selectedHarrowAttack, motion);
   }
   renderer.setAnimationLoop((now) => {
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;

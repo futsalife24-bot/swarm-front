@@ -29,10 +29,10 @@ it("HARROWの通常降下は接地側で沈み込み、続く待機へ表示だ�
   const landing = reportPose(
     "harrow",
     "attack",
-    start + HARROW.landDuration - 0.001,
+    start + HARROW.landDuration - 0.00001,
   );
   expect(landing.clip).toBe("Land");
-  expect(landing.sample).toBeCloseTo(HARROW.landDuration * 0.22, 4);
+  expect(landing.sample).toBeCloseTo(HARROW.landDuration * 0.64, 4);
   expect(landing.height).toBeLessThan(0.001);
   const recovery = reportPose(
     "harrow",
@@ -41,8 +41,12 @@ it("HARROWの通常降下は接地側で沈み込み、続く待機へ表示だ�
   );
   expect(recovery.clip).toBe("Idle");
   expect(recovery).toMatchObject({ landingRecovery: true, height: 0 });
+  expect(reportPose("harrow", "attack", 1.9, "Lunge")).toMatchObject({
+    clip: "Lunge",
+    height: 0,
+  });
   const ground = reportPose("harrow", "attack", 0.14, "Land");
-  expect(ground.sample).toBeCloseTo(HARROW.landDuration * 0.22);
+  expect(ground.sample).toBeCloseTo(HARROW.landDuration * 0.64);
 });
 
 it("observes HARROW spin, full threat, dive and staggered fall in one grounded loop", () => {
@@ -217,17 +221,20 @@ it("observes ten upward missiles and clears them when leaving attack playback", 
       "harrow-warning-beacons",
     ) as T.InstancedMesh;
     expect(beacons).toBeInstanceOf(T.InstancedMesh);
+    const flashes = group.getObjectByName("HARROW launch flashes") as T.InstancedMesh;
+    // Without a loaded skeleton no beam may be drawn to an invented wrist.
+    expect(flashes.count).toBe(0);
     const counts = () =>
       group.children
         .filter((child) => !(child instanceof T.Group) && child !== beacons)
         .map((child) => (child as T.InstancedMesh).count);
-    expect(counts()).toEqual([10, 10, 10, 0, 0, undefined, 0]);
+    expect(counts()).toEqual([10, 10, 10, 0, 0, undefined, 0, 0]);
     expect(beacons.count).toBe(0);
     expect(beacons.visible).toBe(false);
     expect(group.getObjectByName("HARROW_SPIN_PRESSURE")?.visible).toBe(false);
     effects.update("harrow", false, "idle", start + 0.1);
     expect(group.visible).toBe(false);
-    expect(counts()).toEqual([0, 0, 0, 0, 0, undefined, 0]);
+    expect(counts()).toEqual([0, 0, 0, 0, 0, undefined, 0, 0]);
     expect(beacons.count).toBe(0);
   } finally {
     effects.dispose();

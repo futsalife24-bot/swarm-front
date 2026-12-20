@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 
-// node scripts/encode-current-encounters.mjs <ffmpeg> [--only=<key> --date=<YYYYMMDD>]
+// node scripts/encode-current-encounters.mjs <ffmpeg> [--only=<key> --date=<YYYYMMDD[-revision]>]
 // --only は指定の1種だけを符号化し、既存の動画・一覧は変えずに追記する。
 const args = process.argv.slice(2);
 const option = (name) =>
@@ -166,7 +166,7 @@ fs.writeFileSync(
   `${evidence}/manifest.json`,
   JSON.stringify(
     {
-      recorded: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`,
+      recorded: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`,
       rows,
     },
     null,

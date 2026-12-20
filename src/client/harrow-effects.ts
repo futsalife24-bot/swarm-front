@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { HoundMotionBatch } from "./hound-motion";
 import { move, type World } from "../shared/game";
 import {
   HARROW,
@@ -20,6 +21,22 @@ import {
 export class HarrowEffects {
   readonly root = new T.Group();
   private readonly capacity = 40;
+  // v18 has no physical launch tubes. Bridge the gap only at release, never
+  // displace a projectile or show a second trajectory before it fires.
+  private readonly flashes = new T.InstancedMesh(
+    new T.CylinderGeometry(0.045, 0.11, 1, 6),
+    new T.MeshBasicMaterial({
+      color: 0xffbf67,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    }),
+    this.capacity,
+  );
+  private readonly wing = new T.Vector3();
+  private readonly socket = new T.Vector3();
+  private readonly tip = new T.Vector3();
+  private readonly flashScale = new T.Vector3();
   private readonly bodyGeometry = new T.ConeGeometry(0.11, 0.65, 6);
   private readonly tailGeometry = new T.ConeGeometry(0.1, 0.65, 5)
     .rotateZ(Math.PI)
@@ -130,6 +147,10 @@ export class HarrowEffects {
     );
     this.root.add(this.spin.root);
     this.root.add(this.beacons);
+    this.flashes.name = "HARROW launch flashes";
+    this.flashes.count = 0;
+    this.flashes.frustumCulled = false;
+    this.root.add(this.flashes);
   }
   update(
     w:
@@ -141,7 +162,10 @@ export class HarrowEffects {
             >
           >)
       | null,
+    batch?: HoundMotionBatch,
+    owners?: readonly { id: number }[],
   ) {
+    this.flashes.count = 0;
     this.beacons.begin();
     let markers = 0,
       bodies = 0,
@@ -245,6 +269,13 @@ export class HarrowEffects {
             this.beacons.addMarker(missile.target, blocks);
         }
         if (w.time < missile.launch) continue;
+        const age = w.time - missile.launch;
+        if (batch && age < 0.12) {
+          const slot = owners
+            ? owners.findIndex((e) => e.id === missile.owner)
+            : 0;
+          if (slot >= 0) this.launchFlash(batch, slot, missile.origin, age);
+        }
         const p = harrowMissilePosition(missile, w.time);
         const next = harrowMissilePosition(
           missile,
@@ -262,6 +293,7 @@ export class HarrowEffects {
       }
     this.markers.setCount(markers);
     this.bodies.count = this.tails.count = bodies;
+    if (this.flashes.count) this.flashes.instanceMatrix.needsUpdate = true;
     this.warnings.setCount(warnings);
     this.clawFills.setCount(claws);
     this.dashFills.setCount(dashDiscs);
@@ -269,6 +301,54 @@ export class HarrowEffects {
     if (!claws) this.clawOutlineGeometry.setDrawRange(0, 0);
     for (const mesh of [this.bodies, this.tails])
       mesh.instanceMatrix.needsUpdate = true;
+  }
+  private launchFlash(
+    batch: HoundMotionBatch,
+    slot: number,
+    origin: { x: number; y: number; z: number },
+    age: number,
+  ) {
+    // Sample both wing wrists from the very same 60 Hz palette as the skin.
+    // HARROW has no LOD remapping. Its release occurs after the entry blend.
+    const { asset, poseB } = batch;
+    const skeleton = asset.meshes[0].skeleton;
+    const data = asset.atlas.image.data as Float32Array;
+    const target = this.position.set(origin.x, origin.y, origin.z);
+    let best = Infinity;
+    for (const name of ["Wing_WristL", "Wing_WristR"]) {
+      const i = skeleton.bones.findIndex((b) => b.name === name);
+      if (i < 0) continue;
+      this.socket.setFromMatrixPosition(
+        this.matrix.copy(skeleton.boneInverses[i]).invert(),
+      );
+      const start = (poseB.getX(slot) * asset.bones + i) * 16;
+      const end = (poseB.getY(slot) * asset.bones + i) * 16;
+      this.wing
+        .copy(this.socket)
+        .applyMatrix4(this.matrix.fromArray(data, start));
+      this.socket.applyMatrix4(this.matrix.fromArray(data, end));
+      batch.matrixAt(slot, this.matrix);
+      this.wing
+        .lerp(this.socket, poseB.getZ(slot))
+        .applyMatrix4(this.matrix)
+        .divideScalar(this.root.scale.x);
+      const d = this.wing.distanceTo(target);
+      if (d < best) {
+        best = d;
+        this.tip.copy(this.wing);
+      }
+    }
+    if (!Number.isFinite(best) || best < 0.001) return;
+    this.direction.subVectors(target, this.tip).normalize();
+    this.rotation.setFromUnitVectors(this.up, this.direction);
+    const width = 1 - age / 0.12;
+    this.flashScale.set(width, best, width);
+    this.matrix.compose(
+      this.tip.lerp(target, 0.5),
+      this.rotation,
+      this.flashScale,
+    );
+    this.flashes.setMatrixAt(this.flashes.count++, this.matrix);
   }
   private setClawOutline(
     circles: ReturnType<typeof harrowDiveClawCircles>,
@@ -322,6 +402,9 @@ export class HarrowEffects {
     position.needsUpdate = true;
   }
   dispose() {
+    this.flashes.dispose();
+    this.flashes.geometry.dispose();
+    this.flashes.material.dispose();
     this.beacons.dispose();
     this.spin.dispose();
     for (const mesh of [

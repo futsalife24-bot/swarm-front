@@ -9,9 +9,9 @@ import { STRUCTURE_TIMING } from "../shared/structure-timing";
 import { FOUNDRY_ATTACKS } from "../shared/foundry-defs";
 import type { FoundryAttackState } from "../shared/foundry-attacks";
 import { foundryWalkSeconds } from "./foundry-walk";
-import { HARROW_MOVE_SPEED } from "../shared/harrow-motion";
 import { HARROW } from "../shared/harrow";
 import {
+  harrowWalkTime,
   harrowLandingSample,
   HARROW_LANDING_RECOVERY,
 } from "./harrow-motion-polish";
@@ -157,7 +157,7 @@ export class StructureMotionController {
             ? harrowLandingSample(age, HARROW.landDuration, descendingLand)
             : age
           : s.time +
-            (desired === "Locomotion" ? e.distance / HARROW_MOVE_SPEED : dt);
+            (desired === "Locomotion" ? harrowWalkTime(e.distance) : dt);
         s.blend = e.harrow ? Math.max(s.blend + dt, age) : s.blend + dt;
         const blendTime =
           s.from === "Land" && (desired === "Idle" || desired === "Locomotion")

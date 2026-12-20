@@ -78,7 +78,7 @@ const observations: Record<EnemyReportId, string> = {
   worm: "ミミズのようにうねり、多数の脚で地面を這う機械型の巨体。",
   calyx: "灰緑に赤茶の斑が混じる丸い蕾。",
   bastion: "上下の装甲板と回転する帯に覆われた、宙に浮かぶ球体。",
-  harrow: "細い後脚で歩き、支柱で組まれた翼を広げて高く飛び上がります。",
+  harrow: "四肢で地面を踏みしめ、膜と刃の異なる翼を広げて飛び上がります。",
 };
 
 for (const key of ENEMY_REPORT_ORDER) {
