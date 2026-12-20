@@ -4,24 +4,33 @@ import { CONTROL_IDS } from "../src/client/layout";
 test.use({ hasTouch: true, isMobile: true });
 
 const panels = [
-  { selector: ".vitals", edge: "left", animation: "c4-page-y", angle: "18deg" },
+  {
+    selector: ".vitals",
+    edge: "left",
+    animation: "c4-page-y",
+    angle: "18deg",
+    fold: -102,
+  },
   {
     selector: ".mission-hud",
     edge: "top",
     animation: "c4-page-mission",
     angle: "-18deg",
+    fold: 102,
   },
   {
     selector: ".weapon-hud",
     edge: "right",
     animation: "c4-page-y",
     angle: "-18deg",
+    fold: 102,
   },
   {
     selector: ".radar-panel",
     edge: "left",
     animation: "c4-page-y",
     angle: "18deg",
+    fold: -102,
   },
 ] as const;
 
@@ -74,7 +83,7 @@ for (const [width, height] of [
     });
     await page.evaluate(() => document.fonts.ready);
 
-    const measured = await page.evaluate(() => {
+    const measured = await page.evaluate((specs) => {
       const box = (selector: string) => {
         const r = document.querySelector(selector)!.getBoundingClientRect();
         return {
@@ -116,6 +125,11 @@ for (const [width, height] of [
         missionAngle: getComputedStyle(document.querySelector(".mission-hud")!)
           .getPropertyValue("--c4-tilt")
           .trim(),
+        panelOpacities: specs.map((panel) =>
+          Number(
+            getComputedStyle(document.querySelector(panel.selector)!).opacity,
+          ),
+        ),
         buttonTransform: getComputedStyle(document.querySelector("#fire")!)
           .transform,
         fontReady:
@@ -123,7 +137,7 @@ for (const [width, height] of [
           document.fonts.check("700 12px C4Rajdhani"),
         fireHit: hit?.id === "fire",
       };
-    });
+    }, panels);
     expect(measured.vitals.x).toBeGreaterThanOrEqual(0);
     expect(measured.weapon.right).toBeLessThanOrEqual(width);
     expect(measured.vitals.right).toBeLessThan(measured.mission.x);
@@ -138,6 +152,7 @@ for (const [width, height] of [
     expect(measured.panelTransform).toContain("matrix3d");
     expect(measured.missionTransform).toContain("matrix3d");
     expect(measured.missionAngle).toBe("-18deg");
+    expect(measured.panelOpacities).toEqual([0.6, 0.6, 0.6, 0.6]);
     const cdp = await page.context().newCDPSession(page);
     const { root } = await cdp.send("DOM.getDocument", { depth: 1 });
     const { nodeId } = await cdp.send("DOM.querySelector", {
@@ -199,8 +214,8 @@ for (const [width, height] of [
     for (const [phase, progress] of [
       ["opening", 0],
       ["fold", 0.2],
-      ["flat", 0.45],
-      ["tilt", 0.66],
+      ["passing", 0.61],
+      ["tilt", 0.8],
       ["settled", 1],
     ] as const) {
       await page.evaluate(
@@ -229,7 +244,7 @@ for (const [width, height] of [
       }
     }
     for (const [index, panel] of panels.entries()) {
-      const baseline = endpoints(quads.flat[index], panel.edge);
+      const baseline = endpoints(quads.passing[index], panel.edge);
       const vertical = panel.edge !== "top";
       const other: Edge = vertical
         ? panel.edge === "left"
@@ -249,12 +264,12 @@ for (const [width, height] of [
           Math.abs(axis[0][vertical ? 0 : 1] - axis[1][vertical ? 0 : 1]),
         ).toBeLessThan(0.5);
       }
-      const flatFar = endpoints(quads.flat[index], other);
+      const passingFar = endpoints(quads.passing[index], other);
       const endAxis = endpoints(quads.settled[index], panel.edge);
       const endFar = endpoints(quads.settled[index], other);
-      expect(length(endFar)).toBeLessThan(length(flatFar) * 0.99);
+      expect(length(endFar)).toBeLessThan(length(passingFar) * 0.99);
       expect(gap(endAxis, endFar, vertical)).toBeLessThan(
-        gap(baseline, flatFar, vertical) * 0.99,
+        gap(baseline, passingFar, vertical) * 0.99,
       );
       const origin = await page.locator(panel.selector).evaluate((element) => {
         const style = getComputedStyle(element);
@@ -269,6 +284,62 @@ for (const [width, height] of [
         panel.edge === "right" ? origin.width : 0,
         1,
       );
+    }
+
+    // Computed matrices at 50 equal intervals of each animation's duration
+    // must pass through zero without a flat hold or a reverse overshoot.
+    const trajectories = await page.evaluate(
+      (specs) =>
+        specs.map((spec) => {
+          const element = document.querySelector<HTMLElement>(spec.selector)!;
+          const animation = element
+            .getAnimations()
+            .find(
+              (item) => (item as CSSAnimation).animationName === spec.animation,
+            )!;
+          const style = getComputedStyle(element);
+          const delay = parseFloat(style.animationDelay) * 1000;
+          const duration = parseFloat(style.animationDuration) * 1000;
+          return Array.from({ length: 51 }, (_, index) => {
+            animation.currentTime = delay + (duration * index) / 50;
+            const current = getComputedStyle(element);
+            const matrix = new DOMMatrix(current.transform);
+            const angle =
+              (Math.atan2(
+                spec.edge === "top" ? matrix.m23 : -matrix.m13,
+                spec.edge === "top" ? matrix.m22 : matrix.m11,
+              ) *
+                180) /
+              Math.PI;
+            return { angle, opacity: Number(current.opacity) };
+          });
+        }),
+      panels,
+    );
+    for (const [index, samples] of trajectories.entries()) {
+      const panel = panels[index];
+      const direction = Math.sign(parseFloat(panel.angle) - panel.fold);
+      expect(samples[0].angle, panel.selector).toBeCloseTo(panel.fold, 1);
+      expect(samples.at(-1)!.angle, panel.selector).toBeCloseTo(
+        parseFloat(panel.angle),
+        1,
+      );
+      expect(samples.at(-1)!.opacity, panel.selector).toBeCloseTo(0.6, 3);
+      for (let sample = 1; sample < samples.length; sample++) {
+        const step =
+          (samples[sample].angle - samples[sample - 1].angle) * direction;
+        expect(step, `${panel.selector} ${sample}/50`).toBeGreaterThan(0.005);
+        if (
+          Math.abs(samples[sample].angle) < 5 ||
+          Math.abs(samples[sample - 1].angle) < 5
+        )
+          expect(step, `${panel.selector} zero ${sample}/50`).toBeGreaterThan(
+            0.5,
+          );
+        expect(samples[sample].opacity, panel.selector).toBeLessThanOrEqual(
+          0.6,
+        );
+      }
     }
 
     // Every configurable control uses a flat materialization. Hidden optional
@@ -461,21 +532,33 @@ for (const source of ["OS", "ゲーム内"] as const) {
   }) => {
     if (source === "OS") await page.emulateMedia({ reducedMotion: "reduce" });
     await enterAdvanceWithBuddy(page, source === "ゲーム内");
-    const measured = await page.evaluate(() => {
+    const measured = await page.evaluate((specs) => {
       const button = document.querySelector<HTMLElement>("#buddy")!;
       const r = button.getBoundingClientRect();
       return {
         settling: document.body.classList.contains("hud-settling"),
         animation: getComputedStyle(button).animationName,
+        panels: specs.map((spec) => {
+          const style = getComputedStyle(
+            document.querySelector(spec.selector)!,
+          );
+          return {
+            opacity: Number(style.opacity),
+            animation: style.animationName,
+          };
+        }),
         rect: { x: r.x, y: r.y, width: r.width, height: r.height },
         left4:
           document
             .elementFromPoint(r.x + 4, r.y + r.height / 2)
             ?.closest("#buddy") === button,
       };
-    });
+    }, panels);
     expect(measured.settling).toBe(false);
     expect(measured.animation).toBe("none");
+    expect(measured.panels).toEqual(
+      panels.map(() => ({ opacity: 0.6, animation: "none" })),
+    );
     expect(measured.rect.width).toBeGreaterThan(50);
     expect(measured.left4).toBe(true);
   });
@@ -493,8 +576,9 @@ test("OSの動き軽減設定でC4入場を即時配置する", async ({ page })
   await expect(page.locator("body")).not.toHaveClass(/hud-settling/);
   await expect(page.locator(".vitals")).toBeVisible();
   expect(
-    await page
-      .locator(".vitals")
-      .evaluate((el) => getComputedStyle(el).animationName),
-  ).toBe("none");
+    await page.locator(".vitals").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { animation: style.animationName, opacity: Number(style.opacity) };
+    }),
+  ).toEqual({ animation: "none", opacity: 0.6 });
 });

@@ -112,13 +112,16 @@ body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face::after {
     linear-gradient(var(--c4-amber), var(--c4-amber)) right bottom / 2px 13px
       no-repeat;
 }
+body:is(.front-game, .playtest) #hud :is(.vitals, .mission-hud, .weapon-hud),
+body:is(.front-game, .playtest) .radar-panel {
+  opacity: 0.6;
+}
 body:is(.front-game, .playtest) #hud .vitals {
   width: min(28vw, 232px);
   min-height: 75px;
   padding: 8px 11px 9px;
   transform-origin: left center;
   --c4-fold: -102deg;
-  --c4-overshoot: 20deg;
   --c4-tilt: 18deg;
   transform: perspective(360px) rotateY(var(--c4-tilt));
 }
@@ -206,7 +209,6 @@ body:is(.front-game, .playtest) #hud .mission-hud {
   padding: 8px 8px 6px;
   text-align: center;
   --c4-fold: 102deg;
-  --c4-overshoot: -20deg;
   --c4-tilt: -18deg;
   transform-origin: center top;
   transform: perspective(360px) rotateX(var(--c4-tilt));
@@ -282,7 +284,6 @@ body:is(.front-game, .playtest) #hud .weapon-hud {
   border-right: 1px solid #81e8ef;
   text-align: right;
   --c4-fold: 102deg;
-  --c4-overshoot: -20deg;
   --c4-tilt: -18deg;
   transform-origin: right center;
   transform: perspective(360px) rotateY(var(--c4-tilt));
@@ -422,7 +423,6 @@ body:is(.front-game, .playtest) .radar-panel {
   padding: 7px 8px;
   transform-origin: left center;
   --c4-fold: -102deg;
-  --c4-overshoot: 20deg;
   --c4-tilt: 18deg;
   transform: perspective(360px) rotateY(var(--c4-tilt));
 }
@@ -651,7 +651,7 @@ body.playtest:has(.pt-cutscene[open]) #radar-hinge {
   display: none;
 }
 
-/* Motion: 四つの板は端軸で水平まで開き、短く保持して反対辺だけを奥へ傾ける。 */
+/* 四つの板は端軸を固定し、開始角から最終傾斜まで止まらずにめくる。 */
 body.hud-settling:is(.front-game, .playtest) #hud .mission-hud {
   animation: c4-page-mission 1.15s 0ms both;
 }
@@ -710,24 +710,10 @@ body.hud-settling:is(.front-game, .playtest)
   0% {
     opacity: 0;
     transform: perspective(360px) rotateY(var(--c4-fold));
-    animation-timing-function: cubic-bezier(0.42, 0.02, 0.18, 1);
-  }
-  10% {
-    opacity: var(--c4-final-opacity, 1);
-  }
-  39% {
-    transform: perspective(360px) rotateY(0deg);
-  }
-  50% {
-    transform: perspective(360px) rotateY(0deg);
-    animation-timing-function: cubic-bezier(0.22, 0.62, 0.25, 1);
-  }
-  82% {
-    transform: perspective(360px) rotateY(var(--c4-overshoot));
-    animation-timing-function: ease-out;
+    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
   }
   100% {
-    opacity: 1;
+    opacity: 0.6;
     transform: perspective(360px) rotateY(var(--c4-tilt));
   }
 }
@@ -807,24 +793,10 @@ body.hud-settling:is(.front-game, .playtest)
   0% {
     opacity: 0;
     transform: perspective(360px) rotateX(var(--c4-fold));
-    animation-timing-function: cubic-bezier(0.42, 0.02, 0.18, 1);
-  }
-  10% {
-    opacity: 1;
-  }
-  39% {
-    transform: perspective(360px) rotateX(0deg);
-  }
-  50% {
-    transform: perspective(360px) rotateX(0deg);
-    animation-timing-function: cubic-bezier(0.22, 0.62, 0.25, 1);
-  }
-  82% {
-    transform: perspective(360px) rotateX(var(--c4-overshoot));
-    animation-timing-function: ease-out;
+    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
   }
   100% {
-    opacity: 1;
+    opacity: 0.6;
     transform: perspective(360px) rotateX(var(--c4-tilt));
   }
 }
