@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
 
-test("初回の訓練をスキップしても登録し、ロビーで改名・モーション・出撃を選べる", async ({
+test("初回の訓練をスキップしても登録し、ロビーで改名・出撃ができる", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -52,9 +52,8 @@ test("初回の訓練をスキップしても登録し、ロビーで改名・�
   await page.reload();
   await title.tap();
   await expect(lobby.locator("#player-name")).toHaveText("二人目");
-  await lobby.locator("#pose-toggle").tap();
-  await lobby.locator('[data-pose="2"]').tap();
-  await expect(lobby.locator("#pose-current")).toHaveText("敬礼");
+  await expect(lobby.locator("#pose-toggle, #pose-options, [data-pose]")).toHaveCount(0);
+  await expect(lobby.locator("#stage")).toHaveAttribute("data-soldier", "m1", { timeout: 20000 });
   await lobby.locator("#btn-sortie").tap();
   await expect(
     page.getByText("ソロの作戦を選ぶ", { exact: true }).first(),
@@ -153,6 +152,7 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
   expect(await legacy.count()).toBe(0);
   resume();
   await expect(menu).toBeVisible();
+  await expect(lobby.locator("#stage")).toHaveAttribute("data-soldier", "f1", { timeout: 20000 });
 });
 
 test("防衛の照会中はプロフィールとタイトルが割り込まず、閉じると操作が戻る", async ({

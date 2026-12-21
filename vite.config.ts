@@ -3,6 +3,11 @@ import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
 import { generateChangelog } from "./scripts/automatic-changelog.mjs";
 import { assetDownloadManifestPlugin } from "./scripts/asset-download-manifest.mjs";
+import { prepareLobbySoldiers } from "./scripts/lobby-soldier-models.mjs";
+
+// 公開ディレクトリには配信用の可逆圧縮データだけを生成する。
+prepareLobbySoldiers(fileURLToPath(new URL(".", import.meta.url)));
+
 export default defineConfig({
   plugins: [assetDownloadManifestPlugin()],
   define: {

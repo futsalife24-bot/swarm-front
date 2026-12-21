@@ -48,7 +48,7 @@ export function assetUrl(path: string, base: URL) {
     !url.pathname.startsWith(base.pathname) ||
     url.username ||
     url.password ||
-    !/^(?:assets\/[\w./-]+\.(?:js|css|glb|png|webp|jpg|jpeg|wav|mp3|mp4|ttf|woff2?)|rebuild\/upgrades\/[\w-]+\.png|rebuild\/tradeoffs\/[\w-]+\.png|rebuild\/card-art\/[\w-]+\.webp|rebuild\/card-art\/real34\/[a-z-]+-(?:bg|mid|fg)\.png|icon-swarm-[\w-]+\.png|(?:index|front|lobby)\.html|manifest\.webmanifest)$/.test(
+    !/^(?:assets\/[\w./-]+\.(?:js|css|glb|png|webp|jpg|jpeg|wav|mp3|mp4|ttf|woff2?)|assets\/lobby\/[mf]1-v20b\.glb\.bin|rebuild\/upgrades\/[\w-]+\.png|rebuild\/tradeoffs\/[\w-]+\.png|rebuild\/card-art\/[\w-]+\.webp|rebuild\/card-art\/real34\/[a-z-]+-(?:bg|mid|fg)\.png|icon-swarm-[\w-]+\.png|(?:index|front|lobby)\.html|manifest\.webmanifest)$/.test(
       relative,
     )
   )

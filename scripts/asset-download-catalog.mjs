@@ -273,7 +273,7 @@ export function collectCurrentAssetPacks(root) {
   const html = source("index.html");
   const lobby = matches(
     source("lobby.html") + "\n" + source("src/client/lobby/scene.js"),
-    /"\/?(assets\/lobby\/[a-z0-9-]+\.(?:glb|webp))"/g,
+    /"\/?(assets\/lobby\/[a-z0-9-]+\.(?:glb(?:\.bin)?|webp))"/g,
   );
   const webmanifest = one(
     html,

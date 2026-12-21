@@ -45,6 +45,7 @@ type Options = {
   missions: () => void;
   workshop: () => void;
 };
+let nextSoldier = "m1";
 let unmount: (() => void) | undefined;
 // The game owns progression, unlocks and actions. The scene only renders the home view.
 export function mountLiveLobby(root: HTMLElement, options: Options) {
@@ -77,6 +78,7 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
   const frame = document.createElement("iframe");
   frame.title = "作戦ロビー";
   frame.id = "live-lobby";
+  frame.dataset.soldier = nextSoldier;
   frame.style.cssText =
     "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:25;pointer-events:auto;visibility:hidden;background:#040911";
   frame.style.setProperty("-webkit-tap-highlight-color", "transparent");
@@ -225,6 +227,7 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     };
     frame.style.visibility = "visible";
     frame.dataset.ready = "true";
+    nextSoldier = frame.dataset.soldier === "m1" ? "f1" : "m1";
   };
   frame.src = import.meta.env.BASE_URL + "lobby.html";
   frame.onerror = failed;
