@@ -50,6 +50,19 @@ function updateWeaponFace(oldFace: HTMLElement, newFace: HTMLElement) {
     return;
   }
 
+  const oldBackAmmo = oldFace.querySelector<HTMLElement>(
+    ":scope > .weapon-back-ammo",
+  );
+  const newBackAmmo = newFace.querySelector<HTMLElement>(
+    ":scope > .weapon-back-ammo",
+  );
+  if (
+    oldBackAmmo &&
+    newBackAmmo &&
+    oldBackAmmo.textContent !== newBackAmmo.textContent
+  )
+    oldBackAmmo.textContent = newBackAmmo.textContent;
+
   if (switched) {
     // The mounted rear card carries the new weapon to the front; the old front
     // retreats without replacing the two moving elements during the transition.

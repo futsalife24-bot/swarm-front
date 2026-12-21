@@ -214,6 +214,7 @@ export function hudMarkup(
       "</div>"
     );
   };
+  const backSlot = (p.slot + 1) % p.weapons.length;
   return (
     '<div class="hud-rail"><div class="vitals' +
     (p.hp <= 40 ? " critical" : "") +
@@ -284,7 +285,15 @@ export function hudMarkup(
     '">' +
     (useWeaponCards
       ? weaponCardMarkup(p.slot, "front") +
-        weaponCardMarkup((p.slot + 1) % p.weapons.length, "back")
+        weaponCardMarkup(backSlot, "back") +
+        '<span class="weapon-back-ammo">' +
+        (p.weapons.length === 1
+          ? "予備武器なし"
+          : "予備 残弾 " +
+            p.ammo[backSlot] +
+            " / " +
+            stats(p.weapons[backSlot]).mag) +
+        "</span>"
       : weaponCardMarkup(p.slot, "front", false)) +
     '</div></div><div class="crosshair ' +
     (p.hurt > 0 ? "hurt" : "") +

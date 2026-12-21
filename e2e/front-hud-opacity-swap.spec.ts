@@ -84,6 +84,7 @@ test("4枚の透過を保存し、再読込後も入場の終点へ反映する"
   });
   expect(standby.count).toBe(2);
   expect(standby.backName).toBe("予備武器なし");
+  await expect(page.locator(".weapon-back-ammo")).toHaveText("予備武器なし");
   expect(standby.backVisible).toBe(true);
   expect(standby.offsetY).toBeGreaterThan(5);
   const readOpacities = () =>
@@ -145,6 +146,81 @@ test("4枚の透過を保存し、再読込後も入場の終点へ反映する"
       settingsKey,
     ),
   ).toBe(70);
+});
+
+test("裏カードの残弾は実射撃後の切替に追随し、狭幅でも前面や操作器を覆わない", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await enterPlaytestBattle(page);
+  const weapon = page.locator(".weapon-hud");
+  const label = page.locator(".weapon-back-ammo");
+  await expect(label).toHaveText(/予備 残弾 7 \/ 7/);
+
+  await page.locator("#swap").tap();
+  await expect(weapon).toHaveAttribute("data-weapon-slot", "1");
+  await page.waitForTimeout(600);
+  const beforeAmmo = Number(await weapon.getAttribute("data-ammo"));
+  const fire = (await page.locator("#fire").boundingBox())!;
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [
+      { x: fire.x + fire.width / 2, y: fire.y + fire.height / 2, id: 0 },
+    ],
+  });
+  await page.waitForTimeout(750);
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  const afterAmmo = Number(await weapon.getAttribute("data-ammo"));
+  expect(afterAmmo).toBeLessThan(beforeAmmo);
+  const firedLine = (await page
+    .locator('.weapon-card[data-position="front"] .ammo-line b')
+    .textContent())!
+    .trim()
+    .replace(/\s+/g, " ");
+
+  await page.locator("#swap").tap();
+  await expect(weapon).toHaveAttribute("data-weapon-slot", "0");
+  await expect(label).toHaveText(`予備 残弾 ${firedLine}`);
+  await expect(
+    page.locator('.weapon-card[data-position="back"] .ammo-line b'),
+  ).toHaveText(firedLine);
+  await expect(label).toHaveCount(1);
+  await page.waitForTimeout(600);
+  for (const [width, height] of [
+    [844, 390],
+    [640, 360],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const boxes = await page.evaluate(() => {
+      const rect = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      const rear = rect('.weapon-card[data-position="back"]');
+      const label = rect(".weapon-back-ammo");
+      return {
+        labelX: label.x,
+        labelRight: label.right,
+        labelY: label.y,
+        labelBottom: label.bottom,
+        rearX: rear.x,
+        rearRight: rear.right,
+        rearBottom: rear.bottom,
+        frontAmmoBottom: rect('.weapon-card[data-position="front"] .ammo-line')
+          .bottom,
+        scopeY: rect("#scope").y,
+        swapY: rect("#swap").y,
+      };
+    });
+    expect(boxes.labelX).toBeGreaterThan(boxes.rearX);
+    expect(boxes.labelRight).toBeLessThan(boxes.rearRight);
+    expect(boxes.labelBottom).toBeLessThanOrEqual(boxes.rearBottom);
+    expect(boxes.labelY).toBeGreaterThan(boxes.frontAmmoBottom);
+    expect(boxes.labelBottom).toBeLessThan(Math.min(boxes.scopeY, boxes.swapY));
+  }
 });
 
 test("実際の武器切替で2枚が前後を交換し、ポーズ・入場中も最新表示になる", async ({

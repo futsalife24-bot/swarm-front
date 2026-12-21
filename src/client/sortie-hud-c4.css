@@ -15,6 +15,10 @@
 body:is(.front-game, .playtest) {
   --c4-cyan: #7debf5;
   --c4-amber: #ffb56a;
+  --c4-panel-text: #f3fbfc;
+  --c4-panel-edge: #81e8ef;
+  --c4-panel-deep: #081e2bed;
+  --c4-text-shadow: #00121a;
 }
 body:is(.front-game, .playtest) :is(#hud, #controls, #radar-hinge, #pause) {
   font-family: C4Zen, "Zen Kaku Gothic New", "Yu Gothic", sans-serif;
@@ -37,8 +41,8 @@ body:is(.front-game, .playtest) .radar-panel,
 body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
   position: relative;
   isolation: isolate;
-  color: #f3fbfc;
-  border: 1px solid #81e8ef;
+  color: var(--c4-panel-text);
+  border: 1px solid var(--c4-panel-edge);
   border-radius: 2px;
   background:
     linear-gradient(
@@ -57,7 +61,7 @@ body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
       #24445ae8 40%,
       #0b3040ed 72%,
       #694637dc 82%,
-      #081e2bed 100%
+      var(--c4-panel-deep) 100%
     );
   box-shadow:
     inset 0 1px #e3faffb8,
@@ -154,7 +158,7 @@ body:is(.front-game, .playtest) #hud .vitals b {
     700 clamp(28px, 3.8vw, 36px)/0.93 C4Rajdhani,
     sans-serif;
   letter-spacing: 0.025em;
-  text-shadow: 0 2px 3px #00121a;
+  text-shadow: 0 2px 3px var(--c4-text-shadow);
 }
 body:is(.front-game, .playtest) #hud .vitals b small {
   display: inline;
@@ -299,7 +303,7 @@ body:is(.front-game, .playtest) #hud .weapon-hud > .weapon-card {
   grid-template-columns: 66px minmax(0, 1fr);
   align-items: center;
   padding: 7px 9px 6px;
-  border-right: 1px solid #81e8ef;
+  border-right: 1px solid var(--c4-panel-edge);
   text-align: right;
   pointer-events: none;
   transition:
@@ -323,7 +327,7 @@ body:is(.front-game, .playtest)
   z-index: 1;
   opacity: 0.72;
   filter: brightness(0.62);
-  transform: translate3d(-15px, 9px, -18px) scale(0.94);
+  transform: translate3d(-15px, 15px, -18px) scale(0.94);
 }
 body:is(.front-game, .playtest)
   #hud
@@ -331,6 +335,24 @@ body:is(.front-game, .playtest)
   > .weapon-card[data-position="back"]
   > * {
   opacity: 0;
+}
+body:is(.front-game, .playtest) #hud .weapon-back-ammo {
+  position: absolute;
+  top: 100%;
+  right: 35px;
+  z-index: 3;
+  color: var(--c4-panel-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 11px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px var(--c4-text-shadow);
+  background: var(--c4-panel-deep);
+  border-bottom: 1px solid var(--c4-panel-edge);
+  padding: 1px 3px 0;
+  box-shadow: 0 1px 3px var(--c4-text-shadow);
+  pointer-events: none;
 }
 body:is(.front-game, .playtest) #hud .weapon-card > .hud-kicker,
 body:is(.front-game, .playtest) #hud .weapon-name,
@@ -361,7 +383,7 @@ body:is(.front-game, .playtest) #hud .ammo-line b {
   font:
     700 29px/1 C4Rajdhani,
     sans-serif;
-  text-shadow: 0 2px 3px #00121a;
+  text-shadow: 0 2px 3px var(--c4-text-shadow);
 }
 body:is(.front-game, .playtest) #hud .ammo-line b small {
   color: #d8e7ed;
