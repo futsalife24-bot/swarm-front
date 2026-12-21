@@ -49,6 +49,9 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
       }),
   );
   expect(autoSamples.length).toBeGreaterThan(45);
+  for (const sample of autoSamples) {
+    expect(Math.max(...sample) - Math.min(...sample)).toBeLessThanOrEqual(0.02);
+  }
   for (let index = 0; index < 3; index++) {
     const angles = autoSamples.map((sample) => sample[index]);
     expect(Math.min(...angles)).toBeLessThan(-8);
@@ -158,6 +161,13 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
   await expect
     .poll(async () => Math.abs((await read()).angleSign), { timeout: 1500 })
     .toBeGreaterThan(0.08);
+  await page.waitForTimeout(400);
+  const resumed = await cards.evaluateAll((elements) =>
+    elements.map((card) =>
+      parseFloat((card as HTMLElement).style.getPropertyValue("--sc-tilt-angle")),
+    ),
+  );
+  expect(Math.max(...resumed) - Math.min(...resumed)).toBeLessThanOrEqual(0.02);
 
   const second = await cards.nth(1).boundingBox();
   expect(second).not.toBeNull();

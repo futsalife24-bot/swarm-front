@@ -2,7 +2,6 @@ const layerShift = [-14, 6, 24] as const;
 
 // The original 2.1 s motion at 0.7x speed takes 3.0 s per round trip.
 export const SURVIVAL_CARD_AUTO_PERIOD_MS = 3000;
-export const SURVIVAL_CARD_AUTO_PHASE = (2 * Math.PI) / 3;
 const AUTO_TILT = 0.9;
 const INPUT_RESPONSE_MS = 45;
 const RELEASE_MS = 280;
@@ -51,17 +50,13 @@ export function installSurvivalCardParallax(root: HTMLElement) {
       '.rebuild-selection .rebuild-cards .sc-card[data-size="L"] .sc-parallax-viewport',
     ),
   ];
-  const automatic = (time: number, index: number) =>
-    AUTO_TILT *
-    Math.sin(
-      (2 * Math.PI * time) / SURVIVAL_CARD_AUTO_PERIOD_MS +
-        index * SURVIVAL_CARD_AUTO_PHASE,
-    );
+  const automatic = (time: number) =>
+    AUTO_TILT * Math.sin((2 * Math.PI * time) / SURVIVAL_CARD_AUTO_PERIOD_MS);
   const stateFor = (viewport: HTMLElement, time: number) => {
     let state = states.get(viewport);
     if (!state) {
       state = {
-        value: automatic(time, viewports().indexOf(viewport)),
+        value: automatic(time),
         target: null,
         lastFrame: time,
         releaseAt: null,
@@ -76,9 +71,9 @@ export function installSurvivalCardParallax(root: HTMLElement) {
     frame = 0;
     const current = viewports();
     if (document.hidden || reducedMotion() || !current.length) return;
-    current.forEach((viewport, index) => {
+    current.forEach((viewport) => {
       const state = stateFor(viewport, time);
-      const auto = automatic(time, index);
+      const auto = automatic(time);
       if (state.target !== null) {
         const elapsed = Math.max(0, time - state.lastFrame);
         state.value +=
