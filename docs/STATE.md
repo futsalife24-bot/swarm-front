@@ -1,3 +1,10 @@
+## 2026-12-21　ロビー兵士v20bのM1固定を本番公開、PCで表示と操作を確認
+
+- [PR #576](https://github.com/futsalife24-bot/swarm-front/pull/576) はFable 5.2独立監査で条件付き合格。本人の再開・公開指示により、18:38 JSTに[マージ後のビルド](https://github.com/futsalife24-bot/swarm-front/commit/2859902418d60e6f80439524bace71072fb5e626)を既存の[本番](https://swarm-front.melosalife-24.workers.dev/)へWranglerで1回公開。直前のmain `e53f608e` は文書のみの差分。旧#575からWorker `95b3c1b5-9316-44d6-94d0-afda5c23096a` に切り替わり100%配信。稼働正常、配信13ファイル一致、M1の `.glb.bin` はContent-Encodingなし。
+- 本番のEdge、Intel Iris Xe、1280×720で登録確定からロビー表示1.124秒、再読込後のタイトル操作から2.341秒。メニューは表示後0.949秒でクリックし54ミリ秒で開いた。M1の自動動作18区間で屈伸3回、着座・起立を経て先頭へ復帰。手動ポーズとF1リクエストは0件。
+- マージ後の型・単体41/41・ビルド・F1不在・Wrangler事前検証とロビーE2E 6/6の2回分を採用。間の5/6は#575の本番確認と重なった。第3試験の登録後 `data-ready` の20秒超過は再開時に初回89ミリ秒、再読込27ミリ秒で通過し再現せず、原因は未確定。公開時の再試験なし。
+- 前工程のソフトウェア描画は新規16.9秒、再読込20.8秒、基地復帰5.6秒。E2E許容は5秒から最大25秒に拡大。スマホ実機は未確認、DecompressionStream未対応環境の対策は本人判断待ち。作業場所は `D:/bibi-bridge/work/lobby-v20b-integration-20261221/swarm`。隣の `out-integration/status-m1-deploy.md` と `deploy-evidence-index.json` に実測・画像・監査記録を集約。
+
 ## 2026-12-21　ロビー兵士v20bのM1固定をマージ、統合試験の失敗で公開停止
 
 - [PR #576](https://github.com/futsalife24-bot/swarm-front/pull/576) の `feat/lobby-soldier-v20b-20261221` 先端 `1b12526b` はFable 5.2独立監査で条件付き合格（マージ可）。#575 の `95b238f8` に通常マージし、[28599024](https://github.com/futsalife24-bot/swarm-front/commit/2859902418d60e6f80439524bace71072fb5e626) を確認。M1固定・手動ポーズ撤去はmainに反映済み、本番未反映。
