@@ -287,8 +287,16 @@ button.sc-card {
 /* L: the three choices. */
 .sc-card[data-size="L"] {
   touch-action: pan-y;
-  width: 100%;
+  /* 63:88 TCG proportions, limited by the three-column grid and screen height. */
+  width: min(100%, calc((100dvh - 70px) * 0.715909));
+  max-width: 221.93px;
+  aspect-ratio: 63 / 88;
+  height: auto;
+  justify-self: center;
+  align-self: center;
   min-height: 0;
+  transform: perspective(550px) rotateY(var(--sc-tilt-angle, 0deg));
+  transition: transform 90ms ease-out;
   animation: sc-enter 240ms ease-out both;
 }
 .sc-card[data-size="L"] .sc-face {
@@ -421,11 +429,11 @@ button.sc-card {
 @keyframes sc-enter {
   from {
     opacity: 0;
-    transform: translateY(7px);
+    translate: 0 7px;
   }
   to {
     opacity: 1;
-    transform: none;
+    translate: 0 0;
   }
 }
 @keyframes sc-pick {
@@ -696,6 +704,9 @@ body.front-game #ui .sc-card > .sc-face > .sc-pick:hover {
   .rebuild-selection.is-choosing .sc-card.is-dismissed {
     opacity: 0;
   }
+  .sc-card[data-size="L"] {
+    transform: none;
+  }
 }
 html[data-menu-reduced-motion="true"] .sc-card,
 html[data-menu-reduced-motion="true"] .sc-card *,
@@ -708,6 +719,9 @@ html[data-menu-reduced-motion="true"]
   .rebuild-selection.is-choosing
   .sc-card.is-dismissed {
   opacity: 0;
+}
+html[data-menu-reduced-motion="true"] .sc-card[data-size="L"] {
+  transform: none;
 }
 
 .sc-card[data-kind="tradeoff"] {
