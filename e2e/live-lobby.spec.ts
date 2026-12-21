@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
 
-// 初回登録直後は、親が名前を反映して表示するまで iframe 内の初期値は「未登録」。
-async function waitForRegisteredLobby(page: Page) {
+// 親が名前・残高を反映し、非表示の iframe を操作可能にした時点から内容を検証する。
+async function waitForLobbyReady(page: Page) {
   await expect(page.locator('#live-lobby[data-ready="true"]')).toBeVisible({
     timeout: 20000,
   });
@@ -29,7 +29,7 @@ test("初回の訓練をスキップしても登録し、ロビーで改名・�
   await expect(form).toBeVisible();
   await form.locator("input").fill("テスト");
   await form.locator("button").tap();
-  await waitForRegisteredLobby(page);
+  await waitForLobbyReady(page);
   const lobby = page.frameLocator("#live-lobby");
   await expect(lobby.locator("#player-name")).toHaveText("テスト");
   await expect(lobby.locator(".no-sub b")).toHaveText(/^\d+ WAVES$/);
@@ -59,6 +59,7 @@ test("初回の訓練をスキップしても登録し、ロビーで改名・�
   await expect(lobby.locator("#player-name")).toHaveText("二人目");
   await page.reload();
   await title.tap();
+  await waitForLobbyReady(page);
   await expect(lobby.locator("#player-name")).toHaveText("二人目");
   await expect(lobby.locator("#pose-toggle, #pose-options, [data-pose]")).toHaveCount(0);
   await expect(lobby.locator("#stage")).toHaveAttribute("data-soldier", "m1", { timeout: 20000 });
@@ -79,6 +80,7 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
   const form = page.locator("dialog[open] #player-name-form");
   await form.locator("input").fill("受付確認");
   await form.locator("button").tap();
+  await waitForLobbyReady(page);
   const lobby = page.frameLocator("#live-lobby");
   const menu = lobby.getByRole("button", { name: "メニュー", exact: true });
   const defense = lobby.getByRole("button", { name: /日替わり防衛/ });
@@ -117,6 +119,7 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
   await page.setViewportSize({ width: 568, height: 320 });
   await page.reload();
   await start.tap();
+  await waitForLobbyReady(page);
   await expect(coins).toHaveText((initial + amount).toLocaleString("ja-JP"));
   const stage = lobby.locator("#stage");
   await expect(stage).toHaveAttribute("data-soldier", "m1", { timeout: 20000 });
@@ -166,6 +169,7 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
     if (path.endsWith(".glb.bin")) models.push(path);
   });
   resume();
+  await waitForLobbyReady(page);
   await expect(menu).toBeVisible();
   await expect(stage).toHaveAttribute("data-soldier", "m1", { timeout: 20000 });
   await expect(stage).toHaveAttribute("data-soldier-motion", /^Lobby_/);
@@ -185,7 +189,7 @@ test("防衛の照会中はプロフィールとタイトルが割り込まず�
   const form = page.locator("dialog[open] #player-name-form");
   await form.locator("input").fill("防衛確認");
   await form.locator("button").tap();
-  await waitForRegisteredLobby(page);
+  await waitForLobbyReady(page);
   const lobby = page.frameLocator("#live-lobby");
   const name = lobby.locator("#player-name");
   await expect(name).toHaveText("防衛確認");
@@ -197,6 +201,7 @@ test("防衛の照会中はプロフィールとタイトルが割り込まず�
   });
   await page.reload();
   await title.tap();
+  await waitForLobbyReady(page);
   await expect(name).toHaveText("防衛確認");
 
   // このブラウザ内でのみ有効なテスト用の保存状態。実際のクラウドへは接続しない。
