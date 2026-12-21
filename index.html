@@ -94,10 +94,19 @@
     <canvas id="world" aria-label="三人称3D戦場"></canvas>
     <main id="ui"></main>
     <div id="hud" hidden></div>
-    <canvas id="minimap" aria-label="戦場のミニマップ" hidden></canvas>
+    <div id="radar-hinge">
+      <div class="radar-panel">
+        <span class="radar-label" aria-hidden="true">RADAR</span>
+        <div class="radar-well">
+          <canvas id="minimap" aria-label="戦場のミニマップ" hidden></canvas>
+        </div>
+      </div>
+    </div>
     <div id="damage" aria-hidden="true"></div>
     <div id="scope-overlay" aria-hidden="true" hidden><span>2×</span></div>
-    <button id="pause" aria-label="一時停止メニュー" hidden>| |</button>
+    <div id="pause-hinge">
+      <button id="pause" aria-label="一時停止メニュー" hidden>| |</button>
+    </div>
     <div id="pause-menu" role="dialog" aria-label="一時停止" hidden></div>
     <div id="controls" hidden>
       <div id="move" aria-label="移動スティック"><span></span></div>

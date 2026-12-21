@@ -78,6 +78,32 @@ describe("共通環境設定", () => {
     });
   });
 
+  it("戦闘情報パネルの透過は旧保存で4割、0〜8割を1割刻みで保存する", () => {
+    const old = { ...defaultEnvironmentPreferences() } as Record<
+      string,
+      unknown
+    >;
+    delete old.hudTransparency;
+    expect(
+      parseEnvironmentPreferences(JSON.stringify(old)).hudTransparency,
+    ).toBe(40);
+    const storage = memory({
+      [ENVIRONMENT_PREFERENCES_KEY]: JSON.stringify(old),
+    });
+    const changed = {
+      ...loadEnvironmentPreferences(storage).value,
+      hudTransparency: 70,
+    };
+    saveEnvironmentPreferences(changed, storage);
+    expect(loadEnvironmentPreferences(storage).value.hudTransparency).toBe(70);
+    for (const invalid of [-10, 5, 90, "70"])
+      expect(() =>
+        parseEnvironmentPreferences(
+          JSON.stringify({ ...changed, hudTransparency: invalid }),
+        ),
+      ).toThrow();
+  });
+
   it("旧基地だけなら移行し、保存失敗でも読んだ値と旧キーを維持する", () => {
     const base = JSON.stringify({ quality: 0.65, frameRate: 30 });
     const storage = memory({ [PLAYTEST_PREFERENCES_KEY]: base }, true);
@@ -179,7 +205,7 @@ describe("共通環境設定", () => {
       predictionLine: "subtle",
     } as const;
     saveEnvironmentPreferences(
-      { ...defaultEnvironmentPreferences(), ...feel },
+      { ...defaultEnvironmentPreferences(), ...feel, hudTransparency: 70 },
       storage,
     );
     // Buddy/result callbacks replace the current Save with this projection.
@@ -193,6 +219,7 @@ describe("共通環境設定", () => {
     expect(loadEnvironmentPreferences(storage).value).toMatchObject({
       ...feel,
       quality: 0.65,
+      hudTransparency: 70,
     });
   });
 

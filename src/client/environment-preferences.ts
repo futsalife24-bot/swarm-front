@@ -18,6 +18,7 @@ export interface EnvironmentPreferences {
   seVolume: number;
   quality: 0.65 | 1;
   frameRate: 30 | 60;
+  hudTransparency: number;
   mapRotates: boolean;
   damageNumbers: "self" | "all" | "off";
   killParticles: GameFeelLevel;
@@ -43,6 +44,7 @@ export const defaultEnvironmentPreferences = (): EnvironmentPreferences => ({
   seVolume: 1,
   quality: 1,
   frameRate: 60,
+  hudTransparency: 40,
   mapRotates: false,
   damageNumbers: "self",
   killParticles: "standard",
@@ -72,6 +74,11 @@ export function parseEnvironmentPreferences(
     typeof p.gyroEnabled !== "boolean" ||
     ![0.65, 1].includes(p.quality) ||
     ![30, 60].includes(p.frameRate) ||
+    (p.hudTransparency !== undefined &&
+      (!Number.isInteger(p.hudTransparency) ||
+        p.hudTransparency < 0 ||
+        p.hudTransparency > 80 ||
+        p.hudTransparency % 10 !== 0)) ||
     ![undefined, true, false].includes(p.mapRotates) ||
     ![undefined, "self", "all", "off"].includes(p.damageNumbers) ||
     [
@@ -135,6 +142,7 @@ export function environmentPreferencesForCoopWrite(
     value[key] = current[key];
   for (const key of ["delayedHp", "invincibleBlink", "hitStop"] as const)
     value[key] = current[key];
+  value.hudTransparency = current.hudTransparency;
   return value;
 }
 

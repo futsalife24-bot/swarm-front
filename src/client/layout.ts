@@ -55,10 +55,10 @@ export const defaultLayout = (): Layout => ({
     dodge: { x: 0.77, y: 0.86, size: 1 },
     jump: { x: 0.64, y: 0.43, size: 1 },
     reload: { x: 0.77, y: 0.43, size: 1 },
-    swap: { x: 0.92, y: 0.13, size: 1 },
+    swap: { x: 0.92, y: 0.19, size: 1 },
     revive: { x: 0.64, y: 0.84, size: 1 },
     pause: { x: 0.5, y: 0.95, size: 0.7 },
-    scope: { x: 0.77, y: 0.13, size: 1 },
+    scope: { x: 0.77, y: 0.19, size: 1 },
     scope2: { x: 0.27, y: 0.35, size: 1 },
     buddy: { x: 0.92, y: 0.86, size: 1 },
   },
@@ -148,8 +148,28 @@ export function resolveLayout(
       a.width,
       Math.max(44, base * b.size * scale),
     );
+    // Old saved defaults place scope/swap 2.3px into the weapon panel.
+    // Lift only that exact old position; user-arranged positions stay untouched.
+    let yRatio =
+      b.y === 0.13 &&
+      ((id === "scope" && b.x === 0.77) || (id === "swap" && b.x === 0.92))
+        ? 0.19
+        : b.y;
+    // On very short screens the lifted scope would meet the default reload.
+    // Move only that default reload enough to keep the same 4px control gap.
+    const scope = layout.buttons.scope;
+    if (
+      id === "reload" &&
+      b.x === 0.77 &&
+      b.y === 0.43 &&
+      b.size === 1 &&
+      scope.x === 0.77 &&
+      (scope.y === 0.13 || scope.y === 0.19) &&
+      scope.size === 1
+    )
+      yRatio = Math.max(yRatio, 0.19 + (size + 4.25) / a.height);
     const x = Math.max(size / 2, Math.min(a.width - size / 2, b.x * a.width)),
-      y = Math.max(size / 2, Math.min(a.height - size / 2, b.y * a.height));
+      y = Math.max(size / 2, Math.min(a.height - size / 2, yRatio * a.height));
     return {
       id,
       left: a.left + x - size / 2,
@@ -253,7 +273,9 @@ export function updateScopeButtons(
       (id === "scope2" ? "スコープ2" : "スコープ") +
         (state.scoped ? "を解除" : "を使用"),
     );
-    button.textContent = state.scoped ? "解除" : "スコープ";
+    const face = button.querySelector<HTMLElement>(":scope > .c4-control-face");
+    if (face) face.textContent = state.scoped ? "解除" : "スコープ";
+    else button.textContent = state.scoped ? "解除" : "スコープ";
   }
 }
 export function placeControls(layout: Layout) {
@@ -281,6 +303,8 @@ export function placeControls(layout: Layout) {
   for (const r of rects) {
     const el = document.getElementById(r.id)!;
     if (r.id === "buddy") el.dataset.label = r.label ?? "below";
+    el.dataset.hudSide =
+      r.left + r.size / 2 < innerWidth / 2 ? "left" : "right";
     Object.assign(el.style, {
       left: r.left + "px",
       top: r.top + "px",

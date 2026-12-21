@@ -2114,6 +2114,7 @@ function updateFrame(now: number) {
           undefined,
           undefined,
           view.delayedHp,
+          false,
         );
         updateCooldowns(world, myId);
       }

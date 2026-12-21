@@ -1,0 +1,937 @@
+/* C4夕景HUD: 戦場の情報板と操作器だけに適用する。 */
+@font-face {
+  font-family: C4Rajdhani;
+  src: url("/assets/fonts/rajdhani/Rajdhani-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: C4Zen;
+  src: url("/assets/fonts/zen-kaku-gothic-new/ZenKakuGothicNew-Bold.ttf")
+    format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+body:is(.front-game, .playtest) {
+  --c4-cyan: #7debf5;
+  --c4-amber: #ffb56a;
+  --c4-panel-text: #f3fbfc;
+  --c4-panel-edge: #81e8ef;
+  --c4-panel-deep: #081e2bed;
+  --c4-text-shadow: #00121a;
+}
+body:is(.front-game, .playtest) :is(#hud, #controls, #radar-hinge, #pause) {
+  font-family: C4Zen, "Zen Kaku Gothic New", "Yu Gothic", sans-serif;
+  font-synthesis: none;
+}
+body:is(.front-game, .playtest) #hud .hud-rail {
+  top: calc(5px + var(--safe-top));
+  left: calc(7px + var(--safe-left));
+  right: calc(7px + var(--safe-right));
+  gap: clamp(6px, 1.3vw, 14px);
+  perspective: 700px;
+  perspective-origin: center top;
+  transform-style: preserve-3d;
+}
+body:is(.front-game, .playtest) #hud .hud-rail > div {
+  inset: auto;
+}
+body:is(.front-game, .playtest) #hud :is(.vitals, .mission-hud, .weapon-card),
+body:is(.front-game, .playtest) .radar-panel,
+body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
+  position: relative;
+  isolation: isolate;
+  color: var(--c4-panel-text);
+  border: 1px solid var(--c4-panel-edge);
+  border-radius: 2px;
+  background:
+    linear-gradient(
+      108deg,
+      transparent 24%,
+      #f0e7ff20 32%,
+      transparent 44%,
+      #f9ffff11 55%,
+      transparent 63%
+    ),
+    radial-gradient(ellipse at 14% 0%, #c894bd55, transparent 49%),
+    radial-gradient(ellipse at 95% 93%, #f29a5d50, transparent 45%),
+    linear-gradient(
+      174deg,
+      #453a62f0 0%,
+      #24445ae8 40%,
+      #0b3040ed 72%,
+      #694637dc 82%,
+      var(--c4-panel-deep) 100%
+    );
+  box-shadow:
+    inset 0 1px #e3faffb8,
+    inset 0 -2px #061621c9,
+    inset 0 0 0 3px #0b2636bc,
+    3px 4px 0 #071824c9,
+    7px 9px 12px #0009;
+  backface-visibility: hidden;
+  transform-style: preserve-3d;
+}
+body:is(.front-game, .playtest)
+  #hud
+  :is(.vitals, .mission-hud, .weapon-card)::before,
+body:is(.front-game, .playtest) .radar-panel::before,
+body:is(.front-game, .playtest)
+  #pause:not([hidden])
+  > .c4-control-face::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, #e9f9ff09 3px 4px),
+    repeating-linear-gradient(90deg, transparent 0 20px, #83d6df0b 20px 21px);
+}
+body:is(.front-game, .playtest)
+  #hud
+  :is(.vitals, .mission-hud, .weapon-card)::after,
+body:is(.front-game, .playtest) .radar-panel::after,
+body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c4-amber), var(--c4-amber)) left top / 13px 2px
+      no-repeat,
+    linear-gradient(var(--c4-amber), var(--c4-amber)) left top / 2px 13px
+      no-repeat,
+    linear-gradient(var(--c4-amber), var(--c4-amber)) right top / 13px 2px
+      no-repeat,
+    linear-gradient(var(--c4-amber), var(--c4-amber)) right top / 2px 13px
+      no-repeat,
+    linear-gradient(var(--c4-amber), var(--c4-amber)) left bottom / 13px 2px
+      no-repeat,
+    linear-gradient(var(--c4-amber), var(--c4-amber)) left bottom / 2px 13px
+      no-repeat,
+    linear-gradient(var(--c4-amber), var(--c4-amber)) right bottom / 13px 2px
+      no-repeat,
+    linear-gradient(var(--c4-amber), var(--c4-amber)) right bottom / 2px 13px
+      no-repeat;
+}
+body:is(.front-game, .playtest) #hud :is(.vitals, .mission-hud, .weapon-hud),
+body:is(.front-game, .playtest) .radar-panel {
+  opacity: var(--c4-panel-opacity, 0.6);
+}
+body:is(.front-game, .playtest) #hud .vitals {
+  width: min(28vw, 232px);
+  min-height: 75px;
+  padding: 8px 11px 9px;
+  transform-origin: left center;
+  --c4-fold: -102deg;
+  --c4-tilt: 18deg;
+  transform: perspective(360px) rotateY(var(--c4-tilt));
+}
+body:is(.front-game, .playtest) #hud .vital-number {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 8px;
+}
+body:is(.front-game, .playtest) #hud .vital-number > small {
+  font:
+    700 13px/1 C4Rajdhani,
+    sans-serif;
+  color: #ecfaff;
+}
+body:is(.front-game, .playtest) #hud .hud-kicker {
+  display: block;
+  color: var(--c4-cyan);
+  font:
+    700 10px/1.15 C4Rajdhani,
+    sans-serif;
+  letter-spacing: 0.25em;
+  text-shadow: 0 0 5px #2bbacb77;
+}
+body:is(.front-game, .playtest) #hud .vitals b {
+  grid-column: 1 / -1;
+  display: block;
+  margin: 3px 0 0;
+  font:
+    700 clamp(28px, 3.8vw, 36px)/0.93 C4Rajdhani,
+    sans-serif;
+  letter-spacing: 0.025em;
+  text-shadow: 0 2px 3px var(--c4-text-shadow);
+}
+body:is(.front-game, .playtest) #hud .vitals b small {
+  display: inline;
+  font:
+    700 0.55em/1 C4Rajdhani,
+    sans-serif;
+  color: #d6e4f2;
+}
+body:is(.front-game, .playtest) #hud .vitals .hp {
+  height: 9px;
+  margin: 5px 0 0;
+  border: 1px solid #487483;
+  border-radius: 2px;
+  overflow: hidden;
+  background: linear-gradient(#031019, #173341);
+  box-shadow:
+    inset 0 2px 4px #000c,
+    0 1px #b8f5fa55;
+}
+body:is(.front-game, .playtest) #hud .hp .hp-current {
+  background: linear-gradient(
+    #d3fff2 0%,
+    #68f6be 43%,
+    #20af93 55%,
+    #8cf6d0 100%
+  );
+  box-shadow: inset 0 1px #f3fffa99;
+}
+body:is(.front-game, .playtest) #hud .hp .hp-current::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 18px,
+    #092f3ab0 18px 20px
+  );
+}
+body:is(.front-game, .playtest) #hud .critical .hp .hp-current {
+  background: linear-gradient(#ffe0ab, #ff9b66 50%, #ba4d55);
+}
+body:is(.front-game, .playtest) #hud .squad-strip {
+  position: absolute;
+  left: 10px;
+  bottom: -16px;
+  margin: 0;
+  color: #eaf5f4;
+}
+body:is(.front-game, .playtest) #hud .mission-hud {
+  width: clamp(126px, 17vw, 152px);
+  min-height: 87px;
+  padding: 8px 8px 6px;
+  text-align: center;
+  --c4-fold: 102deg;
+  --c4-tilt: -18deg;
+  transform-origin: center top;
+  transform: perspective(360px) rotateX(var(--c4-tilt));
+}
+body:is(.front-game, .playtest) #hud .mission-line {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body:is(.front-game, .playtest) #hud .mission-line b {
+  display: block;
+  margin: 3px 0 0;
+  font-size: clamp(12px, 1.75vw, 17px);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+body:is(.front-game, .playtest) #hud .mission-clock {
+  display: block;
+  margin-top: 1px;
+  color: var(--c4-amber);
+  font:
+    700 clamp(22px, 3vw, 27px)/1 C4Rajdhani,
+    sans-serif;
+}
+body:is(.front-game, .playtest) #hud .exp-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 3px 0;
+  color: #e3f0f2;
+  font:
+    700 9px/1 C4Rajdhani,
+    sans-serif;
+  letter-spacing: 0.18em;
+}
+body:is(.front-game, .playtest) #hud .exp-meter > i {
+  flex: 1;
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid #487483;
+  border-radius: 8px;
+  background: linear-gradient(#031019, #173341);
+  box-shadow: inset 0 1px 2px #000c;
+}
+body:is(.front-game, .playtest) #hud .exp-meter > i > b {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: linear-gradient(#efffff, #65deeb 45%, #3bc5c9);
+}
+body:is(.front-game, .playtest) #hud .mission-hud > small {
+  display: block;
+  width: auto;
+  margin: 5px 0 0;
+  padding: 2px 3px 0;
+  border-top: 1px solid #79e8e867;
+  border-radius: 0;
+  background: none;
+  font-size: 10px;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body:is(.front-game, .playtest) #hud .weapon-hud {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: min(27.5vw, 228px);
+  min-height: 88px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: right;
+  --c4-fold: 102deg;
+  --c4-tilt: -18deg;
+  transform-origin: right center;
+  transform: perspective(360px) rotateY(var(--c4-tilt));
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+body:is(.front-game, .playtest) #hud .weapon-hud > .weapon-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+  padding: 7px 9px 6px;
+  border-right: 1px solid var(--c4-panel-edge);
+  text-align: right;
+  pointer-events: none;
+  transition:
+    transform 520ms cubic-bezier(0.2, 0.7, 0.18, 1),
+    opacity 520ms ease,
+    filter 520ms ease;
+}
+body:is(.front-game, .playtest)
+  #hud
+  .weapon-hud
+  > .weapon-card[data-position="front"] {
+  z-index: 2;
+  opacity: 1;
+  filter: brightness(1);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+body:is(.front-game, .playtest)
+  #hud
+  .weapon-hud
+  > .weapon-card[data-position="back"] {
+  z-index: 1;
+  opacity: 0.72;
+  filter: brightness(0.62);
+  transform: translate3d(-15px, 15px, -18px) scale(0.94);
+}
+body:is(.front-game, .playtest)
+  #hud
+  .weapon-hud
+  > .weapon-card[data-position="back"]
+  > * {
+  opacity: 0;
+}
+body:is(.front-game, .playtest) #hud .weapon-back-ammo {
+  position: absolute;
+  top: 100%;
+  right: 35px;
+  z-index: 3;
+  color: var(--c4-panel-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 11px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px var(--c4-text-shadow);
+  background: var(--c4-panel-deep);
+  border-bottom: 1px solid var(--c4-panel-edge);
+  padding: 1px 3px 0;
+  box-shadow: 0 1px 3px var(--c4-text-shadow);
+  pointer-events: none;
+}
+body:is(.front-game, .playtest) #hud .weapon-card > .hud-kicker,
+body:is(.front-game, .playtest) #hud .weapon-name,
+body:is(.front-game, .playtest) #hud .ammo-line,
+body:is(.front-game, .playtest) #hud .ammo-ticks {
+  grid-column: 1 / -1;
+}
+body:is(.front-game, .playtest) #hud .weapon-card > .hud-kicker {
+  text-align: left;
+}
+body:is(.front-game, .playtest) #hud .weapon-name {
+  font-size: 11px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:is(.front-game, .playtest) #hud .ammo-line {
+  align-items: baseline;
+  gap: 4px;
+}
+body:is(.front-game, .playtest) #hud .ammo-label {
+  color: #d4e7ee;
+  font-size: 10px;
+}
+body:is(.front-game, .playtest) #hud .ammo-line b {
+  margin: 0;
+  font:
+    700 29px/1 C4Rajdhani,
+    sans-serif;
+  text-shadow: 0 2px 3px var(--c4-text-shadow);
+}
+body:is(.front-game, .playtest) #hud .ammo-line b small {
+  color: #d8e7ed;
+  font:
+    700 14px/1 C4Rajdhani,
+    sans-serif;
+}
+body:is(.front-game, .playtest) #hud .ammo-ticks {
+  justify-self: end;
+  width: 80px;
+  height: 5px;
+  margin: -4px 43px 1px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--c4-amber) 0 2px,
+    transparent 2px 10px
+  );
+  opacity: 0.9;
+  transform: skewX(-14deg);
+}
+body:is(.front-game, .playtest) #hud .weapon-card > small {
+  color: #e3f0f2;
+  font-size: 9px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+body:is(.front-game, .playtest) #hud .hud-sockets {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+  height: 20px;
+}
+body:is(.front-game, .playtest) #hud .hud-sockets .front-upgrade-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+body:is(.front-game, .playtest) #hud .hud-socket,
+body:is(.front-game, .playtest) #hud .hud-sockets .sc-card[data-size="S"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #65deeb;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 28%,
+    #dcffff,
+    #3bc5c9 28%,
+    #0a2838 72%
+  );
+  box-shadow:
+    inset 0 1px #efffff,
+    inset 0 -2px 3px #00131e,
+    0 1px 3px #000a;
+}
+body:is(.front-game, .playtest) #hud .hud-socket {
+  background: radial-gradient(
+    circle at center,
+    #0a2530 42%,
+    #04131c 60%,
+    #237083 100%
+  );
+}
+body:is(.front-game, .playtest) #hud .weapon-card.standby .ammo-ticks,
+body:is(.front-game, .playtest) #hud .weapon-card.empty .ammo-ticks,
+body:is(.front-game, .playtest) #hud .weapon-card.reloading .ammo-ticks {
+  opacity: 0.35;
+}
+body:is(.front-game, .playtest) #hud .ammo-tick {
+  animation: c4-number 220ms ease-out both;
+}
+@keyframes c4-number {
+  from {
+    opacity: 0.35;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* レーダーは元のキャンバスを井戸の内側に置き、戦況点を保持する。 */
+body:is(.front-game, .playtest) #radar-hinge {
+  position: fixed;
+  top: calc(101px + var(--safe-top));
+  left: calc(9px + var(--safe-left));
+  width: 110px;
+  height: 117px;
+  z-index: 3;
+  pointer-events: none;
+  perspective: 700px;
+}
+body:is(.front-game, .playtest) #radar-hinge:has(#minimap[hidden]) {
+  display: none;
+}
+body:is(.front-game, .playtest) .radar-panel {
+  width: 100%;
+  height: 100%;
+  padding: 7px 8px;
+  transform-origin: left center;
+  --c4-fold: -102deg;
+  --c4-tilt: 18deg;
+  transform: perspective(360px) rotateY(var(--c4-tilt));
+}
+body:is(.front-game, .playtest) .radar-label {
+  display: block;
+  color: var(--c4-cyan);
+  font:
+    700 10px/1 C4Rajdhani,
+    sans-serif;
+  letter-spacing: 0.24em;
+}
+body:is(.front-game, .playtest) .radar-well {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  margin: 4px auto 0;
+  overflow: hidden;
+  border: 2px solid #5dd1e1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #12394c, #03141f 72%);
+  box-shadow:
+    inset 0 0 10px #000e,
+    0 0 0 2px #071c2a,
+    0 0 0 3px #e5ffff55;
+}
+body:is(.front-game, .playtest) #minimap:not([hidden]) {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0.91;
+}
+body:is(.front-game, .playtest) .radar-well::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    conic-gradient(from -26deg, #91f7fc48 0 36deg, transparent 38deg),
+    repeating-radial-gradient(
+      circle,
+      transparent 0 15px,
+      #7bdfea44 16px 17px,
+      transparent 18px 23px
+    ),
+    linear-gradient(90deg, transparent 49.5%, #a5edf230 50%, transparent 50.5%);
+}
+
+/* 既存の配置座標と入力要素を維持し、球面と目盛り環だけを描く。 */
+body:is(.front-game, .playtest) #controls button {
+  transform: none;
+}
+body:is(.front-game, .playtest) #controls button:has(> .c4-control-face) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+body:is(.front-game, .playtest) #controls #fire:has(> .c4-control-face) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+body:is(.front-game, .playtest) #controls button > .c4-control-face {
+  position: absolute;
+  inset: -2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transform-origin: center;
+  transform: none;
+  color: #f3ffff;
+  border: 2px solid #83dfec;
+  background:
+    radial-gradient(circle at 35% 25%, #ffffff7a, transparent 37%),
+    radial-gradient(circle, #1d4b5e 0 61%, transparent 63%),
+    repeating-conic-gradient(from 0deg, #c2f8fa 0 2deg, transparent 2deg 30deg),
+    radial-gradient(circle at 45% 35%, #2c7186, #061b2b 73%);
+  box-shadow:
+    inset 0 2px 3px #efffff88,
+    inset 0 -7px 9px #00121dd9,
+    0 4px 7px #000a;
+  text-shadow: 0 1px 3px #00111b;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+body:is(.front-game, .playtest) #controls #fire > .c4-control-face {
+  border-color: #ffd198;
+  background:
+    radial-gradient(circle at 35% 24%, #fff4c4ad, transparent 39%),
+    radial-gradient(circle, #ef9e43 0 61%, transparent 63%),
+    repeating-conic-gradient(from 0deg, #ffdda2 0 2deg, transparent 2deg 18deg),
+    radial-gradient(circle at 45% 36%, #f4a14c, #9a3f26 75%);
+  box-shadow:
+    inset 0 3px 5px #fff0ba99,
+    inset 0 -10px 12px #5a2618,
+    0 4px 0 #42241c,
+    0 8px 12px #000a;
+}
+body:is(.front-game, .playtest) #controls button > .c4-control-face::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 2px solid #94f8fc;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.84);
+}
+body:is(.front-game, .playtest) #controls #fire > .c4-control-face::after {
+  border-color: #ffd18a;
+}
+body:is(.front-game, .playtest)
+  #controls
+  button.ready-pulse
+  > .c4-control-face::after,
+body:is(.front-game, .playtest)
+  #controls
+  #fire:active
+  > .c4-control-face::after {
+  animation: c4-ripple 430ms ease-out both;
+}
+@keyframes c4-ripple {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.28);
+  }
+}
+body:is(.front-game, .playtest) #controls button.cooling::before {
+  content: none;
+}
+body:is(.front-game, .playtest)
+  #controls
+  button.cooling
+  > .c4-control-face::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from -90deg,
+    var(--c4-amber) calc(var(--remaining) * 1turn),
+    #78939544 0
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 0);
+  pointer-events: none;
+}
+body:is(.front-game, .playtest) #controls button.cooling > .c4-control-face {
+  background-color: #132c3c;
+}
+body:is(.front-game, .playtest) #move {
+  transform: none;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+body:is(.front-game, .playtest) #move > .c4-control-face {
+  position: absolute;
+  inset: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transform-origin: center;
+  transform: none;
+  border: 2px solid #80ddeb;
+  background:
+    radial-gradient(circle, #163c4c 0 64%, transparent 65%),
+    repeating-conic-gradient(from 0deg, #8ee8f4 0 2deg, transparent 2deg 30deg),
+    radial-gradient(circle, #144153, #051b29 76%);
+  box-shadow:
+    inset 0 3px 5px #ffffff45,
+    inset 0 -8px 10px #00101bcc,
+    0 5px 10px #000a;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+body:is(.front-game, .playtest) #move > .c4-control-face span {
+  border: 2px solid #ddfbff;
+  background: radial-gradient(
+    circle at 37% 25%,
+    #f3ffff,
+    #82c7d1 38%,
+    #276277 75%
+  );
+  box-shadow:
+    inset 0 -5px 8px #052c3c,
+    0 3px 6px #000b;
+}
+body:is(.front-game, .playtest) #pause-hinge {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+body:is(.front-game, .playtest) #pause:not([hidden]) {
+  position: absolute;
+  z-index: 0;
+  pointer-events: auto;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
+  position: absolute;
+  inset: -1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  pointer-events: none;
+  transform-origin: center;
+  transform: none;
+}
+body.playtest:has(.pt-cutscene[open]) #radar-hinge {
+  display: none;
+}
+
+/* 四つの板は端軸を固定し、開始角から最終傾斜まで止まらずにめくる。 */
+body.hud-settling:is(.front-game, .playtest) #hud .mission-hud {
+  animation: c4-page-mission 1.15s 0ms both;
+}
+body.hud-settling:is(.front-game, .playtest) #hud .vitals,
+body.hud-settling:is(.front-game, .playtest) #hud .weapon-hud {
+  animation: c4-page-y 1s 130ms both;
+}
+body.hud-settling:is(.front-game, .playtest) .radar-panel {
+  animation: c4-page-y 1s 300ms both;
+}
+body.hud-settling:is(.front-game, .playtest) #move > .c4-control-face {
+  animation:
+    c4-materialize 900ms 420ms both,
+    c4-holo-ripple 650ms 500ms both;
+}
+body.hud-settling:is(.front-game, .playtest)
+  #controls
+  button:not([hidden]):not(#buddy)
+  > .c4-control-face {
+  animation:
+    c4-materialize 900ms 480ms both,
+    c4-holo-ripple 650ms 560ms both;
+}
+body.hud-settling:is(.front-game, .playtest)
+  #controls
+  #fire:not([hidden])
+  > .c4-control-face {
+  animation-delay: 550ms, 630ms;
+}
+body.hud-settling:is(.front-game, .playtest)
+  #pause:not([hidden])
+  > .c4-control-face {
+  animation:
+    c4-materialize 900ms 600ms both,
+    c4-holo-ripple 650ms 680ms both;
+}
+/* バディの入力面は固定し、輪・紋章・背景だけを実体化する。 */
+body.hud-settling:is(.front-game, .playtest) #controls #buddy:not([hidden]) {
+  animation:
+    c4-buddy-materialize 900ms 480ms both,
+    c4-holo-ripple 650ms 560ms both;
+}
+body.hud-settling:is(.front-game, .playtest)
+  #controls
+  #buddy:not([hidden])
+  > :is(.bd-skill-ring, .bd-skill-icon, .bd-skill-sec) {
+  animation: c4-buddy-face 900ms 480ms both;
+}
+body.hud-settling:is(.front-game, .playtest)
+  #controls
+  #buddy:not([hidden])
+  > :is(.bd-skill-name, .bd-skill-key) {
+  animation: c4-buddy-label 900ms 480ms both;
+}
+@keyframes c4-page-y {
+  0% {
+    opacity: 0;
+    transform: perspective(360px) rotateY(var(--c4-fold));
+    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
+  }
+  100% {
+    opacity: var(--c4-panel-opacity, 0.6);
+    transform: perspective(360px) rotateY(var(--c4-tilt));
+  }
+}
+@keyframes c4-materialize {
+  0% {
+    opacity: 0;
+    transform: scale(0.72, 0.55);
+  }
+  45% {
+    opacity: 0.9;
+    transform: scale(0.97);
+  }
+  76% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes c4-buddy-materialize {
+  0% {
+    filter: brightness(0.55);
+    background-color: transparent;
+  }
+  45% {
+    filter: brightness(0.95);
+  }
+  76% {
+    filter: brightness(1.12);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+@keyframes c4-buddy-face {
+  0% {
+    filter: brightness(0.55) opacity(0);
+    transform: scale(0.72, 0.55);
+  }
+  45% {
+    filter: brightness(0.95) opacity(0.9);
+    transform: scale(0.97);
+  }
+  76% {
+    filter: brightness(1.12) opacity(1);
+    transform: scale(1.06);
+  }
+  100% {
+    filter: brightness(1) opacity(1);
+    transform: scale(1);
+  }
+}
+@keyframes c4-buddy-label {
+  0% {
+    filter: opacity(0);
+  }
+  45% {
+    filter: opacity(0.9);
+  }
+  100% {
+    filter: opacity(1);
+  }
+}
+@keyframes c4-holo-ripple {
+  0% {
+    outline: 2px solid color-mix(in srgb, var(--c4-cyan) 80%, transparent);
+    outline-offset: -7px;
+  }
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 14px;
+  }
+}
+@keyframes c4-page-mission {
+  0% {
+    opacity: 0;
+    transform: perspective(360px) rotateX(var(--c4-fold));
+    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
+  }
+  100% {
+    opacity: var(--c4-panel-opacity, 0.6);
+    transform: perspective(360px) rotateX(var(--c4-tilt));
+  }
+}
+@media (max-width: 700px) {
+  body:is(.front-game, .playtest) #hud .vitals {
+    width: 155px;
+  }
+  body:is(.front-game, .playtest) #hud .weapon-hud {
+    width: 166px;
+  }
+  body:is(.front-game, .playtest) #hud .mission-hud {
+    width: 124px;
+  }
+  body:is(.front-game, .playtest) #hud .hud-sockets .sc-card[data-size="S"],
+  body:is(.front-game, .playtest) #hud .hud-socket {
+    flex-basis: 15px;
+    width: 15px;
+    height: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.hud-settling:is(.front-game, .playtest) #hud .hud-rail > div,
+  body.hud-settling:is(.front-game, .playtest)
+    :is(
+      .radar-panel,
+      #move > .c4-control-face,
+      #controls button > .c4-control-face,
+      #controls #buddy,
+      #pause > .c4-control-face
+    ),
+  body:is(.front-game, .playtest)
+    :is(
+      .ammo-tick,
+      #controls button.ready-pulse > .c4-control-face::after,
+      #controls #fire:active > .c4-control-face::after
+    ) {
+    animation: none !important;
+  }
+  body:is(.front-game, .playtest) #hud .weapon-card {
+    transition: none !important;
+  }
+}
+:root[data-menu-reduced-motion="true"]
+  body.hud-settling:is(.front-game, .playtest)
+  #hud
+  .hud-rail
+  > div,
+:root[data-menu-reduced-motion="true"]
+  body.hud-settling:is(.front-game, .playtest)
+  :is(
+    .radar-panel,
+    #move > .c4-control-face,
+    #controls button > .c4-control-face,
+    #controls #buddy,
+    #pause > .c4-control-face
+  ),
+:root[data-menu-reduced-motion="true"]
+  body:is(.front-game, .playtest)
+  :is(
+    .ammo-tick,
+    #controls button.ready-pulse > .c4-control-face::after,
+    #controls #fire:active > .c4-control-face::after
+  ) {
+  animation: none !important;
+}
+:root[data-menu-reduced-motion="true"]
+  body:is(.front-game, .playtest)
+  #hud
+  .weapon-card {
+  transition: none !important;
+}

@@ -47,6 +47,7 @@ import "./survival-card.css";
 import { installSurvivalCardParallax } from "./survival-card-parallax";
 import "./front-reward-ui.css";
 import "./front-result-ui.css";
+import "./sortie-hud-c4.css";
 import { frontResultRewardsMarkup } from "./front-result-ui";
 import { bindResultWeaponActions } from "./result-weapon-actions";
 import { frontResultRewards } from "./front-result-rewards";
@@ -69,6 +70,11 @@ import { prepareBattle } from "./battle-loading";
 import { placeControls, updateScopeButtons } from "./layout";
 import { FrontSettings } from "./front-settings";
 import { hudMarkup, updateCooldowns } from "./hud";
+import {
+  renderSortieHud,
+  resetSortieHudSettle,
+  startSortieHudSettle,
+} from "./sortie-hud-c4";
 import { Minimap } from "./minimap";
 import {
   frontUpgradeStrip,
@@ -300,6 +306,7 @@ function setView() {
 }
 const { leave, leaveToHome, leaveForMenu } = createFrontExit(clearRun, home);
 function clearRun() {
+  resetSortieHudSettle();
   releaseResultWeaponActions();
   loadSerial++;
   pendingSortieRun = "";
@@ -702,6 +709,7 @@ function returnToLobby() {
   void prepareLobby();
 }
 async function loadBattle() {
+  resetSortieHudSettle();
   cancelOperationCue();
   if (!world) return;
   const current = ++loadSerial;
@@ -1592,7 +1600,10 @@ function paintBattle() {
     info.maxHp,
     undefined,
     {
-      mission: `${modeNames[info.mode]} · ${formatRebuildTime(world.time)}`,
+      mission: modeNames[info.mode],
+      englishMission: info.mode === "survival" ? "SURVIVAL" : "MISSION",
+      time: formatRebuildTime(world.time),
+      expRatio: info.nextXpThreshold === null ? 1 : info.xp / info.nextXpThreshold,
       detail: `経験値 ${info.xp}${info.nextXpThreshold === null ? "" : `/${info.nextXpThreshold}`}${world.defense ? ` · 拠点 ${Math.max(0, Math.ceil(world.defense.armory.hp))}` : ""}${info.returnAt != null && info.returnAt - now() <= 300 ? ` · 帰還まで ${formatRebuildTime(Math.max(0, info.returnAt - now()))}` : ""}${!(info.growthVersion === 3 && info.mode === "survival") && world.time >= 480 ? ` · 残り ${Math.max(0, Math.ceil(540 - world.time))}秒` : ""}`,
       weapon: `強化 ${info.growthVersion === 3 ? `${frontOwnedTypes(info)}/6枠` : `${info.picks}/${info.maxPicks}`}${info.growthVersion !== 3 && info.evolved.length ? ` · ${info.evolved.map((f) => FRONT_EVOLUTIONS[f].name).join("・")}` : ""}`,
       help: `WASD 移動 · マウス 照準/射撃 · R 装填${world.front?.survivalBuildVersion === 1 ? "" : " · Q 切替"} · SPACE 回避 · F ジャンプ${world.players.length > 1 ? " · E 蘇生" : ""}`,
@@ -1600,12 +1611,13 @@ function paintBattle() {
     view.delayedHp,
   );
   const upgradeStrip = frontUpgradeStrip(info, import.meta.env.BASE_URL);
-  if (lastHud !== hud + upgradeStrip) {
-    $("hud").innerHTML = hud;
-    $("hud")
-      .querySelector(".weapon-hud")
-      ?.insertAdjacentHTML("beforeend", upgradeStrip);
-    lastHud = hud + upgradeStrip;
+  const sockets =
+    info.growthVersion === 3
+      ? `<div class="hud-sockets">${upgradeStrip}${'<i class="hud-socket" aria-hidden="true"></i>'.repeat(Math.max(0, 6 - frontOwnedTypes(info)))}</div>`
+      : upgradeStrip;
+  if (lastHud !== hud + sockets) {
+    renderSortieHud($("hud"), hud, sockets);
+    lastHud = hud + sockets;
   }
   minimap.draw(world, id, controls.input.yaw, performance.now());
   const state = world.front!;
@@ -1718,6 +1730,7 @@ function frame(time: number) {
     !ready ||
     !info ||
     (info.phase !== "combat" && info.phase !== "boss");
+  if (active && screen === "battle" && world) startSortieHudSettle(world.run);
   $("scope-overlay").hidden = !controls.scoped;
   updateScopeButtons(settings.layout, {
     visible: active,

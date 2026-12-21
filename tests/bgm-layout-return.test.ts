@@ -43,6 +43,7 @@ describe("solo layout return screen routing", () => {
         cancelOperationCue() {
           cueCancels++;
         },
+        resetSortieHudSettle() {},
         ui,
         hud: element,
         controls: { enabled: false, reset() {} },

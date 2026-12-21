@@ -41,6 +41,11 @@ const RESCUE_NOTE: Record<Rescue["state"], string> = {
   blocked: "遮蔽物",
   ready: "長押し",
 };
+export function setControlMarkup(button: HTMLElement, markup: string) {
+  const face = button.querySelector<HTMLElement>(":scope > .c4-control-face");
+  if (face) face.innerHTML = markup;
+  else button.innerHTML = markup;
+}
 function updateRevive(w: World, id: string) {
   const r = rescue(w, id),
     b = document.getElementById("revive")!,
@@ -57,7 +62,7 @@ function updateRevive(w: World, id: string) {
   b.dataset.remaining = String(ratio);
   b.dataset.rescue = r.state;
   b.setAttribute("aria-label", "蘇生 · " + RESCUE_NOTE[r.state]);
-  b.innerHTML = "<span>蘇生</span><small>" + note + "</small>";
+  setControlMarkup(b, "<span>蘇生</span><small>" + note + "</small>");
 }
 export function updateCooldowns(w: World, id: string, solo = false) {
   const p = w.players.find((x) => x.id === id)!;
@@ -67,22 +72,27 @@ export function updateCooldowns(w: World, id: string, solo = false) {
     ["reload", "装填", p.reload, duration],
   ] as const) {
     const b = document.getElementById(id)!;
+    const wasCooling = b.classList.contains("cooling");
     const remaining = Math.max(0, left),
       ratio = Math.max(0, Math.min(1, remaining / total));
     b.style.setProperty("--remaining", String(ratio));
     b.classList.toggle("cooling", remaining > 0);
+    if (remaining > 0) b.classList.remove("ready-pulse");
+    else if (wasCooling) b.classList.add("ready-pulse");
     b.setAttribute(
       "aria-label",
       label +
         (remaining > 0 ? " 残り" + remaining.toFixed(1) + "秒" : " 準備完了"),
     );
     b.dataset.remaining = String(ratio);
-    b.innerHTML =
+    setControlMarkup(
+      b,
       "<span>" +
-      label +
-      "</span><small>" +
-      (remaining > 0 ? remaining.toFixed(1) + "s" : "READY") +
-      "</small>";
+        label +
+        "</span><small>" +
+        (remaining > 0 ? remaining.toFixed(1) + "s" : "READY") +
+        "</small>",
+    );
   }
   if (!solo) updateRevive(w, id);
 }
@@ -122,8 +132,17 @@ export function hudMarkup(
   status: string,
   hpMax = 160,
   waveStatus?: string,
-  labels?: { mission: string; detail: string; weapon: string; help: string },
+  labels?: {
+    mission: string;
+    detail: string;
+    weapon: string;
+    help: string;
+    time?: string;
+    englishMission?: string;
+    expRatio?: number;
+  },
   delayedHp: OptionalGameFeelLevel = "off",
+  useWeaponCards = true,
 ) {
   const p = w.players.find((p) => p.id === id)!;
   hpTrail = advanceHpTrail(
@@ -134,8 +153,7 @@ export function hudMarkup(
     `${w.run}:${id}`,
     delayedHp,
   );
-  const def = stats(p.weapons[p.slot]),
-    bosses = w.enemies.filter(
+  const bosses = w.enemies.filter(
       (e) => (e.kind === "boss" || e.kind === "harrow") && e.hp > 0,
     ),
     boss = bosses[0];
@@ -146,12 +164,63 @@ export function hudMarkup(
         Math.max(0, Math.ceil(WAVE_INTERVAL - (w.time - w.waveClearAt))) +
         "秒"
       : w.enemies.length + " 体 · " + w.totalKills + " 撃破");
+  const weaponCardMarkup = (
+    slot: number,
+    position: "front" | "back",
+    wrapped = true,
+  ) => {
+    if (position === "back" && p.weapons.length === 1)
+      return (
+        '<div class="weapon-card standby" data-weapon-slot="' +
+        slot +
+        '" data-position="back" aria-hidden="true"><span class="hud-kicker">AMMO</span>' +
+        '<span class="weapon-name">予備武器なし</span><div class="ammo-line">' +
+        '<span class="ammo-label">待機</span><b>--</b></div>' +
+        '<div class="ammo-ticks" aria-hidden="true"></div><small>予備枠</small></div>'
+      );
+    const def = stats(p.weapons[slot]);
+    const ammo = p.ammo[slot];
+    const reloading = slot === p.slot && p.reload > 0;
+    const contents =
+      '<span class="hud-kicker" aria-hidden="true">AMMO</span><span class="weapon-name">' +
+      esc(def.name) +
+      " · " +
+      (slot + 1) +
+      "/" +
+      p.weapons.length +
+      '</span><div class="ammo-line"><span class="ammo-label">' +
+      (reloading ? "装填中" : ammo === 0 ? "弾切れ" : "残弾") +
+      "</span><b>" +
+      (reloading ? p.reload.toFixed(1) : ammo) +
+      " <small>" +
+      (reloading ? "秒" : "/ " + def.mag) +
+      '</small></b></div><div class="ammo-ticks" aria-hidden="true"></div><small>' +
+      (labels
+        ? esc(labels.weapon)
+        : "未確定 " + (w.pending[id] ?? []).length + " · " + esc(status)) +
+      "</small>";
+    if (!wrapped) return contents;
+    return (
+      '<div class="weapon-card' +
+      (reloading ? " reloading" : ammo === 0 ? " empty" : "") +
+      '" data-weapon-slot="' +
+      slot +
+      '" data-position="' +
+      position +
+      '"' +
+      (position === "back" ? ' aria-hidden="true"' : "") +
+      ">" +
+      contents +
+      "</div>"
+    );
+  };
+  const backSlot = (p.slot + 1) % p.weapons.length;
   return (
     '<div class="hud-rail"><div class="vitals' +
     (p.hp <= 40 ? " critical" : "") +
     '"><div class="vital-number"><small>' +
     (p.hp <= 0 ? "DOWN" : p.hp <= 40 ? "HP · 危険" : "HP") +
-    "</small><b>" +
+    '</small><span class="hud-kicker" aria-hidden="true">VITALS</span><b>' +
     Math.ceil(p.hp) +
     "<small> / " +
     Math.round(hpMax) +
@@ -171,7 +240,9 @@ export function hudMarkup(
           "</span>",
       )
       .join("") +
-    '</div></div><div class="mission-hud"><div class="mission-line"><b>' +
+    '</div></div><div class="mission-hud"><div class="mission-line"><span class="hud-kicker" aria-hidden="true">' +
+    esc(labels?.englishMission ?? "MISSION") +
+    "</span><b>" +
     (labels
       ? esc(labels.mission)
       : "ST " +
@@ -183,14 +254,19 @@ export function hudMarkup(
         (boss ? " · ボス " + bosses.length + "体" : "")) +
     // The pause control lives outside this markup: everything here is replaced
     // ten times a second, which drops taps that land mid-rewrite.
-    "</b></div><small>" +
-    (labels
-      ? esc(labels.detail)
-      : next +
-        " · " +
-        Math.floor(w.time / 60) +
-        ":" +
-        String(Math.floor(w.time % 60)).padStart(2, "0")) +
+    '</b><span class="mission-clock">' +
+    esc(
+      labels?.time ??
+        `${Math.floor(w.time / 60)}:${String(Math.floor(w.time % 60)).padStart(2, "0")}`,
+    ) +
+    "</span></div>" +
+    (labels?.expRatio === undefined
+      ? ""
+      : '<div class="exp-meter" aria-hidden="true"><span>EXP</span><i><b style="width:' +
+        Math.round(Math.max(0, Math.min(1, labels.expRatio)) * 100) +
+        '%"></b></i></div>') +
+    "<small>" +
+    (labels ? esc(labels.detail) : next) +
     "</small>" +
     (boss
       ? '<div class="boss-meter"><i style="width:' +
@@ -201,23 +277,25 @@ export function hudMarkup(
       : "") +
     '</div><div class="weapon-hud' +
     (p.reload > 0 ? " reloading" : p.ammo[p.slot] === 0 ? " empty" : "") +
-    '"><span>' +
-    esc(def.name) +
-    " · " +
-    (p.slot + 1) +
-    "/" +
-    p.weapons.length +
-    '</span><div class="ammo-line"><span class="ammo-label">' +
-    (p.reload > 0 ? "装填中" : p.ammo[p.slot] === 0 ? "弾切れ" : "残弾") +
-    "</span><b>" +
-    (p.reload > 0 ? p.reload.toFixed(1) : p.ammo[p.slot]) +
-    " <small>" +
-    (p.reload > 0 ? "秒" : "/ " + def.mag) +
-    "</small></b></div><small>" +
-    (labels
-      ? esc(labels.weapon)
-      : "未確定 " + (w.pending[id] ?? []).length + " · " + esc(status)) +
-    '</small></div></div><div class="crosshair ' +
+    '" data-ammo="' +
+    p.ammo[p.slot] +
+    '" data-weapon-slot="' +
+    p.slot +
+    (useWeaponCards ? '" data-weapon-count="' + p.weapons.length : "") +
+    '">' +
+    (useWeaponCards
+      ? weaponCardMarkup(p.slot, "front") +
+        weaponCardMarkup(backSlot, "back") +
+        '<span class="weapon-back-ammo">' +
+        (p.weapons.length === 1
+          ? "予備武器なし"
+          : "予備 残弾 " +
+            p.ammo[backSlot] +
+            " / " +
+            stats(p.weapons[backSlot]).mag) +
+        "</span>"
+      : weaponCardMarkup(p.slot, "front", false)) +
+    '</div></div><div class="crosshair ' +
     (p.hurt > 0 ? "hurt" : "") +
     '">+</div>' +
     (p.hp > 0 && p.reload > 0

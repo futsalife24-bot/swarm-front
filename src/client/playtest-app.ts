@@ -49,6 +49,7 @@ import "../menu-ui.css";
 import "../menu-theme.css";
 import "./playtest.css";
 import "./gear-weapon-list.css";
+import "./sortie-hud-c4.css";
 import { bindRewardWeaponDetails } from "./reward-weapon-details";
 import { openWeaponDetail } from "./weapon-detail";
 import { growthMarkup, bindGrowthUI, growthConfirmation } from "./growth-ui";
@@ -117,7 +118,12 @@ import {
 import { FIRST_SUPPLY_GEAR_NOTICE } from "./first-supply-route";
 import { canInstallApp, installApp } from "./app-install";
 import { CHANGELOG } from "./changelog";
-import { hudMarkup, updateCooldowns } from "./hud";
+import { hudMarkup, setControlMarkup, updateCooldowns } from "./hud";
+import {
+  renderSortieHud,
+  resetSortieHudSettle,
+  startSortieHudSettle,
+} from "./sortie-hud-c4";
 import { createPlaytestPreferences } from "./playtest-preferences";
 import { FramePacer } from "./frame-pacer";
 import { openLayoutEditor } from "./layout-editor";
@@ -727,6 +733,7 @@ function tutorial(id: string, title: string, body: string) {
   });
 }
 function battleUI(next: "battle" | "collection" = "battle") {
+  resetSortieHudSettle();
   setScreen(next);
   ui.hidden = true;
   hud.hidden = false;
@@ -1780,33 +1787,40 @@ function frame(now: number) {
       : undefined;
     buddyGuide(world);
     if (screen === "battle") battleReminder(world, warn);
-    hud.innerHTML = hudMarkup(
-      world,
-      "solo",
-      [
-        p.swapCd > 0 ? "切替中" : "",
-        s.branchReached ? "クリアで分岐解放" : "",
-        s.powderCollected ? `武装片 +${s.powderCollected}（勝利時）` : "",
-        warn <= 10 ? `増援まで ${Math.ceil(warn)}秒` : "",
-        battleCaption.current,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      maxHp(world),
-      world.defense
-        ? `防衛 ${Math.max(0, Math.ceil(world.defense.duration - world.time))}秒 · 武器庫 ${Math.ceil(world.defense.armory.hp)} / ${world.defense.maxHp}`
-        : s.waveCompleteAt !== null && Number.isFinite(warn)
-          ? `次波まで ${Math.max(0, Math.ceil(warn))}秒`
-          : undefined,
-      anomalyLabels,
-      view.delayedHp,
+    renderSortieHud(
+      hud,
+      hudMarkup(
+        world,
+        "solo",
+        [
+          p.swapCd > 0 ? "切替中" : "",
+          s.branchReached ? "クリアで分岐解放" : "",
+          s.powderCollected ? `武装片 +${s.powderCollected}（勝利時）` : "",
+          warn <= 10 ? `増援まで ${Math.ceil(warn)}秒` : "",
+          battleCaption.current,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        maxHp(world),
+        world.defense
+          ? `防衛 ${Math.max(0, Math.ceil(world.defense.duration - world.time))}秒 · 武器庫 ${Math.ceil(world.defense.armory.hp)} / ${world.defense.maxHp}`
+          : s.waveCompleteAt !== null && Number.isFinite(warn)
+            ? `次波まで ${Math.max(0, Math.ceil(warn))}秒`
+            : undefined,
+        anomalyLabels,
+        view.delayedHp,
+      ),
     );
+    if (active && screen === "battle") startSortieHudSettle(world.run);
     if (screen === "battle" && !world.defense && warn > 0 && warn <= 10)
       sound.announce("wave-incoming", `${world.run}:incoming:${world.wave}`);
     updateCooldowns(world, "solo", true);
     const med = $("revive") as HTMLButtonElement;
     med.disabled = !s.medkit || p.hp <= 0 || p.hp >= maxHp(world);
-    med.innerHTML = `<span>救急箱</span><small>${s.medkit ? "1 / H" : "使用済み"}</small>`;
+    setControlMarkup(
+      med,
+      `<span>救急箱</span><small>${s.medkit ? "1 / H" : "使用済み"}</small>`,
+    );
     med.setAttribute(
       "aria-label",
       s.medkit ? "救急箱で全快" : "救急箱 使用済み",
