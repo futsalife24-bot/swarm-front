@@ -1,3 +1,10 @@
+## 2026-12-21　ロビー兵士v20bのM1固定をマージ、統合試験の失敗で公開停止
+
+- [PR #576](https://github.com/futsalife24-bot/swarm-front/pull/576) の `feat/lobby-soldier-v20b-20261221` 先端 `1b12526b` はFable 5.2独立監査で条件付き合格（マージ可）。#575 の `95b238f8` に通常マージし、[28599024](https://github.com/futsalife24-bot/swarm-front/commit/2859902418d60e6f80439524bace71072fb5e626) を確認。M1固定・手動ポーズ撤去はmainに反映済み、本番未反映。
+- 統合版で型検査、関連単体41件、本番用ビルド、事前保存394項目、F1不在、M1原本一致、Workerの事前検証が合格。ロビー6件の初回は6/6だが末尾で別ビルド開始のため採用せず。2回目は5/6。別の本番画面確認と重なり、防衛試験の初回登録直後にロビーの準備完了を20秒待って時間切れ（`e2e/live-lobby.spec.ts:192`）。防衛操作前の失敗で因果は未確定。依頼書の停止条件により再試行・公開・切り戻しなし。
+- 18:03 JSTの[本番](https://swarm-front.melosalife-24.workers.dev/) は別工程の #575（Worker `bd343fd0-5b4b-462b-b8b1-544e6e06fe05`、100%、旧M1・ポーズあり）。#576の本番GPU・スマホ計測、表示・通信確認は未実施。前工程のソフトウェア描画では新規16.9秒、再読込20.8秒、基地復帰5.6秒。E2Eの許容は5秒から最大25秒に拡大。DecompressionStream未対応対策は本人判断待ち。
+- 再開時は本人の再開指示後に他工程の終了を確認し、最新mainと本番を照合して負荷を分離した6件の合格を確認してから公開判断。詳細と証拠は `D:/bibi-bridge/work/lobby-v20b-integration-20261221/out-integration/status-m1-deploy.md`、同じ場所の `audit-m1-fixed.md`。
+
 ## 2026-12-21　出撃HUD C4 修正6：裏カード残弾表示（検証済・監査待ち）
 
 - [PR #575](https://github.com/futsalife24-bot/swarm-front/pull/575) の `codex/sortie-hud-c4-20261220`、修正開始HEAD `cdb755caf2e715dad7176391757797cb13db847d`。専用cloneは `C:/Users/futsa/bibi-bridge/work/swarm-sortie-ui-c4-fix6-20261221/game`。独立監査とマージ・公開は窓口側の後段。
