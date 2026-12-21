@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { StandardTrooper } from "../src/client/standard-trooper";
 import { addPlayer, createWorld } from "../src/shared/game";
 import { EVADE_DURATION } from "../src/shared/defs";
@@ -27,7 +28,7 @@ beforeAll(async () => {
   header.writeUInt32LE(text.length, 12);
   header.writeUInt32LE(0x4e4f534a, 16);
   const buffer = Buffer.concat([header, text, tail]);
-  character = await new GLTFLoader().parseAsync(
+  character = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
     buffer.buffer.slice(
       buffer.byteOffset,
       buffer.byteOffset + buffer.byteLength,
