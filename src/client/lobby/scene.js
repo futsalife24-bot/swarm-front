@@ -1,12 +1,7 @@
 import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
 import "./fonts.css";
-import bakedSoldierMotions from "./soldier-motion.generated.json";
 const stage = document.querySelector("#stage");
-var SOLDIERS = [
-  { name: "兵士", kind: "soldier", sex: "m", sexLabel: "男" },
-  { name: "ヨスガ", kind: "buddy", sex: "buddy", sexLabel: "バディ" },
-];
 
 /* Z7 つぶやき：兵士のつぶやきのみ（文字）。28字以内・1行14字までに収まる
          短い文だけを使う。 */
@@ -114,43 +109,27 @@ var SOLDIER_POS = [
   },
   { x: 0.48, z: 0.28, ry: -0.9, hitR: 0.34, hitH: 0.85, shadowR: 0.34 },
 ];
-/* ロビーに配置するモデル（ゲーム内の骨入れ済みGLB）。
-         2026-11-27 のキャスト変更で兵士は m1-standard のみ＋バディのヨスガ。
-         この並びを差し替えるだけで後から変更できる（従来の流儀）。
-         外した f1-standard / f3-recon / r2m2-blast の GLB は assets に残してあり、
-         戻す場合はこの配列と SOLDIER_POS / SOLDIERS へ行を足す。 */
-var MODEL_FILES = [
-  // 兵士（男）m1-standard と 20261125-motion-audit の yosuga-new.glb の凍結原本。
-  import.meta.env.BASE_URL + "assets/lobby/m1-standard.glb",
-  import.meta.env.BASE_URL + "assets/lobby/yosuga.glb",
-];
-/* ヨスガは実寸（メッシュ実測 高さ約0.78m）のまま：拡大して大きく見せない。
-         兵士 m1 は実測 約1.87m × 1.04 ≒ 1.94m で、実寸比（約0.4倍）を保つ。 */
-var MODEL_SCALE = [1.04, 1.0];
-/* 待機・休憩は持続。点検・敬礼は一度演じてから待機へ戻す。 */
-var POSE_CLIPS = [
-  { clip: "Idle", ts: 1, still: 0 },
-  { clip: "Lobby_GearCheck", ts: 1, once: true, still: 1.38 },
-  { clip: "Lobby_Salute", ts: 1, once: true, still: 0.75 },
-  { clip: "Lobby_Rest", ts: 1, still: 0 },
-];
-function makeBakedSoldierClip(spec) {
-  return new THREE.AnimationClip(spec.name, spec.duration, spec.tracks.map(
-    ([name, times, values]) => name.endsWith(".quaternion")
-      ? new THREE.QuaternionKeyframeTrack(name, times, values)
-      : new THREE.VectorKeyframeTrack(name, times, values),
-  ));
+const MODEL_FILES = ["assets/lobby/m1-v20b.glb.bin", "assets/lobby/yosuga.glb"];
+const SOLDIER_SEQUENCE = [
+  ["IdleContraL", "IdleHandHipR"],
+  ["IdleLookAround", "IdleContraR"],
+  ["IdleHandHipL", "IdleAlive"],
+].flatMap(([before, after]) =>
+  [before, "Squat", after, "SitDown", "SitIdle", "StandUp"].map(
+    (name) => "Lobby_" + name,
+  ),
+);
+
+// 転送だけを可逆圧縮。スキン・モーフ・全クリップを含む元のGLBをそのまま渡す。
+async function loadCast(loader, file) {
+  const url = import.meta.env.BASE_URL + file;
+  if (!file.endsWith(".glb.bin")) return loader.loadAsync(url);
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw new Error("兵士の読み込み失敗: " + response.status);
+  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+  return loader.parseAsync(await new Response(stream).arrayBuffer(), "");
 }
-/* バディ（ヨスガ）のポーズ割当：待機（Idle）クリップのみを使う。
-         ヨスガの持つ Attack / Display / Follow / Skill はロビーでは再生しない
-         （2026-11-27：バディも待機のみ・移動なし）。どのタブを選んでも Idle に
-         なるため、ポーズ切替操作でバディが動き出すことはない。 */
-var BUDDY_POSE_CLIPS = [
-  { clip: "Idle", ts: 1 } /* 待機 */,
-  { clip: "Idle", ts: 1 } /* 点検 → Idle のまま */,
-  { clip: "Idle", ts: 1 } /* 敬礼 → Idle のまま */,
-  { clip: "Idle", ts: 0.7 } /* 休憩：Idle をゆっくりに */,
-];
+
 /* 背景テーマ対応表：時間帯と画風のテーマごとに、遠層（far＝
          空と山だけの不透明画像）と中層（mid＝建物だけの透過画像）の実画像ペアを持つ。
          far と mid は同じ構図の対で、同じ大きさ・位置・拡大率で重ねて表示する。
@@ -220,54 +199,10 @@ $all(".theme-btn").forEach(function (b) {
   });
 });
 setBgTheme(themeKey);
-SOLDIERS.forEach(function (s) {
-  s.pose = 0;
-});
 
-/* 選択だけを行う（タップでカメラは寄らない。移動はドラッグパン専任）。
-         Z6 名前プレート（工程1）：選択中ユニットの名前＋有効な項目だけを出す。
-         兵士とヨスガの組み合わせは実際に描画しているキャストを参照する。
-         ポーズタブは兵士選択時だけ表示。 */
-const poseToggle = $("#pose-toggle"),
-  poseOptions = $("#pose-options");
-function expandPoses(open) {
-  poseToggle.setAttribute("aria-expanded", String(open));
-  poseOptions.inert = !open;
-  const current = poseOptions.querySelector(".on").textContent;
-  $("#pose-current").textContent = open ? "閉じる" : current;
-  poseToggle.setAttribute(
-    "aria-label",
-    open ? "モーションを閉じる" : "モーションを選ぶ　現在は" + current,
-  );
-  for (const button of poseOptions.children)
-    button.setAttribute(
-      "aria-pressed",
-      String(button.classList.contains("on")),
-    );
-}
-poseToggle.onclick = () => expandPoses(poseOptions.inert);
-document.addEventListener(
-  "pointerdown",
-  (e) => {
-    if (!poseOptions.inert && !e.target.closest("#fp-poses"))
-      expandPoses(false);
-  },
-  true,
-);
-document.addEventListener("keydown", (e) => {
-  if (!poseOptions.inert && e.key === "Escape") {
-    expandPoses(false);
-    poseToggle.focus();
-  }
-});
+// タップは選択リングだけを移動し、再生中の動作には触れない。
 function selectSoldier(i) {
-  focusedIdx = ((i % SOLDIERS.length) + SOLDIERS.length) % SOLDIERS.length;
-  var s = SOLDIERS[focusedIdx];
-  $("#fp-poses").style.display = s.kind === "soldier" ? "" : "none";
-  $all("#fp-poses .fp-pose").forEach(function (b, bi) {
-    b.classList.toggle("on", bi === s.pose);
-  });
-  expandPoses(false);
+  focusedIdx = i;
   if (window.__ring) {
     var rp =
       (window.__unitPos && window.__unitPos[focusedIdx]) ||
@@ -275,18 +210,6 @@ function selectSoldier(i) {
     window.__ring.position.set(rp.x, 0.05, rp.z);
   }
 }
-$all("#fp-poses .fp-pose").forEach(function (b) {
-  b.addEventListener("click", function () {
-    SOLDIERS[focusedIdx].pose = parseInt(b.getAttribute("data-pose"), 10);
-    if (window.__applyPose) window.__applyPose(focusedIdx);
-    $all("#fp-poses .fp-pose").forEach(function (x, xi) {
-      x.classList.toggle("on", xi === SOLDIERS[focusedIdx].pose);
-    });
-    expandPoses(false);
-    poseToggle.focus({ preventScroll: true });
-  });
-});
-
 /* ===== カメラ：ショット定義と自動カメラ（工程2 §2-3〜§2-6） =====
          操作はドラッグパン（レイヤー別の視差つき）に一本化する。
          ピンチ／ホイールの拡縮と、倍率表示・ズームリセット類のUIは廃止。
@@ -495,13 +418,6 @@ function initScene3D() {
       (SHOT_ORDER.indexOf(currentShotId) + 1) % SHOT_ORDER.length
     ];
   }
-  function suppressFidgetNow() {
-    var u = units[0];
-    if (u && u.fidget && u.fidget.playing) {
-      cancelFidget(u);
-      setUnitClip(u, "Idle", 1, 0.35);
-    }
-  }
   function applyShot(id) {
     currentShotId = id;
     BASE_POS.copy(SHOT_BASE[id].pos);
@@ -513,7 +429,6 @@ function initScene3D() {
     if (window.__bgApplyShot) window.__bgApplyShot();
     holdElapsed = 0;
     poseFrozen = 0;
-    if (id === "CAM-B") suppressFidgetNow();
     syncCamLabel();
   }
   function poseProgressNow() {
@@ -1751,24 +1666,7 @@ function initScene3D() {
   };
   applyDeckTheme(themeKey);
 
-  /* ===== キャストモデル：ゲーム内の骨入れ済みGLBを実際に配置 =====
-           兵士1体＋バディ1体を GLTFLoader で読み込み、待機は各GLBの Idle クリップを再生する。
-           ファイルの割当は MODEL_FILES で、並びを差し替えるだけで変更できる。 */
-
-  /* ===== 徘徊（歩行）は恒常的に無効：2026-11-27 本人確定「歩行なしで」 =====
-           ロビーのキャスト全員（兵士 m1 とバディのヨスガ）は、持ち場で待機（Idle）
-           クリップのみを再生し、一切移動・旋回しない。これが恒常状態であり、
-           通常運用で true に戻すことはない。
-           徘徊を再開する場合の戻し先はこのフラグだけ：WANDER_ENABLED を true に
-           すると、(1) モデル読み込み時の徘徊状態（u.wander）の生成と Run クリップ
-           割当（setupRunClip）、(2) 毎フレームの updateWander 実行、の両ゲートが
-           同時に開く。それ以外の箇所（タップ選択・ポーズ切替・背景・パン・UI）は
-           徘徊の有無に依存しない。Run クリップ自体は GLB 読み込み時に従来どおり
-           actions へ登録される（徘徊無効でも読み込みには影響しない）。
-           注意：2026-11-27 のキャスト変更でロビーは兵士1＋バディ1の2体構成になり、
-           旧徘徊対象だった index 2（f1）は存在しない。再開する際は徘徊対象の
-           インデックス（生成側の対象指定と updateWander の [0, 2]）を現キャストに
-           合わせて見直すこと。バディは再開後も徘徊対象に含めない想定。 */
+  /* 兵士とヨスガは持ち場に固定。従来どおり徘徊は無効。 */
   var WANDER_ENABLED = false;
   var units = [],
     hitList = [],
@@ -1810,52 +1708,52 @@ function initScene3D() {
     hitList.push(hit);
   });
 
-  function setUnitClip(u, name, ts, fade, def) {
-    if (!u.actions[name]) name = "Idle";
-    var next = u.actions[name];
-    if (!next) return;
-    var once = !!(def?.once && name === def.clip);
-    var still = reduced && !u.isBuddy && def;
-    if (u.currentName === name && !once && !still) {
-      next.timeScale = ts;
-      return;
+  // GLBの前方は -Z。兵士の等倍のローカル座標に固定し、骨盤には追従させない。
+  function addSeat(group) {
+    const seat = new THREE.Group();
+    seat.name = "LobbySeat";
+    seat.position.z = 0.453;
+    group.add(seat);
+    box(0.64, 0.06, 0.42, propMetal, 0, 0.43, 0, seat);
+    box(0.6, 0.04, 0.38, propDark, 0, 0.38, 0, seat);
+    // デッキの手すりと同じ鋼色。座面の縁より下に識別灯を収める。
+    const marker = glowMat(0x258c8c);
+    for (const side of [-1, 1]) {
+      const x = side * 0.25;
+      for (const z of [-0.135, 0.135]) {
+        box(0.055, 0.34, 0.05, propMetal, x, 0.2, z, seat);
+      }
+      box(0.085, 0.04, 0.35, propDark, x, 0.02, 0, seat);
+      box(0.008, 0.012, 0.16, marker, side * 0.301, 0.38, 0, seat);
     }
-    var prev = u.currentName ? u.actions[u.currentName] : null;
-    var f = fade == null ? 0.28 : fade;
-    if (still) u.mixer.stopAllAction();
-    next.reset();
-    next.enabled = true;
-    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
-    next.clampWhenFinished = once;
-    next.timeScale = ts;
-    if (!still && prev && prev !== next) {
-      next.fadeIn(f);
-      prev.fadeOut(f);
-    }
-    next.play();
-    u.currentName = name;
-    u.poseOnce = once && !still ? next : null;
-    if (still) {
-      next.time = def.still;
-      next.paused = true;
-      u.mixer.update(0);
-    }
-    if (!u.isBuddy) stage.dataset.soldierMotion = name;
   }
-  /* 従来の頭部固定角はヨスガと既存フィジェット用の基準姿勢として残す。
-     兵士の選択モーション4種だけは、焼き込んだ別トラックが頭と首を動かす。 */
-  var HEAD_FIX = [
-    { x: (-12 * Math.PI) / 180, y: 0 } /* 兵士 Head：下向き12° */,
-    {
-      x: (-25 * Math.PI) / 180,
-      y: (-10 * Math.PI) / 180,
-    } /* ヨスガ head：上向き25°＋兵士側ヨー10° */,
-  ];
-  function applyHeadFix(u) {
-    if (!u || !u.headBone || !u.headRest || !u.headFix) return;
-    u.headBone.quaternion.copy(u.headRest).multiply(u.headFix);
+
+  function playSoldierMotion(u, index) {
+    u.mixer.stopAllAction();
+    u.motionIndex = index % SOLDIER_SEQUENCE.length;
+    u.currentName = SOLDIER_SEQUENCE[u.motionIndex];
+    const action = u.actions[u.currentName];
+    action.reset().setLoop(THREE.LoopOnce, 1).play();
+    action.clampWhenFinished = true;
+    stage.dataset.soldierMotion = u.currentName;
   }
-  function setupHeadFix(u, gltf, idx) {
+
+  // v20bの終端・始端は同じ姿勢。境界をまたいだ時間だけ次へ渡し、
+  // 予備動作を飛ばさず、直前のクリップのモーフも残さない。
+  function advanceUnit(u, dt) {
+    if (!u.isBuddy && !u.wander?.runAction) {
+      const action = u.actions[u.currentName];
+      const left = action.getClip().duration - action.time;
+      if (dt >= left) {
+        playSoldierMotion(u, u.motionIndex + 1);
+        dt -= left;
+      }
+    }
+    u.mixer.update(dt);
+  }
+
+  // 兵士の視線は着座前の振り返りも含めてGLBに任せ、ヨスガだけ従来の向きを保つ。
+  function setupBuddyHead(u, gltf) {
     var head = null;
     u.group.traverse(function (o) {
       if (!head && o.isBone && o.name.toLowerCase() === "head") head = o;
@@ -1867,7 +1765,6 @@ function initScene3D() {
       });
     }
     if (!head) return;
-    u.headBone = head;
     /* 復元値：Idle クリップの head トラック先頭キー（クリップ本来のローカル姿勢）。
              トラックが無い場合は読み込み直後のバインド姿勢を使う */
     var rest = null;
@@ -1888,10 +1785,11 @@ function initScene3D() {
         }
       });
     });
-    u.headRest = rest || head.quaternion.clone();
-    var fix = HEAD_FIX[idx] || { x: 0, y: 0 };
-    u.headFix = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(fix.x, fix.y, 0, "YXZ"),
+    if (rest) head.quaternion.copy(rest);
+    head.quaternion.multiply(
+      new THREE.Quaternion().setFromEuler(
+        new THREE.Euler((-25 * Math.PI) / 180, (-10 * Math.PI) / 180, 0, "YXZ"),
+      ),
     );
     /* 全クリップから head ボーンのトラックを外す（ミキサーに head を書かせない） */
     gltf.animations.forEach(function (clip) {
@@ -1900,252 +1798,64 @@ function initScene3D() {
       });
     });
   }
-  function applyPoseToUnit(u, poseIdx) {
-    /* 待機フィジェット（2026-11-27 案A）：ポーズ切替が常に優先する。
-             兵士にポーズが適用されたら、再生中のフィジェットは打ち切って
-             状態をクリアし、タイマーを引き直す（cancelFidget は下のスケジューラ側） */
-    if (!u.isBuddy) cancelFidget(u);
-    /* バディは BUDDY_POSE_CLIPS（全て Idle）を使い、待機以外を再生しない */
-    var table = u.isBuddy ? BUDDY_POSE_CLIPS : POSE_CLIPS;
-    var def = table[poseIdx] || table[0];
-    setUnitClip(u, def.clip, def.ts, undefined, def);
-    if (u.isBuddy) applyHeadFix(u);
-  }
-  function onSoldierMotionFinished(u, action) {
-    if (u.poseOnce !== action) return;
-    u.poseOnce = null;
-    SOLDIERS[0].pose = 0;
-    applyPoseToUnit(u, 0);
-    if (focusedIdx !== 0) return;
-    $all("#fp-poses .fp-pose").forEach(function (b, i) {
-      b.classList.toggle("on", i === 0);
-    });
-    expandPoses(!poseOptions.inert);
-  }
-  window.__applyPose = function (i) {
-    var u = units[i];
-    if (!u) return;
-    if (u.wander && u.wander.mode !== "idle")
-      return; /* 休眠ガード：徘徊中はポーズを上書きしない（徘徊は 2026-11-27 以降無効のため通常は常にポーズが反映される） */
-    applyPoseToUnit(u, SOLDIERS[i].pose);
-  };
 
-  /* ===== 待機フィジェット・スケジューラ（2026-11-27 案A：本人が採用した最小セット） =====
-           対象は兵士 m1-standard（兵士、units[0]）のみ。バディ（ヨスガ）は対象外で、
-           従来どおり自前の Idle ループだけを再生する。
-           仕組みの要点：
-           - 基本はロビー専用 Idle（POSE_CLIPS[0]＝待機ポーズ）のループ再生。
-           - 待機ポーズの間だけ 15〜40 秒の一様ランダムでタイマーを数え、満了したら
-             GLB 内蔵の作り込みクリップをワンショットで差し込む。手続き的な骨回転
-             （旧 applyLife のような層）は使わず、使うのはクリップだけ。
-           - 抽選は 20% で Lobby_IdleAlive（24 秒を丸ごと差し込み）、残り 80% は
-             Lobby_Squat / Lobby_WeaponCare から 1 本。ただし短い 2 本については
-             前回と同じクリップを続けて引かない（引いたら引き直す。前回が
-             IdleAlive のときは短い 2 本と名前が重ならないのでそのまま通る）。
-           - 差し込みは LoopOnce・繰り返し 1 回・入り／戻りとも 0.35 秒の
-             クロスフェード。終わったら基本の Idle ループへ戻し、タイマーを引き直す。
-           - ポーズ切替（applyPoseToUnit）が来たらフィジェットは打ち切り
-             （ポーズ側の表示が常に優先）。待機ポーズ以外ではタイマーは進まない。 */
-  var FIDGET_MIN = 15,
-    FIDGET_MAX = 40; /* 差し込み間隔（秒）の一様ランダム範囲 */
-  var FIDGET_FADE = 0.35; /* 入り／戻りのクロスフェード（秒） */
-  var FIDGET_ALIVE_RATE = 0.2; /* Lobby_IdleAlive を引く確率 */
-  var FIDGET_ALIVE = "Lobby_IdleAlive";
-  var FIDGET_SHORTS = ["Lobby_Squat", "Lobby_WeaponCare"];
-  function fidgetNextTimer() {
-    return FIDGET_MIN + Math.random() * (FIDGET_MAX - FIDGET_MIN);
-  }
-  function ensureFidget(u) {
-    if (!u.fidget)
-      u.fidget = {
-        timer: fidgetNextTimer(),
-        last: null,
-        playing: false,
-        name: null,
-        action: null,
-      };
-    return u.fidget;
-  }
-  /* 抽選：20% で長い待機（IdleAlive）、残りは短い 2 本から。前回と同じ短い
-           クリップは引き直す */
-  function pickFidgetClip(u) {
-    if (Math.random() < FIDGET_ALIVE_RATE && u.actions[FIDGET_ALIVE])
-      return FIDGET_ALIVE;
-    var name = null,
-      guard = 0;
-    do {
-      name = FIDGET_SHORTS[Math.floor(Math.random() * FIDGET_SHORTS.length)];
-      guard++;
-    } while (name === u.fidget.last && guard < 16);
-    if (!u.actions[name]) {
-      /* 抽選したクリップが無い場合の保険：もう一方 → IdleAlive の順に探す */
-      var alt = name === FIDGET_SHORTS[0] ? FIDGET_SHORTS[1] : FIDGET_SHORTS[0];
-      if (u.actions[alt]) name = alt;
-      else if (u.actions[FIDGET_ALIVE]) name = FIDGET_ALIVE;
-      else return null;
-    }
-    return name;
-  }
-  /* フィジェット開始（専用処理）：setUnitClip は LoopRepeat を強制するため
-           ワンショット再生には使えない。ここでは LoopOnce・繰り返し 1 回
-           （clampWhenFinished=false）で開始し、u.currentName はフィジェット名へ
-           更新して既存コードとの整合を保つ */
-  function startFidget(u, name) {
-    var next = u.actions[name];
-    if (!next) return false;
-    var prev = u.currentName ? u.actions[u.currentName] : null;
-    var f = ensureFidget(u);
-    next.reset();
-    next.enabled = true;
-    next.setLoop(THREE.LoopOnce, 1);
-    next.clampWhenFinished = false;
-    next.timeScale = 1;
-    next.fadeIn(FIDGET_FADE);
-    next.play();
-    if (prev && prev !== next) prev.fadeOut(FIDGET_FADE);
-    u.currentName = name;
-    f.playing = true;
-    f.name = name;
-    f.action = next;
-    f.last = name;
-    return true;
-  }
-  /* ポーズ切替時の打ち切り：再生状態をクリアし、タイマーを引き直す。
-           前回クリップ（last）は「同じものを続けて引かない」判定のため残す。
-           実際のクリップ遷移は、この直後に applyPoseToUnit が行う setUnitClip の
-           クロスフェードに任せる */
-  function cancelFidget(u) {
-    if (!u || !u.fidget) return;
-    u.fidget.playing = false;
-    u.fidget.name = null;
-    u.fidget.action = null;
-    u.fidget.timer = fidgetNextTimer();
-  }
-  /* 毎フレームの更新（animate から mixer.update の後に、同じ実効 dt で呼ばれる）。
-           再生中は終了検出だけを行い、カウントダウンは「兵士が読み込み済み・
-           選択中ポーズが待機（POSE_CLIPS[0]）・フィジェット再生中でない」ときだけ進める */
-  function updateFidget(dt) {
-    if (currentShotId === "CAM-B")
-      return; /* 工程2：CAM-B の間はフィジェット抑止（タイマーも進めない。CAM-A に戻ったら再開） */
-    var u = units[0];
-    if (!u || u.isBuddy || !u.actions || !u.actions["Idle"]) return;
-    var f = ensureFidget(u);
-    if (f.playing) {
-      var act = f.action,
-        clip = act ? act.getClip() : null;
-      var dur = clip ? clip.duration : 0;
-      var done =
-        !act || !act.isRunning() || (dur > 0 && act.time >= dur - 0.02);
-      if (done) {
-        f.playing = false;
-        f.name = null;
-        f.action = null;
-        setUnitClip(u, "Idle", 1, FIDGET_FADE); /* 基本ループへ 0.35 秒で戻す */
-        f.timer = fidgetNextTimer();
-      }
-      return;
-    }
-    if (dt <= 0) return;
-    if (!SOLDIERS[0] || SOLDIERS[0].pose !== 0)
-      return; /* 待機ポーズ以外では動かない */
-    f.timer -= dt;
-    if (f.timer > 0) return;
-    var name = pickFidgetClip(u);
-    if (!name || !startFidget(u, name)) f.timer = fidgetNextTimer();
-  }
-
-  /* ===== ロビーの日常モーション：無効化済み =====
-           仮の手続きモーション層（applyLife：呼吸・重心移動・伸び・屈伸・銃の手入れ）は
-           姿勢が壊れるため完全に停止。兵士はロビー専用の焼き込みクリップを再生する。
-           骨への直接回転やグループ位置の上書きは行わない。 */
-  function applyLife() {
-    /* disabled: no procedural bone offsets */
-  }
-
-  if (createGltfLoader) {
-    var gltfLoader = createGltfLoader();
-    MODEL_FILES.forEach(function (url, i) {
-      gltfLoader.load(
-        url,
-        function (gltf) {
-          var g = gltf.scene;
-          g.position.set(SOLDIER_POS[i].x, 0, SOLDIER_POS[i].z);
-          g.rotation.y = SOLDIER_POS[i].ry;
-          g.scale.setScalar(MODEL_SCALE[i]);
-          nearGroup.add(g);
-          var u = {
-            group: g,
-            mixer: null,
-            actions: {},
-            currentName: null,
-            isBuddy: !!(SOLDIERS[i] && SOLDIERS[i].kind === "buddy"),
+  const gltfLoader = createGltfLoader();
+  MODEL_FILES.forEach(function (file, i) {
+    loadCast(gltfLoader, file)
+      .then(function (gltf) {
+        var g = gltf.scene;
+        g.position.set(SOLDIER_POS[i].x, 0, SOLDIER_POS[i].z);
+        g.rotation.y = SOLDIER_POS[i].ry;
+        var u = {
+          group: g,
+          mixer: null,
+          actions: {},
+          currentName: null,
+          isBuddy: i === 1,
+        };
+        if (u.isBuddy) setupBuddyHead(u, gltf);
+        else addSeat(g);
+        u.mixer = new THREE.AnimationMixer(g);
+        for (const clip of gltf.animations) {
+          if (u.isBuddy ? clip.name === "Idle" : SOLDIER_SEQUENCE.includes(clip.name))
+            u.actions[clip.name] = u.mixer.clipAction(clip);
+        }
+        if (WANDER_ENABLED && i === 0) {
+          u.wander = {
+            mode: "idle",
+            timer: 2.4 + i * 1.3,
+            tx: SOLDIER_POS[i].x,
+            tz: SOLDIER_POS[i].z,
+            mx: SOLDIER_POS[i].x,
+            mz: SOLDIER_POS[i].z,
+            hasSeg2: false,
+            s: 0,
+            psi: SOLDIER_POS[i].ry,
+            omega: 0,
+            p: 0,
+            runAction: null,
+            stopping: false,
           };
-          /* 頭部固定角の準備（復元値の実測と head トラックの除去）は
-                 アクション生成より前に行う */
-          setupHeadFix(u, gltf, i);
-          applyHeadFix(u);
-          var mixer = new THREE.AnimationMixer(g);
-          var actions = {};
-          gltf.animations.forEach(function (clip) {
-            actions[clip.name] = mixer.clipAction(clip);
-          });
-          if (!u.isBuddy) {
-            bakedSoldierMotions.forEach(function (spec) {
-              actions[spec.name] = mixer.clipAction(makeBakedSoldierClip(spec));
-            });
-            mixer.addEventListener("finished", function (event) {
-              onSoldierMotionFinished(u, event.action);
-            });
-          }
-          u.mixer = mixer;
-          u.actions = actions;
-          units[i] = u;
-          /* 待機フィジェット（2026-11-27 案A）の状態は兵士（index 0）だけが持つ。
-                 バディには作らない（スケジューラの対象外） */
-          if (i === 0 && !u.isBuddy) ensureFidget(u);
-          /* 徘徊状態（u.wander）の生成は WANDER_ENABLED が true のときだけ行う。
-                 2026-11-27 の本人確定で徘徊は恒常無効（WANDER_ENABLED = false）のため、
-                 現在はどの兵士にも wander が作られず、全員が持ち場で待機のみとなる。
-                 （旧仕様：徘徊できるのは本編 Run クリップを使う m1-standard（0）と
-                 f1-standard（2）だけ。状態機械は idle → run → idle。Run クリップの
-                 割当は setupRunClip、動きの詳細は徘徊コントローラ側のコメント参照。
-                 再開時は WANDER_ENABLED を true に戻すだけでこの分岐が復活する。） */
-          if (WANDER_ENABLED && (i === 0 || i === 2)) {
-            u.wander = {
-              mode: "idle",
-              timer: 2.4 + i * 1.3,
-              tx: SOLDIER_POS[i].x,
-              tz: SOLDIER_POS[i].z,
-              mx: SOLDIER_POS[i].x,
-              mz: SOLDIER_POS[i].z,
-              hasSeg2: false,
-              s: 0,
-              psi: SOLDIER_POS[i].ry,
-              omega: 0,
-              p: 0,
-              runAction: null,
-              stopping: false,
-            };
-            setupRunClip(i, u, gltf);
-          }
-          applyPoseToUnit(u, SOLDIERS[i].pose);
-          /* 2体の待機モーションが揃って見えないよう、開始位置をずらす */
-          var cur = u.actions[u.currentName];
-          if (u.isBuddy && cur && cur.getClip())
-            cur.time = (i * 0.83) % Math.max(cur.getClip().duration, 0.01);
-        },
-        undefined,
-        function () {
-          selectSoldier(0);
-          sceneReady = false;
-          stage.classList.add("no-3d");
-        },
-      );
-    });
-  } else {
-    sceneReady = false;
-    stage.classList.add("no-3d");
-  }
+          setupRunClip(u, gltf);
+        }
+        if (u.isBuddy) {
+          const idle = u.actions.Idle.play();
+          idle.time = 0.83 % idle.getClip().duration;
+        } else {
+          stage.dataset.soldier = "m1";
+          playSoldierMotion(u, 0);
+        }
+        u.mixer.update(0);
+        nearGroup.add(g);
+        units[i] = u;
+      })
+      .catch(function (error) {
+        console.warn("ロビーのモデルを表示できません", file, error);
+        selectSoldier(0);
+        sceneReady = false;
+        stage.classList.add("no-3d");
+      });
+  });
 
   var ring = new THREE.Mesh(
     new THREE.RingGeometry(0.46, 0.54, 40),
@@ -2176,7 +1886,7 @@ function initScene3D() {
     lastMove = null,
     movedPx = 0;
   function onUi(e) {
-    return !!e.target.closest("button, .focus-plate, .hexrail, .cam-tools");
+    return !!e.target.closest("button, .hexrail, .cam-tools");
   }
   function stageScale() {
     return stageScaleNow || 1;
@@ -2298,18 +2008,14 @@ function initScene3D() {
            2026-11-27 本人確定「歩行なしで」により徘徊は恒常的に無効。
            WANDER_ENABLED = false の間、このセクションのコードは一切実行されない
            （u.wander は生成されず、updateWander は先頭で即 return する）。
-           キャスト全員（兵士1＋バディ1）が持ち場で待機（Idle）クリップのみを再生し、移動・旋回しない。
+           キャスト全員（兵士1＋バディ1）が持ち場に留まり、移動・旋回しない。
            再開する場合：WANDER_ENABLED を true に戻すだけ（生成側・更新側の
            両ゲートがこのフラグで開く）。以下は休眠中の旧仕様メモ。
 
-           ――― 旧仕様（m1-standard＝0 と f1-standard＝2 の2体のみ）：本編 Run 方式 ―――
+           ――― 旧仕様：本編 Run 方式 ―――
            移動モーションはゲーム本編の正規 Run クリップ（凍結原本 GLB 内蔵）を使う。
            状態機械は idle → run → idle のみ。開始は待機ポーズから Run への専用
-           クロスフェード（0.30s）、停止は既存 setUnitClip 経由で待機ポーズへ戻す。
-           f1 自前の Run は周期 0.2917s でループが閉じない（関節角で最大49°の段差）
-           ため使わない。f1 と m1 はジョイント名・順序・レストポーズが完全一致する
-           ので、unit 2 の Run には unit 0（m1）の Run クリップを流用する
-           （読み込み順への対応とフォールバックは setupRunClip を参照）。
+           クロスフェード（0.30s）、停止時は待機ポーズへ戻す。
 
            凍結 GLB 内の Run は、支持脚の接地移動から求まる進行軸が
            モデルの正面（バイザー側）と逆向きに作られていることが実測で判明している。
@@ -2326,13 +2032,6 @@ function initScene3D() {
   var RUN_PERIOD_M1 = 0.625; /* m1 Run 周期 s（凍結GLB実測） */
   var RUN_STRIDE_M1 = 1.244; /* m1 Run 歩幅 m/周期（実測） */
   var RUN_CRUISE = 1.99; /* m1 Run 自然速度 m/s（実測：歩幅 / 周期） */
-  var RUN_PERIOD_F1 = 0.2917; /* f1 自前 Run 周期 s（フォールバック専用） */
-  var RUN_STRIDE_F1 = 1.137; /* f1 自前 Run 歩幅 m/周期（フォールバック専用） */
-  var RUN_CRUISE_F1 = 3.9; /* f1 自前 Run 自然速度 m/s（フォールバック専用） */
-  var CRUISE_FACTOR = {
-    0: 1.0,
-    2: 0.97,
-  }; /* 巡航速度の個体係数：m1 ×1.00 / f1 ×0.97 */
   var RUN_ACCEL = 2.2; /* 加速 m/s^2 */
   var RUN_DECEL = 2.6; /* 減速上限 m/s^2 */
   var RUN_FADE = 0.3; /* 待機ポーズとのクロスフェード s */
@@ -2342,8 +2041,6 @@ function initScene3D() {
   var WANDER_R = 3.1,
     WANDER_C = { x: 0, z: -0.2 };
   var EDGE_MARGIN = 0.5; /* 経路点のデッキ縁マージン m */
-  var sharedRunClip =
-    null; /* unit 0（m1）の Run AnimationClip。unit 2 と共有する */
   function wrapAng(a) {
     while (a > Math.PI) a -= Math.PI * 2;
     while (a < -Math.PI) a += Math.PI * 2;
@@ -2363,62 +2060,16 @@ function initScene3D() {
     window.__wanderCheck.push(chk);
     console.log("[wander-check] " + JSON.stringify(chk));
   }
-  /* Run クリップの割当：unit 0 は自前の Run を共有変数へ保持する。
-           unit 2 は m1 の Run クリップを自 mixer へ clipAction でバインドして流用
-           する。unit 2 が先に読み込まれた場合は f1 自前クリップを暫定フォール
-           バックとし、unit 0 の読み込み完了時点で unit 2 が待機中なら m1 の
-           クリップへ差し替える。unit 0 が読めなかった場合のみ f1 自前クリップ
-           （個別定数 周期0.2917 / 歩幅1.137 / 自然速度3.90）が正式なフォール
-           バックになる。 */
-  function setupRunClip(i, u, gltf) {
-    if (i === 0) {
-      var rc = null;
-      for (var k = 0; k < gltf.animations.length; k++) {
-        if (gltf.animations[k].name === "Run") {
-          rc = gltf.animations[k];
-          break;
-        }
-      }
-      if (!rc) return;
-      sharedRunClip = rc;
-      u.runCfg = {
-        period: RUN_PERIOD_M1,
-        stride: RUN_STRIDE_M1,
-        cruise: RUN_CRUISE * (CRUISE_FACTOR[0] || 1),
-        source: "shared-m1",
-      };
-      recordWanderCheck(0, rc.duration, "shared-m1");
-      var u2 = units[2];
-      if (u2 && u2.wander && u2.wander.mode === "idle") {
-        u2.actions["Run"] = u2.mixer.clipAction(rc);
-        u2.runCfg = {
-          period: RUN_PERIOD_M1,
-          stride: RUN_STRIDE_M1,
-          cruise: RUN_CRUISE * (CRUISE_FACTOR[2] || 1),
-          source: "shared-m1",
-        };
-        recordWanderCheck(2, rc.duration, "shared-m1");
-      }
-    } else if (i === 2) {
-      if (sharedRunClip) {
-        u.actions["Run"] = u.mixer.clipAction(sharedRunClip);
-        u.runCfg = {
-          period: RUN_PERIOD_M1,
-          stride: RUN_STRIDE_M1,
-          cruise: RUN_CRUISE * (CRUISE_FACTOR[2] || 1),
-          source: "shared-m1",
-        };
-        recordWanderCheck(2, sharedRunClip.duration, "shared-m1");
-      } else if (u.actions["Run"]) {
-        u.runCfg = {
-          period: RUN_PERIOD_F1,
-          stride: RUN_STRIDE_F1,
-          cruise: RUN_CRUISE_F1 * (CRUISE_FACTOR[2] || 1),
-          source: "own",
-        };
-        recordWanderCheck(2, u.actions["Run"].getClip().duration, "own");
-      }
-    }
+  function setupRunClip(u, gltf) {
+    const run = gltf.animations.find((clip) => clip.name === "Run");
+    if (!run) return;
+    u.runCfg = {
+      period: RUN_PERIOD_M1,
+      stride: RUN_STRIDE_M1,
+      cruise: RUN_CRUISE,
+      source: "m1",
+    };
+    recordWanderCheck(0, run.duration, "m1");
   }
   /* ===== 経路決定（従来どおり） ===== */
   function wanderPointOk(i, x, z) {
@@ -2474,9 +2125,7 @@ function initScene3D() {
     }
   }
   /* Run 開始（専用処理）：アクションは paused のまま位相 p=0 から始め、
-           待機ポーズから 0.30s でクロスフェードする。setUnitClip は paused と
-           時刻の直接セットを扱わないため、開始だけはここで行う（停止は
-           setUnitClip 経由）。 */
+           待機ポーズから 0.30s でクロスフェードする。 */
   function startRun(u, w) {
     var ra = u.actions["Run"];
     if (!ra || !u.runCfg) return false;
@@ -2503,14 +2152,13 @@ function initScene3D() {
     w.stopping = false;
     w.hasSeg2 = false;
     w.runAction = null;
-    applyPoseToUnit(u, SOLDIERS[i].pose);
+    playSoldierMotion(u, 0);
   }
   function updateWander(dt) {
     if (!WANDER_ENABLED)
       return; /* 徘徊は恒常無効（2026-11-27 本人確定）。再開時はフラグを true に戻す */
     if (dt <= 0) return;
-    [0, 2].forEach(function (i) {
-      var u = units[i];
+    units.forEach(function (u, i) {
       if (!u || !u.wander) return;
       var w = u.wander,
         pos = unitPos[i];
@@ -2789,15 +2437,9 @@ function initScene3D() {
       0,
     );
     nearGroup.position.set(panX * wppAt(0), -panY * wppAt(0), 0);
-    /* モデル：GLBの待機クリップのみを進める（手続きモーション層は無効化済み） */
     units.forEach(function (u) {
-      if (!u) return;
-      u.mixer.update(reduced ? 0 : dt);
+      if (u) advanceUnit(u, reduced ? 0 : dt);
     });
-    /* 待機フィジェット（2026-11-27 案A）：兵士（units[0]）の差し込み再生の
-             カウントダウンと終了検出。mixer を進めた後に、同じ実効 dt
-             （reduced 時は 0）で進める。バディはここでは一切触らない */
-    updateFidget(reduced ? 0 : dt);
     /* 位置同期：影・タップ判定・選択リングを兵士位置に合わせる。
              徘徊は無効（2026-11-27）のため updateWander は即 return し、
              兵士位置は持ち場（SOLDIER_POS）のまま変わらない */

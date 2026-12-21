@@ -65,6 +65,9 @@ describe("事前保存の範囲と整合性", () => {
     "preview.html",
     ".dev.vars",
     "assets/file.glb#secret",
+    "assets/lobby/other.glb.bin",
+    "assets/lobby/f1-v20b.glb.bin",
+    "assets/m1-v20b.glb.bin",
     "assets\\file.glb",
   ])("拒否するURL: %s", (url) => expect(() => assetUrl(url, base)).toThrow());
   it("base配下とversion queryを保ち、競合する同一URLの版を拒否する", () => {

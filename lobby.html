@@ -179,25 +179,6 @@
         transform:rotate(45deg); box-shadow:0 0 7px rgba(255,179,64,.9);
       }
 
-      /* 選択中モデルのプレート（原典の左下キャラプレート：名前／BONDゲージ／ポーズ切替） */
-      .focus-plate{
-        position:absolute; left:6px; bottom:4px; z-index:11; width:238px;
-        background:var(--panel); border:1px solid var(--line); padding:8px 11px 9px;
-        clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);
-      }
-      .fp-row1{ display:flex; align-items:center; gap:7px; }
-      .fp-name{ font-weight:900; font-size:16px; letter-spacing:.05em; }
-      .fp-sync{ margin-left:auto; font-family:var(--fd); font-weight:700; font-size:11.5px; color:var(--teal); letter-spacing:.1em; }
-      .fp-bond{ display:flex; align-items:center; gap:7px; margin-top:6px; }
-      .fp-bond .en{ font-size:9px; color:var(--dim); letter-spacing:.18em; }
-      .fp-bond .bar{ height:6px; }
-      .fp-bond b{ font-size:10.5px; white-space:nowrap; color:var(--ink); }
-      .fp-poses{ display:flex; gap:4px; margin-top:8px; }
-      .fp-pose{
-        flex:1; min-height:26px; padding:3px 0; font-size:11px; font-weight:700; color:var(--dim);
-        background:rgba(255,255,255,.05); border:1px solid var(--line);
-      }
-      .fp-pose.on{ background:var(--teal); color:#052a23; font-weight:900; border-color:var(--teal); }
       /* camera HUD + scene tools（HUDは原典どおり下部中央） */
       .cam-tools{ position:absolute; right:4px; bottom:4px; z-index:11; display:flex; gap:6px; align-items:flex-end; }
       .cam-hud{
@@ -364,12 +345,6 @@
       .char-window{ position:absolute; inset:0; flex:none; }
       .hex-static{ cursor:default; }
       .hex-btn .dia{ background:var(--red); box-shadow:0 0 7px rgba(255,93,93,.9); }
-      .focus-plate{ bottom:42px; width:302px; }
-      .fp-rows{ margin-top:6px; display:flex; flex-direction:column; gap:3px; }
-      .fp-row{ display:flex; align-items:baseline; gap:8px; font-size:12.5px; font-weight:700; }
-      .fp-row .fp-k{
-        flex:none; width:44px; font-size:10px; font-weight:900; color:var(--teal); letter-spacing:.12em;
-      }
       .ticker{ position:absolute; left:0; right:0; bottom:0; margin:0; cursor:pointer; }
 
       .z1{
@@ -1023,14 +998,6 @@
       .next-op .no-name{ grid-row:2; font-size:26px; margin:0; line-height:1.2; }
       .next-op .no-sub{ grid-column:2; grid-row:1/3; text-align:right; }
       .next-op .no-sub b{ display:block; margin:0; letter-spacing:.06em; }
-      .focus-plate{ left:14px; bottom:calc(var(--touch) + 16px); width:max(288px,calc(4 * var(--touch) + 12px));
-        display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;
-        border:0; padding:0; background:none; clip-path:none; }
-      .fp-row1,.fp-rows{ margin:0; background:var(--panel); padding:7px 12px; line-height:1.2; }
-      .fp-row,.fp-row .fp-k,.fp-row1 .sd-sex,.fp-pose{ width:auto; font-size:var(--jp); white-space:nowrap; letter-spacing:0; }
-      .fp-name{ font-size:max(18px,var(--jp)); }
-      .fp-poses{ width:100%; margin:0; background:#061022e8; }
-      .fp-pose{ min-height:var(--touch); color:#dae3ef; }
       .ticker{ left:14px; bottom:8px; right:auto; width:435px; height:var(--touch); border:1px solid var(--line); }
       .ticker-label,.ticker-track span,.ticker-clock{ font-size:var(--jp); }
       .ticker-clock{ display:none; }
@@ -1076,7 +1043,6 @@
       #stage.small .title-block{ width:330px; }
       #stage.small .tb-logo{ width:220px; }
       #stage.small .support-col{ top:138px; gap:6px; }
-      #stage.small .fp-rows{ margin-right:auto; }
       #stage.small .z5 > :first-child{ padding:3px 8px !important; }
       #stage.small .z5 .next-op{ padding:6px 9px; }
       #stage.small .z5 .no-name{ font-size:24px; }
@@ -1096,15 +1062,11 @@
       #stage.tight .z5c-name{ line-height:1.1; }
       #stage.tight .tb-logo{ width:192px; }
       #stage.tight .support-col{ top:122px; gap:4px; }
-      #stage.tight .focus-plate{ width:314px; gap:4px; bottom:8px; align-items:flex-start; }
-      #stage.tight .fp-poses{ display:grid; grid-template-columns:repeat(2,var(--touch)); width:auto; margin-left:calc(var(--touch) + 6px); }
       #stage.tight .ticker{ height:calc(2 * var(--touch) + 4px); width:var(--touch); }
       #stage.tight .ticker-label{ display:grid; width:100%; grid-template-columns:2.3em; justify-content:center;
         white-space:normal; padding:0; text-align:center; line-height:1.5; letter-spacing:.03em; }
       #stage.tight .z8{ font-size:16px; }
       #stage.tight .ticker-label span{ display:none; }
-      #stage.tight .focus-plate:has(.fp-poses[style*="none"]),#stage.tight.no-3d .focus-plate{ bottom:calc(2 * var(--touch) + 16px); }
-      #stage.tight .fp-row1,#stage.tight .fp-rows{ padding:5px 6px; }
       #stage .sh-desc,#stage .supply-hero [style*="font-size"],#stage .wpn-name,#stage .tag,
       #stage .wpn-lv,#stage .ec-name,#stage .theme-btn,#stage .op-step,#scr-create .seg button,
       #stage .screen .scr-body>p,#stage .screen .scr-body>div[style*="font-size"]{ font-size:var(--jp) !important; }
@@ -1127,7 +1089,7 @@
       #stage #scene3d canvas{ touch-action:none; }
       #stage .scr-body,#stage #menu-overlay{ overscroll-behavior:contain; }
       #stage.reduced *,#stage.reduced *:after,#stage.reduced *:before{ animation:none !important; transition:none !important; }
-      #stage.no-3d .z10-ico[data-mode],#stage.no-3d .z8,#stage.no-3d .fp-poses,#stage.no-3d .fp-rows,#stage.no-3d #mutter{display:none !important;}
+      #stage.no-3d .z10-ico[data-mode],#stage.no-3d .z8,#stage.no-3d #mutter{display:none !important;}
       /* 遠近は左右の親で共有。各ボタンは独立した側面と押下量を持つ。 */
       #lobby .support-col{
         transform:perspective(1100px) rotateY(30deg) skewY(5.2deg) skewX(4deg);
@@ -1240,46 +1202,14 @@
       #stage.tight #lobby .z5 > :first-child{ margin-bottom:7px; }
       #lobby .next-op{ background:linear-gradient(103deg,#2b241deb,#071326e8 43%); border-color:#ffb34064; border-left-color:var(--amber); }
       /* 底辺は浅い奥行きに留めて左右の主ボタンを優先する。 */
-      #lobby :is(.ticker,.z10-ico,.fp-pose:not(.on)),#stage:not(.has-screen) #btn-burger{
+      #lobby :is(.ticker,.z10-ico),#stage:not(.has-screen) #btn-burger{
         background:linear-gradient(150deg,#132f47f0,#09152aef 70%); border:1px solid #529ac574;
         box-shadow:inset 0 1px #86e4ff44,inset 0 -4px #030c1b;
       }
-      #lobby .fp-poses{ background:none; }
-      #lobby .fp-pose,#lobby .z10-ico,#lobby .ticker{
+      #lobby .z10-ico,#lobby .ticker{
         clip-path:polygon(6px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 6px);
       }
       #lobby .z10-ico svg{ filter:drop-shadow(0 0 4px #59dfff6b); }
-      #lobby .fp-pose.on{ background:linear-gradient(110deg,#a3ffe2,#41caba); box-shadow:inset 0 -4px #188682; }
-      #stage #focus-plate{width:max-content;bottom:calc(var(--touch) + 16px);z-index:14}
-      #stage #fp-poses{display:flex;margin:0;width:auto;position:relative;--cell:max(70px,var(--touch))}
-      #stage.tight #fp-poses{margin-left:calc(var(--touch) + 6px)}
-      #pose-toggle{height:var(--touch);min-width:var(--touch);display:flex;align-items:center;justify-content:center;
-        gap:12px;padding:0 16px;color:#acffed;background:linear-gradient(110deg,#154454,#08182a);
-        border:1px solid #62cbbf;box-shadow:inset 4px 0 #6bf2cf;font-size:var(--jp);font-weight:800;
-        clip-path:polygon(6px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 6px)}
-      #pose-toggle svg{width:26px;transition:transform .32s cubic-bezier(.2,.85,.25,1.35)}
-      #pose-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
-      #pose-options{position:absolute;left:calc(100% + 7px);height:100%;display:flex;gap:5px;isolation:isolate}
-      #pose-options::before{content:"";position:absolute;inset:45% 0;background:#7dffe2;box-shadow:0 0 14px cyan;
-        transform-origin:left;transform:scaleX(0);transition:transform .22s .08s;z-index:-1}
-      #pose-options:not([inert])::before{transform:scaleX(1);transition:transform .25s ease-out}
-      #pose-options .fp-pose{position:relative;overflow:hidden;flex:none;width:var(--cell);visibility:hidden;opacity:0;
-        transform:translateX(-45%) perspective(340px) rotateY(68deg) scale(.84);transform-origin:left;
-        transition:transform .16s ease-in,opacity .14s,visibility 0s .16s;transition-delay:var(--out),var(--out),calc(.16s + var(--out))}
-      #pose-options button:nth-child(1){--in:0ms;--out:78ms}
-      #pose-options button:nth-child(2){--in:48ms;--out:52ms}
-      #pose-options button:nth-child(3){--in:96ms;--out:26ms}
-      #pose-options button:nth-child(4){--in:144ms;--out:0ms}
-      #pose-options:not([inert]) .fp-pose{visibility:visible;opacity:1;transform:none;
-        transition:transform .31s cubic-bezier(.15,.95,.32,1.16) var(--in),opacity .12s var(--in)}
-      #pose-options:not([inert]) button::after{content:"";position:absolute;inset:0;pointer-events:none;
-        background:linear-gradient(110deg,transparent 25%,#d5fff97a,transparent 75%);
-        animation:pose-sweep .32s calc(var(--in) + .08s) both}
-      @keyframes pose-sweep{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
-      @media(prefers-reduced-motion:reduce){
-        #pose-options *,#pose-options::before,#pose-toggle svg{transition:none!important}
-        #pose-options button::after{animation:none!important;background:none!important}
-      }
       #lobby .ticker-label{ color:#94ffed; }
       #lobby .z10-ico{ opacity:1; }
       #lobby .z10-ico span{ color:#c0d2e2; }
@@ -1349,23 +1279,6 @@
           <!-- Z7 兵士のつぶやき吹き出し（配置は JS が保護領域との重なりを見て決める） -->
           <div class="z7 lobby-ui" id="mutter" hidden><span id="mutter-text"></span></div>
 
-          <!-- ポーズ操作 -->
-          <div class="focus-plate lobby-ui" id="focus-plate">
-            <div class="fp-poses" id="fp-poses">
-              <button id="pose-toggle" aria-expanded="false" aria-controls="pose-options">
-                <span id="pose-current">待機</span>
-                <svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
-                  <path d="M3 3l9 9-9 9" opacity=".55"/><path d="M14 3l9 9-9 9"/>
-                </svg>
-              </button>
-              <div id="pose-options" role="group" aria-label="モーション" inert>
-              <button class="fp-pose on" data-pose="0">待機</button>
-              <button class="fp-pose" data-pose="1">点検</button>
-              <button class="fp-pose" data-pose="2">敬礼</button>
-              <button class="fp-pose" data-pose="3">休憩</button>
-              </div>
-            </div>
-          </div>
         </div>
 
 

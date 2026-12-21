@@ -1,28 +1,40 @@
-import { readFileSync } from "node:fs";
+// node scripts/check-lobby-soldier-motion.mjs [dist]
 import assert from "node:assert/strict";
-const clips = JSON.parse(readFileSync(new URL("../src/client/lobby/soldier-motion.generated.json",import.meta.url)));
-assert.deepEqual(clips.map(c=>c.name),["Idle","Lobby_GearCheck","Lobby_Salute","Lobby_Rest"]);
-const idle = new Map(clips[0].tracks.map(([key,times,values])=>[key,{times,values}]));
-const fixed = /^(Root|Pelvis|UpperLeg|LowerLeg|Foot)/;
-for (const c of clips) {
-  for (const [name,times,values] of c.tracks) {
-    const dim = name.endsWith(".quaternion") ? 4 : 3;
-    assert.equal(values.length, times.length * dim, name);
-    assert.equal(times[0],0,name);
-    assert(times.every((n,i)=>Number.isFinite(n) && (!i || n>times[i-1])),name);
-    assert(values.every(Number.isFinite),name);
-    if(times.length>1)assert.equal(times.at(-1),c.duration,name);
-    if(fixed.test(name))assert.deepEqual({times,values},idle.get(name),name);
-    if(dim===4 && times.length>1){
-      for(let i=0;i<values.length;i+=4) assert(Math.abs(Math.hypot(...values.slice(i,i+4))-1)<0.00001, name);
-      const first=values.slice(0,4),last=values.slice(-4);
-      assert(first.every((v,i)=>Math.abs(v-last[i])<0.00001),name+" boundary");
-      assert(values.slice(4).some((v,i)=>Math.abs(v-first[i%4])>0.0001),name+" motion");
-    }
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+import { prepareLobbySoldier } from "./lobby-soldier-models.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const target = process.argv[2] ?? join(root, "public");
+if (!process.argv[2]) prepareLobbySoldier(root);
+
+const lobby = join(target, "assets/lobby");
+assert.deepEqual(readdirSync(lobby).filter((name) => name.endsWith(".glb.bin")), [
+  "m1-v20b.glb.bin",
+]);
+const source = readFileSync(join(root, "assets-src/lobby-v20b/m1-standard.glb"));
+const packed = readFileSync(join(lobby, "m1-v20b.glb.bin"));
+assert(packed.length <= 25 * 1024 * 1024);
+const glb = gunzipSync(packed);
+assert(glb.equals(source), "M1 配信データとGLBの不一致");
+const hash = createHash("sha256").update(glb).digest("hex");
+assert.equal(hash, "a852a3ae0461a43ee00aa4cd0c995fad3e74f0dd7f598eb30346248179ec6775");
+const doc = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+const morphs = doc.meshes.flatMap((mesh) => mesh.primitives.map((p) => p.targets.length));
+assert.deepEqual(morphs, [53, 53]);
+assert.equal(doc.animations.length, 47);
+assert.equal(doc.skins[0].joints.length, 61);
+for (const name of ["Squat", "SitDown", "StandUp"]) {
+  const clip = doc.animations.find((a) => a.name === "Lobby_" + name);
+  assert(clip.extras.anticipationSec > 0);
+  assert(clip.channels.some((ch) => ch.target.path === "weights"));
+  if (name !== "Squat") {
+    assert.deepEqual(clip.extras.seatTop, [0, 0.46, 0.453]);
+    assert.deepEqual(clip.extras.seatSizeXZ, [0.64, 0.42]);
   }
 }
-const tracks = (i,name) => clips[i].tracks.find(([key])=>key===name)[2];
-assert.notDeepEqual(tracks(1,"UpperArm_L.quaternion"),tracks(0,"UpperArm_L.quaternion"));
-assert.notDeepEqual(tracks(1,"UpperArm_R.quaternion"),tracks(2,"UpperArm_R.quaternion"));
-assert.notDeepEqual(tracks(0,"Spine.quaternion"),tracks(3,"Spine.quaternion"));
-console.log("4 clips: loop boundaries, unit quaternions, frozen feet/root, distinct upper-body tracks passed");
+console.log("M1 配信", packed.length, "展開", glb.length, "SHA-256", hash);
+console.log("クリップ", doc.animations.length, "関節", doc.skins[0].joints.length, "モーフ", morphs);
