@@ -135,7 +135,15 @@ def apply(name, a):
     # 骨盤補正を静止端で消し、定常端で全量にする。
     offset = np.zeros_like(P['Pelvis'])
     offset[:, 0] = -move[:, 0] * gain * (0.23 if run else 0.26)
-    offset[:, 1] = gain * np.clip((move[:, 1] - (0.878 if run else 0.908)) * (0.38 if run else 0.25) - 0.002, -0.013, 0.006)
+    vertical = (move[:, 1] - (0.878 if run else 0.908)) * (0.38 if run else 0.25) - 0.002
+    if run:
+        # 境界±2 mmの区間で直線から一定値へ二次曲線でつなぎ、傾きを連続にする。
+        width = 0.002
+        for limit, sign in [(-0.013, 1), (0.006, -1)]:
+            distance = sign * (vertical - limit)
+            rounded = np.maximum(distance + width, 0) ** 2 / (4 * width)
+            vertical = np.where(distance < width, limit + sign * rounded, vertical)
+    offset[:, 1] = gain * np.clip(vertical, -0.013, 0.006)
     move[:] += offset
     for s, sign in [('L', -1), ('R', 1)]:
         u, l, f = [k + '_' + s for k in ['UpperLeg', 'LowerLeg', 'Foot']]
@@ -183,6 +191,12 @@ def apply(name, a):
     axis = R['Pelvis'][:, 1, :]
     spine = tr['Spine', 'rotation'][1]
     spine[:] = product(np.c_[axis * np.sin(yaw[:, None] / 2), np.cos(yaw / 2)], spine.copy())
+    # 追加した世界鉛直軸回転だけを、元の胸座標に変換して首で相殺する。
+    neck_t, neck = tr['Neck', 'rotation']
+    assert np.array_equal(neck_t, t)
+    inverse_axis = -R['Chest'][:, 1, :]
+    counter = np.c_[inverse_axis * np.sin(yaw[:, None] / 2), np.cos(yaw / 2)]
+    neck[:] = product(counter, neck.copy())
 # 元のバイナリ配置を保ち、変更した出力の境界値を単精度に戻す。
 original = bytes(b)
 for key, a in clips.items():
@@ -225,22 +239,28 @@ for a in g['animations']:
         assert s['input'] not in changed
         if i in changed:
             k = names[c['target']['node']]
-            assert a['name'] in clips and (k, c['target']['path']) in [('Pelvis', 'translation')] + [(v, 'rotation') for v in ['Spine', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']], (a['name'], k)
+            assert a['name'] in clips and (k, c['target']['path']) in [('Pelvis', 'translation')] + [(v, 'rotation') for v in ['Spine', 'Neck', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']], (a['name'], k)
             allowed.add(i)
-assert allowed == changed and len(changed) == 48
+assert allowed == changed and len(changed) == 54
 proof = bytearray(old)
 for i in changed:
     x = acc(i)
     offset = x.ctypes.data - np.frombuffer(b, 'B').ctypes.data
     proof[offset:offset + x.nbytes] = x.tobytes()
 assert proof[20 + n:] == new[20 + n:] and proof[:20] == new[:20] and (result == g)
-print('48 output accessors only. Bounds updated. All other BIN bytes and JSON fields identical.', len(new), hashlib.sha256(new).hexdigest())
+print('54 output accessors only. Bounds updated. All other BIN bytes and JSON fields identical.', len(new), hashlib.sha256(new).hexdigest())
 for k, a in clips.items():
     hz = 480
     b[:] = old
     t, p, r = sample(a, hz)
     b[:] = new
     t, P, R = sample(a, hz)
+    # 開始・停止も含め、頭の世界姿勢が元の動きから外れていないことを確認。
+    delta = R['Head'] @ r['Head'].transpose(0, 2, 1)
+    cosine = (np.trace(delta, axis1=1, axis2=2) - 1) / 2
+    error = np.degrees(np.arccos(np.clip(cosine, -1, 1))).max()
+    assert error < 0.001, (k, error)
+    print(k, 'max head rotation error deg', error)
     for s in 'LR':
         F = soles(P, R, s)
         f = soles(p, r, s)
