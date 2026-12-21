@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
+import { buildDeck, deck } from "./deck.js";
+import { cushion, fitting, lampMaps, screenGlass } from "./deckFinishes.js";
 import "./fonts.css";
 const stage = document.querySelector("#stage");
 
@@ -110,15 +112,30 @@ var SOLDIER_POS = [
   { x: 0.48, z: 0.28, ry: -0.9, hitR: 0.34, hitH: 0.85, shadowR: 0.34 },
 ];
 const MODEL_FILES = ["assets/lobby/m1-v20b.glb.bin", "assets/lobby/yosuga.glb"];
+// 大きな動作の前後に、呼吸と小さな視線移動だけの24秒を挟む。
+// 座っている16秒間のうち、左右を大きく見回すのは一度だけ。
 const SOLDIER_SEQUENCE = [
-  ["IdleContraL", "IdleHandHipR"],
-  ["IdleLookAround", "IdleContraR"],
-  ["IdleHandHipL", "IdleAlive"],
-].flatMap(([before, after]) =>
-  [before, "Squat", after, "SitDown", "SitIdle", "StandUp"].map(
-    (name) => "Lobby_" + name,
-  ),
-);
+  "IdleAlive", "IdleContraL",
+  "IdleAlive", "Squat",
+  "IdleAlive", "IdleHandHipR",
+  "IdleAlive", "IdleLookAround",
+  "IdleAlive", "SitDown", "SitQuiet", "SitQuiet", "SitIdle", "SitQuiet", "StandUp",
+  "IdleAlive", "IdleContraR",
+  "IdleAlive", "IdleHandHipL",
+].map((name) => "Lobby_" + name);
+
+// 元の着座待機と同じ尺と端点を保ち、首と頭の回転幅だけを抑える。
+function quietSeatedClip(source) {
+  const clip = source.clone();
+  for (const track of clip.tracks) {
+    if (track.name !== "Head.quaternion" && track.name !== "Neck.quaternion") continue;
+    const q = track.values;
+    for (let i = 4; i < q.length - 4; i += 4) {
+      THREE.Quaternion.slerpFlat(q, i, q, 0, q, i, 0.1);
+    }
+  }
+  return clip;
+}
 
 // 転送だけを可逆圧縮。スキン・モーフ・全クリップを含む元のGLBをそのまま渡す。
 async function loadCast(loader, file) {
@@ -207,7 +224,7 @@ function selectSoldier(i) {
     var rp =
       (window.__unitPos && window.__unitPos[focusedIdx]) ||
       SOLDIER_POS[focusedIdx];
-    window.__ring.position.set(rp.x, 0.05, rp.z);
+    window.__ring.position.set(rp.x, 0.009, rp.z);
   }
 }
 /* ===== カメラ：ショット定義と自動カメラ（工程2 §2-3〜§2-6） =====
@@ -224,11 +241,11 @@ var CAM_SHOTS = {
     name: "DECK WIDE",
     fl: 40,
     fov: 27.65,
-    pos: [0.0, 1.6, 12.4],
-    look: [1.38, 1.28, 0],
+    pos: [-0.77, 1.88, 9.6],
+    look: [0.82, 1.15, 0],
     holdSec: 10,
     moveType: "lateral",
-    moveDist: 0.6,
+    moveDist: 0.36,
     rollDeg: 0.4,
     fogNear: 15,
     fogFar: 85,
@@ -237,8 +254,8 @@ var CAM_SHOTS = {
     name: "PAIR MEDIUM",
     fl: 130,
     fov: 8.66,
-    pos: [-5.2183, 0.8746, 19.8678],
-    look: [0.07, 1.02, 0],
+    pos: [-0.63, 1.39, 18.95],
+    look: [0.03, 0.98, 0],
     holdSec: 8,
     moveType: "dolly",
     moveDist: 0.6,
@@ -511,6 +528,17 @@ function initScene3D() {
   scene.add(hemi);
   var main = new THREE.DirectionalLight(0xffd9a8, 1.05);
   main.position.set(-7, 10, -6);
+  // 影はデッキ床だけに投影。顔やヨスガの材質には影を落とさない。
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  main.castShadow = true;
+  Object.assign(main.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, far: 28 });
+  main.shadow.camera.updateProjectionMatrix();
+  main.shadow.mapSize.set(1024, 1024);
+  main.shadow.bias = -0.00025;
+  main.shadow.normalBias = 0.008;
+  main.shadow.radius = 2.5;
+  main.shadow.intensity = 0.72;
   scene.add(main);
   var fill = new THREE.DirectionalLight(0x6fb7d9, 0.35);
   fill.position.set(5, 4, 10);
@@ -561,7 +589,10 @@ function initScene3D() {
     mesh.add(r);
   }
   function box(w, h, d, mat, x, y, z, parent) {
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    // 右手をつく位置（横307mm）まで平面を保つ。
+    const geometry = mat === chair ? cushion(w, h, d, 0.011) :
+      mat.isMeshStandardMaterial ? fitting(w, h, d, mat === panel) : new THREE.BoxGeometry(w, h, d);
+    var m = new THREE.Mesh(geometry, mat);
     m.position.set(x, y, z);
     (parent || scene).add(m);
     return m;
@@ -824,23 +855,11 @@ function initScene3D() {
   midGroup.add(midImg);
   Object.keys(BG_THEMES).forEach(bgEnsureTheme);
 
-  /* ===== 近景：管制デッキ（B案「管制デッキ」） =====
-           広い円形の観測プラットフォーム。床は canvas 生成の装甲パネル
-           アトラス（放射状パネル／継ぎ目／ボルト／擦れ／汚れ）。中央に
-           シアンの発光サークルマーキング、床際にも発光ストリップ。
-           奥の縁はガラスパネル＋金属支柱の手すり。左端＝ホログラム表示
-           コンソール＋カメラポスト、右端＝ホロレーダーコンソール＋
-           センサーマスト（パラボラ／アンテナ）。
-           テーマ連動：DECK_THEMES で照明・床と設備の色調・発光の強さを
-           テーマごとに補正する（夜は発光が映え、昼は抑える）。
-           深度：デッキは nearGroup（z≈0 平面）で、far(-58)／mid(-52)
-           より明確に手前。プラットフォーム外周の裾（暗いエプロン面）が
-           視界外まで続き、パンの全範囲で端や素地が出ない寸法にしてある。 */
-  var DECK_C = { x: 0, z: -1.2 },
-    DECK_R = 10.6;
+  /* 近景はすべて同じ座標系に置き、パン時も接地位置を保つ。 */
+  const lamps = lampMaps();
   var glowMats = []; /* {mat, base, op}：テーマで明るさを変える発光マテリアル */
-  function glowMat(hex, opacity) {
-    var m = new THREE.MeshBasicMaterial({ color: hex, depthWrite: false });
+  function glowMat(hex, opacity, map = lamps.strip) {
+    var m = new THREE.MeshBasicMaterial({ name: "Deck/lamp", color: hex, map, depthWrite: false });
     if (opacity !== undefined) {
       m.transparent = true;
       m.opacity = opacity;
@@ -857,280 +876,8 @@ function initScene3D() {
     []; /* ホロ表示の内容切替（工程2）：{scrMat, holoMat, scrTexs, holoTexs, idx} */
   var dynProps =
     []; /* 設備の小さな動き（ホロの浮遊・カメラ首振り・ビーコン点滅） */
-  var tintMats = []; /* テーマで色調補正するマテリアル */
-  var propMat = new THREE.MeshLambertMaterial({ color: 0x2a3a58 });
-  var propDark = new THREE.MeshLambertMaterial({ color: 0x16223a });
-  var propMetal = new THREE.MeshLambertMaterial({ color: 0x3d5176 });
-  tintMats.push(propMat);
-
-  /* 装甲パネル床のアトラス（1024px、放射状パネル割り） */
-  function makeDeckAtlas() {
-    var S = 1024,
-      cv = document.createElement("canvas");
-    cv.width = cv.height = S;
-    var g = cv.getContext("2d"),
-      C = S / 2;
-    var seed = 987654321;
-    function rnd() {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    }
-    g.fillStyle = "#0d1626";
-    g.fillRect(0, 0, S, S);
-    var rings = [0.13, 0.26, 0.4, 0.55, 0.7, 0.84, 0.94, 1.0];
-    var segs = [8, 10, 14, 18, 22, 26, 30, 30];
-    function bolt(x, y) {
-      g.beginPath();
-      g.arc(x, y, 3.4, 0, 7);
-      g.fillStyle = "#5a7099";
-      g.fill();
-      g.strokeStyle = "rgba(0,0,0,0.65)";
-      g.lineWidth = 1;
-      g.stroke();
-      g.beginPath();
-      g.arc(x - 1, y - 1, 1.1, 0, 7);
-      g.fillStyle = "rgba(220,235,255,0.5)";
-      g.fill();
-    }
-    for (var ri = 0; ri < rings.length; ri++) {
-      var r0 = (ri === 0 ? 0 : rings[ri - 1]) * C,
-        r1 = rings[ri] * C,
-        n = segs[ri];
-      var off = ((ri % 2) * Math.PI) / n + ri * 0.11;
-      for (var si = 0; si < n; si++) {
-        var a0 = off + (si / n) * Math.PI * 2,
-          a1 = off + ((si + 1) / n) * Math.PI * 2;
-        var am = (a0 + a1) / 2,
-          rm = (r0 + r1) / 2;
-        g.beginPath();
-        g.arc(C, C, r1, a0, a1);
-        if (r0 > 2) g.arc(C, C, r0, a1, a0, true);
-        else g.lineTo(C, C);
-        g.closePath();
-        g.fillStyle = "hsl(219, 44%, " + (8.5 + rnd() * 6.5).toFixed(1) + "%)";
-        g.fill();
-        g.strokeStyle = "rgba(2,6,14,0.9)";
-        g.lineWidth = 3;
-        g.stroke();
-        /* パネル内の意匠：溝・点検口・注意色の小片 */
-        var px = C + Math.cos(am) * rm,
-          py = C + Math.sin(am) * rm;
-        g.save();
-        g.translate(px, py);
-        g.rotate(am + Math.PI / 2);
-        var pw = Math.max(14, (r1 - r0) * 0.5),
-          ph = Math.max(10, (a1 - a0) * rm * 0.42);
-        if (rnd() < 0.42) {
-          g.fillStyle = "rgba(0,0,0,0.28)";
-          g.fillRect(-pw / 2, -ph / 2, pw, ph);
-          g.strokeStyle = "rgba(150,200,255,0.10)";
-          g.lineWidth = 1;
-          g.strokeRect(-pw / 2, -ph / 2, pw, ph);
-        }
-        if (rnd() < 0.2) {
-          g.fillStyle = "rgba(255,179,64,0.20)";
-          g.fillRect(-pw / 2, ph / 2 - 3, pw * 0.4, 3);
-        }
-        if (rnd() < 0.25) {
-          g.fillStyle = "rgba(160,200,240,0.13)";
-          g.fillRect(-2, -ph / 2, 4, ph);
-        }
-        g.restore();
-        bolt(C + Math.cos(am) * (r1 - 10), C + Math.sin(am) * (r1 - 10));
-        if (r0 > 46)
-          bolt(C + Math.cos(am) * (r0 + 10), C + Math.sin(am) * (r0 + 10));
-      }
-    }
-    /* 擦れ・引っかき傷 */
-    for (var sc = 0; sc < 150; sc++) {
-      var sa = rnd() * Math.PI * 2,
-        sr = Math.sqrt(rnd()) * C * 0.97;
-      var sx = C + Math.cos(sa) * sr,
-        sy = C + Math.sin(sa) * sr;
-      var sl = 6 + rnd() * 44,
-        sang = rnd() * Math.PI * 2;
-      g.beginPath();
-      g.moveTo(sx, sy);
-      g.lineTo(sx + Math.cos(sang) * sl, sy + Math.sin(sang) * sl);
-      g.strokeStyle =
-        "rgba(190,215,245," + (0.03 + rnd() * 0.08).toFixed(3) + ")";
-      g.lineWidth = 1;
-      g.stroke();
-    }
-    /* 汚れ・油染み */
-    for (var gr = 0; gr < 90; gr++) {
-      var ga = rnd() * Math.PI * 2,
-        grr = Math.sqrt(rnd()) * C * 0.95;
-      var gx = C + Math.cos(ga) * grr,
-        gy = C + Math.sin(ga) * grr,
-        grad2 = 18 + rnd() * 80;
-      var rg = g.createRadialGradient(gx, gy, 0, gx, gy, grad2);
-      rg.addColorStop(
-        0,
-        "rgba(0,0,0," + (0.05 + rnd() * 0.09).toFixed(3) + ")",
-      );
-      rg.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = rg;
-      g.beginPath();
-      g.arc(gx, gy, grad2, 0, 7);
-      g.fill();
-    }
-    /* 中央の摩耗と、塗装のガイドリング（発光マーキングの下地） */
-    var cg = g.createRadialGradient(C, C, 0, C, C, C * 0.2);
-    cg.addColorStop(0, "rgba(4,8,18,0.4)");
-    cg.addColorStop(1, "rgba(4,8,18,0)");
-    g.fillStyle = cg;
-    g.beginPath();
-    g.arc(C, C, C * 0.2, 0, 7);
-    g.fill();
-    [0.3, 0.45].forEach(function (fr) {
-      g.beginPath();
-      g.arc(C, C, C * fr, 0, 7);
-      g.strokeStyle = "rgba(70,220,255,0.10)";
-      g.lineWidth = 7;
-      g.stroke();
-    });
-    return cv;
-  }
-  var deckAtlasTex = new THREE.CanvasTexture(makeDeckAtlas());
-  deckAtlasTex.colorSpace = THREE.SRGBColorSpace;
-  deckAtlasTex.anisotropy = bgMaxAniso;
-  var deckTopMat = new THREE.MeshLambertMaterial({ map: deckAtlasTex });
-  tintMats.push(deckTopMat);
-  var deckSideMat = new THREE.MeshLambertMaterial({ color: 0x0c1524 });
-  var deckMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(DECK_R, DECK_R + 0.55, 0.42, 72),
-    [deckSideMat, deckTopMat, deckSideMat],
-  );
-  deckMesh.position.set(DECK_C.x, -0.21, DECK_C.z);
-  nearGroup.add(deckMesh);
-  /* 外周の裾：プラットフォームの周囲を視界外まで覆う暗いエプロン面 */
-  var skirt = new THREE.Mesh(
-    new THREE.PlaneGeometry(170, 90),
-    new THREE.MeshLambertMaterial({ color: 0x0a1322 }),
-  );
-  skirt.rotation.x = -Math.PI / 2;
-  skirt.position.set(0, -0.44, -14);
-  nearGroup.add(skirt);
-
-  /* 中央の発光サークルマーキング（同心円＋十字＋目盛り） */
-  var marking = new THREE.Group();
-  marking.position.set(DECK_C.x, 0.02, DECK_C.z);
-  nearGroup.add(marking);
-  var markMat = glowMat(0x3fd9f2);
-  [
-    [2.52, 2.63],
-    [1.86, 1.94],
-    [1.17, 1.25],
-    [0.43, 0.52],
-  ].forEach(function (rr) {
-    var ringM = new THREE.Mesh(
-      new THREE.RingGeometry(rr[0], rr[1], 72),
-      markMat,
-    );
-    ringM.rotation.x = -Math.PI / 2;
-    ringM.renderOrder = 2;
-    marking.add(ringM);
-  });
-  var crossA = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.012, 0.07), markMat);
-  crossA.renderOrder = 2;
-  marking.add(crossA);
-  var crossB = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 5.3), markMat);
-  crossB.renderOrder = 2;
-  marking.add(crossB);
-  for (var tk = 0; tk < 36; tk++) {
-    var ta = (tk / 36) * Math.PI * 2,
-      tLen = tk % 6 === 0 ? 0.34 : 0.2;
-    var tick = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05, 0.012, tLen),
-      markMat,
-    );
-    tick.position.set(Math.sin(ta) * 2.19, 0, Math.cos(ta) * 2.19);
-    tick.rotation.y = ta;
-    tick.renderOrder = 2;
-    marking.add(tick);
-  }
-  var markDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(2.63, 48),
-    glowMat(0x2fb9d8, 0.05),
-  );
-  markDisc.rotation.x = -Math.PI / 2;
-  markDisc.position.y = -0.006;
-  markDisc.renderOrder = 1;
-  marking.add(markDisc);
-  /* 床際の発光ストリップ（プラットフォーム縁＋側面） */
-  var edgeStrip = new THREE.Mesh(
-    new THREE.RingGeometry(DECK_R - 0.34, DECK_R - 0.15, 72),
-    glowMat(0x2fe6c8),
-  );
-  edgeStrip.rotation.x = -Math.PI / 2;
-  edgeStrip.position.set(DECK_C.x, 0.016, DECK_C.z);
-  edgeStrip.renderOrder = 2;
-  nearGroup.add(edgeStrip);
-  var rimStrip = new THREE.Mesh(
-    new THREE.TorusGeometry(DECK_R + 0.06, 0.028, 8, 90),
-    glowMat(0x1f8f80),
-  );
-  rimStrip.rotation.x = Math.PI / 2;
-  rimStrip.position.set(DECK_C.x, -0.06, DECK_C.z);
-  nearGroup.add(rimStrip);
-
-  /* 奥の縁の手すり：ガラスパネル＋金属支柱＋上段バー（円弧） */
-  (function () {
-    var RAIL_R = DECK_R - 0.35,
-      A0 = Math.PI - 1.25,
-      ALEN = 2.5;
-    var glass = new THREE.Mesh(
-      new THREE.CylinderGeometry(RAIL_R, RAIL_R, 0.94, 64, 1, true, A0, ALEN),
-      new THREE.MeshBasicMaterial({
-        color: 0x9fd8ef,
-        transparent: true,
-        opacity: 0.13,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
-    );
-    glass.position.set(DECK_C.x, 0.56, DECK_C.z);
-    glass.renderOrder = 3;
-    nearGroup.add(glass);
-    for (var pa = A0; pa <= A0 + ALEN + 0.001; pa += ALEN / 8) {
-      cyl(
-        0.05,
-        0.065,
-        1.1,
-        propMetal,
-        DECK_C.x + Math.sin(pa) * RAIL_R,
-        0.55,
-        DECK_C.z + Math.cos(pa) * RAIL_R,
-        nearGroup,
-      );
-      box(
-        0.2,
-        0.07,
-        0.2,
-        propDark,
-        DECK_C.x + Math.sin(pa) * RAIL_R,
-        0.035,
-        DECK_C.z + Math.cos(pa) * RAIL_R,
-        nearGroup,
-      );
-    }
-    var railGlow = glowMat(0x2fe6c8);
-    for (var sa2 = A0; sa2 < A0 + ALEN - 0.001; sa2 += ALEN / 16) {
-      var sm = sa2 + ALEN / 32,
-        spx = DECK_C.x + Math.sin(sm) * RAIL_R,
-        spz = DECK_C.z + Math.cos(sm) * RAIL_R;
-      var sry = Math.atan2(Math.cos(sm), -Math.sin(sm)),
-        sl2 = RAIL_R * (ALEN / 16) + 0.03;
-      var top = box(0.08, 0.07, sl2, propMetal, spx, 1.13, spz, nearGroup);
-      top.rotation.y = sry;
-      var base = box(0.1, 0.11, sl2, propDark, spx, 0.055, spz, nearGroup);
-      base.rotation.y = sry;
-      var strip = box(0.03, 0.03, sl2, railGlow, spx, 0.14, spz, nearGroup);
-      strip.rotation.y = sry;
-      strip.renderOrder = 2;
-    }
-  })();
+  const { dark: propDark, steel: propMetal, housing: propMat, chair, panel, dish: dishMat, surface, simplifyDeck } =
+    buildDeck(nearGroup, bgMaxAniso, glowMat);
 
   /* コンソール画面／ホログラムの canvas テクスチャ */
   /* ホロ／画面の表示内容はバリアントを3種持ち、数秒ごとに切り替える（工程2 §1-2）。
@@ -1248,16 +995,22 @@ function initScene3D() {
       });
       g.fillText(v === 2 ? "GRID" : "DECK", 178, 150);
     }
-    var tx = new THREE.CanvasTexture(cv);
+    var tx = new THREE.CanvasTexture(holo ? cv : screenGlass(cv));
     tx.colorSpace = THREE.SRGBColorSpace;
     return tx;
   }
   function makeConsole(side, kind) {
     var grp = new THREE.Group();
-    grp.position.set(side * 5.4, 0, -3.4);
+    grp.name = side < 0 ? "DeckConsoleMap" : "DeckConsoleRadar";
+    grp.position.set(side * deck.console.x, 0, deck.console.z);
     grp.rotation.y = -side * 0.38;
     nearGroup.add(grp);
-    box(1.7, 0.6, 0.82, propDark, 0, 0.3, 0, grp);
+    box(1.7, 0.6, 0.82, propDark, 0, 0.3, 0, grp).castShadow = true;
+    box(1.52, 0.22, 0.04, panel, 0, 0.417, 0.413, grp);
+    for (const x of [-0.77, 0.77]) {
+      box(0.065, 0.55, 0.06, propMetal, x, 0.31, 0.42, grp);
+      box(0.17, 0.08, 0.93, propMat, x, 0.04, 0, grp);
+    }
     box(1.78, 0.07, 0.88, propMat, 0, 0.63, 0, grp);
     box(1.72, 0.045, 0.07, glowMat(0x2fe6c8), 0, 0.2, 0.43, grp).renderOrder =
       2;
@@ -1265,7 +1018,7 @@ function initScene3D() {
     desk.position.set(0, 0.66, 0.02);
     desk.rotation.x = -0.42;
     grp.add(desk);
-    box(1.7, 0.09, 0.86, propMat, 0, 0, 0, desk);
+    box(1.7, 0.09, 0.86, panel, 0, 0, 0, desk);
     var scrTexs = [0, 1, 2].map(function (vv) {
       return panelTexture(kind, false, vv);
     });
@@ -1274,7 +1027,7 @@ function initScene3D() {
     });
     var scr = new THREE.Mesh(
       new THREE.PlaneGeometry(1.46, 0.62),
-      new THREE.MeshBasicMaterial({ map: scrTexs[0] }),
+      new THREE.MeshBasicMaterial({ name: "Deck/display", map: scrTexs[0] }),
     );
     scr.rotation.x = -Math.PI / 2;
     scr.position.y = 0.052;
@@ -1314,7 +1067,8 @@ function initScene3D() {
   /* 左端：カメラポスト（双眼センサーヘッド＋台座） */
   (function () {
     var grp = new THREE.Group();
-    grp.position.set(-6.3, 0, -2.6);
+    grp.name = "DeckPost";
+    grp.position.set(deck.camera.x, 0, deck.camera.z);
     grp.rotation.y = Math.PI / 2 - 0.15;
     nearGroup.add(grp);
     cyl(0.2, 0.26, 0.22, propDark, 0, 0.11, 0, grp);
@@ -1326,11 +1080,11 @@ function initScene3D() {
     grp.add(head);
     box(0.56, 0.3, 0.34, propDark, 0, 0, 0, head);
     [-0.14, 0.14].forEach(function (lx) {
-      var barrel = cyl(0.085, 0.105, 0.24, propMetal, lx, 0.02, 0.26, head);
+      var barrel = cyl(0.085, 0.105, 0.24, propMetal, lx, 0.02, 0.26, head, 32);
       barrel.rotation.x = Math.PI / 2;
       var lens = new THREE.Mesh(
-        new THREE.CircleGeometry(0.062, 16),
-        glowMat(0x7ae7ff),
+        new THREE.CircleGeometry(0.062, 32),
+        glowMat(0x7ae7ff, 1, lamps.lens),
       );
       lens.position.set(lx, 0.02, 0.385);
       lens.renderOrder = 2;
@@ -1345,7 +1099,8 @@ function initScene3D() {
   /* 右端：センサーマスト（パラボラ＋アンテナ） */
   (function () {
     var grp = new THREE.Group();
-    grp.position.set(6.8, 0, -3.5);
+    grp.name = "DeckMast";
+    grp.position.set(deck.mast.x, 0, deck.mast.z);
     nearGroup.add(grp);
     box(0.74, 0.5, 0.74, propDark, 0, 0.25, 0, grp);
     box(0.8, 0.05, 0.8, glowMat(0x2fe6c8), 0, 0.53, 0, grp).renderOrder = 2;
@@ -1359,16 +1114,13 @@ function initScene3D() {
     grp.add(dishGrp);
     var dish = new THREE.Mesh(
       new THREE.SphereGeometry(0.82, 22, 10, 0, Math.PI * 2, 0, 0.85),
-      new THREE.MeshLambertMaterial({
-        color: 0x3d5176,
-        side: THREE.DoubleSide,
-      }),
+      dishMat,
     );
     dishGrp.add(dish);
     cyl(0.018, 0.018, 0.55, propMetal, 0, 0.3, 0, dishGrp);
     var feed = new THREE.Mesh(
       new THREE.SphereGeometry(0.05, 10, 8),
-      glowMat(0x7ae7ff),
+      glowMat(0x7ae7ff, 1, lamps.lens),
     );
     feed.position.y = 0.55;
     dishGrp.add(feed);
@@ -1381,7 +1133,7 @@ function initScene3D() {
     grp.add(dish2);
     cyl(0.014, 0.014, 1.5, propMetal, 0.2, 5.45, 0, grp);
     cyl(0.012, 0.012, 1.0, propMetal, -0.2, 5.2, 0, grp);
-    var beaconMat = glowMat(0xff5d5d, 1);
+    var beaconMat = glowMat(0xff5d5d, 1, lamps.lens);
     var beacon = new THREE.Mesh(
       new THREE.SphereGeometry(0.05, 10, 8),
       beaconMat,
@@ -1393,24 +1145,21 @@ function initScene3D() {
     });
   })();
 
-  /* 手すり内側の低い備品ボックス（両端） */
-  [
-    [-8.7, -4.9, 0.5],
-    [8.8, -4.5, -0.4],
-  ].forEach(function (bp) {
-    box(1.1, 0.55, 0.7, propDark, bp[0], 0.28, bp[1], nearGroup).rotation.y =
-      bp[2];
-    box(
-      1.14,
-      0.04,
-      0.06,
-      glowMat(0x1f8f80),
-      bp[0],
-      0.42,
-      bp[1] + 0.36,
-      nearGroup,
-    ).rotation.y = bp[2];
-  });
+  // ケースと灯体を一緒に回し、側面から浮かせない。
+  for (const side of [-1, 1]) {
+    const group = new THREE.Group();
+    group.name = side < 0 ? "DeckCaseL" : "DeckCaseR";
+    group.position.set(side * deck.cases.x, 0, deck.cases.z);
+    group.rotation.y = -side * 0.42;
+    nearGroup.add(group);
+    box(1.1, 0.5, 0.7, propDark, 0, 0.25, 0, group).castShadow = true;
+    box(0.4, 0.08, 0.044, propMat, 0, 0.32, 0.36, group);
+    box(1.14, 0.055, 0.72, panel, 0, 0.525, 0, group);
+    box(1.04, 0.025, 0.022, glowMat(0x1f8f80), 0, 0.42, 0.35, group);
+    for (const x of [-0.38, 0.38]) {
+      box(0.065, 0.14, 0.04, propMetal, x, 0.45, 0.353, group);
+    }
+  }
 
   /* ===== 世界の動き（工程2 §1-2） =====
            中景の灯り類は midGroup ローカル座標（中層板 z=-52 の手前 -51.3）に置き、
@@ -1552,26 +1301,9 @@ function initScene3D() {
       }
     } else drone.visible = false;
   });
-  /* 夜露で濡れたデッキ床の照り返し：施設灯とホロ表示が床に縦長に映る
-           発光板（加算合成・静止）。コンソール／カメラポストの手前に置く */
-  [
-    [-5.4, -1.6, 0x2fe6c8, 0.15],
-    [5.4, -1.6, 0x2fe6c8, 0.15],
-    [-6.3, -0.9, 0x7ae7ff, 0.11],
-    [3.9, 2.9, 0xffc37a, 0.08],
-  ].forEach(function (rf) {
-    var rm = glowMat(rf[2], rf[3]);
-    rm.blending = THREE.AdditiveBlending;
-    var rp2 = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.7), rm);
-    rp2.rotation.x = -Math.PI / 2;
-    rp2.position.set(rf[0], 0.03, rf[1]);
-    rp2.renderOrder = 2;
-    nearGroup.add(rp2);
-  });
-
   /* テーマ連動：照明・色調・発光の補正 */
   var deckPt = new THREE.PointLight(0x39c2ff, 0.6, 13, 2);
-  deckPt.position.set(DECK_C.x, 1.7, DECK_C.z);
+  deckPt.position.set(0, 1.7, deck.z);
   nearGroup.add(deckPt);
   var DECK_THEMES = {
     dawn: {
@@ -1646,9 +1378,7 @@ function initScene3D() {
     fill.color.setHex(th.fill);
     fill.intensity = Math.PI * th.fillI;
     rimLight.intensity = Math.PI * th.rimI;
-    tintMats.forEach(function (m) {
-      m.color.setHex(th.tint);
-    });
+    surface.color.setHex(th.tint).lerp(new THREE.Color(0x92bbe8), 0.7);
     glowMats.forEach(function (gm) {
       gm.mat.color.copy(gm.base).multiplyScalar(th.glow);
       if (gm.op < 1) gm.mat.opacity = gm.op * Math.min(1, th.glow);
@@ -1675,6 +1405,16 @@ function initScene3D() {
     return { x: p.x, z: p.z };
   });
   window.__unitPos = unitPos;
+  const contact = document.createElement("canvas");
+  contact.width = contact.height = 96;
+  const ink = contact.getContext("2d");
+  const fade = ink.createRadialGradient(48, 48, 6, 48, 48, 48);
+  fade.addColorStop(0, "#000");
+  fade.addColorStop(0.65, "rgba(0,0,0,0.6)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+  ink.fillStyle = fade;
+  ink.fillRect(0, 0, 96, 96);
+  const shadowMap = new THREE.CanvasTexture(contact);
   SOLDIER_POS.forEach(function (p, i) {
     /* 接地シャドウとタップ判定は、モデルの到着前から用意しておく。
              大きさは体格に合わせて SOLDIER_POS の個別値（バディは小さめ）を使う */
@@ -1683,12 +1423,13 @@ function initScene3D() {
       new THREE.MeshBasicMaterial({
         color: 0x000000,
         transparent: true,
-        opacity: 0.38,
+        opacity: 0.7,
+        map: shadowMap,
         depthWrite: false,
       }),
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(p.x, 0.035, p.z);
+    shadow.position.set(p.x, 0.005, p.z);
     nearGroup.add(shadow);
     shadowList.push(shadow);
     var hitH = p.hitH || 1.95,
@@ -1714,8 +1455,10 @@ function initScene3D() {
     seat.name = "LobbySeat";
     seat.position.z = 0.453;
     group.add(seat);
-    box(0.64, 0.06, 0.42, propMetal, 0, 0.43, 0, seat);
-    box(0.6, 0.04, 0.38, propDark, 0, 0.38, 0, seat);
+    box(0.64, 0.06, 0.42, chair, 0, 0.43, 0, seat);
+    box(0.64, 0.008, 0.42, propMetal, 0, 0.396, 0, seat);
+    box(0.6, 0.032, 0.38, propDark, 0, 0.376, 0, seat);
+    box(0.5, 0.035, 0.048, propDark, 0, 0.135, 0.135, seat);
     // デッキの手すりと同じ鋼色。座面の縁より下に識別灯を収める。
     const marker = glowMat(0x258c8c);
     for (const side of [-1, 1]) {
@@ -1735,7 +1478,7 @@ function initScene3D() {
     const action = u.actions[u.currentName];
     action.reset().setLoop(THREE.LoopOnce, 1).play();
     action.clampWhenFinished = true;
-    stage.dataset.soldierMotion = u.currentName;
+    stage.dataset.soldierMotion = action.getClip().name;
   }
 
   // v20bの終端・始端は同じ姿勢。境界をまたいだ時間だけ次へ渡し、
@@ -1815,10 +1558,13 @@ function initScene3D() {
         };
         if (u.isBuddy) setupBuddyHead(u, gltf);
         else addSeat(g);
+        g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
         u.mixer = new THREE.AnimationMixer(g);
         for (const clip of gltf.animations) {
           if (u.isBuddy ? clip.name === "Idle" : SOLDIER_SEQUENCE.includes(clip.name))
             u.actions[clip.name] = u.mixer.clipAction(clip);
+          if (!u.isBuddy && clip.name === "Lobby_SitIdle")
+            u.actions.Lobby_SitQuiet = u.mixer.clipAction(quietSeatedClip(clip));
         }
         if (WANDER_ENABLED && i === 0) {
           u.wander = {
@@ -1858,7 +1604,7 @@ function initScene3D() {
   });
 
   var ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.46, 0.54, 40),
+    new THREE.RingGeometry(0.483, 0.517, 64),
     new THREE.MeshBasicMaterial({
       color: 0x2fe6c8,
       transparent: true,
@@ -1868,7 +1614,7 @@ function initScene3D() {
     }),
   );
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(SOLDIER_POS[0].x, 0.05, SOLDIER_POS[0].z);
+  ring.position.set(SOLDIER_POS[0].x, 0.009, SOLDIER_POS[0].z);
   nearGroup.add(ring);
   window.__ring = ring;
 
@@ -2264,6 +2010,9 @@ function initScene3D() {
     sceneTime = 0,
     prepared = -1;
   var holoCycleT = 0;
+  // モデル表示後も約13fpsを下回り続ける端末だけ、静的な接触影と塗装を残して軽くする。
+  // 描画の待ち時間で動作やカメラの時計を早送りしない。
+  let slowDeckFrames = 0, renderScale = 1;
   function animate() {
     requestAnimationFrame(animate);
     clock3.update();
@@ -2281,12 +2030,26 @@ function initScene3D() {
       return;
     }
     if (titleOn) prepared = loaded;
+    const elapsed = clock3.getDelta();
+    if (!titleOn && units[0] && units[1] && renderScale === 1) {
+      // 150ms超が続く場合だけ、素材を軽くするまでの待ち時間を短くする。
+      // 単発の長い停止は通常の1フレームで相殺する。再生時計には加算しない。
+      slowDeckFrames = elapsed > 0.075
+        ? slowDeckFrames + (elapsed > 0.15 ? 2 : 1)
+        : Math.max(0, slowDeckFrames - 2);
+      if (slowDeckFrames >= 16) {
+        renderScale = 0.75;
+        renderer.shadowMap.enabled = main.castShadow = false;
+        main.shadow.dispose();
+        simplifyDeck();
+      }
+    }
     // 裏でのリサイズで最後の描画を消さず、再描画時に表示倍率に合わせる。
     // 拡張方向にかかわらず描画ピクセルの総量を抑える。
     var ratio = Math.min(
       2,
       (window.devicePixelRatio || 1) * Math.min(1, stageScaleNow),
-    ) * Math.sqrt((LOBBY_WIDTH * LOBBY_HEIGHT) / (stageWidthNow * stageHeightNow));
+    ) * renderScale * Math.sqrt((LOBBY_WIDTH * LOBBY_HEIGHT) / (stageWidthNow * stageHeightNow));
     if (ratio > 0 && (ratio !== drawRatio || stageWidthNow !== drawWidth || stageHeightNow !== drawHeight)) {
       camera.aspect = stageWidthNow / stageHeightNow;
       // 基準構図の大きさを保ち、高さが増えた分だけ上下も映す。
@@ -2298,7 +2061,7 @@ function initScene3D() {
       drawWidth = stageWidthNow;
       drawHeight = stageHeightNow;
     }
-    var dt = Math.min(clock3.getDelta(), titleOn ? 0 : 0.05);
+    var dt = Math.min(elapsed, titleOn ? 0 : 0.05);
     sceneTime += dt;
     var t = sceneTime;
     /* パン：ターゲットへ滑らかに追随し、指を離したあとは慣性で少し滑って端で止まる */
@@ -2458,7 +2221,7 @@ function initScene3D() {
       h.position.z = unitPos[i].z;
     });
     if (focusedIdx >= 0 && unitPos[focusedIdx])
-      ring.position.set(unitPos[focusedIdx].x, 0.05, unitPos[focusedIdx].z);
+      ring.position.set(unitPos[focusedIdx].x, 0.009, unitPos[focusedIdx].z);
     dynProps.forEach(function (fn) {
       fn(t);
     });
