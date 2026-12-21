@@ -287,5 +287,28 @@ export function buildDeck(parent, anisotropy, glow) {
     pad.name = side < 0 ? "S1" : "S2";
   }
   bench.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { dark, steel, housing, surface };
+  // 低速時も同じ塗装・テーマ色・透明度を使い、反射や凹凸の計算だけを省く。
+  function simplifyDeck() {
+    const replacements = new Map();
+    for (const mat of [surface, dark, steel, housing, glass, seat]) {
+      const simple = new THREE.MeshLambertMaterial({
+        map: mat.map, transparent: mat.transparent, opacity: mat.opacity,
+        side: mat.side, depthWrite: mat.depthWrite,
+      });
+      simple.color = mat.color;
+      if (mat === surface) {
+        // 空の反射を外した分だけ、夕景でも塗装と目地が判別できる明るさを補う。
+        simple.emissiveMap = mat.map;
+        simple.emissive.setScalar(0.28);
+      }
+      replacements.set(mat, simple);
+    }
+    parent.traverse((o) => {
+      if (replacements.has(o.material)) o.material = replacements.get(o.material);
+    });
+    for (const mat of replacements.keys()) mat.dispose();
+    surface.bumpMap.dispose();
+    envMap.dispose();
+  }
+  return { dark, steel, housing, surface, simplifyDeck };
 }

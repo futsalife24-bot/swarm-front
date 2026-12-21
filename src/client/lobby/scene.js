@@ -871,7 +871,7 @@ function initScene3D() {
     []; /* ホロ表示の内容切替（工程2）：{scrMat, holoMat, scrTexs, holoTexs, idx} */
   var dynProps =
     []; /* 設備の小さな動き（ホロの浮遊・カメラ首振り・ビーコン点滅） */
-  const { dark: propDark, steel: propMetal, housing: propMat, surface } =
+  const { dark: propDark, steel: propMetal, housing: propMat, surface, simplifyDeck } =
     buildDeck(nearGroup, bgMaxAniso, glowMat);
 
   /* コンソール画面／ホログラムの canvas テクスチャ */
@@ -2008,6 +2008,9 @@ function initScene3D() {
     sceneTime = 0,
     prepared = -1;
   var holoCycleT = 0;
+  // モデル表示後も約13fpsを下回り続ける端末だけ、静的な接触影と塗装を残して軽くする。
+  // 描画の待ち時間で動作やカメラの時計を早送りしない。
+  let slowDeckFrames = 0, renderScale = 1;
   function animate() {
     requestAnimationFrame(animate);
     clock3.update();
@@ -2025,12 +2028,22 @@ function initScene3D() {
       return;
     }
     if (titleOn) prepared = loaded;
+    const elapsed = clock3.getDelta();
+    if (!titleOn && units[0] && units[1] && renderScale === 1) {
+      slowDeckFrames = elapsed > 0.075 ? slowDeckFrames + 1 : Math.max(0, slowDeckFrames - 2);
+      if (slowDeckFrames >= 16) {
+        renderScale = 0.75;
+        renderer.shadowMap.enabled = main.castShadow = false;
+        main.shadow.dispose();
+        simplifyDeck();
+      }
+    }
     // 裏でのリサイズで最後の描画を消さず、再描画時に表示倍率に合わせる。
     // 拡張方向にかかわらず描画ピクセルの総量を抑える。
     var ratio = Math.min(
       2,
       (window.devicePixelRatio || 1) * Math.min(1, stageScaleNow),
-    ) * Math.sqrt((LOBBY_WIDTH * LOBBY_HEIGHT) / (stageWidthNow * stageHeightNow));
+    ) * renderScale * Math.sqrt((LOBBY_WIDTH * LOBBY_HEIGHT) / (stageWidthNow * stageHeightNow));
     if (ratio > 0 && (ratio !== drawRatio || stageWidthNow !== drawWidth || stageHeightNow !== drawHeight)) {
       camera.aspect = stageWidthNow / stageHeightNow;
       // 基準構図の大きさを保ち、高さが増えた分だけ上下も映す。
@@ -2042,7 +2055,7 @@ function initScene3D() {
       drawWidth = stageWidthNow;
       drawHeight = stageHeightNow;
     }
-    var dt = Math.min(clock3.getDelta(), titleOn ? 0 : 0.05);
+    var dt = Math.min(elapsed, titleOn ? 0 : 0.05);
     sceneTime += dt;
     var t = sceneTime;
     /* パン：ターゲットへ滑らかに追随し、指を離したあとは慣性で少し滑って端で止まる */
