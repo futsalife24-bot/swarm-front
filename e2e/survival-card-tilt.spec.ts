@@ -23,7 +23,44 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
   await page.locator("#front-launch").click();
   const cards = page.locator('.sc-card[data-size="L"][data-card]');
   await expect(cards).toHaveCount(3, { timeout: 90000 });
+  await page.mouse.move(2, 2);
   await page.waitForTimeout(300);
+
+  const autoSamples = await page.evaluate(
+    () =>
+      new Promise<number[][]>((resolve) => {
+        const cards = [
+          ...document.querySelectorAll<HTMLElement>(
+            '.rebuild-selection .sc-card[data-size="L"][data-card]',
+          ),
+        ];
+        const samples: number[][] = [];
+        const start = performance.now();
+        const sample = (time: number) => {
+          samples.push(
+            cards.map((card) =>
+              parseFloat(card.style.getPropertyValue("--sc-tilt-angle")),
+            ),
+          );
+          if (time - start >= 3300) resolve(samples);
+          else requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }),
+  );
+  expect(autoSamples.length).toBeGreaterThan(45);
+  for (let index = 0; index < 3; index++) {
+    const angles = autoSamples.map((sample) => sample[index]);
+    expect(Math.min(...angles)).toBeLessThan(-8);
+    expect(Math.max(...angles)).toBeGreaterThan(8);
+    let nearCenter = 0,
+      longestCenter = 0;
+    for (const angle of angles) {
+      nearCenter = Math.abs(angle) < 1 ? nearCenter + 1 : 0;
+      longestCenter = Math.max(longestCenter, nearCenter);
+    }
+    expect(longestCenter).toBeLessThan(10);
+  }
 
   const read = () =>
     cards.first().evaluate((card) => {
@@ -62,7 +99,7 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
           y: r.y,
           right: r.right,
           bottom: r.bottom,
-          ratio: r.width / r.height,
+          ratio: element.clientWidth / element.clientHeight,
           overflow: face.scrollHeight - face.clientHeight,
         };
       }),
@@ -118,8 +155,9 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
     type: "touchEnd",
     touchPoints: [],
   });
-  await page.waitForTimeout(150);
-  expect(Math.abs((await read()).angleSign)).toBeLessThan(0.01);
+  await expect
+    .poll(async () => Math.abs((await read()).angleSign), { timeout: 1500 })
+    .toBeGreaterThan(0.08);
 
   const second = await cards.nth(1).boundingBox();
   expect(second).not.toBeNull();

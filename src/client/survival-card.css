@@ -296,7 +296,6 @@ button.sc-card {
   align-self: center;
   min-height: 0;
   transform: perspective(550px) rotateY(var(--sc-tilt-angle, 0deg));
-  transition: transform 90ms ease-out;
   animation: sc-enter 240ms ease-out both;
 }
 .sc-card[data-size="L"] .sc-face {

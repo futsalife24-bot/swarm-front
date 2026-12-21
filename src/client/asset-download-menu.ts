@@ -17,6 +17,7 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
       <progress max="1" value="0" aria-label="保存の進み具合"></progress>
       <p class="download-selection" tabindex="0" hidden></p>
       <div class="download-actions">
+        <button type="button" data-download-images disabled>カードなどの画像を保存</button>
         <button type="button" class="primary" data-download disabled>選んだデータを保存</button>
         <button type="button" data-download-all disabled>すべてダウンロード</button>
         <button type="button" data-pause hidden>一時停止</button>
@@ -41,6 +42,7 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
   const selection = d.querySelector<HTMLElement>(".download-selection")!;
   const storage = d.querySelector<HTMLElement>(".download-storage")!;
   const start = d.querySelector<HTMLButtonElement>("[data-download]")!;
+  const images = d.querySelector<HTMLButtonElement>("[data-download-images]")!;
   const downloadAll = d.querySelector<HTMLButtonElement>(
     "[data-download-all]",
   )!;
@@ -50,7 +52,8 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
   let transfer: AbortController | undefined,
     manifest: DownloadManifest | undefined;
   let saved = new Set<string>(),
-    closed = false;
+    closed = false,
+    imageRetry = false;
   const selected = new Set(["app", "common"]);
   let store: AssetDownloadStore | undefined;
   const ownerClosed = () => closeMenuDialog(d);
@@ -122,6 +125,16 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
     else if (remaining.length < assets.length)
       start.textContent = "残りのデータを保存";
     else start.textContent = "選んだデータを保存";
+    const imageAssets = selectedAssets(manifest, new Set(["images"]));
+    const imageRemaining = imageAssets.filter((a) => !saved.has(a.url));
+    images.disabled = !!transfer || !imageRemaining.length;
+    images.textContent = !imageAssets.length
+      ? "画像データはありません"
+      : !imageRemaining.length
+        ? `画像 ${imageAssets.length}件は保存済み`
+        : imageRetry
+          ? `画像の保存を再試行（残り${imageRemaining.length}件）`
+          : `画像だけ保存（${imageAssets.length}件・${formatDownloadBytes(imageAssets.reduce((sum, a) => sum + a.bytes, 0))}）`;
     const allAssets = selectedAssets(
       manifest,
       new Set(manifest.packs.map((p) => p.id)),
@@ -149,11 +162,16 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
     }
     render();
   };
-  const runDownload = async (ids: ReadonlySet<string>) => {
+  const runDownload = async (
+    ids: ReadonlySet<string>,
+    label = "選んだデータ",
+  ) => {
     if (!manifest || !store || transfer) return;
+    const imageRun = ids.size === 1 && ids.has("images");
+    if (imageRun) imageRetry = false;
     transfer = new AbortController();
     const signal = transfer.signal;
-    status.textContent = "保存しています。画面を開いたままお待ちください。";
+    status.textContent = `${label}を保存しています。画面を開いたままお待ちください。`;
     render();
     try {
       await store.download(selectedAssets(manifest, ids), signal, (p) => {
@@ -161,11 +179,12 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
         progress.value = p.bytes;
         status.textContent = `保存 ${p.completed}/${p.total} 件 · ${formatDownloadBytes(p.bytes)} / ${formatDownloadBytes(p.totalBytes)}`;
       });
-      status.textContent = "選んだデータを保存しました。次回から再利用します。";
+      status.textContent = `${label}を保存しました。次回から再利用します。`;
     } catch (error) {
+      if (imageRun && !signal.aborted) imageRetry = true;
       status.textContent = signal.aborted
         ? "一時停止しました。完了したファイルから再開できます。"
-        : errorText(error);
+        : `${errorText(error)} 同じボタンから再試行できます。`;
     } finally {
       transfer = undefined;
       if (!closed) {
@@ -178,6 +197,7 @@ export function openAssetDownloadMenu(owner?: HTMLDialogElement) {
     }
   };
   start.onclick = () => void runDownload(selected);
+  images.onclick = () => void runDownload(new Set(["images"]), "画像データ");
   downloadAll.onclick = () => {
     if (!manifest) return;
     // 既存の選択表示と矛盾しないよう、全パックにチェックを入れたうえで保存する。

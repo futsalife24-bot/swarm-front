@@ -292,6 +292,13 @@ export function collectCurrentAssetPacks(root) {
       "font",
     ),
   ]);
+  const images = unique(
+    [...shell, ...lobby, ...buddyPortraits, ...ui].filter((url) =>
+      /\.(?:png|webp|jpe?g)(?:\?|$)/i.test(url),
+    ),
+  );
+  if (!layerFiles.every((url) => images.includes(url)))
+    throw new Error("Survival card layers are missing from the image pack");
   return [
     {
       id: "app",
@@ -315,6 +322,14 @@ export function collectCurrentAssetPacks(root) {
         ...anomalyVoices,
         ...ui,
       ]),
+    },
+    {
+      id: "images",
+      label: "カードなどの画像",
+      description:
+        "三択カード102層・カード枠・アイコン・ロビー背景などの画像だけを保存。",
+      optional: true,
+      urls: images,
     },
     ...maps,
     ...survival,
