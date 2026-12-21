@@ -1,6 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+// 初回登録直後は、親が名前を反映して表示するまで iframe 内の初期値は「未登録」。
+async function waitForRegisteredLobby(page: Page) {
+  await expect(page.locator('#live-lobby[data-ready="true"]')).toBeVisible({
+    timeout: 20000,
+  });
+}
 
 test("初回の訓練をスキップしても登録し、ロビーで改名・出撃ができる", async ({
   page,
@@ -22,6 +29,7 @@ test("初回の訓練をスキップしても登録し、ロビーで改名・�
   await expect(form).toBeVisible();
   await form.locator("input").fill("テスト");
   await form.locator("button").tap();
+  await waitForRegisteredLobby(page);
   const lobby = page.frameLocator("#live-lobby");
   await expect(lobby.locator("#player-name")).toHaveText("テスト");
   await expect(lobby.locator(".no-sub b")).toHaveText(/^\d+ WAVES$/);
@@ -177,6 +185,7 @@ test("防衛の照会中はプロフィールとタイトルが割り込まず�
   const form = page.locator("dialog[open] #player-name-form");
   await form.locator("input").fill("防衛確認");
   await form.locator("button").tap();
+  await waitForRegisteredLobby(page);
   const lobby = page.frameLocator("#live-lobby");
   const name = lobby.locator("#player-name");
   await expect(name).toHaveText("防衛確認");
