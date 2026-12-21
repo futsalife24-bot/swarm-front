@@ -1,3 +1,9 @@
+## 2026-12-21　ロビーv21 PR #578をマージし既存Workerへ公開
+
+- 本人21:51 JSTの承認で [PR #578](https://github.com/futsalife24-bot/swarm-front/pull/578) を通常マージ。公開ソース `d7e4ebe7b55963a13dd4ec5add80fa63435d4237`、Worker Version `49a660dc-ad13-45b6-b8ff-38822ecb53ea` は22:00 JSTに100%配信。URL: https://swarm-front.melosalife-24.workers.dev/ 。既存 `swarm-front` Worker以外の配信先・契約変更なし。
+- マージ後の型検査・本番ビルド・Wrangler予行が成功。前工程の全体2,516件・ロビーE2E 6/6を採用し、今回は再実行なし。本番の入口・ロビーHTML・ロビーJS・アプリJSはビルドとSHA-256一致、health正常。Edge実画面1280×720でM1と管制デッキの表示、ポーズボタン0件、ページ例外0件。配信JSの19区間と前工程で実測したクリップ尺は232.1秒、屈伸・着座・起立各1回。今回は232秒の通し実時間観測なし。
+- 実スマホ・低端末・長時間動作は未確認。画面遷移中にmanifestとタイトルBGMの要求が各1件中断したが、ロビー表示は成功。証拠と経過は `D:/bibi-bridge/work/lobby-v21-deck-relax-20261221/out-merge/`。今回の作業場所は同階層の `swarm/`。既存の他作業ツリーには触れていない。
+
 ## 2026-12-21　ロビーv21の待機・管制デッキ・床以外の素材を調整、本人の見た目判定待ち
 
 - [PR #578](https://github.com/futsalife24-bot/swarm-front/pull/578) は `feat/lobby-v21-deck-relax-20261221`、起点 `b833c3af547c2fa9e8fe903b67e10c384c260798`、検証した実装 `e28a7ecaa870af227fcd2f2406c774731302c0cb`。PR先端にはこの記録だけを追記する。本人指定の範囲はPR作成まで。独立監査・マージ・公開は未実施。本人の見た目判定後、次の指示で再開する。
