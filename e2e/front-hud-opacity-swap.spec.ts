@@ -68,6 +68,24 @@ async function enterPlaytestBattle(page: Page) {
 test("4枚の透過を保存し、再読込後も入場の終点へ反映する", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await enterFrontBattle(page);
+  const standby = await page.evaluate(() => {
+    const front = document.querySelector<HTMLElement>(
+      '.weapon-card[data-position="front"]',
+    )!;
+    const back = document.querySelector<HTMLElement>(
+      '.weapon-card[data-position="back"]',
+    )!;
+    return {
+      count: document.querySelectorAll(".weapon-hud > .weapon-card").length,
+      backName: back.querySelector(".weapon-name")?.textContent,
+      backVisible: getComputedStyle(back).display !== "none",
+      offsetY: back.getBoundingClientRect().y - front.getBoundingClientRect().y,
+    };
+  });
+  expect(standby.count).toBe(2);
+  expect(standby.backName).toBe("予備武器なし");
+  expect(standby.backVisible).toBe(true);
+  expect(standby.offsetY).toBeGreaterThan(5);
   const readOpacities = () =>
     page.evaluate(
       (selectors) =>
@@ -129,57 +147,88 @@ test("4枚の透過を保存し、再読込後も入場の終点へ反映する"
   ).toBe(70);
 });
 
-test("実際の武器切替で右上だけめくり、ポーズ中の連続更新も最新表示になる", async ({
+test("実際の武器切替で2枚が前後を交換し、ポーズ・入場中も最新表示になる", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await enterPlaytestBattle(page);
   const weapon = page.locator(".weapon-hud");
   await expect(weapon).toHaveAttribute("data-weapon-slot", "0");
-  const oldName = await page.locator(".weapon-name").textContent();
-  await page.locator("#swap").tap();
-  await expect(weapon).toHaveAttribute("data-weapon-slot", "1");
-  expect(await page.locator(".weapon-name").textContent()).not.toBe(oldName);
-  const motion = await page.evaluate(() => {
-    const weapon = document.querySelector<HTMLElement>(".weapon-hud")!;
-    const animation = weapon
-      .getAnimations()
-      .find(
-        (item) => (item as CSSAnimation).animationName === "c4-weapon-swap",
-      )!;
-    animation.pause();
-    const others = [".vitals", ".mission-hud", ".radar-panel"].map(
-      (selector) =>
-        getComputedStyle(document.querySelector(selector)!).transform,
+  const before = await page.evaluate(() => {
+    const cards = document.querySelectorAll<HTMLElement>(
+      ".weapon-hud > .weapon-card",
     );
-    const samples = [0, 0.2, 0.4, 0.6, 0.8, 1].map((progress) => {
-      animation.currentTime = 850 * progress;
-      const style = getComputedStyle(weapon);
-      const matrix = new DOMMatrix(style.transform);
-      return {
-        angle: (Math.atan2(-matrix.m13, matrix.m11) * 180) / Math.PI,
-        opacity: Number(style.opacity),
-        others: [".vitals", ".mission-hud", ".radar-panel"].map(
-          (selector) =>
-            getComputedStyle(document.querySelector(selector)!).transform,
-        ),
-      };
-    });
+    const front = document.querySelector<HTMLElement>(
+      '.weapon-card[data-position="front"]',
+    )!;
+    const back = document.querySelector<HTMLElement>(
+      '.weapon-card[data-position="back"]',
+    )!;
+    window.__weaponFront = front;
+    window.__weaponBack = back;
     return {
-      samples,
-      others,
-      origin: getComputedStyle(weapon).transformOrigin,
+      count: cards.length,
+      slots: [front.dataset.weaponSlot, back.dataset.weaponSlot],
+      names: [
+        front.querySelector(".weapon-name")!.textContent,
+        back.querySelector(".weapon-name")!.textContent,
+      ],
+      y: [front.getBoundingClientRect().y, back.getBoundingClientRect().y],
+      background: [
+        getComputedStyle(front).backgroundImage,
+        getComputedStyle(back).backgroundImage,
+      ],
+      others: [".vitals", ".mission-hud", ".radar-panel"].map(
+        (selector) =>
+          getComputedStyle(document.querySelector(selector)!).transform,
+      ),
     };
   });
-  expect(motion.samples[0].angle).toBeCloseTo(102, 1);
-  expect(motion.samples.at(-1)!.angle).toBeCloseTo(-18, 1);
-  for (let index = 1; index < motion.samples.length; index++)
-    expect(motion.samples[index].angle).toBeLessThan(
-      motion.samples[index - 1].angle,
-    );
-  for (const sample of motion.samples)
-    expect(sample.others).toEqual(motion.others);
-  expect(motion.samples.at(-1)!.opacity).toBeCloseTo(0.6, 3);
+  expect(before.count).toBe(2);
+  expect(before.slots).toEqual(["0", "1"]);
+  expect(before.names[0]).toContain("1/2");
+  expect(before.names[1]).toContain("2/2");
+  expect(before.y[1] - before.y[0]).toBeGreaterThan(5);
+  expect(before.background[0]).toBe(before.background[1]);
+  await page.locator("#swap").tap();
+  await expect(weapon).toHaveAttribute("data-weapon-slot", "1");
+  await page.waitForTimeout(650);
+  const after = await page.evaluate(() => {
+    const weapon = document.querySelector<HTMLElement>(".weapon-hud")!;
+    const front = weapon.querySelector<HTMLElement>(
+      ':scope > .weapon-card[data-position="front"]',
+    )!;
+    const back = weapon.querySelector<HTMLElement>(
+      ':scope > .weapon-card[data-position="back"]',
+    )!;
+    return {
+      frontWasBack: front === window.__weaponBack,
+      backWasFront: back === window.__weaponFront,
+      slots: [front.dataset.weaponSlot, back.dataset.weaponSlot],
+      names: [
+        front.querySelector(".weapon-name")!.textContent,
+        back.querySelector(".weapon-name")!.textContent,
+      ],
+      y: [front.getBoundingClientRect().y, back.getBoundingClientRect().y],
+      z: [getComputedStyle(front).zIndex, getComputedStyle(back).zIndex],
+      animation: getComputedStyle(weapon).animationName,
+      opacity: Number(getComputedStyle(weapon).opacity),
+      others: [".vitals", ".mission-hud", ".radar-panel"].map(
+        (selector) =>
+          getComputedStyle(document.querySelector(selector)!).transform,
+      ),
+    };
+  });
+  expect(after.frontWasBack).toBe(true);
+  expect(after.backWasFront).toBe(true);
+  expect(after.slots).toEqual(["1", "0"]);
+  expect(after.names[0]).toContain("2/2");
+  expect(after.names[1]).toContain("1/2");
+  expect(after.y[1] - after.y[0]).toBeGreaterThan(5);
+  expect(after.z).toEqual(["2", "1"]);
+  expect(after.animation).toBe("none");
+  expect(after.opacity).toBe(0.6);
+  expect(after.others).toEqual(before.others);
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--c4-panel-opacity", "0.3"),
   );
@@ -189,47 +238,79 @@ test("実際の武器切替で右上だけめくり、ポーズ中の連続更�
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--c4-panel-opacity", "0.6"),
   );
-  expect(motion.origin.split(" ").map(parseFloat)[0]).toBeCloseTo(
-    await weapon.evaluate((el) => (el as HTMLElement).offsetWidth),
-    1,
-  );
 
   await page.locator("#pause").tap();
   await expect(page.locator("#pt-resume")).toBeVisible();
   const rapid = await page.evaluate(async () => {
     const { renderSortieHud } = await import("/src/client/sortie-hud-c4.ts");
     const host = document.querySelector<HTMLElement>("#hud")!;
-    const render = (slot: number, name: string) => {
+    const render = (slot: number, ammo: number) => {
       const next = document.createElement("div");
       next.innerHTML = host.innerHTML;
       const weapon = next.querySelector<HTMLElement>(".weapon-hud")!;
-      weapon.classList.remove("c4-weapon-swap");
       weapon.dataset.weaponSlot = String(slot);
-      weapon.querySelector(".weapon-name")!.textContent = name;
+      weapon.dataset.ammo = String(ammo);
+      const front = weapon.querySelector<HTMLElement>(
+        '.weapon-card[data-position="front"]',
+      )!;
+      const back = weapon.querySelector<HTMLElement>(
+        '.weapon-card[data-position="back"]',
+      )!;
+      front.dataset.weaponSlot = String(slot);
+      back.dataset.weaponSlot = String(1 - slot);
+      front.querySelector(".weapon-name")!.textContent = `検証用 ${slot}`;
+      back.querySelector(".weapon-name")!.textContent = `検証用 ${1 - slot}`;
+      front.querySelector(".ammo-line b")!.textContent = `${ammo} / 32`;
       renderSortieHud(host, next.innerHTML);
-      return document
-        .querySelector<HTMLElement>(".weapon-hud")!
-        .getAnimations()[0];
     };
     document.body.classList.add("hud-settling");
-    const first = render(0, "検証用 0");
-    const second = render(1, "検証用 1");
+    render(0, 32);
+    render(1, 7);
+    render(0, 32);
+    render(1, 7);
     const weapon = document.querySelector<HTMLElement>(".weapon-hud")!;
+    const front = weapon.querySelector<HTMLElement>(
+      '.weapon-card[data-position="front"]',
+    )!;
+    const back = weapon.querySelector<HTMLElement>(
+      '.weapon-card[data-position="back"]',
+    )!;
+    const entryAnimation = getComputedStyle(weapon).animationName;
+    const beforeAmmo = front.getAnimations();
+    render(1, 6);
+    const afterAmmo = front.getAnimations();
     const result = {
-      sameAnimation: first === second,
-      currentTime: Number(second.currentTime),
       slot: weapon.dataset.weaponSlot,
-      name: weapon.querySelector(".weapon-name")!.textContent,
-      animation: getComputedStyle(weapon).animationName,
+      frontSlot: front.dataset.weaponSlot,
+      backSlot: back.dataset.weaponSlot,
+      frontName: front.querySelector(".weapon-name")!.textContent,
+      backName: back.querySelector(".weapon-name")!.textContent,
+      ammo: weapon.dataset.ammo,
+      sameFrontAfterAmmo:
+        front === weapon.querySelector('.weapon-card[data-position="front"]'),
+      sameCards: [front, back].every(
+        (card) => card === window.__weaponFront || card === window.__weaponBack,
+      ),
+      cardCount: weapon.querySelectorAll(":scope > .weapon-card").length,
+      entryAnimation,
+      sameAnimationsAfterAmmo:
+        beforeAmmo.length === afterAmmo.length &&
+        beforeAmmo.every((animation, index) => animation === afterAmmo[index]),
     };
     document.body.classList.remove("hud-settling");
     return result;
   });
-  expect(rapid.sameAnimation).toBe(false);
-  expect(rapid.currentTime).toBeLessThan(850);
   expect(rapid.slot).toBe("1");
-  expect(rapid.name).toBe("検証用 1");
-  expect(rapid.animation).toBe("c4-weapon-swap");
+  expect(rapid.frontSlot).toBe("1");
+  expect(rapid.backSlot).toBe("0");
+  expect(rapid.frontName).toBe("検証用 1");
+  expect(rapid.backName).toBe("検証用 0");
+  expect(rapid.ammo).toBe("6");
+  expect(rapid.sameFrontAfterAmmo).toBe(true);
+  expect(rapid.sameCards).toBe(true);
+  expect(rapid.cardCount).toBe(2);
+  expect(rapid.entryAnimation).toBe("c4-page-y");
+  expect(rapid.sameAnimationsAfterAmmo).toBe(true);
 });
 
 for (const source of ["OS", "ゲーム内"] as const) {
@@ -249,15 +330,23 @@ for (const source of ["OS", "ゲーム内"] as const) {
     const state = await page.locator(".weapon-hud").evaluate((el) => {
       const style = getComputedStyle(el);
       return {
-        name: el.querySelector(".weapon-name")!.textContent,
+        name: el.querySelector(
+          '.weapon-card[data-position="front"] .weapon-name',
+        )!.textContent,
         animation: style.animationName,
         opacity: Number(style.opacity),
         transform: style.transform,
+        transition: getComputedStyle(
+          el.querySelector('.weapon-card[data-position="front"]')!,
+        ).transitionDuration,
       };
     });
     expect(state.name).toContain("2/2");
     expect(state.animation).toBe("none");
     expect(state.opacity).toBe(0.6);
     expect(state.transform).toContain("matrix3d");
+    expect(
+      state.transition.split(",").every((part) => parseFloat(part) === 0),
+    ).toBe(true);
   });
 }

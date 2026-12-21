@@ -142,6 +142,7 @@ export function hudMarkup(
     expRatio?: number;
   },
   delayedHp: OptionalGameFeelLevel = "off",
+  useWeaponCards = true,
 ) {
   const p = w.players.find((p) => p.id === id)!;
   hpTrail = advanceHpTrail(
@@ -152,8 +153,7 @@ export function hudMarkup(
     `${w.run}:${id}`,
     delayedHp,
   );
-  const def = stats(p.weapons[p.slot]),
-    bosses = w.enemies.filter(
+  const bosses = w.enemies.filter(
       (e) => (e.kind === "boss" || e.kind === "harrow") && e.hp > 0,
     ),
     boss = bosses[0];
@@ -164,6 +164,56 @@ export function hudMarkup(
         Math.max(0, Math.ceil(WAVE_INTERVAL - (w.time - w.waveClearAt))) +
         "秒"
       : w.enemies.length + " 体 · " + w.totalKills + " 撃破");
+  const weaponCardMarkup = (
+    slot: number,
+    position: "front" | "back",
+    wrapped = true,
+  ) => {
+    if (position === "back" && p.weapons.length === 1)
+      return (
+        '<div class="weapon-card standby" data-weapon-slot="' +
+        slot +
+        '" data-position="back" aria-hidden="true"><span class="hud-kicker">AMMO</span>' +
+        '<span class="weapon-name">予備武器なし</span><div class="ammo-line">' +
+        '<span class="ammo-label">待機</span><b>--</b></div>' +
+        '<div class="ammo-ticks" aria-hidden="true"></div><small>予備枠</small></div>'
+      );
+    const def = stats(p.weapons[slot]);
+    const ammo = p.ammo[slot];
+    const reloading = slot === p.slot && p.reload > 0;
+    const contents =
+      '<span class="hud-kicker" aria-hidden="true">AMMO</span><span class="weapon-name">' +
+      esc(def.name) +
+      " · " +
+      (slot + 1) +
+      "/" +
+      p.weapons.length +
+      '</span><div class="ammo-line"><span class="ammo-label">' +
+      (reloading ? "装填中" : ammo === 0 ? "弾切れ" : "残弾") +
+      "</span><b>" +
+      (reloading ? p.reload.toFixed(1) : ammo) +
+      " <small>" +
+      (reloading ? "秒" : "/ " + def.mag) +
+      '</small></b></div><div class="ammo-ticks" aria-hidden="true"></div><small>' +
+      (labels
+        ? esc(labels.weapon)
+        : "未確定 " + (w.pending[id] ?? []).length + " · " + esc(status)) +
+      "</small>";
+    if (!wrapped) return contents;
+    return (
+      '<div class="weapon-card' +
+      (reloading ? " reloading" : ammo === 0 ? " empty" : "") +
+      '" data-weapon-slot="' +
+      slot +
+      '" data-position="' +
+      position +
+      '"' +
+      (position === "back" ? ' aria-hidden="true"' : "") +
+      ">" +
+      contents +
+      "</div>"
+    );
+  };
   return (
     '<div class="hud-rail"><div class="vitals' +
     (p.hp <= 40 ? " critical" : "") +
@@ -230,23 +280,13 @@ export function hudMarkup(
     p.ammo[p.slot] +
     '" data-weapon-slot="' +
     p.slot +
-    '"><span class="hud-kicker" aria-hidden="true">AMMO</span><span class="weapon-name">' +
-    esc(def.name) +
-    " · " +
-    (p.slot + 1) +
-    "/" +
-    p.weapons.length +
-    '</span><div class="ammo-line"><span class="ammo-label">' +
-    (p.reload > 0 ? "装填中" : p.ammo[p.slot] === 0 ? "弾切れ" : "残弾") +
-    "</span><b>" +
-    (p.reload > 0 ? p.reload.toFixed(1) : p.ammo[p.slot]) +
-    " <small>" +
-    (p.reload > 0 ? "秒" : "/ " + def.mag) +
-    '</small></b></div><div class="ammo-ticks" aria-hidden="true"></div><small>' +
-    (labels
-      ? esc(labels.weapon)
-      : "未確定 " + (w.pending[id] ?? []).length + " · " + esc(status)) +
-    '</small></div></div><div class="crosshair ' +
+    (useWeaponCards ? '" data-weapon-count="' + p.weapons.length : "") +
+    '">' +
+    (useWeaponCards
+      ? weaponCardMarkup(p.slot, "front") +
+        weaponCardMarkup((p.slot + 1) % p.weapons.length, "back")
+      : weaponCardMarkup(p.slot, "front", false)) +
+    '</div></div><div class="crosshair ' +
     (p.hurt > 0 ? "hurt" : "") +
     '">+</div>' +
     (p.hp > 0 && p.reload > 0

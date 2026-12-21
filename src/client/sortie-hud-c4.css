@@ -32,7 +32,7 @@ body:is(.front-game, .playtest) #hud .hud-rail {
 body:is(.front-game, .playtest) #hud .hud-rail > div {
   inset: auto;
 }
-body:is(.front-game, .playtest) #hud :is(.vitals, .mission-hud, .weapon-hud),
+body:is(.front-game, .playtest) #hud :is(.vitals, .mission-hud, .weapon-card),
 body:is(.front-game, .playtest) .radar-panel,
 body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
   position: relative;
@@ -70,7 +70,7 @@ body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face {
 }
 body:is(.front-game, .playtest)
   #hud
-  :is(.vitals, .mission-hud, .weapon-hud)::before,
+  :is(.vitals, .mission-hud, .weapon-card)::before,
 body:is(.front-game, .playtest) .radar-panel::before,
 body:is(.front-game, .playtest)
   #pause:not([hidden])
@@ -86,7 +86,7 @@ body:is(.front-game, .playtest)
 }
 body:is(.front-game, .playtest)
   #hud
-  :is(.vitals, .mission-hud, .weapon-hud)::after,
+  :is(.vitals, .mission-hud, .weapon-card)::after,
 body:is(.front-game, .playtest) .radar-panel::after,
 body:is(.front-game, .playtest) #pause:not([hidden]) > .c4-control-face::after {
   content: "";
@@ -275,26 +275,70 @@ body:is(.front-game, .playtest) #hud .mission-hud > small {
   white-space: nowrap;
 }
 body:is(.front-game, .playtest) #hud .weapon-hud {
-  display: grid;
-  grid-template-columns: 66px minmax(0, 1fr);
-  align-items: center;
+  position: relative;
+  isolation: isolate;
+  display: block;
   width: min(27.5vw, 228px);
   min-height: 88px;
-  padding: 7px 9px 6px;
-  border-right: 1px solid #81e8ef;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
   text-align: right;
   --c4-fold: 102deg;
   --c4-tilt: -18deg;
   transform-origin: right center;
   transform: perspective(360px) rotateY(var(--c4-tilt));
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
 }
-body:is(.front-game, .playtest) #hud .weapon-hud > .hud-kicker,
+body:is(.front-game, .playtest) #hud .weapon-hud > .weapon-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+  padding: 7px 9px 6px;
+  border-right: 1px solid #81e8ef;
+  text-align: right;
+  pointer-events: none;
+  transition:
+    transform 520ms cubic-bezier(0.2, 0.7, 0.18, 1),
+    opacity 520ms ease,
+    filter 520ms ease;
+}
+body:is(.front-game, .playtest)
+  #hud
+  .weapon-hud
+  > .weapon-card[data-position="front"] {
+  z-index: 2;
+  opacity: 1;
+  filter: brightness(1);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+body:is(.front-game, .playtest)
+  #hud
+  .weapon-hud
+  > .weapon-card[data-position="back"] {
+  z-index: 1;
+  opacity: 0.72;
+  filter: brightness(0.62);
+  transform: translate3d(-15px, 9px, -18px) scale(0.94);
+}
+body:is(.front-game, .playtest)
+  #hud
+  .weapon-hud
+  > .weapon-card[data-position="back"]
+  > * {
+  opacity: 0;
+}
+body:is(.front-game, .playtest) #hud .weapon-card > .hud-kicker,
 body:is(.front-game, .playtest) #hud .weapon-name,
 body:is(.front-game, .playtest) #hud .ammo-line,
 body:is(.front-game, .playtest) #hud .ammo-ticks {
   grid-column: 1 / -1;
 }
-body:is(.front-game, .playtest) #hud .weapon-hud > .hud-kicker {
+body:is(.front-game, .playtest) #hud .weapon-card > .hud-kicker {
   text-align: left;
 }
 body:is(.front-game, .playtest) #hud .weapon-name {
@@ -338,7 +382,7 @@ body:is(.front-game, .playtest) #hud .ammo-ticks {
   opacity: 0.9;
   transform: skewX(-14deg);
 }
-body:is(.front-game, .playtest) #hud .weapon-hud > small {
+body:is(.front-game, .playtest) #hud .weapon-card > small {
   color: #e3f0f2;
   font-size: 9px;
   line-height: 1.1;
@@ -385,8 +429,9 @@ body:is(.front-game, .playtest) #hud .hud-socket {
     #237083 100%
   );
 }
-body:is(.front-game, .playtest) #hud .weapon-hud.empty .ammo-ticks,
-body:is(.front-game, .playtest) #hud .weapon-hud.reloading .ammo-ticks {
+body:is(.front-game, .playtest) #hud .weapon-card.standby .ammo-ticks,
+body:is(.front-game, .playtest) #hud .weapon-card.empty .ammo-ticks,
+body:is(.front-game, .playtest) #hud .weapon-card.reloading .ammo-ticks {
   opacity: 0.35;
 }
 body:is(.front-game, .playtest) #hud .ammo-tick {
@@ -662,10 +707,6 @@ body.hud-settling:is(.front-game, .playtest) #hud .weapon-hud {
 body.hud-settling:is(.front-game, .playtest) .radar-panel {
   animation: c4-page-y 1s 300ms both;
 }
-body:is(.front-game, .playtest) #hud .weapon-hud.c4-weapon-swap {
-  z-index: 3;
-  animation: c4-weapon-swap 850ms both;
-}
 body.hud-settling:is(.front-game, .playtest) #move > .c4-control-face {
   animation:
     c4-materialize 900ms 420ms both,
@@ -711,17 +752,6 @@ body.hud-settling:is(.front-game, .playtest)
   animation: c4-buddy-label 900ms 480ms both;
 }
 @keyframes c4-page-y {
-  0% {
-    opacity: 0;
-    transform: perspective(360px) rotateY(var(--c4-fold));
-    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
-  }
-  100% {
-    opacity: var(--c4-panel-opacity, 0.6);
-    transform: perspective(360px) rotateY(var(--c4-tilt));
-  }
-}
-@keyframes c4-weapon-swap {
   0% {
     opacity: 0;
     transform: perspective(360px) rotateY(var(--c4-fold));
@@ -833,7 +863,6 @@ body.hud-settling:is(.front-game, .playtest)
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body:is(.front-game, .playtest) #hud .weapon-hud.c4-weapon-swap,
   body.hud-settling:is(.front-game, .playtest) #hud .hud-rail > div,
   body.hud-settling:is(.front-game, .playtest)
     :is(
@@ -851,11 +880,10 @@ body.hud-settling:is(.front-game, .playtest)
     ) {
     animation: none !important;
   }
+  body:is(.front-game, .playtest) #hud .weapon-card {
+    transition: none !important;
+  }
 }
-:root[data-menu-reduced-motion="true"]
-  body:is(.front-game, .playtest)
-  #hud
-  .weapon-hud.c4-weapon-swap,
 :root[data-menu-reduced-motion="true"]
   body.hud-settling:is(.front-game, .playtest)
   #hud
@@ -878,4 +906,10 @@ body.hud-settling:is(.front-game, .playtest)
     #controls #fire:active > .c4-control-face::after
   ) {
   animation: none !important;
+}
+:root[data-menu-reduced-motion="true"]
+  body:is(.front-game, .playtest)
+  #hud
+  .weapon-card {
+  transition: none !important;
 }

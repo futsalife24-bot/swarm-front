@@ -24,7 +24,16 @@ it.each(["", "?clean=0", "?clean=true", "?tracers=off", "?qa=1&perf=1"])(
 it("retains the existing HUD markup for ordinary play", () => {
   const w = createWorld("capture", 42, 1);
   addPlayer(w, "p");
-  const html = hudMarkup(w, "p", "connected");
+  const html = hudMarkup(
+    w,
+    "p",
+    "connected",
+    160,
+    undefined,
+    undefined,
+    "off",
+    false,
+  );
   for (const name of [
     "hud-rail",
     "mission-hud",
@@ -34,6 +43,10 @@ it("retains the existing HUD markup for ordinary play", () => {
     "connected",
   ])
     expect(html).toContain(name);
+  expect(html).not.toContain("weapon-card");
+  expect(html).toMatch(
+    /class="weapon-hud[^\"]*"[^>]*><span class="hud-kicker"/,
+  );
 });
 it.each([
   ["?clean=1", 0.25],
