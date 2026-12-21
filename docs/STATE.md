@@ -1,3 +1,18 @@
+## 2026-12-22　三択カードの自動傾きと画像の事前保存（PR #577 追補・公開済み）
+
+- `codex/card-tilt-ratio-20261221` の開始HEAD `669c6aba` から追加。三択3枚を正弦波で常時左右へ約±10.8度傾け、基準2.1秒の0.7倍速として往復3.0秒、3枚の位相差は各1.0秒。マウス・タッチ中は入力へ滑らかにつなぎ、解除後は280msで自動動作へ戻す。動き軽減時は停止。既存63:88比率、3層視差、選択処理は維持。
+- 設定の事前ダウンロードへ画像専用操作を追加。三択カード102層に加え、カード枠・アイコン・ロビー背景など現行の遅延画像を対象とし、既存のSHA検証付きService Workerキャッシュに保存。開発画面179件・12.9MBを実保存し全件照合。本番では画像パック180件・13.2MBと表示（公開後監査の実測）。
+- 実画面の角度時系列209標本で3枚とも約3.0秒周期、中央±1度は連続約0.10秒。Chrome画面収録5.56秒、844×390・640×360のカードと保存画面を確認。型検査、関連54件、全単体235ファイル2,517件、Playwright E2E1件、Viteビルド、差分検査が合格。証拠と逐次結果は `C:/Users/futsa/bibi-bridge/outbox/swarm-card-tilt2-20261221-results-impl.md`、作業場所は `C:/Users/futsa/bibi-bridge/work/swarm-card-tilt2-20261221/game`。
+- [PR #577](https://github.com/futsalife24-bot/swarm-front/pull/577) はマージ済み（mergeCommit `f0de0ed24c6dba58d89a0b5f8db9fefd6ca7f21f`）。既存Workerの本番Version `4c78df0a-bb84-4368-bc5c-a7f46c12401f` は100%配信、入口JSは `assets/legacy-CqjDCzA3.js`。公開後監査で本番画面とHTTPを確認。詳細は `C:/Users/futsa/bibi-bridge/outbox/swarm-card-tilt3-20261222-results-audit.md`。
+- 実スマートフォン、端末傾きセンサー、協力プレイの複数ページE2E、保存失敗の実画面再試行は未確認。
+
+## 2026-12-22　三択カードの左右傾きと63:88比率を修正（PR #577・公開済み）
+
+- main `b833c3af` から `codex/card-tilt-ratio-20261221` に実装。コード・E2E先端 `9dde5c45` を [PR #577](https://github.com/futsalife24-bot/swarm-front/pull/577) へpushし、GitHubのbase・head・変更4ファイルを照合。
+- 実画面で入力と3層視差は動いていたが、カード本体の変形が恒等行列のため傾きが見えなかった。カードを左右約11度回転させ、タッチ終了時の復帰と動き軽減時の静止を追加。修正前の幅:高さ0.800（844×390）／0.685（640×360）を、両方とも約0.716へ変更。層の背景・前景差は左右で844幅約18px、640幅約15px。
+- Chrome実画面の動画2.5秒と左右・正面画像、34種×2サイズ計68枚の文字・層画像確認を保存。型・関連9件・全単体2,516件・1ページPlaywright E2E 1件・ビルドが成功。マウスクリックとタッチタップで選択後の戦闘表示を確認。実スマホ・端末傾きセンサー・複数ページE2Eは未確認。
+- 証拠と逐次結果は `C:/Users/futsa/bibi-bridge/outbox/swarm-card-tilt-20261221-results-impl.md`、作業場所は `C:/Users/futsa/bibi-bridge/work/swarm-card-tilt-20261221/game`。PR #577のマージ・公開記録は上の追補節を参照。正確なモデルID・推論設定は未確認、高速モードは使用していない。
+
 ## 2026-12-21　ロビーv21 PR #578をマージし既存Workerへ公開
 
 - 本人21:51 JSTの承認で [PR #578](https://github.com/futsalife24-bot/swarm-front/pull/578) を通常マージ。公開ソース `d7e4ebe7b55963a13dd4ec5add80fa63435d4237`、Worker Version `49a660dc-ad13-45b6-b8ff-38822ecb53ea` は22:00 JSTに100%配信。URL: https://swarm-front.melosalife-24.workers.dev/ 。既存 `swarm-front` Worker以外の配信先・契約変更なし。
