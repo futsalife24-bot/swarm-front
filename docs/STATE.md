@@ -1,3 +1,10 @@
+## 2026-12-21　三択カードの左右傾きと63:88比率を修正（PR #577、未マージ・未公開）
+
+- main `b833c3af` から `codex/card-tilt-ratio-20261221` に実装。コード・E2E先端 `9dde5c45` を [PR #577](https://github.com/futsalife24-bot/swarm-front/pull/577) へpushし、GitHubのbase・head・変更4ファイルを照合。
+- 実画面で入力と3層視差は動いていたが、カード本体の変形が恒等行列のため傾きが見えなかった。カードを左右約11度回転させ、タッチ終了時の復帰と動き軽減時の静止を追加。修正前の幅:高さ0.800（844×390）／0.685（640×360）を、両方とも約0.716へ変更。層の背景・前景差は左右で844幅約18px、640幅約15px。
+- Chrome実画面の動画2.5秒と左右・正面画像、34種×2サイズ計68枚の文字・層画像確認を保存。型・関連9件・全単体2,516件・1ページPlaywright E2E 1件・ビルドが成功。マウスクリックとタッチタップで選択後の戦闘表示を確認。実スマホ・端末傾きセンサー・本番と複数ページE2Eは未確認。
+- 証拠と逐次結果は `C:/Users/futsa/bibi-bridge/outbox/swarm-card-tilt-20261221-results-impl.md`、作業場所は `C:/Users/futsa/bibi-bridge/work/swarm-card-tilt-20261221/game`。次は後段の独立監査と本人判定。マージ・公開なし。正確なモデルID・推論設定は未確認、高速モードは使用していない。
+
 ## 2026-12-21　ロビー兵士v20bのM1固定を本番公開、PCで表示と操作を確認
 
 - [PR #576](https://github.com/futsalife24-bot/swarm-front/pull/576) はFable 5.2独立監査で条件付き合格。本人の再開・公開指示により、18:38 JSTに[マージ後のビルド](https://github.com/futsalife24-bot/swarm-front/commit/2859902418d60e6f80439524bace71072fb5e626)を既存の[本番](https://swarm-front.melosalife-24.workers.dev/)へWranglerで1回公開。直前のmain `e53f608e` は文書のみの差分。旧#575からWorker `95b3c1b5-9316-44d6-94d0-afda5c23096a` に切り替わり100%配信。稼働正常、配信13ファイル一致、M1の `.glb.bin` はContent-Encodingなし。
