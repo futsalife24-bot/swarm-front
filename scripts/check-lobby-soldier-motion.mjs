@@ -21,7 +21,7 @@ assert(packed.length <= 25 * 1024 * 1024);
 const glb = gunzipSync(packed);
 assert(glb.equals(source), "M1 配信データとGLBの不一致");
 const hash = createHash("sha256").update(glb).digest("hex");
-assert.equal(hash, "a852a3ae0461a43ee00aa4cd0c995fad3e74f0dd7f598eb30346248179ec6775");
+assert.equal(hash, "5337b18480519740ff013f136b1ce81ef91101f0636260e6a016159efa67063f");
 const doc = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
 const morphs = doc.meshes.flatMap((mesh) => mesh.primitives.map((p) => p.targets.length));
 assert.deepEqual(morphs, [53, 53]);

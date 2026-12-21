@@ -1,3 +1,8 @@
+## 2026-12-22　ロビーM1 v22 歩行・走行の見た目判定用
+
+- [変更と再生成](lobby-gait-v22.md)。起点 e0afa8a2、feat/lobby-m1-gait-v22-20261222。6本の48出力だけを変更し、骨盤の左右幅と走行の歩隔、遊脚、胸郭を調整。通常の待機列で自動再生しない。徘徊、戦闘、F1、デッキの変更なし。
+- 原本再生成・対象外領域照合、配信用圧縮照合、型検査、対象58件が成功。ローカル実ロビーで待機列232.1秒と検証時限定の6本・屈伸を確認し、実ゲームで移動。証拠は D:/bibi-bridge/work/lobby-v22-pt-gait-20261222/out/。本人の見た目判定と独立監査が済むまでマージ・公開しない。
+
 ## 2026-12-21　ロビーv21 PR #578をマージし既存Workerへ公開
 
 - 本人21:51 JSTの承認で [PR #578](https://github.com/futsalife24-bot/swarm-front/pull/578) を通常マージ。公開ソース `d7e4ebe7b55963a13dd4ec5add80fa63435d4237`、Worker Version `49a660dc-ad13-45b6-b8ff-38822ecb53ea` は22:00 JSTに100%配信。URL: https://swarm-front.melosalife-24.workers.dev/ 。既存 `swarm-front` Worker以外の配信先・契約変更なし。
