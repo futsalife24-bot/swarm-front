@@ -2,7 +2,7 @@
 export const BUDDY_ASSETS = {
   tatara: {
     name: "タタラ",
-    file: "tatara-textured-20261107.glb",
+    file: "tatara-textured-mo20261222.glb",
     portrait: "tatara.webp",
     display: "Palm",
     radius: 0.93,
@@ -10,7 +10,7 @@ export const BUDDY_ASSETS = {
   },
   yosuga: {
     name: "ヨスガ",
-    file: "yosuga-textured-20261107.glb",
+    file: "yosuga-textured-mo20261222.glb",
     portrait: "yosuga.webp",
     display: "Display",
     radius: 0.52,
@@ -18,7 +18,7 @@ export const BUDDY_ASSETS = {
   },
   tobari: {
     name: "トバリ",
-    file: "tobari-textured-20261107.glb",
+    file: "tobari-textured-mo20261222.glb",
     portrait: "tobari.webp",
     display: "Display",
     radius: 0.43,
@@ -26,7 +26,7 @@ export const BUDDY_ASSETS = {
   },
   oriha: {
     name: "オリハ",
-    file: "oriha-textured-20261107.glb",
+    file: "oriha-textured-mo20261222.glb",
     portrait: "oriha.webp",
     display: "Display",
     radius: 0.88,
@@ -35,7 +35,7 @@ export const BUDDY_ASSETS = {
   // 2026-12-02 試作収録。肖像webpは未配置（登録のみ）。
   hitomi: {
     name: "ヒトミ",
-    file: "hitomi.glb",
+    file: "hitomi-mo20261222.glb",
     portrait: "hitomi.webp",
     display: "Display",
     radius: 0.35,
@@ -43,7 +43,7 @@ export const BUDDY_ASSETS = {
   },
   shizuku: {
     name: "シズク",
-    file: "shizuku.glb",
+    file: "shizuku-mo20261222.glb",
     portrait: "shizuku.webp",
     display: "Display",
     radius: 0.45,
@@ -53,7 +53,7 @@ export const BUDDY_ASSETS = {
   // lift で足元を接地させる。肖像webpは未配置（登録のみ）。
   tsugiho: {
     name: "ツギホ",
-    file: "tsugiho.glb",
+    file: "tsugiho-mo20261222.glb",
     portrait: "tsugiho.webp",
     display: "Display",
     radius: 0.4,

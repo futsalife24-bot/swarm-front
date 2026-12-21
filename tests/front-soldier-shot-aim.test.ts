@@ -9,7 +9,7 @@ import { addPlayer, createWorld } from "../src/shared/game";
 let character: GLTF;
 beforeAll(async () => {
   // Keep the exact skin and clips. Node cannot decode browser image resources.
-  const raw = await readFile("public/assets/characters/swarm-soldier.glb");
+  const raw = await readFile("public/assets/characters/swarm-soldier-mo20261222.glb");
   const size = raw.readUInt32LE(12);
   const doc = JSON.parse(raw.subarray(20, 20 + size).toString());
   delete doc.images;
