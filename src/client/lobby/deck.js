@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { canvas, texture, cushion, deckFinishes } from "./deckFinishes.js";
 
 // デッキ内の座標はm。ベンチの正面は+Z。椅子と同じく座面の0.453m前が足元。
 export const deck = {
@@ -15,20 +16,6 @@ export const deck = {
 };
 const TAU = 2 * Math.PI;
 const halfArc = 1.82;
-
-function canvas(width, height = width) {
-  const c = document.createElement("canvas");
-  c.width = width;
-  c.height = height;
-  return c.getContext("2d");
-}
-
-function texture(g, anisotropy, color = true) {
-  const map = new THREE.CanvasTexture(g.canvas);
-  if (color) map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = anisotropy;
-  return map;
-}
 
 // 空、日没の水平線、施設灯の大きな光源を近似。金属部品だけに反射させる。
 function reflection() {
@@ -182,28 +169,9 @@ function floorMaps(anisotropy) {
 // デッキの金属・塗装・ガラスにだけ反射を足し、M1とヨスガの材質は変えない。
 export function buildDeck(parent, anisotropy, glow) {
   const envMap = reflection();
-  const material = (color, metalness, roughness) =>
-    new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap, envMapIntensity: 0.72 });
-  const steel = material(0x8795a1, 0.72, 0.36);
-  const dark = material(0x263443, 0.52, 0.46);
-  const housing = material(0x485c6b, 0.36, 0.51);
-  const seat = material(0x985831, 0.12, 0.7);
-  // 座面の圧着した縁と表皮の微妙な色むら。凹凸は形状に掘り込まない。
-  const cover = canvas(256, 168);
-  cover.fillStyle = "#f2e4d9";
-  cover.fillRect(0, 0, 256, 168);
-  cover.lineWidth = 2;
-  cover.strokeStyle = "#bfa997";
-  cover.beginPath();
-  cover.roundRect(8, 8, 240, 152, 8);
-  cover.stroke();
-  const grain = cover.getImageData(0, 0, 256, 168);
-  for (let i = 0; i < grain.data.length; i += 4) {
-    const f = ((Math.imul(i ^ (i >>> 9), 2654435761) >>> 25) - 63) / 4;
-    for (let c = 0; c < 3; c++) grain.data[i + c] += f;
-  }
-  cover.putImageData(grain, 0, 0);
-  seat.map = texture(cover, anisotropy);
+  const count = 9;
+  const finishes = deckFinishes(envMap, count);
+  const { steel, dark, housing, seat, glass } = finishes;
   const amber = glow(0xffbc63);
   const cyan = glow(0x65e7d9);
 
@@ -236,12 +204,20 @@ export function buildDeck(parent, anisotropy, glow) {
   floor.receiveShadow = true;
 
   // 連続する丸い笠木。中心線の半径をガラス・支柱と合わせる。
-  const arc = (name, radius, tube, y, mat, sweep = halfArc) => {
-    const torus = new THREE.TorusGeometry(radius, tube, 12, 96, sweep * 2);
+  function pipe(radius, tube, sweep, mat, simple = false) {
+    const torus = new THREE.TorusGeometry(radius, tube, simple ? 4 : 12, simple ? 48 : 96, sweep * 2);
+    // 丸管は長手に研磨。円周方向へ平板の模様を引き延ばさない。
+    if (mat === steel) {
+      const uv = torus.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * 24);
+    }
     torus.rotateZ(Math.PI / 2 - sweep);
     torus.rotateX(-Math.PI / 2);
-    return add(name, torus, mat, 0, y, z);
-  };
+    return torus;
+  }
+  function arc(name, radius, tube, y, mat, sweep = halfArc) {
+    return add(name, pipe(radius, tube, sweep, mat), mat, 0, y, z);
+  }
   arc("DeckEdge", r - 0.048, 0.046, -0.016, steel, Math.PI);
   arc("DeckEdgeLight", r + 0.045, 0.014, -0.13, cyan, Math.PI);
   const rr = deck.railRadius, top = deck.railHeight;
@@ -249,22 +225,21 @@ export function buildDeck(parent, anisotropy, glow) {
   arc("DeckRailChannel", rr, 0.033, top - 0.105, dark);
   arc("DeckRailSill", rr, 0.073, 0.075, dark);
   arc("DeckRailGuide", rr - 0.043, 0.012, 0.15, cyan);
-  const curb = add("DeckCurb", new THREE.RingGeometry(rr - 0.18, rr + 0.14, 96), dark, 0, 0.002, z);
-  curb.rotation.x = -Math.PI / 2;
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x8bb6c8, metalness: 0.12, roughness: 0.24, transparent: true,
-    opacity: 0.21, envMap, envMapIntensity: 0.8, side: THREE.DoubleSide, depthWrite: false,
+  // 床と面一の見切りは従来の塗装を維持。
+  const trim = new THREE.MeshStandardMaterial({
+    color: 0x263443, metalness: 0.52, roughness: 0.46, envMap, envMapIntensity: 0.72,
   });
+  const curb = add("DeckCurb", new THREE.RingGeometry(rr - 0.18, rr + 0.14, 96), trim, 0, 0.002, z);
+  curb.rotation.x = -Math.PI / 2;
   const pane = new THREE.CylinderGeometry(rr, rr, 0.84, 96, 1, true,
     Math.PI - halfArc, halfArc * 2);
   add("DeckRailGlass", pane, glass, 0, 0.52, z).renderOrder = 3;
-  const count = 9;
   for (let i = 0; i <= count; i++) {
     const a = halfArc * (2 * i / count - 1);
     const post = assembly("DeckRailPost" + i, rr * Math.sin(a), z - rr * Math.cos(a));
     post.rotation.y = -a;
     block(post, dark, 0.235, 0.095, 0.21, 0, 0.0475, 0.012);
-    block(post, housing, 0.108, 0.9, 0.112, 0, 0.52, 0);
+    block(post, finishes.strut, 0.108, 0.9, 0.112, 0, 0.52, 0);
     block(post, steel, 0.16, 0.085, 0.135, 0, 0.895, 0);
     block(post, steel, 0.158, 0.16, 0.14, 0, 0.18, 0);
     block(post, amber, 0.065, 0.025, 0.009, 0, 0.894, 0.069, 0.003);
@@ -283,19 +258,49 @@ export function buildDeck(parent, anisotropy, glow) {
     block(bench, amber, 0.15, 0.016, 0.009, x, 0.347, 0.184, 0.003);
     const cx = side * deck.bench.spacing / 2;
     block(bench, dark, 0.628, 0.016, 0.41, cx, 0.402, 0);
-    const pad = block(bench, seat, 0.64, 0.05, 0.42, cx, 0.435, 0, 0.014);
+    const pad = add("", cushion(0.64, 0.05, 0.42), seat, cx, 0.435, 0, bench);
     pad.name = side < 0 ? "S1" : "S2";
   }
   bench.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  // 低速時も同じ塗装・テーマ色・透明度を使い、反射や凹凸の計算だけを省く。
+  // 小さく映る金具の面取りと丸管の分割を軽くする。座面・ガラス・床は元の形状。
+  function reduceFitting(o) {
+    const g = o.geometry, p = g.parameters;
+    if (g.type === "TorusGeometry") {
+      o.geometry = pipe(p.radius, p.tube, p.arc / 2, o.material, true);
+    } else if (g.type === "RoundedBoxGeometry" && p.segments === 1 && o.material !== finishes.panel) {
+      o.geometry = new THREE.BoxGeometry(p.width, p.height, p.depth);
+    } else return;
+    g.dispose();
+  }
+
+  // 軽量時、硬質部品の明暗を頂点に一度だけ記録。面の向きと研磨は残す。
+  function shadeMetal(o) {
+    const normal = o.geometry.attributes.normal;
+    const tint = new THREE.BufferAttribute(new Float32Array(normal.count * 3), 3);
+    const n = new THREE.Vector3();
+    for (let i = 0; i < normal.count; i++) {
+      n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
+      const top = 0.42 + n.y * 0.25;
+      const warm = Math.max(0, -0.3 * n.x + 0.51 * n.y - 0.26 * n.z);
+      tint.setXYZ(i, top + warm, top + warm * 0.68, top * 1.25 + warm * 0.45);
+    }
+    o.geometry.setAttribute("color", tint);
+  }
+
   function simplifyDeck() {
     const replacements = new Map();
-    for (const mat of [surface, dark, steel, housing, glass, seat]) {
-      const simple = new THREE.MeshLambertMaterial({
+    const reliefs = new Set();
+    for (const mat of [surface, trim, ...Object.values(finishes)]) {
+      if (mat.bumpMap) reliefs.add(mat.bumpMap);
+      const lit = mat === surface || mat === trim || mat === seat || mat === finishes.chair;
+      const Shader = lit ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial;
+      const simple = new Shader({
+        name: mat.name, vertexColors: !lit && mat !== glass,
         map: mat.map, transparent: mat.transparent, opacity: mat.opacity,
         side: mat.side, depthWrite: mat.depthWrite,
       });
       simple.color = mat.color;
+      simple.forceSinglePass = mat.forceSinglePass;
       if (mat === surface) {
         // 空の反射を外した分だけ、夕景でも塗装と目地が判別できる明るさを補う。
         simple.emissiveMap = mat.map;
@@ -304,11 +309,17 @@ export function buildDeck(parent, anisotropy, glow) {
       replacements.set(mat, simple);
     }
     parent.traverse((o) => {
-      if (replacements.has(o.material)) o.material = replacements.get(o.material);
+      if (o.isMesh && (replacements.has(o.material) || o.material === amber || o.material === cyan))
+        reduceFitting(o);
+      const simple = replacements.get(o.material);
+      if (simple) {
+        if (simple.vertexColors) shadeMetal(o);
+        o.material = simple;
+      }
     });
     for (const mat of replacements.keys()) mat.dispose();
-    surface.bumpMap.dispose();
+    for (const map of reliefs) map.dispose();
     envMap.dispose();
   }
-  return { dark, steel, housing, surface, simplifyDeck };
+  return { ...finishes, surface, simplifyDeck };
 }

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
 import { buildDeck, deck } from "./deck.js";
+import { cushion, fitting, lampMaps, screenGlass } from "./deckFinishes.js";
 import "./fonts.css";
 const stage = document.querySelector("#stage");
 
@@ -588,7 +589,10 @@ function initScene3D() {
     mesh.add(r);
   }
   function box(w, h, d, mat, x, y, z, parent) {
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    // 右手をつく位置（横307mm）まで平面を保つ。
+    const geometry = mat === chair ? cushion(w, h, d, 0.011) :
+      mat.isMeshStandardMaterial ? fitting(w, h, d, mat === panel) : new THREE.BoxGeometry(w, h, d);
+    var m = new THREE.Mesh(geometry, mat);
     m.position.set(x, y, z);
     (parent || scene).add(m);
     return m;
@@ -852,9 +856,10 @@ function initScene3D() {
   Object.keys(BG_THEMES).forEach(bgEnsureTheme);
 
   /* 近景はすべて同じ座標系に置き、パン時も接地位置を保つ。 */
+  const lamps = lampMaps();
   var glowMats = []; /* {mat, base, op}：テーマで明るさを変える発光マテリアル */
-  function glowMat(hex, opacity) {
-    var m = new THREE.MeshBasicMaterial({ color: hex, depthWrite: false });
+  function glowMat(hex, opacity, map = lamps.strip) {
+    var m = new THREE.MeshBasicMaterial({ name: "Deck/lamp", color: hex, map, depthWrite: false });
     if (opacity !== undefined) {
       m.transparent = true;
       m.opacity = opacity;
@@ -871,7 +876,7 @@ function initScene3D() {
     []; /* ホロ表示の内容切替（工程2）：{scrMat, holoMat, scrTexs, holoTexs, idx} */
   var dynProps =
     []; /* 設備の小さな動き（ホロの浮遊・カメラ首振り・ビーコン点滅） */
-  const { dark: propDark, steel: propMetal, housing: propMat, surface, simplifyDeck } =
+  const { dark: propDark, steel: propMetal, housing: propMat, chair, panel, dish: dishMat, surface, simplifyDeck } =
     buildDeck(nearGroup, bgMaxAniso, glowMat);
 
   /* コンソール画面／ホログラムの canvas テクスチャ */
@@ -990,7 +995,7 @@ function initScene3D() {
       });
       g.fillText(v === 2 ? "GRID" : "DECK", 178, 150);
     }
-    var tx = new THREE.CanvasTexture(cv);
+    var tx = new THREE.CanvasTexture(holo ? cv : screenGlass(cv));
     tx.colorSpace = THREE.SRGBColorSpace;
     return tx;
   }
@@ -1001,7 +1006,7 @@ function initScene3D() {
     grp.rotation.y = -side * 0.38;
     nearGroup.add(grp);
     box(1.7, 0.6, 0.82, propDark, 0, 0.3, 0, grp).castShadow = true;
-    box(1.52, 0.22, 0.04, propMat, 0, 0.417, 0.413, grp);
+    box(1.52, 0.22, 0.04, panel, 0, 0.417, 0.413, grp);
     for (const x of [-0.77, 0.77]) {
       box(0.065, 0.55, 0.06, propMetal, x, 0.31, 0.42, grp);
       box(0.17, 0.08, 0.93, propMat, x, 0.04, 0, grp);
@@ -1013,7 +1018,7 @@ function initScene3D() {
     desk.position.set(0, 0.66, 0.02);
     desk.rotation.x = -0.42;
     grp.add(desk);
-    box(1.7, 0.09, 0.86, propMat, 0, 0, 0, desk);
+    box(1.7, 0.09, 0.86, panel, 0, 0, 0, desk);
     var scrTexs = [0, 1, 2].map(function (vv) {
       return panelTexture(kind, false, vv);
     });
@@ -1022,7 +1027,7 @@ function initScene3D() {
     });
     var scr = new THREE.Mesh(
       new THREE.PlaneGeometry(1.46, 0.62),
-      new THREE.MeshBasicMaterial({ map: scrTexs[0] }),
+      new THREE.MeshBasicMaterial({ name: "Deck/display", map: scrTexs[0] }),
     );
     scr.rotation.x = -Math.PI / 2;
     scr.position.y = 0.052;
@@ -1075,11 +1080,11 @@ function initScene3D() {
     grp.add(head);
     box(0.56, 0.3, 0.34, propDark, 0, 0, 0, head);
     [-0.14, 0.14].forEach(function (lx) {
-      var barrel = cyl(0.085, 0.105, 0.24, propMetal, lx, 0.02, 0.26, head);
+      var barrel = cyl(0.085, 0.105, 0.24, propMetal, lx, 0.02, 0.26, head, 32);
       barrel.rotation.x = Math.PI / 2;
       var lens = new THREE.Mesh(
-        new THREE.CircleGeometry(0.062, 16),
-        glowMat(0x7ae7ff),
+        new THREE.CircleGeometry(0.062, 32),
+        glowMat(0x7ae7ff, 1, lamps.lens),
       );
       lens.position.set(lx, 0.02, 0.385);
       lens.renderOrder = 2;
@@ -1109,16 +1114,13 @@ function initScene3D() {
     grp.add(dishGrp);
     var dish = new THREE.Mesh(
       new THREE.SphereGeometry(0.82, 22, 10, 0, Math.PI * 2, 0, 0.85),
-      new THREE.MeshLambertMaterial({
-        color: 0x3d5176,
-        side: THREE.DoubleSide,
-      }),
+      dishMat,
     );
     dishGrp.add(dish);
     cyl(0.018, 0.018, 0.55, propMetal, 0, 0.3, 0, dishGrp);
     var feed = new THREE.Mesh(
       new THREE.SphereGeometry(0.05, 10, 8),
-      glowMat(0x7ae7ff),
+      glowMat(0x7ae7ff, 1, lamps.lens),
     );
     feed.position.y = 0.55;
     dishGrp.add(feed);
@@ -1131,7 +1133,7 @@ function initScene3D() {
     grp.add(dish2);
     cyl(0.014, 0.014, 1.5, propMetal, 0.2, 5.45, 0, grp);
     cyl(0.012, 0.012, 1.0, propMetal, -0.2, 5.2, 0, grp);
-    var beaconMat = glowMat(0xff5d5d, 1);
+    var beaconMat = glowMat(0xff5d5d, 1, lamps.lens);
     var beacon = new THREE.Mesh(
       new THREE.SphereGeometry(0.05, 10, 8),
       beaconMat,
@@ -1152,7 +1154,7 @@ function initScene3D() {
     nearGroup.add(group);
     box(1.1, 0.5, 0.7, propDark, 0, 0.25, 0, group).castShadow = true;
     box(0.4, 0.08, 0.044, propMat, 0, 0.32, 0.36, group);
-    box(1.14, 0.055, 0.72, propMat, 0, 0.525, 0, group);
+    box(1.14, 0.055, 0.72, panel, 0, 0.525, 0, group);
     box(1.04, 0.025, 0.022, glowMat(0x1f8f80), 0, 0.42, 0.35, group);
     for (const x of [-0.38, 0.38]) {
       box(0.065, 0.14, 0.04, propMetal, x, 0.45, 0.353, group);
@@ -1453,7 +1455,7 @@ function initScene3D() {
     seat.name = "LobbySeat";
     seat.position.z = 0.453;
     group.add(seat);
-    box(0.64, 0.06, 0.42, propMat, 0, 0.43, 0, seat);
+    box(0.64, 0.06, 0.42, chair, 0, 0.43, 0, seat);
     box(0.64, 0.008, 0.42, propMetal, 0, 0.396, 0, seat);
     box(0.6, 0.032, 0.38, propDark, 0, 0.376, 0, seat);
     box(0.5, 0.035, 0.048, propDark, 0, 0.135, 0.135, seat);
@@ -2030,7 +2032,11 @@ function initScene3D() {
     if (titleOn) prepared = loaded;
     const elapsed = clock3.getDelta();
     if (!titleOn && units[0] && units[1] && renderScale === 1) {
-      slowDeckFrames = elapsed > 0.075 ? slowDeckFrames + 1 : Math.max(0, slowDeckFrames - 2);
+      // 150ms超が続く場合だけ、素材を軽くするまでの待ち時間を短くする。
+      // 単発の長い停止は通常の1フレームで相殺する。再生時計には加算しない。
+      slowDeckFrames = elapsed > 0.075
+        ? slowDeckFrames + (elapsed > 0.15 ? 2 : 1)
+        : Math.max(0, slowDeckFrames - 2);
       if (slowDeckFrames >= 16) {
         renderScale = 0.75;
         renderer.shadowMap.enabled = main.castShadow = false;
