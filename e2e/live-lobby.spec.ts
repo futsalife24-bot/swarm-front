@@ -110,6 +110,8 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
   await page.reload();
   await start.tap();
   await expect(coins).toHaveText((initial + amount).toLocaleString("ja-JP"));
+  const stage = lobby.locator("#stage");
+  await expect(stage).toHaveAttribute("data-soldier", "m1", { timeout: 20000 });
   await menu.tap();
   await expect(defense).toBeEnabled();
   await expect(care).toBeEnabled();
@@ -150,9 +152,17 @@ test("ホームの常設メニューは初回から支給品を開け、解放�
   await expect(page.locator(".home-command")).toBeAttached();
   const legacy = page.locator(".title:visible,.home-command:visible,.home-footer:visible");
   expect(await legacy.count()).toBe(0);
+  const models: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith(".glb.bin")) models.push(path);
+  });
   resume();
   await expect(menu).toBeVisible();
-  await expect(lobby.locator("#stage")).toHaveAttribute("data-soldier", "f1", { timeout: 20000 });
+  await expect(stage).toHaveAttribute("data-soldier", "m1", { timeout: 20000 });
+  await expect(stage).toHaveAttribute("data-soldier-motion", /^Lobby_/);
+  expect(models).toEqual(["/assets/lobby/m1-v20b.glb.bin"]);
+  await expect(lobby.locator("#pose-toggle, #pose-options, [data-pose]")).toHaveCount(0);
 });
 
 test("防衛の照会中はプロフィールとタイトルが割り込まず、閉じると操作が戻る", async ({

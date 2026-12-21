@@ -228,8 +228,6 @@ describe("事前保存manifestの生成", () => {
     const common = packs.find((p: any) => p.id === "common")!.urls;
     expect(common).toEqual(
       expect.arrayContaining([
-        "assets/lobby/m1-v20b.glb.bin",
-        "assets/lobby/f1-v20b.glb.bin",
         "assets/lobby/yosuga.glb",
         "assets/lobby/soldier-haruto.webp",
         ...["dawn", "day", "sunset", "night", "seiryoku", "sumi"].flatMap(
@@ -240,6 +238,9 @@ describe("事前保存manifestの生成", () => {
         ),
       ]),
     );
+    expect(common.filter((url: string) => url.endsWith(".glb.bin"))).toEqual([
+      "assets/lobby/m1-v20b.glb.bin",
+    ]);
     expect(common).not.toContain("assets/lobby/m1-standard.glb");
     const weaponFiles = common.filter((url: string) =>
       url.startsWith("assets/weapons/"),

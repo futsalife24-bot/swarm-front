@@ -2,8 +2,6 @@ import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
 import "./fonts.css";
 const stage = document.querySelector("#stage");
-// 本体はロビーを開くたびに兵士を交代。単独表示の既定は M1。
-const soldierId = window.frameElement?.dataset.soldier === "f1" ? "f1" : "m1";
 
 /* Z7 つぶやき：兵士のつぶやきのみ（文字）。28字以内・1行14字までに収まる
          短い文だけを使う。 */
@@ -111,12 +109,7 @@ var SOLDIER_POS = [
   },
   { x: 0.48, z: 0.28, ry: -0.9, hitR: 0.34, hitH: 0.85, shadowR: 0.34 },
 ];
-// 事前保存の一覧には両方載せ、通常の表示では今回の兵士だけを取得する。
-const soldierFiles = {
-  m1: "assets/lobby/m1-v20b.glb.bin",
-  f1: "assets/lobby/f1-v20b.glb.bin",
-};
-const MODEL_FILES = [soldierFiles[soldierId], "assets/lobby/yosuga.glb"];
+const MODEL_FILES = ["assets/lobby/m1-v20b.glb.bin", "assets/lobby/yosuga.glb"];
 const SOLDIER_SEQUENCE = [
   ["IdleContraL", "IdleHandHipR"],
   ["IdleLookAround", "IdleContraR"],
@@ -1827,7 +1820,7 @@ function initScene3D() {
           if (u.isBuddy ? clip.name === "Idle" : SOLDIER_SEQUENCE.includes(clip.name))
             u.actions[clip.name] = u.mixer.clipAction(clip);
         }
-        if (WANDER_ENABLED && (i === 0 || i === 2)) {
+        if (WANDER_ENABLED && i === 0) {
           u.wander = {
             mode: "idle",
             timer: 2.4 + i * 1.3,
@@ -1843,13 +1836,13 @@ function initScene3D() {
             runAction: null,
             stopping: false,
           };
-          setupRunClip(i, u, gltf);
+          setupRunClip(u, gltf);
         }
         if (u.isBuddy) {
           const idle = u.actions.Idle.play();
           idle.time = 0.83 % idle.getClip().duration;
         } else {
-          stage.dataset.soldier = soldierId;
+          stage.dataset.soldier = "m1";
           playSoldierMotion(u, 0);
         }
         u.mixer.update(0);
@@ -2019,14 +2012,10 @@ function initScene3D() {
            再開する場合：WANDER_ENABLED を true に戻すだけ（生成側・更新側の
            両ゲートがこのフラグで開く）。以下は休眠中の旧仕様メモ。
 
-           ――― 旧仕様（m1-standard＝0 と f1-standard＝2 の2体のみ）：本編 Run 方式 ―――
+           ――― 旧仕様：本編 Run 方式 ―――
            移動モーションはゲーム本編の正規 Run クリップ（凍結原本 GLB 内蔵）を使う。
            状態機械は idle → run → idle のみ。開始は待機ポーズから Run への専用
            クロスフェード（0.30s）、停止時は待機ポーズへ戻す。
-           f1 自前の Run は周期 0.2917s でループが閉じない（関節角で最大49°の段差）
-           ため使わない。f1 と m1 はジョイント名・順序・レストポーズが完全一致する
-           ので、unit 2 の Run には unit 0（m1）の Run クリップを流用する
-           （読み込み順への対応とフォールバックは setupRunClip を参照）。
 
            凍結 GLB 内の Run は、支持脚の接地移動から求まる進行軸が
            モデルの正面（バイザー側）と逆向きに作られていることが実測で判明している。
@@ -2043,13 +2032,6 @@ function initScene3D() {
   var RUN_PERIOD_M1 = 0.625; /* m1 Run 周期 s（凍結GLB実測） */
   var RUN_STRIDE_M1 = 1.244; /* m1 Run 歩幅 m/周期（実測） */
   var RUN_CRUISE = 1.99; /* m1 Run 自然速度 m/s（実測：歩幅 / 周期） */
-  var RUN_PERIOD_F1 = 0.2917; /* f1 自前 Run 周期 s（フォールバック専用） */
-  var RUN_STRIDE_F1 = 1.137; /* f1 自前 Run 歩幅 m/周期（フォールバック専用） */
-  var RUN_CRUISE_F1 = 3.9; /* f1 自前 Run 自然速度 m/s（フォールバック専用） */
-  var CRUISE_FACTOR = {
-    0: 1.0,
-    2: 0.97,
-  }; /* 巡航速度の個体係数：m1 ×1.00 / f1 ×0.97 */
   var RUN_ACCEL = 2.2; /* 加速 m/s^2 */
   var RUN_DECEL = 2.6; /* 減速上限 m/s^2 */
   var RUN_FADE = 0.3; /* 待機ポーズとのクロスフェード s */
@@ -2059,8 +2041,6 @@ function initScene3D() {
   var WANDER_R = 3.1,
     WANDER_C = { x: 0, z: -0.2 };
   var EDGE_MARGIN = 0.5; /* 経路点のデッキ縁マージン m */
-  var sharedRunClip =
-    null; /* unit 0（m1）の Run AnimationClip。unit 2 と共有する */
   function wrapAng(a) {
     while (a > Math.PI) a -= Math.PI * 2;
     while (a < -Math.PI) a += Math.PI * 2;
@@ -2080,62 +2060,16 @@ function initScene3D() {
     window.__wanderCheck.push(chk);
     console.log("[wander-check] " + JSON.stringify(chk));
   }
-  /* Run クリップの割当：unit 0 は自前の Run を共有変数へ保持する。
-           unit 2 は m1 の Run クリップを自 mixer へ clipAction でバインドして流用
-           する。unit 2 が先に読み込まれた場合は f1 自前クリップを暫定フォール
-           バックとし、unit 0 の読み込み完了時点で unit 2 が待機中なら m1 の
-           クリップへ差し替える。unit 0 が読めなかった場合のみ f1 自前クリップ
-           （個別定数 周期0.2917 / 歩幅1.137 / 自然速度3.90）が正式なフォール
-           バックになる。 */
-  function setupRunClip(i, u, gltf) {
-    if (i === 0) {
-      var rc = null;
-      for (var k = 0; k < gltf.animations.length; k++) {
-        if (gltf.animations[k].name === "Run") {
-          rc = gltf.animations[k];
-          break;
-        }
-      }
-      if (!rc) return;
-      sharedRunClip = rc;
-      u.runCfg = {
-        period: RUN_PERIOD_M1,
-        stride: RUN_STRIDE_M1,
-        cruise: RUN_CRUISE * (CRUISE_FACTOR[0] || 1),
-        source: "shared-m1",
-      };
-      recordWanderCheck(0, rc.duration, "shared-m1");
-      var u2 = units[2];
-      if (u2 && u2.wander && u2.wander.mode === "idle") {
-        u2.actions["Run"] = u2.mixer.clipAction(rc);
-        u2.runCfg = {
-          period: RUN_PERIOD_M1,
-          stride: RUN_STRIDE_M1,
-          cruise: RUN_CRUISE * (CRUISE_FACTOR[2] || 1),
-          source: "shared-m1",
-        };
-        recordWanderCheck(2, rc.duration, "shared-m1");
-      }
-    } else if (i === 2) {
-      if (sharedRunClip) {
-        u.actions["Run"] = u.mixer.clipAction(sharedRunClip);
-        u.runCfg = {
-          period: RUN_PERIOD_M1,
-          stride: RUN_STRIDE_M1,
-          cruise: RUN_CRUISE * (CRUISE_FACTOR[2] || 1),
-          source: "shared-m1",
-        };
-        recordWanderCheck(2, sharedRunClip.duration, "shared-m1");
-      } else if (u.actions["Run"]) {
-        u.runCfg = {
-          period: RUN_PERIOD_F1,
-          stride: RUN_STRIDE_F1,
-          cruise: RUN_CRUISE_F1 * (CRUISE_FACTOR[2] || 1),
-          source: "own",
-        };
-        recordWanderCheck(2, u.actions["Run"].getClip().duration, "own");
-      }
-    }
+  function setupRunClip(u, gltf) {
+    const run = gltf.animations.find((clip) => clip.name === "Run");
+    if (!run) return;
+    u.runCfg = {
+      period: RUN_PERIOD_M1,
+      stride: RUN_STRIDE_M1,
+      cruise: RUN_CRUISE,
+      source: "m1",
+    };
+    recordWanderCheck(0, run.duration, "m1");
   }
   /* ===== 経路決定（従来どおり） ===== */
   function wanderPointOk(i, x, z) {
@@ -2224,8 +2158,7 @@ function initScene3D() {
     if (!WANDER_ENABLED)
       return; /* 徘徊は恒常無効（2026-11-27 本人確定）。再開時はフラグを true に戻す */
     if (dt <= 0) return;
-    [0, 2].forEach(function (i) {
-      var u = units[i];
+    units.forEach(function (u, i) {
       if (!u || !u.wander) return;
       var w = u.wander,
         pos = unitPos[i];

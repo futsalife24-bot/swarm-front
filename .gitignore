@@ -64,4 +64,4 @@ __pycache__/
 /assets-src/voice-soldier-kougen-v1/
 
 # Vite起動時に監査済みのGLB原本から作るロビー配信用ファイル
-/public/assets/lobby/[mf]1-v20b.glb.bin
+/public/assets/lobby/m1-v20b.glb.bin
