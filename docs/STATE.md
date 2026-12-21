@@ -1,3 +1,9 @@
+## 2026-12-21　ロビーv21の待機・管制デッキ・床以外の素材を調整、本人の見た目判定待ち
+
+- [PR #578](https://github.com/futsalife24-bot/swarm-front/pull/578) は `feat/lobby-v21-deck-relax-20261221`、起点 `b833c3af547c2fa9e8fe903b67e10c384c260798`、検証した実装 `e28a7ecaa870af227fcd2f2406c774731302c0cb`。PR先端にはこの記録だけを追記する。本人指定の範囲はPR作成まで。独立監査・マージ・公開は未実施。本人の見た目判定後、次の指示で再開する。
+- 待機は115.3秒から232.1秒、屈伸・着座・起立は各3回から各1回。上面直径12.20m。素材調整では床、周期、30対象の位置・向きと3経路の幅下限約0.959mを維持。柵ガラス・張り地・卓・金具・ポールと光学部品に手続き生成の表面を適用した。
+- 変更範囲41件、型・ビルド・M1、ロビー6件、全体235ファイル・2516件合格。ビルド版はIntel Iris Xe 59.20fps、SwiftShader 11.73fps。スマホ実機と将来の歩行・着座は未確認。作業場所 `D:/bibi-bridge/work/lobby-v21-deck-relax-20261221/swarm`、隣の `out/materials-review.html` に同構図16組、`out/done.md` に寸法・試験・差分の記録。
+
 ## 2026-12-21　ロビー兵士v20bのM1固定を本番公開、PCで表示と操作を確認
 
 - [PR #576](https://github.com/futsalife24-bot/swarm-front/pull/576) はFable 5.2独立監査で条件付き合格。本人の再開・公開指示により、18:38 JSTに[マージ後のビルド](https://github.com/futsalife24-bot/swarm-front/commit/2859902418d60e6f80439524bace71072fb5e626)を既存の[本番](https://swarm-front.melosalife-24.workers.dev/)へWranglerで1回公開。直前のmain `e53f608e` は文書のみの差分。旧#575からWorker `95b3c1b5-9316-44d6-94d0-afda5c23096a` に切り替わり100%配信。稼働正常、配信13ファイル一致、M1の `.glb.bin` はContent-Encodingなし。
