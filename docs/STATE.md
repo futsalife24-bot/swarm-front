@@ -1,8 +1,8 @@
 ## 2026-12-22　三択カードの自動傾きと画像の事前保存（PR #577 追補・公開済み）
 
-- `codex/card-tilt-ratio-20261221` の開始HEAD `669c6aba` から追加。三択3枚を正弦波で常時左右へ約±10.8度傾け、基準2.1秒の0.7倍速として往復3.0秒、3枚の位相差は各1.0秒。マウス・タッチ中は入力へ滑らかにつなぎ、解除後は280msで自動動作へ戻す。動き軽減時は停止。既存63:88比率、3層視差、選択処理は維持。
+- `codex/card-tilt-ratio-20261221` の開始HEAD `669c6aba` から追加。三択3枚を正弦波で常時左右へ約±10.8度傾け、基準2.1秒の0.7倍速として往復約3.0秒。最終実装 `c1fac351` では3枚が同角度・同位相で自動傾きし、位相差はない（当初の各1.0秒差は上書き）。マウス・タッチ中は入力へ滑らかにつなぎ、解除後は280msで自動動作へ戻す。動き軽減時は停止。既存63:88比率、3層視差、選択処理は維持。
 - 設定の事前ダウンロードへ画像専用操作を追加。三択カード102層に加え、カード枠・アイコン・ロビー背景など現行の遅延画像を対象とし、既存のSHA検証付きService Workerキャッシュに保存。開発時は対象画像を実保存して全件照合。本番では画像パック180件・13.2MBと表示（公開後監査の実測）。
-- 実画面の角度時系列209標本で3枚とも約3.0秒周期、中央±1度は連続約0.10秒。Chrome画面収録5.56秒、844×390・640×360のカードと保存画面を確認。型検査、関連54件、全単体235ファイル2,517件、Playwright E2E1件、Viteビルド、差分検査が合格。証拠と逐次結果は `C:/Users/futsa/bibi-bridge/outbox/swarm-card-tilt2-20261221-results-impl.md`、作業場所は `C:/Users/futsa/bibi-bridge/work/swarm-card-tilt2-20261221/game`。
+- 当初の実画面角度時系列は209標本。本番監査の最終実測では276標本で3枚の最大角度差0.000度、傾き約±10.8度、周期2,999.8ms。Chrome画面収録5.56秒、844×390・640×360のカードと保存画面を確認。型検査、関連54件、全単体235ファイル2,517件、Playwright E2E1件、Viteビルド、差分検査が合格。実装時の証拠と逐次結果は `C:/Users/futsa/bibi-bridge/outbox/swarm-card-tilt2-20261221-results-impl.md`、作業場所は `C:/Users/futsa/bibi-bridge/work/swarm-card-tilt2-20261221/game`。
 - [PR #577](https://github.com/futsalife24-bot/swarm-front/pull/577) はマージ済み（mergeCommit `f0de0ed24c6dba58d89a0b5f8db9fefd6ca7f21f`）。既存Workerの本番Version `4c78df0a-bb84-4368-bc5c-a7f46c12401f` は100%配信、入口JSは `assets/legacy-CqjDCzA3.js`。公開後監査で本番画面とHTTPを確認。詳細は `C:/Users/futsa/bibi-bridge/outbox/swarm-card-tilt3-20261222-results-audit.md`。
 - 実スマートフォン、端末傾きセンサー、協力プレイの複数ページE2E、保存失敗の実画面再試行は未確認。
 
