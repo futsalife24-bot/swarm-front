@@ -158,7 +158,7 @@ export function loadStandardTrooper(reviewAssetUrl?: string) {
       // the binary so an existing player receives the revised rig and clips.
       loader.loadAsync(
         (import.meta.env.DEV && reviewAssetUrl) ||
-          `${base}swarm-soldier.glb?v=d1028fd14cb42cfab2a0c484c57fa99032dc73609f8c3a08684abdec76f35269`,
+          `${base}swarm-soldier-mo20261222.glb?v=623a6c55d0cbc1f13d39f74e2700ca1ac2ab0c22f7962bf05b379f539b10b130`,
       ),
       ...(["rifle", "shotgun", "rocket"] as const).map((k) =>
         loader.loadAsync(

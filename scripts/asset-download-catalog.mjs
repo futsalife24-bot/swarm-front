@@ -30,7 +30,7 @@ export function collectCurrentAssetPacks(root) {
   )
     throw new Error("Weapon loader layout changed");
   const actors = [
-    `assets/characters/${one(trooper, /(swarm-soldier\.glb\?v=[a-f0-9]+)/g, "soldier")}`,
+    `assets/characters/${one(trooper, /(swarm-soldier-mo20261222\.glb\?v=[a-f0-9]+)/g, "soldier")}`,
     ...matches(motion, /"(assets\/enemies\/[^"\n]+\.glb(?:\?[^"\n]+)?)"/g),
     one(
       source("src/client/bastion-view.ts"),
@@ -226,13 +226,11 @@ export function collectCurrentAssetPacks(root) {
   if (names.length !== 6)
     throw new Error("Map loader catalog changed; review map packs");
   const mapLoader = source("src/client/map-assets.ts");
-  const mapTemplate = one(
-    mapLoader,
-    /(assets\/maps\/map_\$\{assetIndex\}_v\d+\.glb)/g,
-    "map template",
-  );
+  if (!mapLoader.includes("mapFiles.map[assetIndex]"))
+    throw new Error("Map loader catalog source changed");
   const mapFiles = JSON.parse(source("src/client/assets/map-files.json"));
   if (
+    mapFiles.map.length !== names.length ||
     mapFiles.distant.length !== names.length - 1 ||
     mapFiles.defense.length !== names.length
   )
@@ -243,7 +241,7 @@ export function collectCurrentAssetPacks(root) {
     description:
       "通常・高台ルート共通。遠景を含みます。音楽は別の任意保存です。",
     urls: [
-      mapTemplate.replace("${assetIndex}", String(index)),
+      mapFiles.map[index],
       ...(mapFiles.distant[index] ? [mapFiles.distant[index]] : []),
     ],
   }));
