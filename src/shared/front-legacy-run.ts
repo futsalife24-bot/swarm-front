@@ -482,12 +482,13 @@ export function stepFrontRun(
   }
   if (run.finalResupplyDone) spawnBoss(run);
   schedule(run);
+  const previousTime = w.time;
   step(
     w,
     inputs,
     Math.min(0.1, dt, (boundary ?? Infinity) - w.time, 540 - w.time),
   );
-  scheduleSurvivalBoss(run);
+  scheduleSurvivalBoss(run, previousTime);
   collectFrontXp(w);
   updateRights(run);
   run.metrics.maxEnemies = Math.max(run.metrics.maxEnemies, w.enemies.length);

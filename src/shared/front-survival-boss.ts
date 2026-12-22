@@ -14,17 +14,20 @@ const INGRESS = [
 ];
 
 /** Battle time, not wall time, determines each survival milestone. */
-export function scheduleSurvivalBoss(run: {
-  mode: string;
-  world: World;
-  survivalBossIndex?: number;
-}) {
+export function scheduleSurvivalBoss(
+  run: {
+    mode: string;
+    world: World;
+    survivalBossIndex?: number;
+  },
+  previousTime: number,
+) {
   if (run.mode !== "survival") return;
   const w = run.world;
-  // An older saved run starts at its current milestone instead of replaying
-  // bosses from before this feature was added.
+  // An older saved run skips past milestones, but still receives a boss when
+  // its first resumed tick crosses the next milestone.
   const handled = (run.survivalBossIndex ??= Math.floor(
-    Math.max(0, w.time - 1e-8) / INTERVAL,
+    Math.max(0, previousTime + 1e-8) / INTERVAL,
   ));
   const due = Math.floor((w.time + 1e-8) / INTERVAL);
   if (due <= handled) return;

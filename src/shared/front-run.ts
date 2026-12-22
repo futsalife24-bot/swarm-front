@@ -13,6 +13,8 @@ import * as legacy from "./front-legacy-run";
 import {
   STARTERS,
   WEAPONS,
+  FRONT_SURVIVAL_INTERVAL_FACTOR,
+  isFrontSurvivalWeapon,
   stats,
   validBattleWeapon,
   ENEMIES,
@@ -499,7 +501,14 @@ function applyBuild(run: FrontRun, id: string) {
             (1 - 0.05 * r.levels.reload)) /
           (weapon.effect === "quick" ? 0.8 : 1),
         range: base.range / WEAPONS[weapon.kind].range,
-        rate: WEAPONS[weapon.kind].interval / base.interval,
+        // stats applies the dedicated interval after the roll. Include it in
+        // this numerator so rebuilding a weapon cannot apply it twice.
+        rate:
+          (WEAPONS[weapon.kind].interval *
+            (isFrontSurvivalWeapon(weapon)
+              ? FRONT_SURVIVAL_INTERVAL_FACTOR
+              : 1)) /
+          base.interval,
       },
     };
   });
@@ -1542,12 +1551,13 @@ export function stepFrontRun(
   schedule(run);
   scheduleBastion(run);
   bindSupportRewards(w, run.supportRewards);
+  const previousTime = w.time;
   step(
     w,
     inputs,
     Math.min(0.1, dt, (boundary ?? Infinity) - w.time, timeout - w.time),
   );
-  scheduleSurvivalBoss(run);
+  scheduleSurvivalBoss(run, previousTime);
   if (run.supportRewards) sampleSupportRewards(w, run.supportRewards);
   if (w.phase === "battle" && collectFrontTreasure(run, now)) return run;
   collectFrontXp(w);

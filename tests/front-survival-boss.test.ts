@@ -75,6 +75,18 @@ describe("survival boss milestones", () => {
     expect(bosses(run)).toHaveLength(1);
   });
 
+  it("spawns the crossed milestone on the first tick of an old saved run", () => {
+    for (const players of [1, 4]) {
+      const run = make(players);
+      delete run.survivalBossIndex;
+      tick(run, 299.97);
+      expect(bosses(run)).toHaveLength(1);
+      expect(run.survivalBossIndex).toBe(1);
+      tick(run, 300.02);
+      expect(bosses(run)).toHaveLength(1);
+    }
+  });
+
   it("does not repeat a milestone after a saved run resumes", () => {
     const run = make();
     tick(run, 300);
@@ -106,6 +118,7 @@ describe("survival boss milestones", () => {
 
   it.each(["defense", "daily"] as const)("does not alter %s", (mode) => {
     const run = make(1, mode);
+    tick(run, 299);
     tick(run, 300);
     expect(bosses(run)).toHaveLength(0);
   });

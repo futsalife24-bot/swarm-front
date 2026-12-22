@@ -86,6 +86,7 @@ export interface Weapon {
 }
 export const FRONT_SURVIVAL_WEAPON_NAME = "SVR-0 ヴァリアブル";
 export const FRONT_SURVIVAL_WEAPON_ID_PREFIX = "front-survival-";
+export const FRONT_SURVIVAL_INTERVAL_FACTOR = 1.25;
 export function isFrontSurvivalWeapon(w: Weapon): boolean {
   return w.id.startsWith(FRONT_SURVIVAL_WEAPON_ID_PREFIX);
 }
@@ -445,7 +446,9 @@ export function stats(w: Weapon) {
     reload: d.reload * roll("reload") * (w.effect === "quick" ? 0.8 : 1),
     range: d.range * roll("range"),
     interval:
-      (d.interval * (isFrontSurvivalWeapon(w) ? 1.25 : 1)) / roll("rate"),
+      (d.interval *
+        (isFrontSurvivalWeapon(w) ? FRONT_SURVIVAL_INTERVAL_FACTOR : 1)) /
+      roll("rate"),
   });
 }
 // Read ammunition at reload start. Ammo stays unchanged until completion,
