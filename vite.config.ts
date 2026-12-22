@@ -25,7 +25,8 @@ export default defineConfig({
     fs: { deny: ["**/.dev.vars*", "**/.env*", "**/*.{crt,pem}", "**/.git/**"] },
   },
   build: {
-    target: "es2022",
+    target: ["es2022", "safari16.3"],
+    cssTarget: "es2022",
     rollupOptions: {
       input: {
         lobby: fileURLToPath(new URL("./lobby.html", import.meta.url)),

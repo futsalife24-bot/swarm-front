@@ -32,6 +32,12 @@
 - 既存 `swarm-front` Workerへ公開し、Version `7abea656-a072-427d-bf2d-cf616eb83ee9` の100%配信を確認。入口とhealthはHTTP 200。新GLB 9件は本番取得でサイズ・SHA-256が準備表と一致し、旧9件もHTTP 200。配信HTML/JSは公開用buildとSHA一致。PCヘッドレスChromeでタイトル、出撃準備、生存戦の兵士を撮影し、ページ例外0。詳細は `C:/Users/futsa/bibi-bridge/outbox/swarm-glb-swap-20261222-results-publish.md`、画像は `D:/bibi-bridge/work/swarm-glb-swap-20261222/prod-shots/`。
 - BUDDYとマップ3の本番ゲーム画面への通し到達、スマホ実機、FPS、初表示比較、保存済み端末の更新は未確認。BUDDY7体とマップ3の部品表示は公開前の独立監査で合格。本番で異常が判明した場合は切り替えコミット `a7cdadcd` のみrevertする判断が必要で、今回revertはしていない。
 
+## 2026-12-22　ロビーのgzip展開互換対応（PR審査待ち）
+
+- 起点 5b38a5ba、codex/lobby-fflate-fallback-20261222。[展開処理](../src/client/lobby/gzip.ts)は標準APIがない場合だけthree同梱fflateを読み込む。[実資産テスト](../tests/lobby-gzip.test.ts)3件・全体2520件・型・ビルド成功。ChromeでAPI無効時のM1とヨスガ、通常時の横・縦を確認。
+- ロビーE2Eは6/9成功。協力入口・4人ロビー・準備状態の3件は起点でも失敗。詳細は bibi-bridge/outbox/swarm-lobby-mobile-ios-20261222-results-impl.md。本人判断までマージ・公開なし。
+- [PR #585](https://github.com/futsalife24-bot/swarm-front/pull/585) の監査差し戻し対応。Safari 16.4で対応した class static block が初期JSの読込を妨げるため、ES2022にSafari 16.3を追加し、全JSで6→0件。CSSの変換先は維持。Safari 16.3向けに初期JSを変換し、DecompressionStream がない場合に代替展開が効く。対応下限は16.3。Chromeで両経路とソロ戦闘を確認。実機未確認。再監査は条件付き合格。PR #583（ef49e55f）を取り込み。
+
 ## 2026-12-22　ロビーM1 v22 歩行・走行の見た目判定用
 
 - [変更と再生成](lobby-gait-v22.md)。起点 e0afa8a2、feat/lobby-m1-gait-v22-20261222。6本の54出力だけを変更し、骨盤の左右幅と走行の歩隔、遊脚、胸郭を調整。Fableの差し戻しを受け、首で頭の追加回旋を打ち消し、走行骨盤の上下限を平滑化。開始・停止4本の正面・側面比較と残差・接地時刻は out/review.html と out/done.md に収録。通常の待機列で自動再生しない。徘徊、戦闘、F1、デッキの変更なし。
