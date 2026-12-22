@@ -19,6 +19,10 @@ export const weaponModLimit = (w: Weapon, key: WeaponMod) =>
 /** Absent fields are the identity transform; old saves require no rewrite. */
 export function validWeaponGrowth(w: Weapon) {
   return (
+    (w.invested === undefined ||
+      (Number.isInteger(w.invested) &&
+        w.invested >= 0 &&
+        w.invested <= 10000)) &&
     (w.level === undefined ||
       (Number.isInteger(w.level) &&
         w.level >= 1 &&

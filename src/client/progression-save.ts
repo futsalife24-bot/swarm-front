@@ -45,13 +45,7 @@ import {
   type AccessoryKind,
   type Difficulty,
 } from "../shared/progression";
-import {
-  WEAPONS,
-  FAMILIES,
-  familyOf,
-  validWeapon,
-  type Kind,
-} from "../shared/defs";
+import { WEAPONS, familyOf, validWeapon, type Kind } from "../shared/defs";
 import { parseSave, fresh, SAVE_KEY, type Save } from "./save";
 export type SaveMode = "normal" | "test";
 export const legacyProgressKey = "swarm-front-progression-v2-normal";
@@ -72,6 +66,7 @@ export interface Soldier {
   name: string;
   levels: Record<Skill, number>;
   equipped: string[];
+  sets?: ({ name: string; ids: [string, string] } | null)[];
   accessory?: string;
   survivalTraining?: FrontSurvivalTraining;
   survivalExcluded?: FrontUpgradeId[];
@@ -320,15 +315,7 @@ export function validateProgress(s: ProgressSave) {
     parseSave(JSON.stringify({ ...fresh(), ...s.coopPreferences }));
   const weapons = allWeapons(s),
     ids = weapons.map((w) => w.id);
-  if (
-    new Set(ids).size !== ids.length ||
-    s.inventory.length > CAPACITY.total ||
-    FAMILIES.some(
-      (f) =>
-        s.inventory.filter((w) => familyOf(w.kind) === f).length >
-        CAPACITY.perKind,
-    )
-  )
+  if (new Set(ids).size !== ids.length || s.inventory.length > CAPACITY.total)
     throw new Error("武器保存の上限・IDが不正です");
   for (const w of weapons) {
     if (
@@ -361,6 +348,19 @@ export function validateProgress(s: ProgressSave) {
           (!p.levels[k] || s.unlocked.includes(k)),
       ) ||
       spent(p.levels) > s.points ||
+      (p.sets !== undefined &&
+        (!Array.isArray(p.sets) ||
+          p.sets.length > 3 ||
+          p.sets.some(
+            (set) =>
+              set !== null &&
+              (typeof set?.name !== "string" ||
+                [...set.name].length > 12 ||
+                !Array.isArray(set.ids) ||
+                set.ids.length !== 2 ||
+                set.ids.some((id) => typeof id !== "string" || !id) ||
+                set.ids[0] === set.ids[1]),
+          ))) ||
       p.equipped.length !== 2 ||
       new Set(p.equipped).size !== 2 ||
       p.equipped.some((id) => !s.inventory.some((w) => w.id === id)) ||

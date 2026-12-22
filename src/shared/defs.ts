@@ -74,6 +74,7 @@ export interface Weapon {
   // Incoming equipment must not be trusted to supply this value.
   appearanceTier?: 0 | 1 | 2 | 3 | 4;
   level?: number;
+  invested?: number;
   mods?: WeaponMods;
   id: string;
   kind: Kind;
