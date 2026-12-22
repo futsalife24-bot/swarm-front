@@ -212,7 +212,36 @@ export const soldier = (s: ProgressSave) =>
 export const spent = (levels: Record<Skill, number>) =>
   SKILLS.reduce((n, k) => n + COSTS[levels[k]], 0);
 export const weaponProtected = (s: ProgressSave, id: string) =>
-  s.locks.includes(id) || s.soldiers.some((p) => p.equipped.includes(id));
+  s.locks.includes(id) ||
+  s.soldiers.some(
+    (p) =>
+      p.equipped.includes(id) || p.sets?.some((set) => set?.ids.includes(id)),
+  );
+
+export function registerSet(
+  save: ProgressSave,
+  slot: number,
+  name = "セット" + (slot + 1),
+) {
+  if (!Number.isInteger(slot) || slot < 0 || slot > 2)
+    throw Error("セット番号が不正です");
+  const next = structuredClone(save);
+  const p = soldier(next);
+  const sets = (p.sets ??= [null, null, null]);
+  while (sets.length < slot) sets.push(null);
+  sets[slot] = { name, ids: [p.equipped[0], p.equipped[1]] };
+  return validateProgress(next);
+}
+
+export function equipSet(save: ProgressSave, slot: number) {
+  const next = structuredClone(save);
+  const p = soldier(next);
+  const set = p.sets?.[slot];
+  if (!set || !set.ids.every((id) => next.inventory.some((w) => w.id === id)))
+    throw Error("武器なし・再登録");
+  p.equipped = [...set.ids];
+  return validateProgress(next);
+}
 export const accessoryProtected = (s: ProgressSave, id: string) =>
   s.accessories.find((a) => a.id === id)?.locked ||
   s.soldiers.some((p) => p.accessory === id);

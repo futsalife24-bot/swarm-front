@@ -35,7 +35,14 @@ function project(s: ProgressSave): Save {
     pendingWeapons: structuredClone(s.pending),
     equipped: [...soldier(s).equipped],
     favorites: [...s.locks],
-    protectedWeapons: [...new Set(s.soldiers.flatMap((p) => p.equipped))],
+    protectedWeapons: [
+      ...new Set(
+        s.soldiers.flatMap((p) => [
+          ...p.equipped,
+          ...(p.sets ?? []).flatMap((set) => set?.ids ?? []),
+        ]),
+      ),
+    ],
     powder: s.powder,
     receipts: [...s.receipts],
   };
