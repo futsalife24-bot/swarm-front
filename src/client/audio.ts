@@ -103,8 +103,8 @@ const LEVELS: Record<string, number> = {
   revive: 0.35,
 };
 const BASE = `${import.meta.env.BASE_URL}assets/audio/se-v1/`;
+const SE_V2 = `${import.meta.env.BASE_URL}assets/audio/se-v2/`;
 const SELECTED = `${import.meta.env.BASE_URL}assets/audio/selected-v1/`;
-const ROCKET_FINAL = `${import.meta.env.BASE_URL}assets/audio/rocket-final-v1/`;
 const AR_HIT = `${import.meta.env.BASE_URL}assets/audio/ar-hit-v1/`;
 const isImpact = (type: string) =>
   type === "impact" ||
@@ -312,9 +312,9 @@ export class Sound {
                 ? `${import.meta.env.BASE_URL}${SOLDIER_PATH}${key.slice(6)}.wav`
                 : (key !== "impact" && isImpact(key)
                     ? AR_HIT
-                    : key === "rocketBurst"
-                      ? ROCKET_FINAL
-                      : ["rifle", "shotgun"].includes(key)
+                    : ["rifle", "rocket", "rocketBurst"].includes(key)
+                      ? SE_V2
+                      : key === "shotgun"
                         ? SELECTED
                         : BASE) +
                   key +
