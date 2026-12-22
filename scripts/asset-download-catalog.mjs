@@ -88,9 +88,9 @@ export function collectCurrentAssetPacks(root) {
       (key !== "impact" &&
       ["impactShell", "impactHard", "impactSoft"].includes(key)
         ? soundBase("AR_HIT")
-        : key === "rocketBurst"
-          ? soundBase("ROCKET_FINAL")
-          : ["rifle", "shotgun"].includes(key)
+        : ["rifle", "rocket", "rocketBurst"].includes(key)
+          ? soundBase("SE_V2")
+          : key === "shotgun"
             ? soundBase("SELECTED")
             : soundBase("BASE")) +
       key +
