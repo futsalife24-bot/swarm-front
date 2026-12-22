@@ -1,4 +1,5 @@
 import { frontAutomaticRequestId } from "./front-request-id";
+import { scheduleSurvivalBoss } from "./front-survival-boss";
 /** 更新前に一時停止保存された作戦専用。新規作戦では使用しない。 */
 /** 改装版の権威状態。候補・乱数・要求履歴は World に載せない。 */
 import { STARTERS, WEAPONS, stats, ENEMIES, type Weapon } from "./defs";
@@ -79,6 +80,7 @@ export interface FrontRun {
   resumeUntil: number;
   nextSpawnAt: number;
   spawnIndex: number;
+  survivalBossIndex?: number;
   pendingSpawns: { x: number; z: number; at: number; kinds: Enemy["kind"][] }[];
   pendingBoss: { x: number; z: number; at: number } | null;
   metrics: {
@@ -188,6 +190,7 @@ export function createFrontRun(options: FrontRunOptions, now = 0): FrontRun {
     resumeUntil: 0,
     nextSpawnAt: 0,
     spawnIndex: 0,
+    ...(mode === "survival" ? { survivalBossIndex: 0 } : {}),
     pendingSpawns: [],
     pendingBoss: null,
     metrics: {
@@ -479,11 +482,13 @@ export function stepFrontRun(
   }
   if (run.finalResupplyDone) spawnBoss(run);
   schedule(run);
+  const previousTime = w.time;
   step(
     w,
     inputs,
     Math.min(0.1, dt, (boundary ?? Infinity) - w.time, 540 - w.time),
   );
+  scheduleSurvivalBoss(run, previousTime);
   collectFrontXp(w);
   updateRights(run);
   run.metrics.maxEnemies = Math.max(run.metrics.maxEnemies, w.enemies.length);
