@@ -52,7 +52,8 @@ import "./gear-weapon-list.css";
 import "./sortie-hud-c4.css";
 import { mountTriage, dismantleReview } from "./weapon-triage-ui";
 import { isGrown, isHit } from "./weapon-triage";
-import { promoteWaiting } from "./progression-save";
+import { promoteWaiting, registerSet, equipSet } from "./progression-save";
+import { setButtons } from "./weapon-set-ui";
 import { openWeaponDetail } from "./weapon-detail";
 import { growthMarkup, bindGrowthUI, growthConfirmation } from "./growth-ui";
 import {
@@ -2776,8 +2777,20 @@ function gear() {
       })
       .join(
         "",
-      )}</div></section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? "通常ステージのクリアで解放されます。" : save.pending.length ? `整理待ち ${save.pending.length}丁（出撃できます）${save.pending.length >= 60 ? " 武器一覧でまとめて整理できます" : ""}` : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
+      )}</div>${setButtons(save)}</section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? "通常ステージのクリアで解放されます。" : save.pending.length ? `整理待ち ${save.pending.length}丁（出撃できます）${save.pending.length >= 60 ? " 武器一覧でまとめて整理できます" : ""}` : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
   );
+  ui.querySelectorAll<HTMLButtonElement>("[data-set-save]").forEach(button => {
+    const slot = Number(button.dataset.setSave);
+    const register = () => commit(registerSet(save, slot), gear);
+    button.onclick = () => {
+      if (p.sets?.[slot])
+        confirmAction("セットを上書き", `<p>セット${slot + 1}を今の装備に変更します。</p>`, register, "上書きする");
+      else register();
+    };
+  });
+  ui.querySelectorAll<HTMLButtonElement>("[data-set-load]").forEach(button => {
+    button.onclick = () => commit(equipSet(save, Number(button.dataset.setLoad)), gear);
+  });
   if (firstSupplyGearNotice) {
     firstSupplyGearNotice = false;
     const status = ui.querySelector(".gear-footer .status")!;
