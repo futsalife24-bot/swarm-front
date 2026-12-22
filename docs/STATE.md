@@ -2,7 +2,7 @@
 
 - 起点 5b38a5ba、codex/lobby-fflate-fallback-20261222。[展開処理](../src/client/lobby/gzip.ts)は標準APIがない場合だけthree同梱fflateを読み込む。[実資産テスト](../tests/lobby-gzip.test.ts)3件・全体2520件・型・ビルド成功。ChromeでAPI無効時のM1とヨスガ、通常時の横・縦を確認。
 - ロビーE2Eは6/9成功。協力入口・4人ロビー・準備状態の3件は起点でも失敗。詳細は bibi-bridge/outbox/swarm-lobby-mobile-ios-20261222-results-impl.md。本人判断までマージ・公開なし。
-- [PR #585](https://github.com/futsalife24-bot/swarm-front/pull/585) の監査差し戻し対応。Safari 16.4で対応した class static block が初期JSの読込を妨げるため、ES2022にSafari 16.3を追加し、全JSで6→0件。CSSの変換先は維持。Safari 16.3以前で初期JSを読め、DecompressionStream がない場合に代替展開が効く。対応下限は16.3。Chromeで両経路とソロ戦闘を確認。実機・再監査は未実施。
+- [PR #585](https://github.com/futsalife24-bot/swarm-front/pull/585) の監査差し戻し対応。Safari 16.4で対応した class static block が初期JSの読込を妨げるため、ES2022にSafari 16.3を追加し、全JSで6→0件。CSSの変換先は維持。Safari 16.3向けに初期JSを変換し、DecompressionStream がない場合に代替展開が効く。対応下限は16.3。Chromeで両経路とソロ戦闘を確認。実機未確認。再監査は条件付き合格。PR #583（ef49e55f）を取り込み。
 
 ## 2026-12-22　ロビーM1 v22 歩行・走行の見た目判定用
 
