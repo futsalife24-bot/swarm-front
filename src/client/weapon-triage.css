@@ -250,3 +250,38 @@ body #ui .pt-result > section {
     font-size: 11px;
   }
 }
+
+/* ソロ戦果では報酬説明の残り高に一覧を収め、件数と操作を一覧の外に保つ。 */
+body #ui .pt-result [data-result-triage] {
+  flex: 1;
+  container-type: size;
+}
+body #ui .pt-result .weapon-triage {
+  margin: 0;
+  padding: 0 4px;
+}
+body #ui .pt-result .weapon-triage .triage-list {
+  max-height: max(66px, 100cqh - 114px);
+}
+@container (min-width: 520px) {
+  body #ui .pt-result .weapon-triage[open] > summary {
+    float: left;
+    margin-right: 8px;
+    font-size: 13px;
+  }
+  body #ui .pt-result .weapon-triage .triage-list {
+    clear: both;
+    max-height: max(66px, 100cqh - 80px);
+  }
+}
+@media (max-height: 500px) {
+  body #ui .pt-result .survival-unlock-reward {
+    padding: 4px 8px;
+  }
+  .pt-result .survival-unlock-reward br {
+    display: none;
+  }
+  .pt-result .survival-unlock-reward strong {
+    margin-right: 8px;
+  }
+}

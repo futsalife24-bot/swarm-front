@@ -178,6 +178,19 @@ it("当たりは10以上が2項目。旧形式の端数も切り上げず装弾�
   expect(isHit({ ...old, power: 1.15 * 1.099999 })).toBe(false);
 });
 
+it("手持ちがNだけなら今回のSR同士を整理候補にせず、同等以上を所持する時だけ選ぶ", () => {
+  const s = freshProgress("normal");
+  const sr = weapon(1, 2), second = weapon(2, 2);
+  bank(s, [weapon(3), { ...weapon(6, 3), effect: "pierce" }, sr, second]);
+  const ids = new Set([sr.id, second.id]);
+  const reason = resultReasons(s, ids);
+  expect(reason(sr)).toBe("手持ちより上");
+  expect(reason(second)).toBe("手持ちより上");
+  bank(s, [weapon(4, 2), weapon(5)]);
+  expect(resultReasons(s, ids)(sr)).toBe("");
+  expect(resultReasons(s, ids)({ ...sr, rarity: 1 })).toBe("");
+});
+
 it("今回分だけの組合せは残し、比較は同種の装備を優先", () => {
   const s = freshProgress("normal"),
     a = weapon(1),

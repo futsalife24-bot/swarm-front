@@ -21,23 +21,21 @@ export const isGrown = (w: StoredWeapon) =>
 
 export function resultReasons(save: ProgressSave, ids: ReadonlySet<string>) {
   const key = (w: StoredWeapon) => w.kind + ":" + w.effect;
-  const other = new Set(
-    allWeapons(save)
-      .filter((w) => !ids.has(w.id))
-      .map(key),
-  );
-  return (w: StoredWeapon) =>
-    weaponProtected(save, w.id)
-      ? "保護"
-      : weaponTier(w) >= 3
-        ? "SSR以上"
-        : isHit(w)
-          ? "当たり"
-          : !other.has(key(w))
-            ? "初めての効果"
-            : isGrown(w)
-              ? "育成済み"
-              : "";
+  const bestTier = new Map<string, number>();
+  for (const w of allWeapons(save)) {
+    if (ids.has(w.id)) continue;
+    const k = key(w);
+    bestTier.set(k, Math.max(bestTier.get(k) ?? -1, weaponTier(w)));
+  }
+  return (w: StoredWeapon) => {
+    if (weaponProtected(save, w.id)) return "保護";
+    if (weaponTier(w) >= 3) return "SSR以上";
+    if (isHit(w)) return "当たり";
+    const best = bestTier.get(key(w));
+    if (best === undefined) return "初めての効果";
+    if (weaponTier(w) > best) return "手持ちより上";
+    return isGrown(w) ? "育成済み" : "";
+  };
 }
 
 export function comparisonTarget(w: StoredWeapon, save: ProgressSave) {

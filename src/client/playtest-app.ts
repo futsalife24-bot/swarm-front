@@ -50,7 +50,7 @@ import "../menu-theme.css";
 import "./playtest.css";
 import "./gear-weapon-list.css";
 import "./sortie-hud-c4.css";
-import { mountTriage, dismantleReview } from "./weapon-triage-ui";
+import { mountTriage, dismantleReview, TriageState } from "./weapon-triage-ui";
 import { isGrown, isHit } from "./weapon-triage";
 import { promoteWaiting, registerSet, equipSet } from "./progression-save";
 import { setButtons } from "./weapon-set-ui";
@@ -1147,7 +1147,7 @@ function announceUnlockStage(stage: number, first: boolean) {
     })
     .catch(clear);
 }
-function organizeRewards(items: StoredWeapon[]) {
+function organizeRewards(items: StoredWeapon[], state?: TriageState) {
   if (!items.length || save.result?.choice === "pending") return;
   const apply = (next: ProgressSave) => {
     persistCampaignProgress(next);
@@ -1165,7 +1165,7 @@ function organizeRewards(items: StoredWeapon[]) {
       if (before !== save) throw new SaveConflictError();
       return apply(dismantle(before, ids));
     },
-  });
+  }, state);
 }
 
 function result() {
@@ -1177,7 +1177,9 @@ function result() {
     `<div class="pt-result"><aside><div class="pt-summary"><span>${Math.floor(r.time)}秒</span><span>${r.kills}撃破</span>${resourceFrame("coins", r.coins * (r.choice === "ad" ? 2 : 1) + r.firstCoins, "gain")}${resourceFrame("powder", r.powder ?? 0, "gain")}</div><p>${stageLabel(r.stage)} ${r.difficulty === "normal" ? "通常" : "中難易度"}</p><p>${r.missions.map((v, i) => `${i + 1}${v ? "✓" : "○"}`).join("　")}</p>${r.first ? `<p>初達成 ${r.stage === 21 ? `${resourceFrame("coins", 500, "gain")}＋武器3個` : `${resourceFrame("points", 3, "gain")}${r.stage <= 4 && r.difficulty === "normal" ? resourceFrame("materials", 1, "gain") : ""}`}</p>` : ""}<button id="pt-result-retry" class="primary">装備変更・再出撃</button></aside><section><div data-result-triage></div></section></div>`,
     false,
   );
-  organizeRewards(r.weapons);
+  const triage = new TriageState();
+  triage.open = true;
+  organizeRewards(r.weapons, triage);
   if (r.win) {
     const estimate = r.supplyEstimate;
     const fixed = estimate
