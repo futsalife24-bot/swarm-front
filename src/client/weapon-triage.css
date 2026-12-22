@@ -73,7 +73,7 @@ body #ui .weapon-triage .triage-list .pt-identity small {
 .weapon-comparison th,
 .weapon-comparison td {
   padding: 6px;
-  border-bottom: 1px solid #8995a655;
+  border-bottom: 1px solid var(--field-button-edge);
 }
 @media (max-width: 700px) {
   body #ui .weapon-triage .triage-list .pt-weapon-row {
@@ -112,7 +112,7 @@ body #ui .weapon-triage .triage-tools {
   font-size: 14px;
 }
 body #ui .weapon-triage button[data-scrap] {
-  border-color: var(--field-danger, #de9180);
+  border-color: var(--field-amber);
 }
 
 .weapon-triage .triage-list {
