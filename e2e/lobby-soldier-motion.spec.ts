@@ -9,7 +9,7 @@ test.use({
 test("寄りのカメラでも屈伸・着座・起立を中断せず、自動で次の待機へ進む", async ({
   page,
 }) => {
-  // 等倍で起立まで171.6秒。低速描画ではフレーム間隔が50msに制限される。
+  // 等倍で起立まで147.6秒。低速描画ではフレーム間隔が50msに制限される。
   test.setTimeout(540000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -31,7 +31,6 @@ test("寄りのカメラでも屈伸・着座・起立を中断せず、自動�
   expect(Date.now() - start).toBeGreaterThan(52000);
   await motion("IdleAlive");
   await motion("IdleHandHipR");
-  await motion("IdleAlive");
   await motion("IdleLookAround");
   await motion("IdleAlive");
   await motion("SitDown");
@@ -40,6 +39,7 @@ test("寄りのカメラでも屈伸・着座・起立を中断せず、自動�
   await motion("StandUp");
   expect(Date.now() - seated).toBeGreaterThan(14000);
   await motion("IdleAlive");
+  await motion("BenchTrip");
   await expect(stage).not.toHaveClass(/no-3d/);
   expect(models).toEqual(["/assets/lobby/m1-v20b.glb.bin"]);
   expect(errors).toEqual([]);
