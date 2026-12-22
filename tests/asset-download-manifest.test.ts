@@ -112,6 +112,28 @@ describe("事前保存manifestの生成", () => {
     expect(main.sha256).toBe(digest(input.bundle[main.url].code));
     expect(JSON.stringify(input.bundle)).toBe(before);
   });
+  it("buildで生成された画像も画像専用パックに含める", () => {
+    const input = fixture();
+    input.packs.push({
+      id: "images",
+      label: "画像",
+      description: "画像だけ",
+      urls: [],
+    });
+    input.bundle["assets/pixelfx-123.png"] = {
+      type: "asset",
+      source: Buffer.from("generated image"),
+    };
+    const manifest = generateAssetDownloadManifest(input);
+    const images = manifest.packs.find((p: any) => p.id === "images")!;
+    expect(images.assets).toEqual([
+      {
+        url: "assets/pixelfx-123.png",
+        bytes: Buffer.byteLength("generated image"),
+        sha256: digest("generated image"),
+      },
+    ]);
+  });
   it("同一入力は同じrevisionで、同長の素材変更でもhash/revisionが変わる", () => {
     const input = fixture();
     const first = generateAssetDownloadManifest(input);
@@ -215,6 +237,7 @@ describe("事前保存manifestの生成", () => {
     expect(packs.map((p: any) => p.id)).toEqual([
       "app",
       "common",
+      "images",
       "map-0",
       "map-1",
       "map-2",
@@ -225,6 +248,21 @@ describe("事前保存manifestの生成", () => {
       "bgm",
       "movies",
     ]);
+    const images = packs.find((p: any) => p.id === "images")!.urls;
+    expect(
+      images.filter((url: string) => url.includes("/real34/")),
+    ).toHaveLength(102);
+    expect(images).toEqual(
+      expect.arrayContaining([
+        "rebuild/card-art/frame-normal-v1.webp",
+        "rebuild/card-art/frame-fusion-v1.webp",
+        "assets/lobby/sunset-far.webp",
+        "assets/buddy/portraits/oriha.webp",
+      ]),
+    );
+    expect(
+      images.every((url: string) => /\.(?:png|webp|jpe?g)$/.test(url)),
+    ).toBe(true);
     const common = packs.find((p: any) => p.id === "common")!.urls;
     expect(common).toEqual(
       expect.arrayContaining([
@@ -315,6 +353,7 @@ describe("事前保存manifestの生成", () => {
       ),
     ).toBe(false);
     expect(packs.filter((p: any) => p.optional).map((p: any) => p.id)).toEqual([
+      "images",
       "bgm",
       "movies",
     ]);

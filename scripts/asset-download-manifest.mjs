@@ -145,6 +145,9 @@ export function generateAssetDownloadManifest({
             throw new Error(`Bundle/public URL collision: ${url}`);
           assets.set(url, row);
         }
+      if (id === "images")
+        for (const [url, row] of shell)
+          if (/\.(?:png|webp|jpe?g)$/i.test(url)) assets.set(url, row);
     }
     return {
       id,
