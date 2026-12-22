@@ -14,6 +14,11 @@ import {
   validWeapon,
   type Kind,
 } from "../src/shared/defs";
+import {
+  bank,
+  freshProgress,
+  validateProgress,
+} from "../src/client/progression-save";
 import { MAGAZINES, CAPACITY, makeWeapon } from "../src/shared/progression";
 import { prepareState } from "../src/shared/state-wire";
 import {
@@ -612,10 +617,18 @@ describe("weapon families", () => {
     expect(bytes).toBeLessThan(45000);
   });
 
-  it("caps the armoury per family, not per weapon", () => {
-    // Six families at the per-family cap must still fit inside the total.
-    expect(FAMILIES.length * CAPACITY.perKind).toBeLessThanOrEqual(
-      CAPACITY.total,
+  it("stores 160 weapons of the same kind and queues the next", () => {
+    const save = freshProgress("normal");
+    const first = save.inventory[0];
+    save.inventory = [];
+    bank(
+      save,
+      Array.from({ length: 161 }, (_, i) => ({ ...first, id: String(i) })),
     );
+    save.soldiers[0].equipped = ["0", "1"];
+    expect(
+      validateProgress(JSON.parse(JSON.stringify(save))).inventory,
+    ).toHaveLength(CAPACITY.total);
+    expect(save.pending.map((w) => w.id)).toEqual(["160"]);
   });
 });

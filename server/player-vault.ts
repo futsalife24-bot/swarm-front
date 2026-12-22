@@ -273,14 +273,10 @@ export async function playerVault(
         409,
       );
     if (
-      (state.save.pending as unknown[]).length ||
       (state.save.result as { choice?: string } | undefined)?.choice ===
-        "pending"
+      "pending"
     )
-      return cloudReply(
-        { error: "戦果の受取りと武器庫の整理を完了してください" },
-        409,
-      );
+      return cloudReply({ error: "戦果の受取りを完了してください" }, 409);
     const rng = () =>
       crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
     const granted = beginDefense(

@@ -16,6 +16,7 @@ import {
   initializeProgress,
   loadProgress,
   persistProgress,
+  promoteWaiting,
   soldier,
   validateProgress,
   type ProgressSave,
@@ -47,7 +48,7 @@ export function loadSharedCoopSave(
 ): Save {
   const s =
     loadProgress("normal", storage) ?? initializeProgress("normal", storage);
-  const projected = project(s);
+  const projected = project(promoteWaiting(s, storage));
   baselines.set(projected.sharedRevision!, fingerprint(projected));
   return projected;
 }

@@ -1,5 +1,5 @@
-import { WEAPONS, EFFECT_POOLS, familyOf, type Kind } from "../shared/defs";
-import { CAPACITY, weaponTier, type StoredWeapon } from "../shared/progression";
+import { WEAPONS, EFFECT_POOLS, type Kind } from "../shared/defs";
+import { weaponTier, type StoredWeapon } from "../shared/progression";
 import {
   weaponLevel,
   weaponModLimit,
@@ -76,11 +76,6 @@ export function convertWeapon(s: ProgressSave, id: string, target: Kind) {
   // Stage counts, quality, rolls and identity survive. Unsupported speed stages
   // remain dormant so cycling kinds never refunds or creates growth.
   if (!EFFECT_POOLS[target].includes(w.effect)) w.effect = "none";
-  if (
-    n.inventory.filter((item) => familyOf(item.kind) === familyOf(target))
-      .length > CAPACITY.perKind
-  )
-    throw Error("変換先の系統が所持上限です。武器を整理してください。");
   n.powder -= cost;
   validateProgress(n);
   return n;

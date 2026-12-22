@@ -45,7 +45,7 @@ import {
   type AccessoryKind,
   type Difficulty,
 } from "../shared/progression";
-import { WEAPONS, familyOf, validWeapon, type Kind } from "../shared/defs";
+import { WEAPONS, validWeapon, type Kind } from "../shared/defs";
 import { parseSave, fresh, SAVE_KEY, type Save } from "./save";
 export type SaveMode = "normal" | "test";
 export const legacyProgressKey = "swarm-front-progression-v2-normal";
@@ -623,7 +623,7 @@ export function initializeProgress(
 ) {
   if (mode === "normal") {
     const existing = migrateSharedArmory(storage);
-    if (existing) return existing;
+    if (existing) return promoteWaiting(existing, storage);
     const created = freshProgress(mode);
     const oldFront = readFrontProgress(storage);
     if (oldFront.error) throw new Error(oldFront.error);
@@ -639,7 +639,7 @@ export function initializeProgress(
   return s;
 }
 export function canSortie(s: ProgressSave, stage: number, d: Difficulty) {
-  if (s.pending.length || s.result?.choice === "pending") return false;
+  if (s.result?.choice === "pending") return false;
   if (!validSoloStage(stage)) return false;
   if (s.mode === "test") return true;
   if (d === "medium") return !!s.missions[missionKey(stage, "normal")]?.[0];
@@ -650,12 +650,7 @@ export function bank(s: ProgressSave, items: StoredWeapon[]) {
   for (const w of items) {
     if (ids.has(w.id)) continue;
     ids.add(w.id);
-    if (
-      s.inventory.length < CAPACITY.total &&
-      s.inventory.filter((a) => familyOf(a.kind) === familyOf(w.kind)).length <
-        CAPACITY.perKind
-    )
-      s.inventory.push(w);
+    if (s.inventory.length < CAPACITY.total) s.inventory.push(w);
     else s.pending.push(w);
   }
   s.weaponReceipts = weaponReceiptSnapshot(s);
@@ -667,12 +662,28 @@ export function refill(s: ProgressSave) {
       a.acquired - b.acquired,
   );
   s.pending = [];
-  for (const w of waiting) bank(s, [w]);
+  bank(s, waiting);
+}
+
+export function promoteWaiting(
+  s: ProgressSave,
+  storage: Pick<Storage, "getItem" | "setItem">,
+) {
+  if (!s.pending.length || s.inventory.length >= CAPACITY.total) return s;
+  const next = structuredClone(s);
+  refill(next);
+  persistProgress(next, storage);
+  return next;
 }
 export function dismantle(s: ProgressSave, ids: string[]) {
   const n = structuredClone(s),
     unique = new Set(ids),
     items = allWeapons(n).filter((w) => unique.has(w.id));
+  if (
+    s.result?.choice === "pending" &&
+    s.result.weapons.some((w) => unique.has(w.id))
+  )
+    throw new Error("戦果の受取りを確定してから解体してください");
   if (
     items.length !== unique.size ||
     items.some((w) => weaponProtected(n, w.id))

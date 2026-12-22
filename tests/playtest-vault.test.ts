@@ -8,7 +8,7 @@ import {
   vaultSupplyGrant,
   AUTHENTICATED_DAILY_CAP,
 } from "../server/player-vault";
-import { freshProgress } from "../src/client/progression-save";
+import { freshProgress, grantResult } from "../src/client/progression-save";
 import { collectDefense, settleDefense } from "../src/shared/daily-rewards";
 import { rollWeapon } from "../src/shared/progression";
 const token = "a".repeat(64),
@@ -534,3 +534,40 @@ describe("player vault", () => {
     expect((f.values.get("vault") as any).supplyGrant).toBe("cloud");
   });
 });
+it.each([false, true])(
+  "整理待ちでも防衛開始を許可し、受取り未確定だけ止める（未確定 %s）",
+  async (pending) => {
+    const f = fixture(),
+      s = freshProgress("normal");
+    s.pending.push({ ...s.inventory[0], id: "waiting-daily" });
+    const save = pending
+      ? grantResult(
+          s,
+          {
+            run: "unclaimed-defense",
+            stage: 1,
+            difficulty: "normal",
+            win: true,
+            time: 60,
+            kills: 10,
+            missions: [true, false, false],
+            weapons: [],
+            collected: 0,
+          },
+          () => 0.4,
+        )
+      : s;
+    expect((await f.initialize(save)).status).toBe(200);
+    const response = await playerVault(
+      f.request("daily", {
+        run: "daily-weapon-pending-001",
+        day: "2026-09-17",
+        version: 1,
+      }),
+      f.storage,
+      false,
+      now,
+    );
+    expect(response.status).toBe(pending ? 409 : 200);
+  },
+);
