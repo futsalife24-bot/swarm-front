@@ -4,6 +4,28 @@
 - 1920×1080のマゼンタ確認画、本来色の台座寄り（UI表示／非表示）、通常カメラの全景を `C:/Users/futsa/bibi-bridge/outbox/swarm-pole-base-impl-20261222/` に保存。寸法と検証記録は同階層の `swarm-pole-base-impl-20261222-results-impl.md`。
 - 型・構文・ビルド・差分検査は成功。全体Vitestは2,517件中2件が30秒時間切れ、該当2ファイルの再試験41件は全て成功。ロビーE2Eは2件未通過（4人操作の時間切れ／サーバーのステージ値未取得）。原因未特定。次は本人の見た目判定とE2E原因確認。スマホ実機・他時間帯は未確認。
 
+## 2026-12-22　ロビーM1 v23の外出周期・自動カメラを本番公開
+
+- [PR #586](https://github.com/futsalife24-bot/swarm-front/pull/586) は独立監査の条件を満たし通常マージ。窓口で動画確認済み。4動作を毎分0.517回以内に保ち24秒の待機を切らずに済む一巡468.633秒を採用。最終 a7ab3b61 の型検査・ビルド、公開元 fc506a14b6cdd0cd2fe9e88b75467c218bb2508a の公開ビルド・本番設定ドライラン成功。
+- 16:02 JSTに既存WorkerのVersion da576b53-1d87-41b0-847c-31f9fe4591b5 が100%配信。[本番ロビー](https://swarm-front.melosalife-24.workers.dev/lobby)・入口・healthは200。HTML2件、JS6件、M1のSHA-256一致。動作順とクリップからベンチ171.600秒・柵346.367秒を再計算し、4秒の補正を照合。PC Chromeで兵士・ヨスガ・左右メニューを確認、ページ例外0。本番での柵到達までの実時間観察とスマホ実機は未確認。記録 D:/bibi-bridge/work/lobby-v23-deck-motion-20261222/fix-20261222/merge-out/done.md。
+
+## 2026-12-22　ロビーM1 v23 外出周期・自動カメラ修正（独立監査待ち）
+
+- [PR #586](https://github.com/futsalife24-bot/swarm-front/pull/586) feat/lobby-deck-v23-20261222。外出開始はベンチ171.600秒、柵346.367秒。4動作で毎分0.517回以下を守るため一巡468.633秒、自然待機61.46%。外出時は自動カメラを4秒かけて引き、帰還後に戻す。前回の構図保留は下記の初版時点の記録。
+- 対象55件、型、ビルド、M1照合、ロビーE2E 6件、全体2517件成功。接触・経路は前回と一致。広角・寄りと横画面で全身を確認。D:/bibi-bridge/work/lobby-v23-deck-motion-20261222/fix-20261222/out/ に写真・動画・計測記録。マージ・公開は別工程。
+
+## 2026-12-22　ロビーM1 v23 ベンチ・柵への往復（見た目判定待ち）
+
+- [PR #586](https://github.com/futsalife24-bot/swarm-front/pull/586) ／ feat/lobby-deck-v23-20261222。起点 5b38a5ba、実装 be768fdf。従来の232.1秒を先頭に保ち、S1への着座と笠木への右手支持を一巡684.633秒に各1回。自然立ち待機73.62%。元の椅子は固定、影と操作位置は追従。
+- 60Hz検証は node scripts/check-lobby-deck-trip.mjs。型・対象25件・ビルド・配信原本照合・全体2517件に成功。開発サーバーのE2Eは3件時間切れ、ビルド済みChromeで同じ6件が成功。D:/bibi-bridge/work/lobby-v23-deck-motion-20261222/out/ に動画3本、通常構図、経路、接触実測とログ。
+- CAM-Bで左右のメニューに重なる時間がある。カメラ・UIはそのまま。本人の見た目判定と独立監査後にマージ・公開を別途判断する。
+
+## 2026-12-22　GLB 9件の切り替えを本番公開（PR #583）
+
+- [PR #583](https://github.com/futsalife24-bot/swarm-front/pull/583) を独立監査2の条件付き合格に従って通常マージ。切り替えの元コミット `a7cdadcd`、公開ソース `ef49e55fc053d2d4c473a384d258801c9c5d01ec`。マージ時のPR先端一致、mainとの変更ファイル重複0、マージ後build成功を確認した。
+- 既存 `swarm-front` Workerへ公開し、Version `7abea656-a072-427d-bf2d-cf616eb83ee9` の100%配信を確認。入口とhealthはHTTP 200。新GLB 9件は本番取得でサイズ・SHA-256が準備表と一致し、旧9件もHTTP 200。配信HTML/JSは公開用buildとSHA一致。PCヘッドレスChromeでタイトル、出撃準備、生存戦の兵士を撮影し、ページ例外0。詳細は `C:/Users/futsa/bibi-bridge/outbox/swarm-glb-swap-20261222-results-publish.md`、画像は `D:/bibi-bridge/work/swarm-glb-swap-20261222/prod-shots/`。
+- BUDDYとマップ3の本番ゲーム画面への通し到達、スマホ実機、FPS、初表示比較、保存済み端末の更新は未確認。BUDDY7体とマップ3の部品表示は公開前の独立監査で合格。本番で異常が判明した場合は切り替えコミット `a7cdadcd` のみrevertする判断が必要で、今回revertはしていない。
+
 ## 2026-12-22　ロビーM1 v22 歩行・走行の見た目判定用
 
 - [変更と再生成](lobby-gait-v22.md)。起点 e0afa8a2、feat/lobby-m1-gait-v22-20261222。6本の54出力だけを変更し、骨盤の左右幅と走行の歩隔、遊脚、胸郭を調整。Fableの差し戻しを受け、首で頭の追加回旋を打ち消し、走行骨盤の上下限を平滑化。開始・停止4本の正面・側面比較と残差・接地時刻は out/review.html と out/done.md に収録。通常の待機列で自動再生しない。徘徊、戦闘、F1、デッキの変更なし。
