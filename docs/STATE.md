@@ -1,3 +1,8 @@
+## 2026-12-22　ロビーのgzip展開互換対応（PR審査待ち）
+
+- 起点 5b38a5ba、codex/lobby-fflate-fallback-20261222。[展開処理](../src/client/lobby/gzip.ts)は標準APIがない場合だけthree同梱fflateを読み込む。[実資産テスト](../tests/lobby-gzip.test.ts)3件・全体2520件・型・ビルド成功。ChromeでAPI無効時のM1とヨスガ、通常時の横・縦を確認。
+- ロビーE2Eは6/9成功。協力入口・4人ロビー・準備状態の3件は起点でも失敗。詳細は bibi-bridge/outbox/swarm-lobby-mobile-ios-20261222-results-impl.md。旧iOSを含む実機・独立監査は未実施。本人判断までマージ・公開なし。
+
 ## 2026-12-22　ロビーM1 v22 歩行・走行の見た目判定用
 
 - [変更と再生成](lobby-gait-v22.md)。起点 e0afa8a2、feat/lobby-m1-gait-v22-20261222。6本の54出力だけを変更し、骨盤の左右幅と走行の歩隔、遊脚、胸郭を調整。Fableの差し戻しを受け、首で頭の追加回旋を打ち消し、走行骨盤の上下限を平滑化。開始・停止4本の正面・側面比較と残差・接地時刻は out/review.html と out/done.md に収録。通常の待機列で自動再生しない。徘徊、戦闘、F1、デッキの変更なし。

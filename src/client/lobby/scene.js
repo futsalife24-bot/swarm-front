@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
+import { decompressLobbyGzip } from "./gzip";
 import { buildDeck, deck } from "./deck.js";
 import { cushion, fitting, lampMaps, screenGlass } from "./deckFinishes.js";
 import "./fonts.css";
@@ -143,8 +144,7 @@ async function loadCast(loader, file) {
   if (!file.endsWith(".glb.bin")) return loader.loadAsync(url);
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error("兵士の読み込み失敗: " + response.status);
-  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-  return loader.parseAsync(await new Response(stream).arrayBuffer(), "");
+  return loader.parseAsync(await decompressLobbyGzip(response.body), "");
 }
 
 /* 背景テーマ対応表：時間帯と画風のテーマごとに、遠層（far＝

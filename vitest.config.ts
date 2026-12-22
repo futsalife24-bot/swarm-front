@@ -73,6 +73,7 @@ export default defineConfig({
       "tests/media-playback.test.ts",
       "tests/media-dialog.test.ts",
       "tests/asset-download.test.ts",
+      "tests/lobby-gzip.test.ts",
       "tests/asset-download-manifest.test.ts",
       "tests/first-launch-download.test.ts",
       "tests/first-play-check.test.ts",
