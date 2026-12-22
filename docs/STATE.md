@@ -1,3 +1,8 @@
+## 2026-12-22　ロビーポール台座A案をマージ・本番公開（PR #584）
+
+- 本人の見た目OK・公開承認を受け、競合した `docs/STATE.md` は両記録を保存して統合。`scene.js` はmain側変更と自動統合し、追加の造形変更なし。最終PR HEAD `e233899c`、通常マージ `597b1f73`。独立監査の条件付き合格に対するE2E切り分けでは、起点mainとPRが同一設定・同一specでともに0/2成功・2/2失敗。差分由来ではないがE2E合格ではない。
+- 最終HEADで型・構文、対象Vitest 6件、既往時間切れ2ファイルの単独再試験41件が成功。全体Vitestは1回実行したが約10分で集計が出ず停止したため合格扱いしない。マージ後の `npm run build` と `npm run server:build:production` は成功。既存Worker Version `cf9ebeca-5b43-4b20-b1c7-8acb9e94d541` が100%配信。
+- 本番の `/`・`/front.html`・`/api/health` はHTTP 200。配信JS 2件はビルド品とSHA-256一致。PC headless Chromeでロビー全景・右側のポール台座を撮影し、pageerror・console errorは各0件。遠景のためボルト細部、スマホ実機・低端末・長時間動作は未確認。画像と詳細記録は `C:/Users/futsa/bibi-bridge/outbox/swarm-pole-publish-20261222-results-publish.md`。
 ## 2026-12-22　ロビーポール台座A案、PR #584で見た目判定待ち
 
 - 本人指示「推奨で進めて」により、[PR #584](https://github.com/futsalife24-bot/swarm-front/pull/584) で暗色金属フランジ、6本ボルト、ティール細縁、支柱の縦ヘアライン、コンソール横棒の暗色化と脚貫通修正を実装。起点mainは `5b38a5ba`、実装commitは `c4af087b`。マージ・公開なし。
