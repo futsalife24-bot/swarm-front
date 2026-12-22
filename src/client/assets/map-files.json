@@ -1,4 +1,12 @@
 {
+  "map": [
+    "assets/maps/map_0_v1.glb",
+    "assets/maps/map_1_v1.glb",
+    "assets/maps/map_2_v1.glb",
+    "assets/maps/map_3_v2.glb",
+    "assets/maps/map_4_v1.glb",
+    "assets/maps/map_5_v1.glb"
+  ],
   "distant": [
     "assets/maps/distant_0_v2.glb",
     "assets/maps/distant_1_v1.glb",
