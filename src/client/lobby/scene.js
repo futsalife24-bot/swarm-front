@@ -114,20 +114,14 @@ var SOLDIER_POS = [
   { x: 0.48, z: 0.28, ry: -0.9, hitR: 0.34, hitH: 0.85, shadowR: 0.34 },
 ];
 const MODEL_FILES = ["assets/lobby/m1-v20b.glb.bin", "assets/lobby/yosuga.glb"];
-// 大きな動作の前後に、呼吸と小さな視線移動だけの24秒を挟む。
-// 座っている16秒間のうち、左右を大きく見回すのは一度だけ。
+// 最初の約36秒で腰に手・屈伸・見回し・着座から起立までを見せる。
+// クリップは等倍で最後まで再生し、長い外出の間にも短い動作を挟む。
 const SOLDIER_SEQUENCE = [
-  "IdleAlive", "IdleContraL",
-  "IdleAlive", "Squat",
-  "IdleAlive", "IdleHandHipR",
-  "IdleLookAround",
-  "IdleAlive", "SitDown", "SitQuiet", "SitQuiet", "SitIdle", "SitQuiet", "StandUp",
-  "IdleAlive", "BenchTrip",
-  "IdleAlive", "IdleContraR",
-  "IdleAlive", "IdleHandHipL",
-  // 24秒の自然待機を一巡に計12回。次周の冒頭も待機から始まる。
-  "IdleAlive", "IdleAlive", "RailTrip",
-  "IdleAlive", "IdleAlive", "IdleAlive",
+  "IdleHandHipR", "Squat", "IdleLookAround",
+  "SitDown", "SitQuiet", "SitIdle", "StandUp",
+  "IdleContraL", "Stretch", "BenchTrip",
+  "IdleHandHipL", "IdleContraR", "Squat", "IdleHandHipR", "IdleLookAround",
+  "RailTrip", "IdleContraL", "IdleHandHipL", "IdleAlive",
 ].map((name) => "Lobby_" + name);
 
 // 元の着座待機と同じ尺と端点を保ち、首と頭の回転幅だけを抑える。
@@ -1681,7 +1675,7 @@ function initScene3D() {
           idle.time = 0.83 % idle.getClip().duration;
         } else {
           stage.dataset.soldier = "m1";
-          playSoldierMotion(u, 0);
+          playSoldierMotion(u, reduced ? SOLDIER_SEQUENCE.indexOf("Lobby_IdleAlive") : 0);
         }
         u.mixer.update(0);
         nearGroup.add(g);
