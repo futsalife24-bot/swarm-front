@@ -1,3 +1,10 @@
+## 2026-12-23　ロビー待機240秒と武器SE3点を本番公開（PR #594・#596）
+
+- [PR #594](https://github.com/futsalife24-bot/swarm-front/pull/594) は `e37e67a5`、[PR #596](https://github.com/futsalife24-bot/swarm-front/pull/596) は `b6cd2fdb` に通常マージ。公開元main `b6cd2fdb77b64dcf9f7edaac30990f9df1aa61f8` から既存 `swarm-front` Workerへ画面とサーバーを同時公開。Version `d5b91a4c-4193-4c14-8889-6cd4de675efb` が100%配信。
+- ロビー兵士は待機動作を増やし、一巡240.533秒。SEはライフルD、ロケット発射B、爆発Bを採用し、ショットガンは現行維持。撃破音、音量LEVELS、再生制御は変更なし。採用素材の出典は [SE採用記録](SE-ADOPT-20261222.md)。
+- 事前検証はロビーE2E 2/2、型、ビルド、全体238ファイル2,543件が成功。音声関連のdev endpointテスト1件は統合版と起点mainの単体再実測でともにHTTP 500、全体実行では再現せず。本番の `/`・`/front.html`・`/api/health` はHTTP 200、配信JS32/32件と採用WAV3/3件のSHA-256が一致。隔離Chrome 879×400でロビー表示と姿勢変化を確認。ロビー単独読み込みのコンソールエラー・ページ例外は0件。入口からロビーへの自動遷移ではChromeの `beforeunload` 警告1件を記録。
+- スマホ実機、ライフル長尺化の実機耳確認、実戦でのSE重なりの聴感は未確認。詳細と静止画は `C:/Users/futsa/bibi-bridge/outbox/swarm-merge-594-596-20261223-results-resume.md` を参照。
+
 ## 2026-12-23　生存戦5分ごとの大型ボス・ヴァリアブル基本連射0.8倍を本番公開（PR #593）
 
 - [PR #593](https://github.com/futsalife24-bot/swarm-front/pull/593) は修正後の独立再監査で合格。先端 `9dedf820` を通常マージし、公開元mainは `f5a1ba80a4ec0904ab316f045a2995ca5d6a734e`。生存戦の5分ごとの大型ボスとヴァリアブルの基本連射0.8倍を既存 `swarm-front` Workerへ公開した。
