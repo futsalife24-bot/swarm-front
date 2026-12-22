@@ -119,14 +119,14 @@ const SOLDIER_SEQUENCE = [
   "IdleAlive", "IdleContraL",
   "IdleAlive", "Squat",
   "IdleAlive", "IdleHandHipR",
-  "IdleAlive", "IdleLookAround",
+  "IdleLookAround",
   "IdleAlive", "SitDown", "SitQuiet", "SitQuiet", "SitIdle", "SitQuiet", "StandUp",
+  "IdleAlive", "BenchTrip",
   "IdleAlive", "IdleContraR",
   "IdleAlive", "IdleHandHipL",
-  // 最初の232.1秒を維持し、外出の前後にも自然待機を置く。
-  ...Array(4).fill("IdleAlive"), "BenchTrip",
-  ...Array(6).fill("IdleAlive"), "RailTrip",
-  ...Array(4).fill("IdleAlive"),
+  // 24秒の自然待機を一巡に計12回。次周の冒頭も待機から始まる。
+  "IdleAlive", "IdleAlive", "RailTrip",
+  "IdleAlive", "IdleAlive", "IdleAlive",
 ].map((name) => "Lobby_" + name);
 
 // 元の着座待機と同じ尺と端点を保ち、首と頭の回転幅だけを抑える。
@@ -403,6 +403,8 @@ function initScene3D() {
            復帰待ち 5秒を新たに数える。 */
   var camMode = reduced ? "MANUAL" : "AUTO";
   var holdElapsed = 0;
+  var tripBlend = 0, tripLookX = 0;
+  const tripLook = new THREE.Vector3();
   var holdRemaining = CAM_SHOTS["CAM-A"].holdSec;
   var poseFrozen = 0;
   var cutPhase = "steady"; /* 'steady' | 'pre' | 'post' */
@@ -2156,7 +2158,12 @@ function initScene3D() {
       }
       /* AUTO：保持の進行とカット（直前 0.25秒ボケ → カット → 0.35秒で復帰） */
       if (camMode === "AUTO" && !panReturn) {
-        holdElapsed += dtCam;
+        // 外出時は進行中のカットだけ終え、同じショットから引いて戻す。
+        // HOLD中は補正もその場で止め、再開時に現在位置へ追いつく。
+        const follow = units[0]?.trip && cutPhase === "steady";
+        tripBlend = THREE.MathUtils.clamp(tripBlend + (follow ? 1 : -1) * dtCam / 4, 0, 1);
+        tripLookX += (unitPos[0].x - tripLookX) * (1 - Math.exp(-dtCam * 2));
+        if (!follow && !tripBlend) holdElapsed += dtCam;
         var shNow = CAM_SHOTS[currentShotId];
         if (cutPhase === "steady") {
           if (
@@ -2216,7 +2223,13 @@ function initScene3D() {
     camera.position.copy(camPosNow);
     var rollRad = (shDef.rollDeg * poseP * Math.PI) / 180;
     camera.up.set(Math.sin(rollRad), Math.cos(rollRad), 0);
-    camera.lookAt(bl2);
+    if (camMode === "MANUAL") tripBlend = 0;
+    const weight = easeSine(tripBlend);
+    const close = currentShotId === "CAM-B";
+    camera.position.z += weight * (close ? 2.5 : 1);
+    tripLook.copy(bl2);
+    tripLook.x += (tripLookX - bl2.x) * weight * (close ? 0.78 : 0.6);
+    camera.lookAt(tripLook);
     BASE_POS.copy(bp2);
     BASE_LOOK.copy(bl2);
     var ease = 1 - Math.exp(-dt * 11);
