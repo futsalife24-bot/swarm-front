@@ -221,15 +221,16 @@ it("retains rewards through pending choice and reload; notifications cannot rero
     ),
   ).toThrow("追加報酬は現在利用できません");
 });
-it("overflow blocks sortie, all registered gear/locks survive, refill prioritizes locks without reordering acquisition", () => {
+it("overflow beyond 160 allows sortie, all registered gear/locks survive, refill prioritizes locks without reordering acquisition", () => {
   let s = freshProgress("normal");
   bank(
     s,
-    Array.from({ length: 20 }, (_, i) => weapon(`extra-${i + 10}`)),
+    Array.from({ length: 165 - s.inventory.length }, (_, i) => weapon(`extra-${i + 10}`)),
   );
-  expect(s.inventory.filter((w) => w.kind === "rifle")).toHaveLength(16);
+  expect(s.inventory).toHaveLength(160);
+  expect(s.inventory.filter((w) => w.kind === "rifle")).toHaveLength(158);
   expect(s.pending).toHaveLength(5);
-  expect(canSortie(s, 1, "normal")).toBe(false);
+  expect(canSortie(s, 1, "normal")).toBe(true);
   s.locks.push(s.pending[4].id);
   const locked = s.pending[4].id,
     other = s.inventory[3].id;

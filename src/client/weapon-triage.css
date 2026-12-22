@@ -1,0 +1,287 @@
+.weapon-triage {
+  color: inherit;
+  text-align: left;
+  padding: 6px;
+  min-width: 0;
+}
+.weapon-triage summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 6px;
+}
+.triage-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.triage-tools button,
+.weapon-comparison button,
+.weapon-triage .pt-identity button:last-child {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 13px;
+}
+.triage-tools [aria-pressed="true"],
+.weapon-comparison [aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.triage-list {
+  max-height: min(32dvh, 320px);
+  overflow: auto;
+}
+body #ui .weapon-triage .triage-list .gear-weapon-list {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+body #ui .weapon-triage .triage-list .pt-weapon-row {
+  display: grid;
+  grid-template-columns: minmax(310px, 1fr) minmax(316px, 1.15fr) 44px;
+  align-items: center;
+  min-height: 42px;
+}
+body #ui .weapon-triage .triage-list .pt-identity {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  width: auto;
+}
+body #ui .weapon-triage .triage-list .pt-identity [data-detail] {
+  flex: 1;
+  min-width: 0;
+}
+body #ui .weapon-triage .triage-list .pt-identity small {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.weapon-triage [data-check] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.weapon-comparison table {
+  width: 100%;
+  margin-top: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.weapon-comparison th,
+.weapon-comparison td {
+  padding: 6px;
+  border-bottom: 1px solid var(--field-button-edge);
+}
+@media (max-width: 700px) {
+  body #ui .weapon-triage .triage-list .pt-weapon-row {
+    grid-template-columns: minmax(0, 1fr) 40px;
+  }
+  body #ui .weapon-triage .triage-list .pt-stat-scroll {
+    display: none;
+  }
+  body #ui .weapon-triage .triage-list .gear-level {
+    display: none;
+  }
+}
+
+body #ui .weapon-triage .pt-identity > button:last-child {
+  flex: none;
+  width: auto;
+  padding: 4px 8px;
+  min-height: 30px;
+  align-items: center;
+}
+body #ui .weapon-triage .triage-list .pt-weapon-row.pt-weapon-head {
+  height: 22px;
+  min-height: 22px;
+}
+body #ui .weapon-triage .pt-identity > small {
+  flex: none;
+}
+body #ui .weapon-triage .pt-identity > [data-detail] {
+  overflow: hidden;
+}
+body #ui .weapon-triage .pt-stat-scroll {
+  min-width: 0;
+  overflow: auto;
+}
+body #ui .weapon-triage .triage-tools {
+  font-size: 14px;
+}
+body #ui .weapon-triage button[data-scrap] {
+  border-color: var(--field-amber);
+}
+
+.weapon-triage .triage-list {
+  scroll-padding-top: 24px;
+}
+@media (max-height: 450px) {
+  .menu-dialog .weapon-comparison th,
+  .menu-dialog .weapon-comparison td {
+    padding: 3px;
+  }
+  .menu-dialog .weapon-comparison table {
+    margin-top: 6px;
+  }
+}
+
+.weapon-sets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+body #ui .weapon-sets button {
+  width: 100%;
+  min-height: 28px;
+  height: auto;
+  padding: 3px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: normal;
+}
+body #ui .weapon-sets [aria-pressed="true"] {
+  color: var(--field-amber);
+}
+.coop-triage, [data-result-triage] {
+  min-height: 0;
+  overflow: auto;
+}
+
+body #ui .armory .armory-list .armory-row {
+  height: 44px;
+  min-height: 44px;
+}
+@media (max-width: 740px) {
+  body #ui .armory .armory-list :is(.armory-row, .armory-list-head) {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) 48px 39px 25px 33px 29px 26px;
+    gap: 2px;
+    padding-inline: 2px;
+  }
+}
+
+body #ui .coop-triage .pt-weapon-row {
+  border-bottom: 1px solid var(--field-button-edge);
+}
+body #ui .coop-triage .gear-lock-icon {
+  width: 22px;
+  height: 22px;
+}
+body #ui .coop-triage :is([data-detail], [data-lock]) {
+  padding: 2px;
+  min-height: 30px;
+  height: 32px;
+  font-size: 11px;
+}
+body #ui .coop-triage [data-lock] {
+  width: 32px;
+}
+body #ui .coop-triage .pt-stat-inner {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(5, 1fr);
+  font-size: 11px;
+  text-align: center;
+}
+body #ui .coop-triage .pt-weapon-head {
+  font-size: 11px;
+}
+body #ui :is(.coop-triage, .pt-result) .weapon-triage .triage-list .pt-weapon-row {
+  width: 100%;
+  grid-template-columns: minmax(205px, 1fr) minmax(245px, 1.15fr) 34px;
+}
+body #ui :is(.coop-triage, .pt-result) .weapon-triage .pt-stat-inner {
+  min-width: 0;
+  grid-template-columns: 1.4fr 1.2fr .7fr 1fr 1fr .8fr;
+  column-gap: 1px;
+}
+body #ui :is(.coop-triage, .pt-result) .weapon-triage .pt-stat-inner > span {
+  font-size: 10px;
+  white-space: nowrap;
+}
+body #ui :is(.coop-triage, .pt-result) .weapon-triage .pt-identity {
+  gap: 2px;
+}
+body #ui :is(.coop-triage, .pt-result) .weapon-triage .pt-identity :is(b,small) {
+  font-size: 11px;
+}
+body #ui :is(.coop-triage, .pt-result) .weapon-triage .pt-identity [data-detail] {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body #ui :is(.coop-triage, .pt-result) .weapon-triage .gear-level {
+  display: none;
+}
+body #ui .pt-result > section {
+  overflow: auto;
+}
+
+.playtest #ui .gear.pt-screen .gear-brief {
+  overflow: auto;
+}
+.playtest #ui .gear.pt-screen .gear-brief > section,
+.playtest #ui .gear.pt-screen .equipment-select .loadout-slots {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  flex: none;
+}
+@media (max-height: 500px) {
+  .playtest #ui .gear.pt-screen.menu-navigation-panel .gear-brief {
+    gap: 4px;
+  }
+  .playtest #ui .gear.pt-screen .gear-brief .section-label {
+    display: none;
+  }
+  .playtest #ui .gear.pt-screen.menu-navigation-panel .gear-brief .loadout-slots button {
+    min-height: 40px;
+    height: 40px;
+    padding: 2px 5px;
+  }
+  .playtest #ui .gear.pt-screen .gear-brief .slot-info strong {
+    display: none;
+  }
+  body #ui .weapon-sets button {
+    min-height: 24px;
+    padding: 2px;
+    font-size: 11px;
+  }
+}
+
+/* ソロ戦果では報酬説明の残り高に一覧を収め、件数と操作を一覧の外に保つ。 */
+body #ui .pt-result [data-result-triage] {
+  flex: 1;
+  container-type: size;
+}
+body #ui .pt-result .weapon-triage {
+  margin: 0;
+  padding: 0 4px;
+}
+body #ui .pt-result .weapon-triage .triage-list {
+  max-height: max(66px, 100cqh - 114px);
+}
+@container (min-width: 520px) {
+  body #ui .pt-result .weapon-triage[open] > summary {
+    float: left;
+    margin-right: 8px;
+    font-size: 13px;
+  }
+  body #ui .pt-result .weapon-triage .triage-list {
+    clear: both;
+    max-height: max(66px, 100cqh - 80px);
+  }
+}
+@media (max-height: 500px) {
+  body #ui .pt-result .survival-unlock-reward {
+    padding: 4px 8px;
+  }
+  .pt-result .survival-unlock-reward br {
+    display: none;
+  }
+  .pt-result .survival-unlock-reward strong {
+    margin-right: 8px;
+  }
+}

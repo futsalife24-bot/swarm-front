@@ -1,3 +1,5 @@
+import type { ProgressSave } from "./progression-save";
+import { compareWeapon } from "./weapon-compare";
 import { WEAPONS, effectLabel, stats } from "../shared/defs";
 import {
   type StoredWeapon,
@@ -22,7 +24,7 @@ const esc = (s: string) =>
       ]!,
   );
 
-/** 全武器・全入口で同じ実数値と同レア基準差を使用する。装備比較はしない。 */
+/** 全武器・全入口で同じ実数値と同レア基準差を使用する。比較は別ダイアログで扱う。 */
 export function weaponDetailStats(w: StoredWeapon) {
   const d = stats(w);
   const rows = [
@@ -46,6 +48,7 @@ export function weaponDetailStats(w: StoredWeapon) {
 
 export interface WeaponDetailOptions {
   dialog?: (title: string, content: string) => HTMLDialogElement;
+  compareSave?: ProgressSave;
   locked: boolean;
   lockDisabled?: boolean;
   sourceRow?: HTMLElement;
@@ -69,7 +72,7 @@ export function openWeaponDetail(
       : `次のLv · 武装片 ${levelUpCost(w)} · 威力 ${stats(w).damage.toFixed(1)} → ${stats({ ...w, level: level + 1 }).damage.toFixed(1)}<br>上限までの合計 · 武装片 ${levelPlan(w, Infinity, cap).total}`;
   const d = makeDialog(
     `${esc(WEAPONS[w.kind].name)} / ${weaponGrade(w)}`,
-    `<div class="weapon-detail-layout"><div class="weapon-detail-visual"><div id="pt-weapon-preview" aria-label="${esc(WEAPONS[w.kind].name)}の3D画像"></div><p class="weapon-detail-effect">${esc(effectLabel(w))}</p></div><div class="weapon-detail-data"><div id="pt-comparison">${weaponDetailStats(w)}</div><p class="weapon-detail-growth"><strong>Lv${level}/${cap}</strong>　${growth}</p><p class="weapon-detail-help">同種・同レアの標準性能との差。装填は速度換算、特殊効果は除外。</p><p class="weapon-detail-note" ${options.note ? "" : "hidden"}>${esc(options.note ?? "")}</p><div class="weapon-detail-actions"><button type="button" id="pt-detail-lock" aria-pressed="${options.locked}" ${options.lockDisabled ? "disabled" : ""}>${lockMarkup(options.locked, true)}</button><button type="button" id="pt-share">共有</button></div><p class="weapon-detail-error" role="alert" hidden></p></div></div>`,
+    `<div class="weapon-detail-layout"><div class="weapon-detail-visual"><div id="pt-weapon-preview" aria-label="${esc(WEAPONS[w.kind].name)}の3D画像"></div><p class="weapon-detail-effect">${esc(effectLabel(w))}</p></div><div class="weapon-detail-data"><div id="pt-comparison">${weaponDetailStats(w)}</div><p class="weapon-detail-growth"><strong>Lv${level}/${cap}</strong>　${growth}</p><p class="weapon-detail-help">同種・同レアの標準性能との差。装填は速度換算、特殊効果は除外。</p><p class="weapon-detail-note" ${options.note ? "" : "hidden"}>${esc(options.note ?? "")}</p><div class="weapon-detail-actions"><button type="button" id="pt-detail-lock" aria-pressed="${options.locked}" ${options.lockDisabled ? "disabled" : ""}>${lockMarkup(options.locked, true)}</button>${options.compareSave ? '<button type="button" data-compare>手持ちと比較</button>' : ""}<button type="button" id="pt-share">共有</button></div><p class="weapon-detail-error" role="alert" hidden></p></div></div>`,
   );
   d.classList.add("weapon-detail-dialog", "is-screen-dialog");
   if (options.sourceRow) connectDetailMotion(options.sourceRow, d);
@@ -93,6 +96,9 @@ export function openWeaponDetail(
   };
   const lock = d.querySelector<HTMLButtonElement>("#pt-detail-lock")!;
   lock.onclick = () => void handle(lock, () => options.onLock(d));
+  const compare = d.querySelector<HTMLButtonElement>("[data-compare]");
+  if (compare && options.compareSave)
+    compare.onclick = () => compareWeapon(w, options.compareSave!);
   const share = d.querySelector<HTMLButtonElement>("#pt-share")!;
   share.onclick = () =>
     void handle(

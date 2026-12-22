@@ -5,7 +5,6 @@ import {
   type StoredWeapon,
   type NewWeapon,
 } from "./progression";
-import { familyOf } from "./defs";
 import { defenseBonus } from "./daily-defense";
 import { CAMPAIGN_COUNT, normalSaveId } from "./campaign";
 export interface DefenseLedger {
@@ -32,12 +31,7 @@ export function defenseStage(save: DefenseSave) {
   return stage;
 }
 function bank(save: DefenseSave, weapon: StoredWeapon) {
-  if (
-    save.inventory.length < CAPACITY.total &&
-    save.inventory.filter((w) => familyOf(w.kind) === familyOf(weapon.kind))
-      .length < CAPACITY.perKind
-  )
-    save.inventory.push(weapon);
+  if (save.inventory.length < CAPACITY.total) save.inventory.push(weapon);
   else save.pending.push(weapon);
 }
 export function beginDefense<T extends DefenseSave>(

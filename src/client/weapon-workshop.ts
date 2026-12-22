@@ -1,5 +1,5 @@
-import { WEAPONS, EFFECT_POOLS, familyOf, type Kind } from "../shared/defs";
-import { CAPACITY, weaponTier, type StoredWeapon } from "../shared/progression";
+import { WEAPONS, EFFECT_POOLS, type Kind } from "../shared/defs";
+import { weaponTier, type StoredWeapon } from "../shared/progression";
 import {
   weaponLevel,
   weaponModLimit,
@@ -59,6 +59,7 @@ export function levelUpWeapon(s: ProgressSave, id: string, target?: number) {
   const plan = levelPlan(w, n.powder, goal);
   if (plan.target !== goal) throw Error("武装片が不足しています。");
   n.powder -= plan.total;
+  w.invested = (w.invested ?? 0) + plan.total;
   w.level = goal;
   validateProgress(n);
   return n;
@@ -76,11 +77,6 @@ export function convertWeapon(s: ProgressSave, id: string, target: Kind) {
   // Stage counts, quality, rolls and identity survive. Unsupported speed stages
   // remain dormant so cycling kinds never refunds or creates growth.
   if (!EFFECT_POOLS[target].includes(w.effect)) w.effect = "none";
-  if (
-    n.inventory.filter((item) => familyOf(item.kind) === familyOf(target))
-      .length > CAPACITY.perKind
-  )
-    throw Error("変換先の系統が所持上限です。武器を整理してください。");
   n.powder -= cost;
   validateProgress(n);
   return n;
@@ -100,6 +96,7 @@ export function modifyWeapon(s: ProgressSave, id: string, key: WeaponMod) {
   const cost = modificationCost(w, key);
   if (n.powder < cost) throw Error("武装片が不足しています。");
   n.powder -= cost;
+  w.invested = (w.invested ?? 0) + cost;
   w.mods = { ...w.mods, [key]: stage + 1 };
   validateProgress(n);
   return n;

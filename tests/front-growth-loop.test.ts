@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stats, STARTERS, validBattleWeapon } from "../src/shared/defs";
 import {
+  CAPACITY,
   makeWeapon,
   validNewWeapon,
   type NewWeapon,
@@ -233,7 +234,7 @@ describe("permanent growth loop", () => {
       false,
     );
   });
-  it("keeps locks, existing material purposes and family capacity", () => {
+  it("keeps lock and material rules while allowing a seventeenth rocket", () => {
     const s = freshProgress("normal");
     s.powder = 100;
     s.materials = 7;
@@ -249,7 +250,12 @@ describe("permanent growth loop", () => {
         id: `rocket-${i}`,
         acquired: s.serial++,
       });
-    expect(() => convertWeapon(s, s.inventory[0].id, "rocket")).toThrow(/上限/);
+    const converted = convertWeapon(s, s.inventory[0].id, "rocket");
+    expect(converted.inventory.filter((w) => w.kind === "rocket")).toHaveLength(
+      17,
+    );
+    expect(converted.inventory).toHaveLength(s.inventory.length);
+    expect(converted.pending).toHaveLength(0);
   });
   it("banks weapons and records atomically on defeat, deduplicates results and restores on reboot", () => {
     const s = storage();
@@ -306,7 +312,7 @@ describe("permanent growth loop", () => {
     const s = storage();
     const save = freshProgress("normal");
     save.armoryMigration = 1;
-    for (let i = 0; i < 15; i++)
+    for (let i = 0; save.inventory.length < CAPACITY.total; i++)
       save.inventory.push({
         ...save.inventory[2],
         id: `full-${i}`,
@@ -315,7 +321,7 @@ describe("permanent growth loop", () => {
     persistProgress(save, s);
     awardFrontCampaign(s, "run", 125, spoils());
     const read = loadProgress("normal", s)!;
-    expect(read.inventory).toHaveLength(18);
+    expect(read.inventory).toHaveLength(CAPACITY.total);
     expect(read.pending).toHaveLength(1);
     expect(read.pending[0].id).toBe("run-survival-0-0");
   });

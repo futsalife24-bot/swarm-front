@@ -45,13 +45,7 @@ import {
   type AccessoryKind,
   type Difficulty,
 } from "../shared/progression";
-import {
-  WEAPONS,
-  FAMILIES,
-  familyOf,
-  validWeapon,
-  type Kind,
-} from "../shared/defs";
+import { WEAPONS, validWeapon, type Kind } from "../shared/defs";
 import { parseSave, fresh, SAVE_KEY, type Save } from "./save";
 export type SaveMode = "normal" | "test";
 export const legacyProgressKey = "swarm-front-progression-v2-normal";
@@ -72,6 +66,7 @@ export interface Soldier {
   name: string;
   levels: Record<Skill, number>;
   equipped: string[];
+  sets?: ({ name: string; ids: [string, string] } | null)[];
   accessory?: string;
   survivalTraining?: FrontSurvivalTraining;
   survivalExcluded?: FrontUpgradeId[];
@@ -217,7 +212,36 @@ export const soldier = (s: ProgressSave) =>
 export const spent = (levels: Record<Skill, number>) =>
   SKILLS.reduce((n, k) => n + COSTS[levels[k]], 0);
 export const weaponProtected = (s: ProgressSave, id: string) =>
-  s.locks.includes(id) || s.soldiers.some((p) => p.equipped.includes(id));
+  s.locks.includes(id) ||
+  s.soldiers.some(
+    (p) =>
+      p.equipped.includes(id) || p.sets?.some((set) => set?.ids.includes(id)),
+  );
+
+export function registerSet(
+  save: ProgressSave,
+  slot: number,
+  name = "セット" + (slot + 1),
+) {
+  if (!Number.isInteger(slot) || slot < 0 || slot > 2)
+    throw Error("セット番号が不正です");
+  const next = structuredClone(save);
+  const p = soldier(next);
+  const sets = (p.sets ??= [null, null, null]);
+  while (sets.length < slot) sets.push(null);
+  sets[slot] = { name, ids: [p.equipped[0], p.equipped[1]] };
+  return validateProgress(next);
+}
+
+export function equipSet(save: ProgressSave, slot: number) {
+  const next = structuredClone(save);
+  const p = soldier(next);
+  const set = p.sets?.[slot];
+  if (!set || !set.ids.every((id) => next.inventory.some((w) => w.id === id)))
+    throw Error("武器なし・再登録");
+  p.equipped = [...set.ids];
+  return validateProgress(next);
+}
 export const accessoryProtected = (s: ProgressSave, id: string) =>
   s.accessories.find((a) => a.id === id)?.locked ||
   s.soldiers.some((p) => p.accessory === id);
@@ -320,15 +344,7 @@ export function validateProgress(s: ProgressSave) {
     parseSave(JSON.stringify({ ...fresh(), ...s.coopPreferences }));
   const weapons = allWeapons(s),
     ids = weapons.map((w) => w.id);
-  if (
-    new Set(ids).size !== ids.length ||
-    s.inventory.length > CAPACITY.total ||
-    FAMILIES.some(
-      (f) =>
-        s.inventory.filter((w) => familyOf(w.kind) === f).length >
-        CAPACITY.perKind,
-    )
-  )
+  if (new Set(ids).size !== ids.length || s.inventory.length > CAPACITY.total)
     throw new Error("武器保存の上限・IDが不正です");
   for (const w of weapons) {
     if (
@@ -361,6 +377,19 @@ export function validateProgress(s: ProgressSave) {
           (!p.levels[k] || s.unlocked.includes(k)),
       ) ||
       spent(p.levels) > s.points ||
+      (p.sets !== undefined &&
+        (!Array.isArray(p.sets) ||
+          p.sets.length > 3 ||
+          p.sets.some(
+            (set) =>
+              set !== null &&
+              (typeof set?.name !== "string" ||
+                [...set.name].length > 12 ||
+                !Array.isArray(set.ids) ||
+                set.ids.length !== 2 ||
+                set.ids.some((id) => typeof id !== "string" || !id) ||
+                set.ids[0] === set.ids[1]),
+          ))) ||
       p.equipped.length !== 2 ||
       new Set(p.equipped).size !== 2 ||
       p.equipped.some((id) => !s.inventory.some((w) => w.id === id)) ||
@@ -623,7 +652,7 @@ export function initializeProgress(
 ) {
   if (mode === "normal") {
     const existing = migrateSharedArmory(storage);
-    if (existing) return existing;
+    if (existing) return promoteWaiting(existing, storage);
     const created = freshProgress(mode);
     const oldFront = readFrontProgress(storage);
     if (oldFront.error) throw new Error(oldFront.error);
@@ -639,7 +668,7 @@ export function initializeProgress(
   return s;
 }
 export function canSortie(s: ProgressSave, stage: number, d: Difficulty) {
-  if (s.pending.length || s.result?.choice === "pending") return false;
+  if (s.result?.choice === "pending") return false;
   if (!validSoloStage(stage)) return false;
   if (s.mode === "test") return true;
   if (d === "medium") return !!s.missions[missionKey(stage, "normal")]?.[0];
@@ -650,12 +679,7 @@ export function bank(s: ProgressSave, items: StoredWeapon[]) {
   for (const w of items) {
     if (ids.has(w.id)) continue;
     ids.add(w.id);
-    if (
-      s.inventory.length < CAPACITY.total &&
-      s.inventory.filter((a) => familyOf(a.kind) === familyOf(w.kind)).length <
-        CAPACITY.perKind
-    )
-      s.inventory.push(w);
+    if (s.inventory.length < CAPACITY.total) s.inventory.push(w);
     else s.pending.push(w);
   }
   s.weaponReceipts = weaponReceiptSnapshot(s);
@@ -667,12 +691,28 @@ export function refill(s: ProgressSave) {
       a.acquired - b.acquired,
   );
   s.pending = [];
-  for (const w of waiting) bank(s, [w]);
+  bank(s, waiting);
+}
+
+export function promoteWaiting(
+  s: ProgressSave,
+  storage: Pick<Storage, "getItem" | "setItem">,
+) {
+  if (!s.pending.length || s.inventory.length >= CAPACITY.total) return s;
+  const next = structuredClone(s);
+  refill(next);
+  persistProgress(next, storage);
+  return next;
 }
 export function dismantle(s: ProgressSave, ids: string[]) {
   const n = structuredClone(s),
     unique = new Set(ids),
     items = allWeapons(n).filter((w) => unique.has(w.id));
+  if (
+    s.result?.choice === "pending" &&
+    s.result.weapons.some((w) => unique.has(w.id))
+  )
+    throw new Error("戦果の受取りを確定してから解体してください");
   if (
     items.length !== unique.size ||
     items.some((w) => weaponProtected(n, w.id))

@@ -62,12 +62,19 @@ export function gearWeaponRows(
     (p) => p.id === save.selectedSoldier,
   )!.equipped;
   const renderRow = (w: StoredWeapon) => {
+    const marks = new Set(
+      save.soldiers.flatMap((p) =>
+        (p.sets ?? []).flatMap((set, i) =>
+          set?.ids.includes(w.id) ? ["S" + (i + 1)] : [],
+        ),
+      ),
+    );
     const selected =
       selectedSlot !== undefined && w.id === equipped[selectedSlot];
     const d = stats(w),
       slot = equipped.indexOf(w.id),
       pending = save.pending.some((item) => item.id === w.id);
-    return `<div class="pt-weapon-row ${slot >= 0 ? "is-equipped" : ""} ${selected ? "is-selected-slot" : ""}" data-row="${esc(w.id)}" style="--weapon-tier:${tiers[weaponTier(w)]}"><div class="pt-identity">${organizing ? `<input type="checkbox" data-check="${esc(w.id)}" aria-label="${esc(d.name)}を解体対象に選択" ${checked.has(w.id) ? "checked" : ""} ${weaponProtected(save, w.id) ? "disabled" : ""}>` : ""}<button data-detail="${esc(w.id)}" aria-label="${esc(d.name)} ${weaponGrade(w)}${pending ? " 超過・整理待ち" : ""}${slot >= 0 ? " 装備" + (slot + 1) : ""} 詳細"><small class="gear-rarity pt-grade-${weaponTier(w)}">${weaponGrade(w)}</small><b>${esc(WEAPONS[w.kind].name)}</b><span class="gear-level">Lv${weaponLevel(w)}/${armoryLevelLimit(w)}</span>${slot >= 0 ? `<span class="gear-equipped" title="装備${slot + 1}">E${slot + 1}</span>` : pending ? '<span class="gear-equipped" title="超過・整理待ち" aria-label="超過・整理待ち">!</span>' : ""}</button></div>${statCells(w)}<button data-lock="${esc(w.id)}" aria-label="${esc(d.name)}のロック" aria-pressed="${save.locks.includes(w.id)}">${lockMarkup(save.locks.includes(w.id))}</button></div>`;
+    return `<div class="pt-weapon-row ${slot >= 0 ? "is-equipped" : ""} ${selected ? "is-selected-slot" : ""}" data-row="${esc(w.id)}" style="--weapon-tier:${tiers[weaponTier(w)]}"><div class="pt-identity">${organizing ? `<input type="checkbox" data-check="${esc(w.id)}" aria-label="${esc(d.name)}を解体対象に選択" ${checked.has(w.id) ? "checked" : ""} ${weaponProtected(save, w.id) ? "disabled" : ""}>` : ""}<button data-detail="${esc(w.id)}" aria-label="${esc(d.name)} ${weaponGrade(w)}${pending ? " 超過・整理待ち" : ""}${slot >= 0 ? " 装備" + (slot + 1) : ""} 詳細"><small class="gear-rarity pt-grade-${weaponTier(w)}">${weaponGrade(w)} ${[...marks].join(" ")}</small><b>${esc(WEAPONS[w.kind].name)}</b><span class="gear-level">Lv${weaponLevel(w)}/${armoryLevelLimit(w)}</span>${slot >= 0 ? `<span class="gear-equipped" title="装備${slot + 1}">E${slot + 1}</span>` : pending ? '<span class="gear-equipped" title="超過・整理待ち" aria-label="超過・整理待ち">!</span>' : ""}</button></div>${statCells(w)}<button data-lock="${esc(w.id)}" aria-label="${esc(d.name)}のロック" aria-pressed="${save.locks.includes(w.id)}">${lockMarkup(save.locks.includes(w.id))}</button></div>`;
   };
   return `<div class="pt-weapon-list gear-weapon-list ${organizing ? "is-organizing" : ""}" aria-label="所持武器">${listHead("ロック")}${items.map((w) => renderRow(w)).join("")}</div>`;
 }

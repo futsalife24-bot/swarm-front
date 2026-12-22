@@ -5,7 +5,7 @@ import { gearReadOnlyRows, type GearRowState } from "./gear-weapon-list";
 /**
  * 生存終了画面の「獲得報酬」。既存終了section内へ挿入する表示だけを担当する。
  * 計算・保存・再試行は持たない（再試行ボタンと失敗理由は主担当の既存表示）。
- * 武器は出撃準備と同じ1丁1行・同じ性能列で、右端のロック位置に保存状態を出す。
+ * 保存確定時だけ整理パネルを取り付ける。それ以外は保存状態を表示する。
  */
 const esc = (s: string) =>
   s.replace(
@@ -26,6 +26,7 @@ const WEAPON_STATES: Record<
     label: "保留",
     title: "所持上限を超えたため保留（保存済み・出撃準備で整理）",
   },
+  dismantled: { key: "dismantled", label: "解体済み", title: "解体済み" },
   unsaved: {
     key: "unsaved",
     label: "未保存",
@@ -57,7 +58,7 @@ export function frontResultRewardsMarkup(rewards: FrontResultRewards): string {
   const count = (s: keyof typeof WEAPON_STATES) =>
     rewards.weapons.filter((w) => w.state === s).length;
   if (rewards.eligible) {
-    const parts = (["stored", "pending", "unsaved"] as const)
+    const parts = (["stored", "pending", "unsaved", "dismantled"] as const)
       .map((s) => [WEAPON_STATES[s].label, count(s)] as const)
       .filter(([, n]) => n > 0)
       .map(([label, n]) => `${label}${n}`);
@@ -71,6 +72,8 @@ export function frontResultRewardsMarkup(rewards: FrontResultRewards): string {
     body = '<p class="fr-note">今回の結果は武器・攻略コインの対象外です。</p>';
   else if (!rewards.weapons.length)
     body = `<p class="fr-note">${esc(rewards.emptyWeaponNote ?? "今回の武器はありません。武器は60秒以上かつ1撃破から獲得できます。")}</p>`;
+  else if (rewards.save && !rewards.error && !count("unsaved"))
+    body = "<div data-front-triage></div>";
   else {
     const notes = [
       count("pending")
@@ -85,7 +88,7 @@ export function frontResultRewardsMarkup(rewards: FrontResultRewards): string {
       })),
       "今回の武器",
       "ロック",
-      { locks: rewards.save?.locks ?? [] },
+      count("dismantled") ? undefined : { locks: rewards.save?.locks ?? [] },
     )}${notes.map((n) => `<p class="fr-note">${n}</p>`).join("")}`;
   }
 

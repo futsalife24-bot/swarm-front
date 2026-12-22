@@ -1,6 +1,12 @@
 import type { StoredWeapon } from "../shared/progression";
 import type { BuddyId } from "../shared/buddy-progression";
-import { freshProgress, loadProgress } from "./progression-save";
+import { setResultWeaponLock } from "./result-weapon-lock";
+import {
+  freshProgress,
+  loadProgress,
+  type ProgressSave,
+  allWeapons,
+} from "./progression-save";
 import { openWeaponDetail } from "./weapon-detail";
 import { getBuddyUiState } from "./buddy-presentation";
 import { mountBuddyMenu } from "./buddy-ui";
@@ -15,14 +21,22 @@ type Result = {
   buddyId?: BuddyId;
 };
 
-/** 結果上で既存の詳細を読み取り専用で開く。受領・保存は行わない。 */
-export function openSupplyResult(r: Result) {
+/** 実受領時だけ保存先を渡す。プレビューでは変更不可。 */
+export function openSupplyResult(r: Result, saved?: (s: ProgressSave) => void) {
   if (r.type === "weapon" && r.weapon) {
-    openWeaponDetail(r.weapon, {
-      locked: false,
-      lockDisabled: true,
-      note: "補給結果の詳細です。ロックは武器一覧で変更できます。",
-      onLock: () => {},
+    const save = saved ? loadProgress("normal") : null;
+    const id = r.weapon.id;
+    const owned = save && allWeapons(save).find((w) => w.id === id);
+    const locked = save?.locks.includes(id) ?? false;
+    openWeaponDetail(owned ?? r.weapon, {
+      locked,
+      compareSave: save ?? undefined,
+      lockDisabled: !owned,
+      onLock: (d) => {
+        if (!owned || !saved) return;
+        saved(setResultWeaponLock(localStorage, id, locked));
+        d.close();
+      },
     });
   } else if (r.type === "buddy" && r.buddyId) {
     const state = getBuddyUiState(

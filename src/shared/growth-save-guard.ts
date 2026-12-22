@@ -90,6 +90,11 @@ export function preservesGrowthSave(
   for (const w of weapons(next)) {
     const old = oldWeapons.get(w.id);
     if (!old) continue;
+    if (
+      old.invested !== undefined &&
+      (w.invested === undefined || Number(w.invested) < Number(old.invested))
+    )
+      return false;
     if (old.level !== undefined && Number(w.level ?? 1) < Number(old.level))
       return false;
     const mods = old.mods as Record<string, number> | undefined;

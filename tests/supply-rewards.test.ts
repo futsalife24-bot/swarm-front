@@ -85,7 +85,8 @@ describe("サーバー確定した補給の受領", () => {
 
   it("武器一覧の上限でも既存の保留枠へ受領し失わない", () => {
     const before = freshProgress("normal");
-    for (let i = 0; i < CAPACITY.perKind; i++) bank(before, [weapon(i)]);
+    for (let i = 100; before.inventory.length < CAPACITY.total; i++)
+      bank(before, [weapon(i)]);
     const r = receipt([{ type: "weapon", weapon: weapon(90) }]);
     const next = applySupplyReceipt(before, r);
     expect(next.pending.some((w) => w.id === "supply-test-90")).toBe(true);

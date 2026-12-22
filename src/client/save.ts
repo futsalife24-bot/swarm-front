@@ -139,12 +139,10 @@ export function rewards(save: Save, run: string, items: Weapon[]) {
   for (const item of items) {
     if (!validWeapon(item)) throw new Error("報酬が不正です");
     if (ids.has(item.id)) continue;
-    // A family fills up long before the armoury does, and that is the point:
-    // the choice it forces is between weapons you can actually compare.
     if (
       next.inventory.length >=
         (save.sharedArmory ? CAPACITY.total : LIMITS.inventory) ||
-      held(item.kind) >= (save.sharedArmory ? CAPACITY.perKind : LIMITS.perKind)
+      (!save.sharedArmory && held(item.kind) >= LIMITS.perKind)
     )
       overflow.push(item);
     else {
@@ -201,12 +199,22 @@ export function dismantleWeapons(save: Save, ids: string[]): Save {
     (w) => !selected.has(w.id),
   );
   const waiting: Weapon[] = [];
+  if (save.sharedArmory) {
+    const locks = new Set(save.favorites);
+    next.pendingWeapons.sort(
+      (a, b) =>
+        Number(locks.has(b.id)) - Number(locks.has(a.id)) ||
+        ("acquired" in a ? Number(a.acquired) : 0) -
+          ("acquired" in b ? Number(b.acquired) : 0),
+    );
+  }
   for (const w of next.pendingWeapons) {
     if (
       next.inventory.length <
         (save.sharedArmory ? CAPACITY.total : LIMITS.inventory) &&
-      next.inventory.filter((a) => familyOf(a.kind) === familyOf(w.kind))
-        .length < (save.sharedArmory ? CAPACITY.perKind : LIMITS.perKind)
+      (save.sharedArmory ||
+        next.inventory.filter((a) => familyOf(a.kind) === familyOf(w.kind))
+          .length < LIMITS.perKind)
     )
       next.inventory.push(w);
     else waiting.push(w);
