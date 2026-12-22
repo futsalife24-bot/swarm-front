@@ -6,6 +6,7 @@ import {
 } from "./front-tradeoffs";
 import { frontAutomaticRequestId } from "./front-request-id";
 import { createFrontSurvivalWeapon } from "./front-weapon";
+import { scheduleSurvivalBoss } from "./front-survival-boss";
 import { weaponVisualTier } from "./progression";
 import * as legacy from "./front-legacy-run";
 /** 改装版の権威状態。候補・乱数・要求履歴は World に載せない。 */
@@ -210,6 +211,7 @@ export interface FrontRun {
   survivalSpawnSeed?: number;
   survivalWaveIndex?: number;
   survivalWaveRetryAt?: number;
+  survivalBossIndex?: number;
   pendingSpawns: { x: number; z: number; at: number; kinds: Enemy["kind"][] }[];
   pendingBoss: { x: number; z: number; at: number } | null;
   /** 生存戦で次の BASTION を予告できる最短の戦闘時刻。 */
@@ -409,7 +411,11 @@ export function createFrontRun(options: FrontRunOptions, now = 0): FrontRun {
     nextSpawnAt: 0,
     spawnIndex: 0,
     ...(options.fusion && mode === "survival"
-      ? { survivalSpawnSeed: (seed ^ 0x8b8b8b8b) >>> 0, survivalWaveIndex: 0 }
+      ? {
+          survivalSpawnSeed: (seed ^ 0x8b8b8b8b) >>> 0,
+          survivalWaveIndex: 0,
+          survivalBossIndex: 0,
+        }
       : {}),
     pendingSpawns: [],
     pendingBoss: null,
@@ -1541,6 +1547,7 @@ export function stepFrontRun(
     inputs,
     Math.min(0.1, dt, (boundary ?? Infinity) - w.time, timeout - w.time),
   );
+  scheduleSurvivalBoss(run);
   if (run.supportRewards) sampleSupportRewards(w, run.supportRewards);
   if (w.phase === "battle" && collectFrontTreasure(run, now)) return run;
   collectFrontXp(w);

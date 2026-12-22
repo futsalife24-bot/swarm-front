@@ -444,7 +444,8 @@ export function stats(w: Weapon) {
     mag: Math.max(1, Math.round(d.mag * roll("mag"))),
     reload: d.reload * roll("reload") * (w.effect === "quick" ? 0.8 : 1),
     range: d.range * roll("range"),
-    interval: d.interval / roll("rate"),
+    interval:
+      (d.interval * (isFrontSurvivalWeapon(w) ? 1.25 : 1)) / roll("rate"),
   });
 }
 // Read ammunition at reload start. Ammo stays unchanged until completion,

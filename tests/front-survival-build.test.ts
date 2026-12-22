@@ -52,6 +52,19 @@ it("専用武器は持込装備と進撃育成に左右されず、カードで�
   expect(stats(player.weapons[0]).name).toBe("SVR-0 ヴァリアブル");
 });
 
+it("ヴァリアブルの基本連射は0.8倍で、連射強化倍率は従来どおり乗る", () => {
+  const variable = createFrontSurvivalWeapon("rate", "player");
+  const rifle = STARTERS[0];
+  const base = stats(rifle).interval;
+  expect(stats(variable).interval).toBeCloseTo(base * 1.25);
+  expect(1 / stats(variable).interval).toBeCloseTo((1 / base) * 0.8);
+  const boosted = stats({ ...variable, rolls: { rate: 1.25 } }).interval;
+  expect(boosted).toBeCloseTo(stats(variable).interval / 1.25);
+  expect(stats({ ...rifle, rolls: { rate: 1.25 } }).interval).toBeCloseTo(
+    base / 1.25,
+  );
+});
+
 it("新規則は各人の獲得済み候補を保ち、省略時は初期16種で融合は初期には出ない", () => {
   const initialPool = [...FRONT_V2_UPGRADE_IDS];
   const earnedPool = [...initialPool, FRONT_BASE_IDS[initialPool.length]];
