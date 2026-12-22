@@ -70,9 +70,13 @@ export const weaponVisualTier = (w: Weapon) => {
   const tier = weaponTier(w);
   return Number.isInteger(tier) ? Math.max(0, Math.min(4, tier)) : 0;
 };
+export const REFUND_RATE = 0.75;
+export const growthRefund = (w: Weapon) =>
+  Math.floor((w.invested ?? 0) * REFUND_RATE);
 export const weaponYield = (w: Weapon) =>
   ("format" in w && w.format === 2 ? YIELDS : [1, 3, 10, 30])[w.rarity] +
-  weaponLevel(w);
+  weaponLevel(w) +
+  growthRefund(w);
 
 /** Strict saved/network format validation; callers decide whether test data is allowed. */
 export function validNewWeapon(value: unknown): value is NewWeapon {
