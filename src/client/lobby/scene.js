@@ -1012,8 +1012,9 @@ function initScene3D() {
       box(0.17, 0.08, 0.93, propMat, x, 0.04, 0, grp);
     }
     box(1.78, 0.07, 0.88, propMat, 0, 0.63, 0, grp);
-    box(1.72, 0.045, 0.07, glowMat(0x2fe6c8), 0, 0.2, 0.43, grp).renderOrder =
-      2;
+    // 前面の連結材は左右の脚の内側で止め、光は細い溝だけに残す。
+    box(1.42, 0.045, 0.07, propDark, 0, 0.2, 0.43, grp);
+    box(1.38, 0.008, 0.008, glowMat(0x2fe6c8), 0, 0.215, 0.47, grp);
     var desk = new THREE.Group();
     desk.position.set(0, 0.66, 0.02);
     desk.rotation.x = -0.42;
@@ -1102,9 +1103,63 @@ function initScene3D() {
     grp.name = "DeckMast";
     grp.position.set(deck.mast.x, 0, deck.mast.z);
     nearGroup.add(grp);
+    const flangeCanvas = document.createElement("canvas");
+    flangeCanvas.width = flangeCanvas.height = 128;
+    const fctx = flangeCanvas.getContext("2d");
+    fctx.fillStyle = "#465562";
+    fctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 22; i++) {
+      fctx.fillStyle = i % 3 === 0 ? "#d1d9df28" : "#283b4924";
+      fctx.fillRect(0, (i * 47) % 128, 128, 0.8);
+    }
+    const flangeMap = new THREE.CanvasTexture(flangeCanvas);
+    flangeMap.colorSpace = THREE.SRGBColorSpace;
+    flangeMap.minFilter = THREE.LinearMipmapLinearFilter;
+    const flangeMetal = new THREE.MeshBasicMaterial({
+      name: "Deck/mast-flange", map: flangeMap,
+    });
     box(0.74, 0.5, 0.74, propDark, 0, 0.25, 0, grp);
-    box(0.8, 0.05, 0.8, glowMat(0x2fe6c8), 0, 0.53, 0, grp).renderOrder = 2;
-    cyl(0.055, 0.09, 4.3, propMetal, 0, 2.65, 0, grp);
+    box(0.8, 0.05, 0.8, propDark, 0, 0.525, 0, grp);
+    const flange = cyl(0.39, 0.39, 0.06, flangeMetal, 0, 0.58, 0, grp, 48);
+    flange.name = "DeckMastFlange";
+    const edge = new THREE.Mesh(
+      new THREE.TorusGeometry(0.397, 0.006, 6, 64), glowMat(0x2fe6c8),
+    );
+    edge.rotation.x = Math.PI / 2;
+    edge.position.y = 0.565;
+    grp.add(edge);
+    const boltMat = new THREE.MeshStandardMaterial({
+      name: "Deck/mast-bolts", color: 0x617482, metalness: 0.68,
+      roughness: 0.7, envMap: propMetal.envMap, envMapIntensity: 0.4,
+    });
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const bolt = cyl(0.021, 0.021, 0.016, boltMat,
+        Math.cos(a) * 0.31, 0.618, Math.sin(a) * 0.31, grp, 6);
+      bolt.name = `DeckMastBolt${i + 1}`;
+    }
+    cyl(0.12, 0.13, 0.16, propDark, 0, 0.68, 0, grp, 32);
+    // 円筒専用の低コントラストな縦研磨。ミップマップで遠景のモアレを抑える。
+    const hairline = document.createElement("canvas");
+    hairline.width = 128;
+    hairline.height = 256;
+    const hctx = hairline.getContext("2d");
+    hctx.fillStyle = "#c5cbd0";
+    hctx.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 28; i++) {
+      const x = (i * 73) % 128;
+      hctx.fillStyle = i % 3 === 0 ? "#eff1f258" : "#56687742";
+      hctx.fillRect(x, 0, 0.85, 256);
+    }
+    const hairlineMap = new THREE.CanvasTexture(hairline);
+    hairlineMap.colorSpace = THREE.SRGBColorSpace;
+    hairlineMap.minFilter = THREE.LinearMipmapLinearFilter;
+    const mastMetal = new THREE.MeshStandardMaterial({
+      name: "Deck/mast-hairline", map: hairlineMap, color: 0x8396a4,
+      metalness: 0.62, roughness: 0.63, envMap: propMetal.envMap,
+      envMapIntensity: 0.72,
+    });
+    cyl(0.055, 0.09, 4.3, mastMetal, 0, 2.65, 0, grp, 32);
     box(0.7, 0.06, 0.06, propMat, 0, 3.35, 0, grp);
     box(0.5, 0.06, 0.06, propMat, 0, 4.25, 0, grp);
     var dishGrp = new THREE.Group();
