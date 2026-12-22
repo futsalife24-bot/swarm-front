@@ -1,3 +1,4 @@
+import { createTrip } from "./deckTrip.js";
 import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
 import { buildDeck, deck } from "./deck.js";
@@ -118,10 +119,14 @@ const SOLDIER_SEQUENCE = [
   "IdleAlive", "IdleContraL",
   "IdleAlive", "Squat",
   "IdleAlive", "IdleHandHipR",
-  "IdleAlive", "IdleLookAround",
+  "IdleLookAround",
   "IdleAlive", "SitDown", "SitQuiet", "SitQuiet", "SitIdle", "SitQuiet", "StandUp",
+  "IdleAlive", "BenchTrip",
   "IdleAlive", "IdleContraR",
   "IdleAlive", "IdleHandHipL",
+  // 24秒の自然待機を一巡に計12回。次周の冒頭も待機から始まる。
+  "IdleAlive", "IdleAlive", "RailTrip",
+  "IdleAlive", "IdleAlive", "IdleAlive",
 ].map((name) => "Lobby_" + name);
 
 // 元の着座待機と同じ尺と端点を保ち、首と頭の回転幅だけを抑える。
@@ -398,6 +403,8 @@ function initScene3D() {
            復帰待ち 5秒を新たに数える。 */
   var camMode = reduced ? "MANUAL" : "AUTO";
   var holdElapsed = 0;
+  var tripBlend = 0, tripLookX = 0;
+  const tripLook = new THREE.Vector3();
   var holdRemaining = CAM_SHOTS["CAM-A"].holdSec;
   var poseFrozen = 0;
   var cutPhase = "steady"; /* 'steady' | 'pre' | 'post' */
@@ -1475,8 +1482,16 @@ function initScene3D() {
     u.mixer.stopAllAction();
     u.motionIndex = index % SOLDIER_SEQUENCE.length;
     u.currentName = SOLDIER_SEQUENCE[u.motionIndex];
+    if (u.currentName === "Lobby_BenchTrip" || u.currentName === "Lobby_RailTrip") {
+      u.actions.Lobby_IdleAlive.reset().setEffectiveWeight(1).play();
+      u.mixer.update(0);
+      u.trip = createTrip(u, SOLDIER_POS[0], u.currentName === "Lobby_BenchTrip");
+      u.tripTime = 0;
+      stage.dataset.soldierMotion = u.currentName;
+      return;
+    }
     const action = u.actions[u.currentName];
-    action.reset().setLoop(THREE.LoopOnce, 1).play();
+    action.reset().setEffectiveWeight(1).setLoop(THREE.LoopOnce, 1).play();
     action.clampWhenFinished = true;
     stage.dataset.soldierMotion = action.getClip().name;
   }
@@ -1486,10 +1501,26 @@ function initScene3D() {
   function advanceUnit(u, dt) {
     if (!u.isBuddy && !u.wander?.runAction) {
       const action = u.actions[u.currentName];
-      const left = action.getClip().duration - action.time;
+      const left = u.trip
+        ? u.trip.duration - u.tripTime
+        : action.getClip().duration - action.time;
       if (dt >= left) {
+        if (u.trip) {
+          u.trip = null;
+          const home = SOLDIER_POS[0];
+          unitPos[0].x = home.x;
+          unitPos[0].z = home.z;
+          u.group.rotation.y = home.ry;
+        }
         playSoldierMotion(u, u.motionIndex + 1);
         dt -= left;
+      }
+      if (u.trip) {
+        u.tripTime += dt;
+        const p = u.trip.pose(u.tripTime);
+        unitPos[0].x = p.x;
+        unitPos[0].z = p.z;
+        return;
       }
     }
     u.mixer.update(dt);
@@ -1557,11 +1588,17 @@ function initScene3D() {
           isBuddy: i === 1,
         };
         if (u.isBuddy) setupBuddyHead(u, gltf);
-        else addSeat(g);
+        else {
+          const anchor = new THREE.Group();
+          anchor.position.copy(g.position);
+          anchor.rotation.copy(g.rotation);
+          nearGroup.add(anchor);
+          addSeat(anchor);
+        }
         g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
         u.mixer = new THREE.AnimationMixer(g);
         for (const clip of gltf.animations) {
-          if (u.isBuddy ? clip.name === "Idle" : SOLDIER_SEQUENCE.includes(clip.name))
+          if (u.isBuddy ? clip.name === "Idle" : SOLDIER_SEQUENCE.includes(clip.name) || clip.name === "Lobby_Walk")
             u.actions[clip.name] = u.mixer.clipAction(clip);
           if (!u.isBuddy && clip.name === "Lobby_SitIdle")
             u.actions.Lobby_SitQuiet = u.mixer.clipAction(quietSeatedClip(clip));
@@ -2121,7 +2158,12 @@ function initScene3D() {
       }
       /* AUTO：保持の進行とカット（直前 0.25秒ボケ → カット → 0.35秒で復帰） */
       if (camMode === "AUTO" && !panReturn) {
-        holdElapsed += dtCam;
+        // 外出時は進行中のカットだけ終え、同じショットから引いて戻す。
+        // HOLD中は補正もその場で止め、再開時に現在位置へ追いつく。
+        const follow = units[0]?.trip && cutPhase === "steady";
+        tripBlend = THREE.MathUtils.clamp(tripBlend + (follow ? 1 : -1) * dtCam / 4, 0, 1);
+        tripLookX += (unitPos[0].x - tripLookX) * (1 - Math.exp(-dtCam * 2));
+        if (!follow && !tripBlend) holdElapsed += dtCam;
         var shNow = CAM_SHOTS[currentShotId];
         if (cutPhase === "steady") {
           if (
@@ -2181,7 +2223,13 @@ function initScene3D() {
     camera.position.copy(camPosNow);
     var rollRad = (shDef.rollDeg * poseP * Math.PI) / 180;
     camera.up.set(Math.sin(rollRad), Math.cos(rollRad), 0);
-    camera.lookAt(bl2);
+    if (camMode === "MANUAL") tripBlend = 0;
+    const weight = easeSine(tripBlend);
+    const close = currentShotId === "CAM-B";
+    camera.position.z += weight * (close ? 2.5 : 1);
+    tripLook.copy(bl2);
+    tripLook.x += (tripLookX - bl2.x) * weight * (close ? 0.78 : 0.6);
+    camera.lookAt(tripLook);
     BASE_POS.copy(bp2);
     BASE_LOOK.copy(bl2);
     var ease = 1 - Math.exp(-dt * 11);
@@ -2205,7 +2253,7 @@ function initScene3D() {
     });
     /* 位置同期：影・タップ判定・選択リングを兵士位置に合わせる。
              徘徊は無効（2026-11-27）のため updateWander は即 return し、
-             兵士位置は持ち場（SOLDIER_POS）のまま変わらない */
+             外出中だけ advanceUnit が位置を更新する */
     updateWander(reduced ? 0 : dt);
     units.forEach(function (u, i) {
       if (!u) return;
