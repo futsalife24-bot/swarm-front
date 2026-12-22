@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { STARTERS, stats } from "../src/shared/defs";
+import { neutral, step } from "../src/shared/game";
 import {
   createFrontRun,
   chooseFrontUpgrade,
@@ -11,6 +12,7 @@ import {
   FRONT_FUSION_IDS,
   FRONT_V2_UPGRADE_IDS,
   getEligibleFrontUpgrades,
+  grantFrontUpgradeRights,
 } from "../src/shared/front-upgrades";
 import {
   createFrontSurvivalWeapon,
@@ -50,6 +52,80 @@ it("専用武器は持込装備と進撃育成に左右されず、カードで�
   expect(isFrontSurvivalWeapon(player.weapons[0])).toBe(true);
   expect(equipment).toEqual(before);
   expect(stats(player.weapons[0]).name).toBe("SVR-0 ヴァリアブル");
+});
+
+it("ヴァリアブルの基本連射は0.8倍で、連射強化倍率は従来どおり乗る", () => {
+  const variable = createFrontSurvivalWeapon("rate", "player");
+  const rifle = STARTERS[0];
+  const base = stats(rifle).interval;
+  expect(stats(variable).interval).toBeCloseTo(base * 1.25);
+  expect(1 / stats(variable).interval).toBeCloseTo((1 / base) * 0.8);
+  const boosted = stats({ ...variable, rolls: { rate: 1.25 } }).interval;
+  expect(boosted).toBeCloseTo(stats(variable).interval / 1.25);
+  expect(stats({ ...rifle, rolls: { rate: 1.25 } }).interval).toBeCloseTo(
+    base / 1.25,
+  );
+});
+
+it.each([1, 4])("%i人のカード選択後も専用連射は一度だけ低下する", (players) => {
+  const run = createFrontRun({
+    runId: `rate-after-cards-${players}`,
+    seed: 42,
+    fusion: true,
+    survivalBuildVersion: 1,
+    players: Array.from({ length: players }, (_, i) => ({ id: `p${i}` })),
+  });
+  const player = run.world.players[0];
+  const interval = () => stats(player.weapons[0]).interval;
+  const shotsInTenSeconds = () => {
+    const world = structuredClone(run.world);
+    const shooter = world.players[0];
+    shooter.ammo[0] = 1000;
+    shooter.cool = 0;
+    for (let i = 0; i < 200; i++)
+      step(world, { p0: { ...neutral(), fire: true } }, 0.05);
+    return 1000 - shooter.ammo[0];
+  };
+  const baseShots = () => {
+    const original = player.weapons[0];
+    player.weapons[0] = STARTERS[0];
+    const shots = shotsInTenSeconds();
+    player.weapons[0] = original;
+    return shots;
+  };
+  expect(interval()).toBeCloseTo(0.1625);
+  expect(shotsInTenSeconds()).toBe(62);
+  expect(baseShots()).toBe(77);
+  expect(shotsInTenSeconds() / baseShots()).toBeCloseTo(0.8, 1);
+  run.upgrades.p0 = grantFrontUpgradeRights(run.upgrades.p0, 3);
+  for (let pick = 1; pick <= 3; pick++) {
+    const offer = run.upgrades.p0.offer!;
+    expect(
+      chooseFrontUpgrade(run, "p0", {
+        runId: run.world.run,
+        requestId: `rate-pick-${pick}`,
+        offerId: offer.id,
+        revision: offer.revision,
+        cardId: offer.defaultCardId,
+      }),
+    ).toBe(true);
+    expect(interval()).toBeCloseTo(0.1625);
+    expect(shotsInTenSeconds() / baseShots()).toBeCloseTo(0.8, 1);
+  }
+  player.weapons[0] = {
+    ...player.weapons[0],
+    rolls: { ...player.weapons[0].rolls, rate: 1.25 },
+  };
+  expect(interval()).toBeCloseTo(0.13);
+  expect(shotsInTenSeconds()).toBe(77);
+  expect(shotsInTenSeconds() / baseShots()).toBeCloseTo(1, 1);
+  player.weapons[0] = {
+    ...player.weapons[0],
+    rolls: { ...player.weapons[0].rolls, rate: 1 },
+  };
+  run.world.front!.players.p0.tradeoffs = ["overload"];
+  expect(interval() * 1.75).toBeCloseTo(0.284375);
+  expect(shotsInTenSeconds()).toBe(36);
 });
 
 it("新規則は各人の獲得済み候補を保ち、省略時は初期16種で融合は初期には出ない", () => {

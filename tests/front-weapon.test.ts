@@ -8,7 +8,7 @@ import { STARTERS, stats, validBattleWeapon } from "../src/shared/defs";
 import { addPlayer, createWorld, neutral, step } from "../src/shared/game";
 
 describe("生存戦専用の支給武器", () => {
-  it("既存ライフルの無属性性能を使い、長い識別子でも戦闘用IDが有効", () => {
+  it("既存ライフルの無属性性能と専用連射値を使い、長い識別子でも戦闘用IDが有効", () => {
     const weapon = createFrontSurvivalWeapon("r".repeat(80), "p".repeat(80));
     expect(weapon).toMatchObject({
       kind: "rifle",
@@ -26,6 +26,7 @@ describe("生存戦専用の支給武器", () => {
     expect(stats(weapon)).toEqual({
       ...stats(STARTERS[0]),
       name: FRONT_SURVIVAL_WEAPON_NAME,
+      interval: stats(STARTERS[0]).interval * 1.25,
     });
     expect(createFrontSurvivalWeapon("other", "p".repeat(80)).id).not.toBe(
       weapon.id,
