@@ -100,7 +100,12 @@ describe("shared normal and co-op armoury", () => {
       old = fresh();
     normal.inventory[0].id = old.inventory[0].id;
     soldier(normal).equipped[0] = old.inventory[0].id;
-    for (let i = 0; i < 15; i++) bank(normal, [roll(`new-${i}`)]);
+    bank(
+      normal,
+      Array.from({ length: 160 - normal.inventory.length }, (_, i) =>
+        roll(`new-${i}`),
+      ),
+    );
     old.favorites = [old.inventory[0].id];
     const raw = JSON.stringify(normal);
     const storage = memory({
@@ -114,6 +119,8 @@ describe("shared normal and co-op armoury", () => {
     expect(new Set(allWeapons(merged).map((w) => w.id)).size).toBe(
       allWeapons(merged).length,
     );
+    expect(merged.inventory).toHaveLength(160);
+    expect(merged.pending).toHaveLength(old.inventory.length);
     expect(merged.pending.some((w) => w.id.startsWith("legacy-"))).toBe(true);
     expect(merged.locks[0]).toMatch(/^legacy-/);
     expect(soldier(merged).equipped).toEqual(soldier(normal).equipped);

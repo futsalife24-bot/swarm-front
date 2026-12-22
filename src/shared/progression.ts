@@ -30,7 +30,7 @@ export const COSTS = [0, 3, 15, 40, 75, 120];
 export const SWAP_TIMES = [1, 0.85, 0.7, 0.55, 0.45, 0.35];
 export const GRADES = ["N", "R", "SR", "SSR", "LR"];
 export const YIELDS = [1, 2, 3, 10, 30];
-export const CAPACITY = { total: 160, perKind: 16 };
+export const CAPACITY = { total: 160 };
 export type VarianceKey = "power" | "reload" | "range" | "rate";
 export const VARIANCE_KEYS: VarianceKey[] = [
   "power",

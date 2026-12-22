@@ -39,6 +39,19 @@ function summary(items: StoredWeapon[]) {
   return `${items.length}丁 → ${resourceFrame("powder", total, "gain")}`;
 }
 
+export function dismantleReview(w: StoredWeapon) {
+  const warning = [
+    weaponTier(w) === 4 ? "LR" : "",
+    VARIANCE_KEYS.some((k) => weaponStatVariance(w, k) >= 20) ? "最大補正あり" : "",
+    isGrown(w) ? "育成済み" : "",
+  ].filter(Boolean);
+  const refund = growthRefund(w);
+  const note = isGrown(w) && w.invested === undefined
+    ? "<br>この武器の過去の強化分は記録がないため、基本分のみ戻ります"
+    : "";
+  return `<p>${weaponGrade(w)} ${WEAPONS[w.kind].name} ${warning.length ? "⚠ " + warning.join("・") : ""}　基本 ${weaponYield(w) - refund} ＋ 育成分 ${refund}${note}</p>`;
+}
+
 export function mountTriage(
   host: HTMLElement,
   items: StoredWeapon[],
@@ -89,8 +102,9 @@ export function mountTriage(
     const scrap = host.querySelector<HTMLButtonElement>("[data-scrap]")!;
     const update = () => {
       scrap.disabled = !checked.size;
+      const hidden = checked.size - shown.filter(w => checked.has(w.id)).length;
       host.querySelector("[data-total]")!.innerHTML =
-        state.message && !checked.size ? "" : "選択 " + summary(selected());
+        state.message && !checked.size ? "" : "選択 " + summary(selected()) + (hidden ? `（表示外 ${hidden}丁を含む）` : "");
     };
     update();
     host.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach(
@@ -157,16 +171,7 @@ export function mountTriage(
       const d = menuDialog(
         "選択を解体",
         `<p>${summary(list)}</p>${list
-          .map((w) => {
-            const warning = [
-              weaponTier(w) === 4 ? "LR" : "",
-              VARIANCE_KEYS.some((k) => weaponStatVariance(w, k) >= 20)
-                ? "最大補正あり"
-                : "",
-              isGrown(w) ? "育成済み" : "",
-            ].filter(Boolean);
-            return `<p>${weaponGrade(w)} ${WEAPONS[w.kind].name} ${warning.length ? "⚠ " + warning.join("・") : ""}　基本 ${weaponYield(w) - growthRefund(w)} ＋ 育成分 ${growthRefund(w)}${isGrown(w) && w.invested === undefined ? "<br>この武器の過去の強化分は記録がないため、基本分のみ戻ります" : ""}</p>`;
-          })
+          .map(dismantleReview)
           .join("")}`,
         "ARSENAL",
         "riser",

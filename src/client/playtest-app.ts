@@ -50,7 +50,9 @@ import "../menu-theme.css";
 import "./playtest.css";
 import "./gear-weapon-list.css";
 import "./sortie-hud-c4.css";
-import { bindRewardWeaponDetails } from "./reward-weapon-details";
+import { mountTriage, dismantleReview } from "./weapon-triage-ui";
+import { isGrown, isHit } from "./weapon-triage";
+import { promoteWaiting } from "./progression-save";
 import { openWeaponDetail } from "./weapon-detail";
 import { growthMarkup, bindGrowthUI, growthConfirmation } from "./growth-ui";
 import {
@@ -136,7 +138,7 @@ import {
   harrowEncounterDistance,
 } from "./encounter-camera";
 import { prepareBattle, type BattleLoadingStatus } from "./battle-loading";
-import { enhanceGameSelects } from "./game-select";
+import { enhanceGameSelects, syncGameSelects } from "./game-select";
 import { stagePickerLabel, renderStageOption } from "./stage-picker";
 import { Controls } from "./input";
 import { Sound } from "./audio";
@@ -998,8 +1000,8 @@ async function openDailyDefense() {
       '<p>3分間、中央の武器庫を守ってください。1日1回、再挑戦はできません。開始時の保証武器と回収済み戦利品は敗北しても残ります。</p><p>読み込み後の「タップで戦場へ」で挑戦権を使います。</p><button id="pt-defense-prepare">現在の装備で準備</button>',
     );
     d.querySelector<HTMLButtonElement>("#pt-defense-prepare")!.onclick = () => {
-      if (save.pending.length || save.result?.choice === "pending") {
-        message("武器一覧の整理と戦果の受取りを完了してください。");
+      if (save.result?.choice === "pending") {
+        message("戦果の受取りを完了してください。");
         return;
       }
       stage = normalSaveId(defenseStage(save));
@@ -1051,25 +1053,10 @@ function finishDaily(interrupted = false) {
         );
         header(
           outcome === "victory" ? "武器庫防衛成功" : "武器庫防衛終了",
-          `<p>${esc(w.reason)} · 保証1個 / 道中${ledger.collected.length}個 / 追加${ledger.bonus}個${outcome === "defeat" ? " · 武装片5個" : ""}</p><button id="pt-daily-home">ホームへ戻る</button>${gearWeaponRows(items, save, false, new Set())}`,
+          `<p>${esc(w.reason)} · 保証1個 / 道中${ledger.collected.length}個 / 追加${ledger.bonus}個${outcome === "defeat" ? " · 武装片5個" : ""}</p><button id="pt-daily-home">ホームへ戻る</button><section data-result-triage></section>`,
           false,
         );
-        const open = (id: string) => {
-          const weapon = allWeapons(save).find((item) => item.id === id);
-          if (weapon && items.some((item) => item.id === id))
-            detail(weapon, "daily-result", showResult);
-        };
-        releaseRewardDetails = bindRewardWeaponDetails(ui, open);
-        ui.querySelectorAll<HTMLButtonElement>("[data-detail]").forEach(
-          (button) => {
-            button.onclick = () => open(button.dataset.detail!);
-          },
-        );
-        ui.querySelectorAll<HTMLButtonElement>("[data-lock]").forEach(
-          (button) => {
-            button.onclick = () => toggleLock(button.dataset.lock!, showResult);
-          },
-        );
+        organizeRewards(items);
         bind("pt-daily-home", home);
       };
       setTimeout(showResult, interrupted ? 0 : 2400);
@@ -1159,16 +1146,37 @@ function announceUnlockStage(stage: number, first: boolean) {
     })
     .catch(clear);
 }
+function organizeRewards(items: StoredWeapon[]) {
+  if (!items.length || save.result?.choice === "pending") return;
+  const apply = (next: ProgressSave) => {
+    persistCampaignProgress(next);
+    save = next;
+    return save;
+  };
+  releaseRewardDetails = mountTriage(ui.querySelector("[data-result-triage]")!, items, save, {
+    lock(id, expected) {
+      if (save.locks.includes(id) !== expected) throw Error("ロック状態が変わりました。");
+      const next = structuredClone(save);
+      next.locks = expected ? next.locks.filter(x => x !== id) : [...next.locks, id];
+      return apply(next);
+    },
+    dismantle(before, ids) {
+      if (before !== save) throw new SaveConflictError();
+      return apply(dismantle(before, ids));
+    },
+  });
+}
+
 function result() {
   setScreen("result");
   const r = save.result!;
   world = null;
   header(
     r.win ? "戦果" : "敗北",
-    `<div class="pt-result"><aside><div class="pt-summary"><span>${Math.floor(r.time)}秒</span><span>${r.kills}撃破</span>${resourceFrame("coins", r.coins * (r.choice === "ad" ? 2 : 1) + r.firstCoins, "gain")}${resourceFrame("powder", r.powder ?? 0, "gain")}</div><p>${stageLabel(r.stage)} ${r.difficulty === "normal" ? "通常" : "中難易度"}</p><p>${r.missions.map((v, i) => `${i + 1}${v ? "✓" : "○"}`).join("　")}</p>${r.first ? `<p>初達成 ${r.stage === 21 ? `${resourceFrame("coins", 500, "gain")}＋武器3個` : `${resourceFrame("points", 3, "gain")}${r.stage <= 4 && r.difficulty === "normal" ? resourceFrame("materials", 1, "gain") : ""}`}</p>` : ""}<button id="pt-result-retry" class="primary">装備変更・再出撃</button></aside><section>${weaponList(r.weapons, "result")}</section></div>`,
+    `<div class="pt-result"><aside><div class="pt-summary"><span>${Math.floor(r.time)}秒</span><span>${r.kills}撃破</span>${resourceFrame("coins", r.coins * (r.choice === "ad" ? 2 : 1) + r.firstCoins, "gain")}${resourceFrame("powder", r.powder ?? 0, "gain")}</div><p>${stageLabel(r.stage)} ${r.difficulty === "normal" ? "通常" : "中難易度"}</p><p>${r.missions.map((v, i) => `${i + 1}${v ? "✓" : "○"}`).join("　")}</p>${r.first ? `<p>初達成 ${r.stage === 21 ? `${resourceFrame("coins", 500, "gain")}＋武器3個` : `${resourceFrame("points", 3, "gain")}${r.stage <= 4 && r.difficulty === "normal" ? resourceFrame("materials", 1, "gain") : ""}`}</p>` : ""}<button id="pt-result-retry" class="primary">装備変更・再出撃</button></aside><section><div data-result-triage></div></section></div>`,
     false,
   );
-  bindList("result");
+  organizeRewards(r.weapons);
   if (r.win) {
     const estimate = r.supplyEstimate;
     const fixed = estimate
@@ -2414,7 +2422,7 @@ function loadMode(next: SaveMode) {
       onboard();
       return;
     }
-    save = found;
+    save = promoteWaiting(found, localStorage);
     if (save.dailyDefense?.state === "active") {
       const interrupted = settleDefense(
         save,
@@ -2768,7 +2776,7 @@ function gear() {
       })
       .join(
         "",
-      )}</div></section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? (save.pending.length ? "所持上限を超えています。武器一覧で整理してください。" : "通常ステージのクリアで解放されます。") : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
+      )}</div></section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? "通常ステージのクリアで解放されます。" : save.pending.length ? `整理待ち ${save.pending.length}丁（出撃できます）${save.pending.length >= 60 ? " 武器一覧でまとめて整理できます" : ""}` : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
   );
   if (firstSupplyGearNotice) {
     firstSupplyGearNotice = false;
@@ -2873,7 +2881,7 @@ function weaponList(items: StoredWeapon[], context: string) {
       ["only", "お気に入りのみ"],
     ],
     favoritesOnly ? "only" : "all",
-  )}</fieldset><button type="button" id="pt-view-close">閉じる</button></div></details><span>${shown.length}丁</span>${context === "gear" ? `<button id="pt-organize" aria-pressed="${gearOrganizing}">${gearOrganizing ? "整理終了" : "整理"}</button>` : ""}${context === "armory" || (context === "gear" && gearOrganizing) ? `<details class="pt-bulk-menu" name="weapon-tools"><summary>${context === "gear" ? "一括操作" : "整理"}</summary><div class="pt-bulk-options"><label><select id="pt-bulk-grade" aria-label="一括選択のレア度">${GRADES.map((r, i) => `<option value="${i}">${r}以下</option>`).join("")}</select></label><label><input type="checkbox" id="pt-include-good">当たり補正も含める</label><button id="pt-bulk-select">一括選択</button><button id="pt-dismantle">選択を解体 (${checked.size})</button></div></details>` : ""}</div>`;
+  )}</fieldset><button type="button" id="pt-view-close">閉じる</button></div></details><span>${shown.length}丁</span>${context === "gear" ? `<button id="pt-organize" aria-pressed="${gearOrganizing}">${gearOrganizing ? "整理終了" : "整理"}</button>` : ""}${context === "armory" || (context === "gear" && gearOrganizing) ? `<details class="pt-bulk-menu" name="weapon-tools"><summary>${context === "gear" ? "一括操作" : "整理"}</summary><div class="pt-bulk-options"><label><select id="pt-bulk-grade" aria-label="一括選択のレア度">${GRADES.map((r, i) => `<option value="${i}">${r}以下</option>`).join("")}</select></label><label><input type="checkbox" id="pt-include-good">当たり補正も含める</label><label><input type="checkbox" id="pt-include-grown">育成済みも含める</label><button id="pt-bulk-select">一括選択</button><button id="pt-dismantle">選択を解体 (${checked.size})</button></div></details>` : ""}</div>`;
   return (
     toolbar +
     gearWeaponRows(
@@ -2887,11 +2895,6 @@ function weaponList(items: StoredWeapon[], context: string) {
 }
 
 function bindList(context: string) {
-  if (context === "result")
-    releaseRewardDetails = bindRewardWeaponDetails(ui, (id) => {
-      const weapon = allWeapons(save).find((item) => item.id === id);
-      if (weapon) detail(weapon, context);
-    });
   if (context === "gear")
     bind("pt-organize", () => {
       gearOrganizing = !gearOrganizing;
@@ -2903,6 +2906,7 @@ function bindList(context: string) {
     const grade = ui.querySelector<HTMLSelectElement>("#pt-bulk-grade")?.value;
     const includeGood =
       ui.querySelector<HTMLInputElement>("#pt-include-good")?.checked;
+    const grown = ui.querySelector<HTMLInputElement>("#pt-include-grown")?.checked;
     const open = menu?.open ?? false;
     const viewOpen =
       ui.querySelector<HTMLDetailsElement>(".pt-view-menu")?.open ?? false;
@@ -2919,9 +2923,14 @@ function bindList(context: string) {
         `[data-list-choice="${choice}"][data-value="${value}"]`,
       )?.focus();
     const nextGrade = ui.querySelector<HTMLSelectElement>("#pt-bulk-grade");
-    if (nextGrade && grade !== undefined) nextGrade.value = grade;
+    if (nextGrade && grade !== undefined) {
+      nextGrade.value = grade;
+      syncGameSelects(ui);
+    }
     const nextIncludeGood =
       ui.querySelector<HTMLInputElement>("#pt-include-good");
+    const nextGrown = ui.querySelector<HTMLInputElement>("#pt-include-grown");
+    if (nextGrown) nextGrown.checked = grown ?? false;
     if (nextIncludeGood) nextIncludeGood.checked = includeGood ?? false;
   };
   const viewMenu = ui.querySelector<HTMLDetailsElement>(".pt-view-menu")!;
@@ -3032,6 +3041,7 @@ function bindList(context: string) {
   );
   bind("pt-bulk-select", () => {
     const grade = Number(($("pt-bulk-grade") as HTMLSelectElement).value),
+      grown = ($("pt-include-grown") as HTMLInputElement).checked,
       include = ($("pt-include-good") as HTMLInputElement).checked;
     checked = new Set(
       allWeapons(save)
@@ -3045,8 +3055,7 @@ function bindList(context: string) {
             (!favoritesOnly || save.locks.includes(w.id)) &&
             weaponTier(w) <= grade &&
             !weaponProtected(save, w.id) &&
-            (include ||
-              VARIANCE_KEYS.every((k) => w.format === 2 && w.variance[k] < 10)),
+            (include || !isHit(w)) && (grown || !isGrown(w)),
         )
         .map((w) => w.id),
     );
@@ -3283,7 +3292,7 @@ function armory() {
     armoryKind === "all"
       ? destinationLabel("armory")
       : weaponGenres[armoryKind],
-    `<p class="pt-armory-summary">通常 ${save.inventory.length}丁 / 超過 ${save.pending.length}丁 · 系統ごと16丁、全体160丁</p>${weaponList(allWeapons(save), "armory")}`,
+    `<p class="pt-armory-summary">保管 ${save.inventory.length}／160 ・ 整理待ち ${save.pending.length}</p>${weaponList(allWeapons(save), "armory")}`,
   );
   const toolbar = ui.querySelector(".pt-list-tools")!;
   ui.querySelector(".menu-header")!.insertBefore(
@@ -3304,13 +3313,14 @@ function dismantleUI(ids: string[], redraw: () => void = armory) {
   const n = dismantle(save, ids);
   confirmAction(
     "武器を解体",
-    `<p>${items.length}丁 → ${resourceFrame("powder", n.powder - save.powder, "gain")}</p>${items.map((w) => `<p>${esc(WEAPONS[w.kind].name)} ${weaponGrade(w)}${weaponTier(w) === 4 || VARIANCE_KEYS.some((k) => w.format === 2 && w.variance[k] === 20) ? " ⚠ LR／最大補正あり" : ""}</p>`).join("")}`,
+    `<p>${items.length}丁 → ${resourceFrame("powder", n.powder - save.powder, "gain")}</p>${items.map(dismantleReview).join("")}`,
     () =>
       commit(n, () => {
         checked.clear();
         redraw();
       }),
     "解体する",
+    true,
   );
 }
 function equipWeapon(id: string, slot: number, after: () => void) {
