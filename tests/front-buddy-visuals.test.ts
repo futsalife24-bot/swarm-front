@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import * as T from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { BuddyVisuals } from "../src/client/buddy-visuals";
 import { buddyPathClear, buddyFollowTarget } from "../src/client/buddy-follow";
 import { createWorld, addPlayer } from "../src/shared/game";
@@ -267,7 +268,7 @@ describe("バディ発動クリップと接地", () => {
           `public/assets/buddy/${BUDDY_ASSETS[kind].file}`,
         );
         // Nodeでは画像デコードだけを代替する。実画像の読込はブラウザQAで検証。
-        const loader = new GLTFLoader().register(() => ({
+        const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(() => ({
           name: "node-animation-texture-fixture",
           loadTexture: async () => new T.Texture(),
         }));

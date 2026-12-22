@@ -248,6 +248,9 @@ describe("事前保存manifestの生成", () => {
       "bgm",
       "movies",
     ]);
+    const map3 = packs.find((p: any) => p.id === "map-3")!.urls;
+    expect(map3).toContain("assets/maps/map_3_v2.glb");
+    expect(map3).not.toContain("assets/maps/map_3_v1.glb");
     const images = packs.find((p: any) => p.id === "images")!.urls;
     expect(
       images.filter((url: string) => url.includes("/real34/")),
@@ -309,17 +312,17 @@ describe("事前保存manifestの生成", () => {
     expect(
       common.filter((url: string) => url.startsWith("assets/buddy/")),
     ).toEqual([
-      "assets/buddy/hitomi.glb",
-      "assets/buddy/oriha-textured-20261107.glb",
+      "assets/buddy/hitomi-mo20261222.glb",
+      "assets/buddy/oriha-textured-mo20261222.glb",
       "assets/buddy/portraits/oriha.webp",
       "assets/buddy/portraits/tatara.webp",
       "assets/buddy/portraits/tobari.webp",
       "assets/buddy/portraits/yosuga.webp",
-      "assets/buddy/shizuku.glb",
-      "assets/buddy/tatara-textured-20261107.glb",
-      "assets/buddy/tobari-textured-20261107.glb",
-      "assets/buddy/tsugiho.glb",
-      "assets/buddy/yosuga-textured-20261107.glb",
+      "assets/buddy/shizuku-mo20261222.glb",
+      "assets/buddy/tatara-textured-mo20261222.glb",
+      "assets/buddy/tobari-textured-mo20261222.glb",
+      "assets/buddy/tsugiho-mo20261222.glb",
+      "assets/buddy/yosuga-textured-mo20261222.glb",
     ]);
     for (const id of [
       "fire-rounds",
@@ -342,7 +345,7 @@ describe("事前保存manifestの生成", () => {
     expect(common).toContain("rebuild/card-art/frame-normal-v1.webp");
     expect(common).toContain("rebuild/card-art/frame-fusion-v1.webp");
     expect(
-      common.some((url: string) => /swarm-soldier\.glb\?v=[a-f0-9]+/.test(url)),
+      common.some((url: string) => /swarm-soldier-mo20261222\.glb\?v=[a-f0-9]+/.test(url)),
     ).toBe(true);
     expect(common).toContain(
       "assets/enemies/foundry_zero_mechanical_legs_v2.glb?rev=d6d0ad241d429250",

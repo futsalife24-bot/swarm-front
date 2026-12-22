@@ -277,7 +277,7 @@ export class MapAssets {
     this.status[index].state = "loading";
     this.loader
       .loadAsync(
-        `${import.meta.env.BASE_URL}assets/maps/map_${assetIndex}_v1.glb`,
+        `${import.meta.env.BASE_URL}${mapFiles.map[assetIndex]}`,
       )
       .then(({ scene }) => {
         if (this.selected !== index) {
