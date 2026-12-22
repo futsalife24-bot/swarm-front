@@ -49,6 +49,8 @@ import "./front-reward-ui.css";
 import "./front-result-ui.css";
 import "./sortie-hud-c4.css";
 import { frontResultRewardsMarkup } from "./front-result-ui";
+import { mountTriage, TriageState } from "./weapon-triage-ui";
+import { setResultWeaponLock } from "./result-weapon-lock";
 import { bindResultWeaponActions } from "./result-weapon-actions";
 import { frontResultRewards } from "./front-result-rewards";
 import {
@@ -123,6 +125,7 @@ import {
 } from "./front-campaign";
 import {
   soldier,
+  dismantle,
   initializeProgress,
   loadProgress,
   persistProgress,
@@ -1306,6 +1309,8 @@ function pause() {
   // R7 C: 一時停止の開きは、パネルだけのせり上がり（画面全体は動かさない）。
   menuRise(document.querySelector<HTMLElement>("#ui .front-pause"));
 }
+let triageRun = "",
+  triageState = new TriageState();
 let releaseResultWeaponActions = () => {};
 function paintOverlay() {
   if (screen !== "battle" || !ready || !info || !world) return;
@@ -1485,16 +1490,17 @@ function paintOverlay() {
       '<div class="rebuild-resume-cue" role="status">部隊の選択を待っています<span id="front-countdown"></span></div>';
   } else if (info.phase === "victory" || info.phase === "defeat") {
     const survivalResult = info.mode === "survival" && info.growthVersion === 3;
-    const rewards = survivalResult
-      ? frontResultRewardsMarkup(
-          frontResultRewards(
-            world,
-            info,
-            id,
-            rewardStatus,
-            readFrontCampaign(progressStorage).save,
-          ),
+    const resultData = survivalResult
+      ? frontResultRewards(
+          world,
+          info,
+          id,
+          rewardStatus,
+          readFrontCampaign(progressStorage).save,
         )
+      : null;
+    const rewards = resultData
+      ? frontResultRewardsMarkup(resultData)
       : `<p>${esc(rewardText)}</p>`;
     const retryButton = rewardError
       ? '<button id="front-retry-save">保存を再試行</button>'
@@ -1511,7 +1517,37 @@ function paintOverlay() {
         proceed();
       });
     });
-    if (survivalResult)
+    const panel = ui.querySelector<HTMLElement>("[data-front-triage]");
+    if (panel && resultData?.save) {
+      if (triageRun !== world.run) {
+        triageRun = world.run;
+        triageState = new TriageState();
+      }
+      const redraw = (next: NonNullable<ReturnType<typeof loadProgress>>) => {
+        queueMicrotask(() => {
+          if (panel.isConnected) {
+            overlayKey = "";
+            paintOverlay();
+          }
+        });
+        return next;
+      };
+      releaseResultWeaponActions = mountTriage(
+        panel,
+        resultData.weapons.map((row) => row.weapon),
+        resultData.save,
+        {
+          lock: (key, expected) =>
+            redraw(setResultWeaponLock(progressStorage, key, expected)),
+          dismantle: (save, ids) => {
+            const next = dismantle(save, ids);
+            persistProgress(next, progressStorage);
+            return redraw(next);
+          },
+        },
+        triageState,
+      );
+    } else if (survivalResult)
       releaseResultWeaponActions = bindResultWeaponActions(
         ui,
         (world.rewards[id] ?? []) as NewWeapon[],

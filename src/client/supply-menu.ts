@@ -1,6 +1,7 @@
 import { SUPPLY_RULES } from "../shared/supply-policy";
 import { SUPPLY_GRANTS } from "../shared/supply-grants";
 import {
+  dismantle,
   loadProgress,
   persistProgress,
   type ProgressSave,
@@ -22,6 +23,8 @@ import {
 } from "./supply-presentation";
 import "./supply-menu.css";
 import { trackOnce } from "./analytics";
+import { mountTriage } from "./weapon-triage-ui";
+import { setResultWeaponLock } from "./result-weapon-lock";
 import { openSupplyResult, shareSupplyResults } from "./supply-result-actions";
 import { shouldAdvanceAfterFirstSupply } from "./first-supply-route";
 
@@ -43,13 +46,14 @@ export function mountSupplyMenu(
     onFirstTenAcknowledged?: () => void;
   } = {},
 ) {
+  let releaseTriage = () => {};
   const service = createSupplyService();
   let snapshot: SupplySnapshot | null = null;
   let busy = false,
     closed = false,
     needsCloud = false,
     reveal: Reveal | null = null;
-  host.innerHTML = `<div class="supply-menu">
+  host.innerHTML = `<div data-supply-triage></div><div class="supply-menu">
     <section><p class="supply-wallet">${resourceFrame("tickets", 0).replace('class="resource-amount"', 'class="resource-amount supply-count" data-supply-count')}<span class="supply-short" data-supply-short role="status"></span></p>
       <div class="supply-actions"><button type="button" data-supply-draw="1" disabled>1回 · 1枚</button><button type="button" data-supply-draw="10"${options.firstTime ? ' class="primary"' : ""} disabled>10連 · 10枚</button><button type="button" data-supply-recover hidden>前回の補給を再開</button><button type="button" data-supply-cloud hidden>クラウド保存を作成</button><button type="button" data-supply-refresh>再確認</button></div>
       <p class="supply-guarantee">10連は最後の1個がSR以上確定</p>
@@ -141,6 +145,9 @@ export function mountSupplyMenu(
     if (!validSupplyReceipt(receipt))
       throw Error("補給の確定結果を確認できません");
     // 別画面で更新された保存を読み直し、受領IDを持つ1回の保存へまとめる。
+    const panel = host.querySelector<HTMLElement>("[data-supply-triage]")!;
+    releaseTriage();
+    panel.replaceChildren();
     const current = loadProgress("normal") ?? getSave();
     const next = applySupplyReceipt(current, receipt);
     if (next !== current) persistProgress(next);
@@ -165,6 +172,37 @@ export function mountSupplyMenu(
           )
         )
           options.onFirstTenAcknowledged?.();
+        else if (!closed) {
+          const weapons = receipt.rewards.flatMap((r) =>
+            r.type === "weapon" ? [r.weapon] : [],
+          );
+          const latest = loadProgress("normal");
+          if (weapons.length && latest)
+            releaseTriage = mountTriage(
+              panel,
+              weapons,
+              latest,
+              {
+                lock: (id, expected) => {
+                  const updated = setResultWeaponLock(
+                    localStorage,
+                    id,
+                    expected,
+                  );
+                  saved(updated);
+                  return updated;
+                },
+                dismantle: (save, ids) => {
+                  const updated = dismantle(save, ids);
+                  persistProgress(updated);
+                  saved(updated);
+                  return updated;
+                },
+              },
+              undefined,
+              "今回の補給",
+            );
+        }
         feedback("補給を受領しました。");
       } catch (error) {
         feedback(
@@ -188,7 +226,9 @@ export function mountSupplyMenu(
         { id: "share", label: "Xで共有" },
         { id: "close", label: "次へ", primary: true },
       ],
-      onResult: openSupplyResult,
+      onResult: (r: Parameters<typeof openSupplyResult>[0]) => {
+        if (!closed) openSupplyResult(r, saved);
+      },
       onShare: shareSupplyResults,
       onClose,
     }) as Reveal;
@@ -291,6 +331,7 @@ export function mountSupplyMenu(
   return {
     destroy() {
       closed = true;
+      releaseTriage();
       reveal?.destroy();
     },
   };

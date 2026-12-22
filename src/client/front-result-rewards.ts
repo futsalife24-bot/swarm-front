@@ -15,7 +15,7 @@ export interface FrontResultRewards {
   emptyWeaponNote?: string;
   weapons: {
     weapon: NewWeapon;
-    state: "stored" | "pending" | "unsaved";
+    state: "stored" | "pending" | "unsaved" | "dismantled";
   }[];
   save: ProgressSave | null;
 }
@@ -56,7 +56,9 @@ export function frontResultRewards(
             ? "stored"
             : pending.has(weapon.id)
               ? "pending"
-              : "unsaved",
+              : save?.weaponReceipts?.ids.includes(weapon.id)
+                ? "dismantled"
+                : "unsaved",
         }))
       : [],
     save,
