@@ -158,6 +158,7 @@ export class BastionView {
   private readonly dummy = new T.Object3D();
   constructor(
     private readonly url = `${import.meta.env.BASE_URL}${BASTION_ASSET}`,
+    private readonly prepareBody?: (root: T.Object3D) => void,
   ) {
     for (const mesh of [
       this.lanes,
@@ -284,6 +285,7 @@ export class BastionView {
       pulse: 0,
       seen: false,
     };
+    this.prepareBody?.(root);
     this.root.add(root);
     return unit;
   }

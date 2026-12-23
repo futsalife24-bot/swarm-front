@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import * as T from "three";
+import { EnemyOcclusion } from "../src/client/enemy-occlusion";
 import {
   interpolatedBossWalking,
   syncDynamicInstances,
@@ -13,6 +14,42 @@ import { EnemySpawnEffects } from "../src/client/enemy-spawn-effects";
 import { createWorld, start, spawn } from "../src/shared/game";
 import { HARROW_MOVE_SPEED } from "../src/shared/harrow-motion";
 import { FrontEnemyMotion } from "../src/client/front-enemy-motion";
+
+it("遮蔽の奥行きは横ずれや倍率に影響されず、壁で縮んだ距離に追従する", () => {
+  const fade = new EnemyOcclusion();
+  const camera = new T.PerspectiveCamera(65);
+  const player = { x: 0, z: 0 };
+  expect(fade.distance.value).toBe(0);
+  camera.position.set(0.8, 1.5, 5);
+  fade.update(camera, player);
+  expect(fade.distance.value).toBe(5);
+  camera.fov = 35;
+  camera.position.set(1, 1.5, 0);
+  camera.rotation.y = Math.PI / 2;
+  fade.update(camera, player);
+  expect(fade.distance.value).toBeCloseTo(1);
+});
+
+it("共有材質に遮蔽を重複適用せず既存の描画処理を維持する", () => {
+  const fade = new EnemyOcclusion();
+  const m = new T.MeshStandardMaterial();
+  let calls = 0;
+  m.onBeforeCompile = () => {
+    calls++;
+  };
+  const group = new T.Group();
+  group.add(new T.Mesh(undefined, m), new T.Mesh(undefined, [m]));
+  fade.attach(group);
+  const shader = { ...T.ShaderLib.standard, uniforms: {} } as Parameters<
+    typeof m.onBeforeCompile
+  >[0];
+  m.onBeforeCompile(shader, {} as T.WebGLRenderer);
+  expect(calls).toBe(1);
+  expect(shader.uniforms.playerDepth).toBe(fade.distance);
+  expect(
+    shader.fragmentShader.match(/uniform float playerDepth/g),
+  ).toHaveLength(1);
+});
 
 it.each(["harrow", "boss"] as const)(
   "%sは前線の補間中も30・60・120コマで歩き、停止と再出発を区別する",
