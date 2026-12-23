@@ -14,21 +14,22 @@ export function startSoldierAction(mixer, previous, next) {
   if (blend) next.crossFadeFrom(previous, fadeSeconds, false);
 }
 
-// M1 v20b。1.30秒は足を揃えた直立、2.20秒は手を膝に置いた前屈。
-// 深く座り込む区間を、踵をつけたまま膝を軽く曲げる2回の屈伸に置換する。
-function bendTime(t, duration) {
-  const edge = Math.min(t, duration - t);
-  if (edge < 1.55) return 1.3 + (0.9 * edge) / 1.55;
-  if (edge < 1.65) return 2.2 + (edge - 1.55) * 2.2;
-  const phase = (t - 1.65) / (duration - 3.3);
-  return 2.42 + 0.37 * Math.abs(Math.sin(phase * Math.PI * 2));
+// M1 v20b。踏み替えに前屈を重ね、両手が膝に着く原本2.20秒へ減速して合流。
+// 戻りも同じ前屈を逆再生する。間の2回の屈伸は原本のキーをそのまま使う。
+const contact = 2.2;
+function bendTime(edge) {
+  // 0.9秒までは従来の速さを保ち、以降は残り時間の二乗で前屈の残量を減らす。
+  const speed = (contact - 1.3) / 1.55;
+  if (edge <= 0.9) return 1.3 + speed * edge;
+  const remaining = contact - edge;
+  return contact - (speed * remaining * remaining) / (2 * (contact - 0.9));
 }
 
 // 原本の1.22秒で重心移動が急停止する。手前の0.14秒で再生速度を
 // 等減速し、残った直立との差も踏み替えの終端までに消す。
 function stepTime(edge) {
   const slowdown = Math.max(0, edge - 0.96);
-  return ((edge - slowdown * slowdown / (2 * 0.14)) * 1.3) / 1.1;
+  return ((edge - (slowdown * slowdown) / (2 * 0.14)) * 1.3) / 1.1;
 }
 
 export function flowingSquatClip(source) {
@@ -50,16 +51,29 @@ export function flowingSquatClip(source) {
     for (const [j, t] of track.times.entries()) {
       const offset = j * stride;
       const edge = Math.min(t, clip.duration - t);
-      const time = bendTime(t, clip.duration);
-      track.values.set(sample.evaluate(time), offset);
-      if (track.name === "Head.quaternion") {
-        // 軽い屈伸中も視線が正面へ戻らないよう、顎を約10度引く。
-        const nod = -0.18 * MathUtils.smoothstep(edge, 0.2, 1.5);
-        bend
-          .fromArray(track.values, offset)
-          .multiply(swing.setFromAxisAngle(axis, nod))
-          .toArray(track.values, offset);
-      } else if (arm) {
+      if (edge >= contact) continue;
+      const time = bendTime(edge);
+      const pose = sample.evaluate(time);
+      // 戻り始めは首や肘の角度が入りと少し異なるため、0.1秒かけてつなぐ。
+      if (t > clip.duration - contact && edge > contact - 0.1) {
+        const weight = MathUtils.smoothstep(contact - edge, 0, 0.1);
+        if (rotation) {
+          bend
+            .fromArray(track.values, offset)
+            .slerp(step.fromArray(pose), weight)
+            .toArray(track.values, offset);
+        } else {
+          for (let k = 0; k < stride; k++)
+            track.values[offset + k] = MathUtils.lerp(
+              track.values[offset + k],
+              pose[k],
+              weight,
+            );
+        }
+        continue;
+      }
+      track.values.set(pose, offset);
+      if (arm) {
         // 踏み込む膝を手袋が通過する間だけ、上腕を少し前に振る。
         const angle =
           0.12 * (1 - MathUtils.smoothstep(Math.abs(edge - 0.8), 0, 0.37));
