@@ -98,7 +98,7 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
   ).toEqual([1, 1, 1, 1]);
   expect(battle.world.buddies.medicCap).toBeCloseTo(
     plannedEnemyHp(battle.world) / 4,
-    3,
+    1, // 通信では小数2桁に丸まる
   );
   expect(battle.world.buddies.medicSpent).toBe(0);
   const guardian = peers[2];
