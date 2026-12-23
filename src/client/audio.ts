@@ -210,6 +210,30 @@ export class Sound {
     this.effectsLevel = clampVolume(se);
     this.syncVolumes();
   }
+  /** A short SE-path check, using the same master, compressor and mute as combat. */
+  playTestTone() {
+    const context = this.context;
+    if (
+      !context ||
+      context.state !== "running" ||
+      !this.master ||
+      this.effectsVolume <= 0
+    )
+      return false;
+    const tone = context.createOscillator();
+    const level = context.createGain();
+    tone.type = "sine";
+    tone.frequency.value = 660;
+    level.gain.value = 0.5;
+    tone.connect(level).connect(this.master);
+    tone.onended = () => {
+      tone.disconnect();
+      level.disconnect();
+    };
+    tone.start();
+    tone.stop(context.currentTime + 0.28);
+    return true;
+  }
   private syncVolumes() {
     backgroundMusic().volume = this.musicVolume;
     if (this.master && this.context)

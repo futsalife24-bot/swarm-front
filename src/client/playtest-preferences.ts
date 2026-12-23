@@ -94,36 +94,41 @@ export function createPlaytestPreferences(
       status.textContent = loadError || "変更はこの端末に自動保存されます。";
       const audioRow = document.createElement("div");
       audioRow.className = "setting-row";
-      audioRow.innerHTML = '<span class="setting-name">音の確認</span><span class="setting-control"><button id="pt-audio-test" type="button">試聴する</button><small id="pt-audio-state" role="status"></small></span>';
-      d.querySelector('[data-preference="seVolume"]')!.closest("label")!.after(audioRow);
-      const audioState = audioRow.querySelector<HTMLElement>("#pt-audio-state")!;
+      audioRow.innerHTML =
+        '<span class="setting-name">音の確認</span><span class="setting-control"><button id="pt-audio-test" type="button">試聴する</button><small id="pt-audio-state" role="status"></small></span>';
+      d.querySelector('[data-preference="seVolume"]')!
+        .closest("label")!
+        .after(audioRow);
+      const audioState =
+        audioRow.querySelector<HTMLElement>("#pt-audio-state")!;
       const showAudioState = () => {
-        audioState.textContent = value.volume === 0 || value.seVolume === 0
-          ? "音量が0です。全体音量とSE音量を上げてください。"
-          : sound.context?.state === "running"
-            ? "音声は使用できます。聞こえなければ端末の消音も確認してください。"
-            : "音声は停止中です。試聴をタップして有効にしてください。";
+        audioState.textContent =
+          value.volume === 0 || value.seVolume === 0
+            ? "音量が0です。全体音量とSE音量を上げてください。"
+            : value.bgmVolume === 0
+              ? "BGM音量が0です。試聴はSE音量で再生します。"
+              : sound.context?.state === "running"
+                ? "音声は使用できます。聞こえなければ端末の消音も確認してください。"
+                : "音声は停止中です。試聴をタップして有効にしてください。";
       };
       showAudioState();
-      audioRow.querySelector<HTMLButtonElement>("button")!.onclick = async () => {
-        sound.unlock();
-        const context = sound.context;
-        if (context?.state === "suspended")
-          await context.resume().catch(() => {});
-        showAudioState();
-        if (value.volume > 0 && value.seVolume > 0 && context?.state === "running") {
-          const tone = context.createOscillator();
-          const level = context.createGain();
-          tone.type = "sine";
-          tone.frequency.value = 660;
-          level.gain.value = Math.min(0.12, value.volume * value.seVolume * 0.12);
-          tone.connect(level).connect(context.destination);
-          tone.start();
-          tone.stop(context.currentTime + 0.28);
-          tone.onended = () => { tone.disconnect(); level.disconnect(); };
-          audioState.textContent = "テスト音を再生しました。聞こえなければ端末の消音を確認してください。";
-        }
-      };
+      audioRow.querySelector<HTMLButtonElement>("button")!.onclick =
+        async () => {
+          sound.unlock();
+          const context = sound.context;
+          if (
+            context?.state === "suspended" ||
+            context?.state === "interrupted"
+          )
+            await context.resume().catch(() => {});
+          if (context?.state === "interrupted")
+            await new Promise((resolve) => setTimeout(resolve, 250));
+          showAudioState();
+          if (sound.playTestTone()) {
+            audioState.textContent =
+              "テスト音を再生しました。聞こえなければ端末の消音を確認してください。";
+          }
+        };
       mountControlVoiceVolume(
         d.querySelector('[data-preference="seVolume"]')!.closest("label")!,
         sound,

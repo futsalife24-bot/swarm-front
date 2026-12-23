@@ -1327,20 +1327,21 @@ function pause() {
   // R7 C: 一時停止の開きは、パネルだけのせり上がり（画面全体は動かさない）。
   menuRise(document.querySelector<HTMLElement>("#ui .front-pause"));
 }
-let lastViewport = {
-  width: window.visualViewport?.width ?? innerWidth,
-  height: window.visualViewport?.height ?? innerHeight,
-};
+let lastPortrait = matchMedia("(orientation: portrait)").matches;
 function protectViewportChange(event?: Event) {
-  const width = window.visualViewport?.width ?? innerWidth;
-  const height = window.visualViewport?.height ?? innerHeight;
-  const major = event?.type === "orientationchange" ||
-    Math.abs(width - lastViewport.width) >= 12 ||
-    Math.abs(height - lastViewport.height) >= 12;
-  lastViewport = { width, height };
+  const portrait = matchMedia("(orientation: portrait)").matches;
+  const rotated =
+    event?.type === "orientationchange" || portrait !== lastPortrait;
+  lastPortrait = portrait;
   clearInput();
-  if (major && screen === "battle" && ready && !gate.paused) pause();
   placeControls(settings.layout);
+  if (
+    screen === "battle" &&
+    ready &&
+    !gate.paused &&
+    (rotated || !controlsInsideViewport(settings.layout))
+  )
+    pause();
 }
 let triageRun = "",
   triageState = new TriageState();

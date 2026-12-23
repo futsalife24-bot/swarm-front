@@ -475,8 +475,9 @@ async function launchAnomalyTest(
         config,
       );
   ui.innerHTML = battleLoadingMarkup(true);
-  ui.querySelector(".pt-loading p")!.textContent =
-    "テスト出撃は保存に影響しません。";
+  const testNote = document.createElement("p");
+  testNote.textContent = "テスト出撃は保存に影響しません。";
+  ui.querySelector(".pt-loading p")!.after(testNote);
   const progress = (n: number, status: BattleLoadingStatus) => {
     if (generation !== loadingGeneration) return;
     ($("pt-progress") as HTMLProgressElement).value = n;
@@ -593,6 +594,7 @@ async function openAnomalyTestPreparationScreen(initial?: AnomalyTestConfig) {
   });
 }
 function pauseAnomalyTest() {
+  if (paused) return;
   paused = true;
   controls.reset();
   let openingSettings = false;
@@ -2010,17 +2012,19 @@ try {
   /* Keep default controls if old layout is unreadable. */
 }
 placeControls(layout);
-let lastBattleViewport = { width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight };
+let lastBattlePortrait = matchMedia("(orientation: portrait)").matches;
 const updateBattleViewport = (event?: Event) => {
-  const width = window.visualViewport?.width ?? innerWidth;
-  const height = window.visualViewport?.height ?? innerHeight;
-  if (event?.type === "orientationchange" ||
-      Math.abs(width - lastBattleViewport.width) >= 12 ||
-      Math.abs(height - lastBattleViewport.height) >= 12)
-    pauseCurrentScreen();
-  lastBattleViewport = { width, height };
+  const portrait = matchMedia("(orientation: portrait)").matches;
+  const rotated =
+    event?.type === "orientationchange" || portrait !== lastBattlePortrait;
+  lastBattlePortrait = portrait;
   view.resize();
   placeControls(layout);
+  if (
+    ["battle", "collection"].includes(screen) &&
+    (rotated || !controlsInsideViewport(layout))
+  )
+    pauseCurrentScreen();
 };
 window.addEventListener("resize", updateBattleViewport);
 window.addEventListener("orientationchange", updateBattleViewport);
