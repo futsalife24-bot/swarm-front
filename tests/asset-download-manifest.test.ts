@@ -246,6 +246,7 @@ describe("事前保存manifestの生成", () => {
       "map-5",
       "map-survival-0",
       "bgm",
+      "lobby-buddies",
       "movies",
     ]);
     const map3 = packs.find((p: any) => p.id === "map-3")!.urls;
@@ -269,7 +270,6 @@ describe("事前保存manifestの生成", () => {
     const common = packs.find((p: any) => p.id === "common")!.urls;
     expect(common).toEqual(
       expect.arrayContaining([
-        "assets/lobby/yosuga.glb",
         "assets/lobby/soldier-haruto.webp",
         ...["dawn", "day", "sunset", "night", "seiryoku", "sumi"].flatMap(
           (theme) => [
@@ -358,8 +358,22 @@ describe("事前保存manifestの生成", () => {
     expect(packs.filter((p: any) => p.optional).map((p: any) => p.id)).toEqual([
       "images",
       "bgm",
+      "lobby-buddies",
       "movies",
     ]);
+    // ロビーのバディ34体は任意パックだけに入り、共通データへ混ざらない。
+    const lobbyBuddies = packs.find((p: any) => p.id === "lobby-buddies")!.urls;
+    expect(lobbyBuddies).toHaveLength(34);
+    expect(new Set(lobbyBuddies).size).toBe(34);
+    expect(
+      lobbyBuddies.every((url: string) =>
+        /^assets\/lobby-buddy\/[a-z0-9-]+-(walk|float|crawl)\.glb$/.test(url),
+      ),
+    ).toBe(true);
+    expect(
+      common.some((url: string) => url.startsWith("assets/lobby-buddy/")),
+    ).toBe(false);
+    expect(common).not.toContain("assets/lobby/yosuga.glb");
     expect(packs[0].urls).toContain("icon-swarm-v2-512.png");
     const street = packs.find((p: any) => p.id === "map-0")!.urls;
     expect(street).toContain("assets/maps/distant_0_v2.glb");
