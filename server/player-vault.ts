@@ -4,10 +4,7 @@ import {
 } from "../src/shared/supply-grants";
 import { japanDay, japanWeek } from "../src/shared/calendar";
 import { preservesGrowthSave } from "../src/shared/growth-save-guard";
-import {
-  addsServerOnlyGear,
-  gearLedgerProblem,
-} from "../src/shared/gear-ledger";
+import { addsRefusedGear, gearLedgerProblem } from "../src/shared/gear-ledger";
 import { validGoalProgress } from "../src/shared/sortie-set";
 import { validBuddyProgress } from "../src/shared/buddy-progression";
 import { validWeaponGrowth } from "../src/shared/weapon-growth";
@@ -166,6 +163,12 @@ export async function playerVault(
     const body = await cloudBody(req);
     if (!validCloudSave(body.save))
       return cloudReply({ error: "通常プレイの保存が必要です" }, 400);
+    // 比べる現行保存が無いので、受け付けない記録は1件でもあれば断る。
+    if (addsRefusedGear({}, body.save))
+      return cloudReply(
+        { error: "端末からは追加できない受領記録が含まれています" },
+        400,
+      );
     const pending = body.save.weeklyPending;
     if (
       pending !== undefined &&
@@ -388,7 +391,7 @@ export async function playerVault(
       },
       409,
     );
-  if (addsServerOnlyGear(state.save, body.save))
+  if (addsRefusedGear(state.save, body.save))
     return cloudReply(
       {
         error: "端末からは追加できない受領記録が含まれています",

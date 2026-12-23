@@ -7,6 +7,10 @@
 export const BUDDY_LINK = {
   /** 武器レア度1段ごとの係数（N 1.00 / R 1.32 / SR 1.75 / SSR 2.31 / LR 3.06）。 */
   tierFactor: 1.3225,
+  /** 武器Lvが1上がるごとの加算（Lv1で0）。 */
+  levelRate: 0.06,
+  /** 火力改造1段ごとの加算。 */
+  damageModRate: 0.05,
   highWeight: 0.7,
   lowWeight: 0.3,
   min: 1,

@@ -270,7 +270,7 @@ describe("現行保存との比較", () => {
   });
 });
 
-it("サーバーの保存口は、端末が足した補償を断り、勝利の記録は通す", async () => {
+it("既定（配布OFF）の保存口は、端末が足した補償も勝利の記録も断る", async () => {
   const values = new Map<string, unknown>();
   const storage = {
     get: async (k: string) => structuredClone(values.get(k)),
@@ -303,5 +303,6 @@ it("サーバーの保存口は、端末が足した補償を断り、勝利の�
   const refused = await put(forged);
   expect(refused.status).toBe(409);
   expect(((await refused.json()) as { error: string }).error).toContain("受領");
-  expect((await put(wins(1))).status).toBe(200);
+  expect((await put(wins(1))).status).toBe(409);
+  expect((await put(save)).status).toBe(200);
 });

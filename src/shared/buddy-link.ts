@@ -12,8 +12,8 @@ export function weaponLinkIndex(w: Weapon) {
       ? BUDDY_LINK.tierFactor ** w.rarity
       : w.power;
   return (
-    (1 + 0.06 * (weaponLevel(w) - 1)) *
-    (1 + 0.05 * (w.mods?.damage ?? 0)) *
+    (1 + BUDDY_LINK.levelRate * (weaponLevel(w) - 1)) *
+    (1 + BUDDY_LINK.damageModRate * (w.mods?.damage ?? 0)) *
     quality
   );
 }

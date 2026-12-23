@@ -231,7 +231,7 @@ export function preservesGearLedger(
 }
 
 /**
- * サーバーだけが付ける受領が、普通の保存で増えていないか。
+ * サーバーだけが付ける受領と変換の結果が、端末からの保存で増えていないか。
  * クラウドの内容を端末へ採用する保存では正当に増えるため、サーバー側でだけ使う。
  */
 export function addsServerOnlyGear(
@@ -239,10 +239,41 @@ export function addsServerOnlyGear(
   next: Record<string, unknown>,
 ) {
   const before = new Set(gearReceipts(previous));
-  return gearReceipts(next).some((id) => {
-    const r = parseGearReceipt(id);
-    return !before.has(id) && (!r || serverOnly(r));
-  });
+  const a = (isObject(previous.gear) ? previous.gear : {}) as GearLedger,
+    b = (isObject(next.gear) ? next.gear : {}) as GearLedger;
+  // granted は受領IDなしでもつじつまが合うため、IDとは別に見る。
+  return (
+    (b.granted ?? 0) !== (a.granted ?? 0) ||
+    (b.migration !== undefined &&
+      canonical(b.migration) !== canonical(a.migration)) ||
+    gearReceipts(next).some((id) => {
+      const r = parseGearReceipt(id);
+      return !before.has(id) && (!r || serverOnly(r));
+    })
+  );
+}
+
+/**
+ * 端末から届いた保存が、今は受け付けないギア片の記録を新しく持ち込んでいないか。
+ * サーバーの保存の入口（通常保存・初回登録）すべてで使う。初回登録では previous を {} にする。
+ * 配布OFFの間は、保存済みの台帳・受領ID・完成記録と同じものだけを通す。
+ * 失われた記録は preservesGearLedger が断る。
+ */
+export function addsRefusedGear(
+  previous: Record<string, unknown>,
+  next: Record<string, unknown>,
+  enabled = GEAR_PIECES_ENABLED,
+) {
+  if (addsServerOnlyGear(previous, next)) return true;
+  if (enabled) return false;
+  const receipts = new Set(gearReceipts(previous));
+  const done = new Set(doneRecords(previous).map(canonical));
+  return (
+    (next.gear !== undefined &&
+      canonical(next.gear) !== canonical(previous.gear)) ||
+    gearReceipts(next).some((id) => !receipts.has(id)) ||
+    doneRecords(next).some((r) => !done.has(canonical(r)))
+  );
 }
 
 /**
