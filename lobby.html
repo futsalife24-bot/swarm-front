@@ -437,12 +437,27 @@
       .z5c-en{ font-size:8.5px; color:var(--teal); letter-spacing:.14em; margin-top:1px; white-space:nowrap; }
       .z5card .hold-note{ font-size:8.5px; }
 
-      .z7{
-        position:absolute; z-index:12; max-width:240px;
-        background:rgba(233,242,249,.94); color:#12202f; font-size:12.5px; font-weight:700;
-        padding:9px 12px; line-height:1.55; white-space:pre-line;
-        clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),22px calc(100% - 8px),12px 100%,10px calc(100% - 8px),0 calc(100% - 8px));
+      /* バディ選択（名前と姿の切り替えだけの最小UI） */
+      .buddy-pick{
+        position:absolute; z-index:11; display:flex; align-items:center; gap:6px;
+        left:calc(626px + var(--lobby-center-offset,0px)); bottom:calc(14px + var(--touch));
+        transform:translateX(-50%); white-space:nowrap;
       }
+      .buddy-pick button{
+        width:var(--touch); height:calc(var(--touch) * .82); flex:none;
+        background:rgba(16,34,52,.82); border:1px solid #529ac574; color:#e9f2f9;
+        font-size:20px; font-weight:900; cursor:pointer;
+        clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 6px);
+      }
+      .buddy-pick .bp-label{
+        min-width:150px; text-align:center; padding:4px 10px;
+        background:rgba(9,21,42,.72); border:1px solid #529ac574;
+      }
+      .buddy-pick .bp-name{ font-size:17px; font-weight:900; line-height:1.15; }
+      .buddy-pick .bp-meta{ font-size:10.5px; color:var(--teal); letter-spacing:.08em; }
+      #stage.small .buddy-pick{ left:calc(510px + var(--lobby-center-offset,0px)); }
+      #stage.tight .buddy-pick{ left:calc(409px + var(--lobby-center-offset,0px)); }
+      #stage.no-3d .buddy-pick{ display:none !important; }
 
       .z8{
         position:absolute; left:50%; bottom:42px; transform:translateX(-50%); z-index:9; text-align:center;
@@ -1012,8 +1027,6 @@
       .z10-ico:not([data-mode=MANUAL]) svg{ color:var(--teal); }
       html,body{ overflow:clip; touch-action:manipulation; }
       body{ position:fixed; width:100%; inset:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
-      #stage .z7{ left:calc(410px + var(--lobby-center-offset,0px)); top:168px; max-width:360px; font-size:var(--jp); line-height:1.25; padding-bottom:14px; }
-      #stage[data-shot="CAM-B"] .z7{ left:calc(345px + var(--lobby-center-offset,0px)); top:66px; }
       #stage.has-screen #lobby .lobby-ui{ visibility:hidden; }
       #title-screen .ts-tagline,#title-screen .ts-tap{ font-size:max(18px,var(--jp)); }
       .scr-head{ min-height:calc(var(--touch) + 18px); align-items:center; padding:8px 220px 8px 150px; }
@@ -1083,13 +1096,10 @@
       #stage .scr-head .op-preview{ text-align:right; }
       #stage .screen .scr-head .scr-title{ white-space:nowrap; }
       #stage .screen .scr-head{ padding-right:calc(30px + var(--touch)); }
-      #stage .z7{ pointer-events:none; }
-      #stage.tight .z7{ left:calc(400px + var(--lobby-center-offset,0px)); }
-      #stage.tight[data-shot="CAM-B"] .z7{ top:63px; left:calc(330px + var(--lobby-center-offset,0px)); }
       #stage #scene3d canvas{ touch-action:none; }
       #stage .scr-body,#stage #menu-overlay{ overscroll-behavior:contain; }
       #stage.reduced *,#stage.reduced *:after,#stage.reduced *:before{ animation:none !important; transition:none !important; }
-      #stage.no-3d .z10-ico[data-mode],#stage.no-3d .z8,#stage.no-3d #mutter{display:none !important;}
+      #stage.no-3d .z10-ico[data-mode],#stage.no-3d .z8{display:none !important;}
       /* 遠近は左右の親で共有。各ボタンは独立した側面と押下量を持つ。 */
       #lobby .support-col{
         transform:perspective(1100px) rotateY(30deg) skewY(5.2deg) skewX(4deg);
@@ -1259,8 +1269,8 @@
     <div id="stage">
       <!-- ================= LOBBY ================= -->
       <div class="hero-wrap">
-        <!-- 3Dシーン：遠景＝テーマ別レイヤー画像（空と山）／中景＝テーマ別レイヤー画像（建物の透過画像）／近景＝観測デッキに、兵士モデル1体とバディ（ヨスガ）1体を個別配置 -->
-        <div id="scene3d" role="img" aria-label="基地の観測デッキに立つ兵士モデル1人とバディ（ヨスガ）1体。手前にデッキと手すり、遠景に格納庫・ドーム・管制塔のある、時間帯で変わる風景。"></div>
+        <!-- 3Dシーン：遠景＝テーマ別レイヤー画像（空と山）／中景＝テーマ別レイヤー画像（建物の透過画像）／近景＝観測デッキに、兵士モデル1体と選択中のバディ1体を個別配置 -->
+        <div id="scene3d" role="img" aria-label="基地の観測デッキに立つ兵士モデル1人と、デッキ内を歩き回るバディ1体。手前にデッキと手すり、遠景に格納庫・ドーム・管制塔のある、時間帯で変わる風景。"></div>
         <div class="hero-fallback" aria-hidden="true">
           <img class="hf-vista" src="/assets/lobby/dawn-far.webp" alt="" />
           <img class="hf-vista hf-mid" src="/assets/lobby/dawn-mid.webp" alt="" />
@@ -1275,9 +1285,6 @@
       <div id="lobby">
         <!-- ドラッグパン／タップ選択の受け面（ゾーン類より背面） -->
         <div class="char-window">
-
-          <!-- Z7 兵士のつぶやき吹き出し（配置は JS が保護領域との重なりを見て決める） -->
-          <div class="z7 lobby-ui" id="mutter" hidden><span id="mutter-text"></span></div>
 
         </div>
 
@@ -1399,6 +1406,13 @@
 
         <!-- Z8 カメラ情報（下部中央）：TGT は CAM-A の位置→注視点の直線距離をコードで算出して差し込む -->
         <div class="z8 lobby-ui" id="cam-info">CAM-A DECK WIDE ｜ FL 40mm ｜ TGT — ｜ MANUAL</div>
+
+        <!-- バディ選択：前後ボタンで名前と姿を切り替える -->
+        <div class="buddy-pick lobby-ui" role="group" aria-label="ロビーのバディ選択">
+          <button type="button" id="buddy-prev" aria-label="前のバディ">‹</button>
+          <div class="bp-label"><div class="bp-name" id="buddy-name">バディ</div><div class="bp-meta" id="buddy-meta">読み込み中</div></div>
+          <button type="button" id="buddy-next" aria-label="次のバディ">›</button>
+        </div>
 
         <!-- Z10 右下アイコン（工程2で配線）：#28 自動カメラ切替（状態表示つき）／UI非表示 -->
         <div class="z10 lobby-ui">

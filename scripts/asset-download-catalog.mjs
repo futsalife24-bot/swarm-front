@@ -273,6 +273,14 @@ export function collectCurrentAssetPacks(root) {
     source("lobby.html") + "\n" + source("src/client/lobby/scene.js"),
     /"\/?(assets\/lobby\/[a-z0-9-]+\.(?:glb(?:\.bin)?|webp))"/g,
   );
+  // ロビーのバディ34体（合計約223MB）は共通データへ混ぜず、任意パックに閉じる。
+  // 名簿は buddyCast.js の file: が正本で、ここでは件数と重複だけを検証する。
+  const lobbyBuddies = matches(
+    source("src/client/lobby/buddyCast.js"),
+    /file: "([a-z0-9-]+\.glb)"/g,
+  ).map((file) => `assets/lobby-buddy/${file}`);
+  if (lobbyBuddies.length !== 34 || unique(lobbyBuddies).length !== 34)
+    throw new Error("Lobby buddy catalog changed; review the 34 buddies");
   const webmanifest = one(
     html,
     /rel="manifest" href="%BASE_URL%([^"]+)"/g,
@@ -337,6 +345,14 @@ export function collectCurrentAssetPacks(root) {
       description: "メニュー・全マップの現行BGM。戦闘データには含みません。",
       optional: true,
       urls: music.map((track) => `assets/audio/bgm-v1/${track}.mp3`),
+    },
+    {
+      id: "lobby-buddies",
+      label: "ロビーのバディ（任意）",
+      description:
+        "ロビーで切り替えられるバディ34体のモデル。選択した1体だけ読み込むため、保存しなくても表示できます。",
+      optional: true,
+      urls: lobbyBuddies,
     },
     {
       id: "movies",
