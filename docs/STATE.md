@@ -1,3 +1,11 @@
+## 2026-12-23　全体バランスの土台：相棒の武器連動・ギア片台帳・出撃セット（本人判断待ち・未マージ・未公開）
+
+- mainの `11204d54` から `feat/balance-link-gear-ledger-20261223` で作業。相棒の攻撃を装備2丁の育成に連動させた。上乗せは持ち主が最近削った敵体力（協力ではMD-4の回復も）の範囲だけで、10秒空くと素の威力に戻る。マージして公開すると、進撃の相棒の火力が変わる。
+- ギア片の付与・交換・強化（`GEAR_PIECES_ENABLED`）と敵体力倍率（`ENEMY_HP_SCALING_ENABLED`）は既定OFFで、公開しても動かない。出撃セットは判定・記録・解体保護までで、登録画面は無い。調整値は `src/shared/balance-config.ts` に集約。
+- 保存の番号は据え置き、新項目はすべて任意。サーバーは連動値を装備から計算し、端末の値を使わない。
+- 全体242ファイル2,665件中2,664件成功。失敗1件は `tests/anomaly-consistency.test.ts` のソース全走査が30秒制限を超えたもので、変更前mainの単体実行でも同じ時間切れ。型、ビルド、実Worker（ローカル）の協力通信3件は成功。
+- 再開条件: 本人の判断（設計書6章）と、マージ・公開の指示。ギア片の配布をONにする前に、未同期の端末でクラウドの採用が拒否される問題を解消する。スマホ実機と手触りは未確認。詳細は `C:/Users/futsa/bibi-bridge/outbox/swarm-balance-impl-20261223-results-impl.md`。
+
 ## 2026-12-23　ロビー待機240秒と武器SE3点を本番公開（PR #594・#596）
 
 - [PR #594](https://github.com/futsalife24-bot/swarm-front/pull/594) は `e37e67a5`、[PR #596](https://github.com/futsalife24-bot/swarm-front/pull/596) は `b6cd2fdb` に通常マージ。公開元main `b6cd2fdb77b64dcf9f7edaac30990f9df1aa61f8` から既存 `swarm-front` Workerへ画面とサーバーを同時公開。Version `d5b91a4c-4193-4c14-8889-6cd4de675efb` が100%配信。
