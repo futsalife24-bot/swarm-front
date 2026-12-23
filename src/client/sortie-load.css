@@ -7,6 +7,19 @@
   overflow: hidden;
   box-sizing: border-box;
 }
+.pt-loading .battle-tip {
+  display: flex;
+  gap: 0.55em;
+  align-items: baseline;
+  margin: 8px 0;
+  color: var(--field-button-text);
+  font-size: clamp(11px, 2.8vh, 14px);
+  line-height: 1.35;
+}
+.pt-loading .battle-tip b {
+  color: var(--field-amber);
+  white-space: nowrap;
+}
 .st-load .st-console {
   position: relative;
   isolation: isolate;

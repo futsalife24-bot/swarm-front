@@ -9,8 +9,32 @@ import {
   ensureScopeControls,
   CONTROL_IDS,
   placeControls,
+  controlsInsideViewport,
 } from "../src/client/layout";
 afterEach(() => vi.unstubAllGlobals());
+it("repositions first-launch controls when the visual viewport turns landscape", () => {
+  const nodes = new Map(CONTROL_IDS.map((id) => [id, {
+    style: {} as Record<string, string>, dataset: {} as Record<string, string>,
+    hidden: id === "buddy" || id === "scope2",
+    getBoundingClientRect: () => ({ width: 0, height: 0 }),
+  }]));
+  vi.stubGlobal("document", { documentElement: {}, getElementById: (id: string) => nodes.get(id as typeof CONTROL_IDS[number]) });
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "0" }));
+  vi.stubGlobal("innerWidth", 390);
+  vi.stubGlobal("innerHeight", 844);
+  const viewport = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0 };
+  vi.stubGlobal("window", { visualViewport: viewport });
+  const layout = defaultLayout();
+  placeControls(layout);
+  const before = Number.parseFloat(nodes.get("fire")!.style.left);
+  viewport.width = 844;
+  viewport.height = 390;
+  expect(controlsInsideViewport(layout)).toBe(true);
+  const after = Number.parseFloat(nodes.get("fire")!.style.left);
+  expect(after).toBeGreaterThan(before + 250);
+  expect(after).toBeLessThan(844);
+  expect(controlsInsideViewport(layout)).toBe(true);
+});
 it("keeps the PC help above the default pause control, including the bottom safe area", () => {
   const css = readFileSync(
     new URL("../src/style.css", import.meta.url),

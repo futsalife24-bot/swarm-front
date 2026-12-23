@@ -280,14 +280,19 @@ export function updateScopeButtons(
 }
 export function placeControls(layout: Layout) {
   ensureScopeControls();
+  const viewport = typeof window === "undefined" ? undefined : window.visualViewport;
+  const width = viewport?.width ?? innerWidth;
+  const height = viewport?.height ?? innerHeight;
+  const offsetLeft = viewport?.offsetLeft ?? 0;
+  const offsetTop = viewport?.offsetTop ?? 0;
   const secondary = document.getElementById("scope2");
   if (secondary && !layout.secondScope) secondary.hidden = true;
   const includeBuddy =
     document.getElementById("buddy")?.dataset.buddyActive === "true";
   let rects = resolveLayout(
     layout,
-    innerWidth,
-    innerHeight,
+    width,
+    height,
     readInsets(),
     includeBuddy,
   );
@@ -295,8 +300,8 @@ export function placeControls(layout: Layout) {
   if (fallback)
     rects = resolveLayout(
       { ...defaultLayout(), secondScope: layout.secondScope },
-      innerWidth,
-      innerHeight,
+      width,
+      height,
       readInsets(),
       includeBuddy,
     );
@@ -304,10 +309,10 @@ export function placeControls(layout: Layout) {
     const el = document.getElementById(r.id)!;
     if (r.id === "buddy") el.dataset.label = r.label ?? "below";
     el.dataset.hudSide =
-      r.left + r.size / 2 < innerWidth / 2 ? "left" : "right";
+      r.left + r.size / 2 < width / 2 ? "left" : "right";
     Object.assign(el.style, {
-      left: r.left + "px",
-      top: r.top + "px",
+      left: r.left + offsetLeft + "px",
+      top: r.top + offsetTop + "px",
       right: "auto",
       bottom: "auto",
       width: r.size + "px",
@@ -316,4 +321,28 @@ export function placeControls(layout: Layout) {
     });
   }
   return fallback;
+}
+
+/** Measure the rendered hit targets, including the visual viewport on iOS. */
+export function controlsInsideViewport(layout: Layout) {
+  placeControls(layout);
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft ?? 0;
+  const top = viewport?.offsetTop ?? 0;
+  const right = left + (viewport?.width ?? innerWidth);
+  const bottom = top + (viewport?.height ?? innerHeight);
+  for (const id of CONTROL_IDS) {
+    const button = document.getElementById(id);
+    if (!button || button.hidden) continue;
+    const measured = button.getBoundingClientRect();
+    const rect = measured.width && measured.height ? measured : {
+      left: parseFloat(button.style.left), top: parseFloat(button.style.top),
+      right: parseFloat(button.style.left) + parseFloat(button.style.width),
+      bottom: parseFloat(button.style.top) + parseFloat(button.style.height),
+    };
+    // The styled element is also the pointer hit target.
+    if (rect.left < left - 1 || rect.top < top - 1 ||
+        rect.right > right + 1 || rect.bottom > bottom + 1) return false;
+  }
+  return true;
 }

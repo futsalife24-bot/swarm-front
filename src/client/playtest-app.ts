@@ -149,6 +149,7 @@ import {
   parseLayout,
   LAYOUT_KEY,
   placeControls,
+  controlsInsideViewport,
   updateScopeButtons,
 } from "./layout";
 import { installLandscapeGuard } from "./landscape";
@@ -341,15 +342,7 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
   }
   if (daily) initDailyDefense(world, daily.day);
   if (resume) world = structuredClone(resume.world);
-  const tips = [
-    "自動回復と回復ドロップを活用しましょう。",
-    "街区には、本筋とは違う道があるかもしれません。",
-    "装備中の武器とロックした武器は解体から保護されます。",
-    "自動回復は最大HPの半分まで。回復品は満タンなら残ります。",
-  ];
   ui.innerHTML = battleLoadingMarkup(true);
-  ui.querySelector(".pt-loading p")!.textContent =
-    tips[Math.floor(Math.random() * tips.length)];
   const progress = (n: number, status: BattleLoadingStatus) => {
     if (generation !== loadingGeneration) return;
     ($("pt-progress") as HTMLProgressElement).value = n;
@@ -371,6 +364,11 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
     bind("pt-enter", () => {
       void (async () => {
         if (!loadReady || generation !== loadingGeneration) return;
+        if (matchMedia("(orientation: portrait)").matches ||
+            !controlsInsideViewport(layout)) {
+          $("pt-load-error").textContent = "横向きに戻してから、もう一度タップしてください。";
+          return;
+        }
         if (daily) {
           loadReady = false;
           try {
@@ -413,6 +411,7 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
         accumulator = 0;
         previous = performance.now();
         battleUI();
+        placeControls(layout);
         checkpointNow();
         // 「戦闘の基本」は戦場が見えてからせり上がりで出す。
         playBattleEntry(entrySource, () => {
@@ -601,7 +600,15 @@ function pauseAnomalyTest() {
     "テスト出撃",
     '<button id="pt-resume" class="primary">再開</button><button id="pt-anomaly-settings">テスト出撃設定</button><button id="pt-anomaly-exit">テストを終了</button>',
   );
-  d.querySelector<HTMLButtonElement>("#pt-resume")!.onclick = () => d.close();
+  d.querySelector<HTMLButtonElement>("#pt-resume")!.onclick = () => {
+    if (matchMedia("(orientation: portrait)").matches ||
+        !controlsInsideViewport(layout)) return;
+    d.close();
+  };
+  d.addEventListener("cancel", (event) => {
+    if (matchMedia("(orientation: portrait)").matches ||
+        !controlsInsideViewport(layout)) event.preventDefault();
+  });
   d.querySelector<HTMLButtonElement>("#pt-anomaly-settings")!.onclick = () => {
     openingSettings = true;
     d.close();
@@ -806,7 +813,15 @@ function pause() {
       },
     });
   };
-  d.querySelector<HTMLButtonElement>("#pt-resume")!.onclick = () => d.close();
+  d.querySelector<HTMLButtonElement>("#pt-resume")!.onclick = () => {
+    if (matchMedia("(orientation: portrait)").matches ||
+        !controlsInsideViewport(layout)) return;
+    d.close();
+  };
+  d.addEventListener("cancel", (event) => {
+    if (matchMedia("(orientation: portrait)").matches ||
+        !controlsInsideViewport(layout)) event.preventDefault();
+  });
   d.querySelector<HTMLButtonElement>("#pt-retire")!.onclick = () => {
     confirmAction(
       "リタイア",
@@ -1982,7 +1997,12 @@ function pauseCurrentScreen() {
   if (tutorialStage) tutorialStage.pause();
   else pause();
 }
-installLandscapeGuard(pauseCurrentScreen);
+installLandscapeGuard(() => {
+  pauseCurrentScreen();
+  const button = document.getElementById("landscape-start");
+  if (button) button.textContent = ["battle", "collection"].includes(screen)
+    ? "横向きに戻して再開" : "ゲームを開始";
+});
 let layout = defaultLayout();
 try {
   layout = parseLayout(localStorage.getItem(LAYOUT_KEY));
@@ -1990,10 +2010,21 @@ try {
   /* Keep default controls if old layout is unreadable. */
 }
 placeControls(layout);
-window.addEventListener("resize", () => {
+let lastBattleViewport = { width: window.visualViewport?.width ?? innerWidth, height: window.visualViewport?.height ?? innerHeight };
+const updateBattleViewport = (event?: Event) => {
+  const width = window.visualViewport?.width ?? innerWidth;
+  const height = window.visualViewport?.height ?? innerHeight;
+  if (event?.type === "orientationchange" ||
+      Math.abs(width - lastBattleViewport.width) >= 12 ||
+      Math.abs(height - lastBattleViewport.height) >= 12)
+    pauseCurrentScreen();
+  lastBattleViewport = { width, height };
   view.resize();
   placeControls(layout);
-});
+};
+window.addEventListener("resize", updateBattleViewport);
+window.addEventListener("orientationchange", updateBattleViewport);
+window.visualViewport?.addEventListener("resize", updateBattleViewport);
 window.addEventListener("blur", pauseCurrentScreen);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseCurrentScreen();

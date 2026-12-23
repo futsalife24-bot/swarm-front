@@ -1,4 +1,5 @@
 import "./sortie-load.css";
+import { nextBattleTip } from "./battle-tips";
 
 /**
  * 読み込みの段階。prepareBattle（battle-loading.ts）が実際に持つ工程だけを並べる。
@@ -51,6 +52,7 @@ const terrain = `<svg class="st-field" viewBox="346 22 264 166" preserveAspectRa
 
 /** 旧版・改装版共通の読み込み表示。準備処理と開始条件は呼び出し側で管理する。 */
 export function battleLoadingMarkup(manualEntry = false) {
+  const tip = `<p class="battle-tip" role="note"><b>出撃のヒント</b><span>${nextBattleTip()}</span></p>`;
   const steps = BATTLE_LOADING_STEPS.map(
     (step, i) =>
       `<li class="pt-step" data-step="${i}" data-state="${i === 0 ? "current" : "pending"}"><i aria-hidden="true"></i>${step.label}</li>`,
@@ -67,11 +69,12 @@ export function battleLoadingMarkup(manualEntry = false) {
         </div>
         <progress id="pt-progress" aria-label="準備の進捗" max="100" value="0"></progress>
         <div id="pt-load-stage"><ol class="pt-steps" aria-label="準備の段階" aria-live="polite">${steps}</ol><span id="pt-load-elapsed">経過 0秒</span></div>
+        ${tip}
         <small>初回は準備に数十秒かかることがあります。</small>
       </div>
     </section>`;
   }
-  return `<section class="pt-loading" aria-label="戦場の読み込み"><h1>戦場を準備中</h1><progress id="pt-progress" aria-label="準備の進捗" max="100" value="0"></progress><b id="pt-load-percent">0%</b><div id="pt-load-stage" role="status"><ol class="pt-steps" aria-label="準備の段階">${steps}</ol><span id="pt-load-elapsed">経過 0秒</span></div><small>初回は準備に数十秒かかる場合があります。端末や通信環境によって変わります。</small>${manualEntry ? '<p>自動回復と回復ドロップを活用しましょう。</p><button id="pt-enter" class="primary" hidden>タップで戦場へ</button><div id="pt-load-error"></div>' : ""}</section>`;
+  return `<section class="pt-loading" aria-label="戦場の読み込み"><h1>戦場を準備中</h1><progress id="pt-progress" aria-label="準備の進捗" max="100" value="0"></progress><b id="pt-load-percent">0%</b><div id="pt-load-stage" role="status"><ol class="pt-steps" aria-label="準備の段階">${steps}</ol><span id="pt-load-elapsed">経過 0秒</span></div>${tip}<small>初回は準備に数十秒かかる場合があります。端末や通信環境によって変わります。</small>${manualEntry ? '<p>自動回復と回復ドロップを活用しましょう。</p><button id="pt-enter" class="primary" hidden>タップで戦場へ</button><div id="pt-load-error"></div>' : ""}</section>`;
 }
 
 /** 準備完了時に見出しを切り替え、全段階を点灯する。動きを抑える設定でも同じ内容を出す。 */
