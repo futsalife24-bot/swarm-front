@@ -72,6 +72,7 @@ export const BUDDY_WANDER = {
   radiusZ: 1.5,
   avoid: { x: -0.52, z: 0.05, radius: 0.95 },
   turnRate: 1.6, // rad/秒。向き変更はこの速さで滑らかに行う
+  turnRadius: 0.32,
   pauseMin: 1.2,
   pauseMax: 3.2,
 };
@@ -109,17 +110,27 @@ function pathClearsAvoid(state, x, z, area) {
 }
 
 function pickTarget(state, area, rng) {
-  for (let attempt = 0; attempt < 64; attempt++) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (let attempt = 0; attempt < 48; attempt++) {
     const angle = rng() * Math.PI * 2;
-    const radius = Math.sqrt(rng());
+    const radius = 0.8 * Math.sqrt(rng());
     const x = area.center.x + Math.cos(angle) * radius * area.radiusX;
     const z = area.center.z + Math.sin(angle) * radius * area.radiusZ;
     if (!insideWander(x, z, area)) continue;
     if (Math.hypot(x - state.x, z - state.z) < 0.7) continue;
     if (!pathClearsAvoid(state, x, z, area)) continue;
-    return { x, z };
+    // 旋回できる余地のない兵士の背後の細い通路は目標にしない。
+    if (x - area.avoid.x < area.avoid.radius + 0.3) continue;
+    const bearing = Math.atan2(x - state.x, z - state.z);
+    const score = Math.cos(bearing - state.heading);
+    if (score > 0.15) return { x, z };
+    if (score > bestScore) {
+      bestScore = score;
+      best = { x, z };
+    }
   }
-  return { x: area.center.x + 0.8, z: area.center.z };
+  return best ?? { x: area.center.x + 0.8, z: area.center.z };
 }
 
 export function createBuddyWander(start, rng = Math.random, area = BUDDY_WANDER) {
@@ -130,6 +141,10 @@ export function createBuddyWander(start, rng = Math.random, area = BUDDY_WANDER)
     target: null,
     pause: 0.6,
     moving: false,
+    speedRatio: 0,
+    ramp: 0,
+    braking: false,
+    pace: 1,
   };
   state.target = pickTarget(state, area, rng);
   return state;
@@ -141,44 +156,79 @@ function wrapAngle(angle) {
   return angle;
 }
 
-// 1フレーム分だけ進める。heading はモデルの正面（+Z）を向く rotation.y。
-// 到着したら少し休み、次の目標へ向きを変えて歩き出す。
+// 兵士と外周の隙間へ深く入り込む前に、開けた側へ弧を描いて戻す。
+function steer(state, desired, area) {
+  const dx = state.x - area.avoid.x;
+  const dz = state.z - area.avoid.z;
+  const nx = (state.x - area.center.x) / area.radiusX;
+  const nz = (state.z - area.center.z) / area.radiusZ;
+  const inner = Math.hypot(dx, dz) - area.avoid.radius;
+  const outer = (1 - Math.hypot(nx, nz)) * Math.min(area.radiusX, area.radiusZ);
+  const gap = Math.min(inner, outer);
+  if (gap > area.turnRadius + 0.24) return desired;
+  const safe = inner < outer
+    ? Math.atan2(dx, dz)
+    : Math.atan2(-nx / area.radiusX, -nz / area.radiusZ);
+  if (Math.cos(state.heading - safe) > 0 && Math.cos(desired - safe) > 0)
+    return desired;
+  const openX =
+    (area.avoid.x + area.avoid.radius + area.center.x + area.radiusX) / 2;
+  return Math.atan2(openX - state.x, area.center.z - state.z);
+}
+
+// heading はモデルの正面（+Z）。加減速中も移動距離で旋回角を制限する。
 export function stepBuddyWander(state, dt, options) {
   const { speed, rng = Math.random, area = BUDDY_WANDER } = options;
   state.moving = false;
+  state.speedRatio = 0;
   if (!(dt > 0) || !(speed > 0)) return state;
   if (state.pause > 0) {
-    state.pause -= dt;
+    state.pause = Math.max(0, state.pause - dt);
     return state;
   }
+
   if (!state.target) state.target = pickTarget(state, area, rng);
-  const dx = state.target.x - state.x;
-  const dz = state.target.z - state.z;
-  const distance = Math.hypot(dx, dz);
-  if (distance < 0.08) {
+  const distance = Math.hypot(state.target.x - state.x, state.target.z - state.z);
+  if (!state.braking && distance < area.turnRadius) {
+    state.braking = rng() < 0.22;
     state.target = pickTarget(state, area, rng);
+  }
+  const change = (state.braking ? -dt : dt) / 0.65;
+  state.ramp = Math.max(0, Math.min(1, state.ramp + change));
+  if (!state.ramp) {
     state.pause = area.pauseMin + rng() * (area.pauseMax - area.pauseMin);
+    state.braking = false;
     return state;
   }
-  const desired = Math.atan2(dx, dz);
-  const turn = wrapAngle(desired - state.heading);
-  const maxTurn = area.turnRate * dt;
-  state.heading = wrapAngle(state.heading + Math.max(-maxTurn, Math.min(maxTurn, turn)));
-  // 向きが大きくずれている間はその場で旋回する。進みながら回ると
-  // 兵士の持ち場の境界で差し戻され続け、長時間固まってしまう。
-  if (Math.abs(turn) > 0.6) return state;
-  const pace = Math.max(0.25, Math.cos(turn));
-  const step = Math.min(distance, speed * pace * dt);
-  state.x += Math.sin(state.heading) * step;
-  state.z += Math.cos(state.heading) * step;
-  if (!insideWander(state.x, state.z, area)) {
-    // 範囲の縁や兵士の持ち場へ入りかけたら、その場で次の目標を取り直す。
-    state.x -= Math.sin(state.heading) * step;
-    state.z -= Math.cos(state.heading) * step;
-    state.target = pickTarget(state, area, rng);
-    state.pause = 0.4;
-    return state;
+
+  const desired = Math.atan2(state.target.x - state.x, state.target.z - state.z);
+  const turn = wrapAngle(steer(state, desired, area) - state.heading);
+  const pace = Math.max(0.62, Math.cos(turn));
+  state.pace += (pace - state.pace) * (1 - Math.exp(-dt * 6));
+  const ramp = state.ramp ** 2 * (3 - 2 * state.ramp);
+  const step = speed * dt * state.pace * ramp;
+  const limit = Math.min(area.turnRate * dt, step / area.turnRadius);
+  const heading = wrapAngle(state.heading + Math.max(-limit, Math.min(limit, turn)));
+  let x = state.x + Math.sin(heading) * step;
+  let z = state.z + Math.cos(heading) * step;
+  if (!insideWander(x, z, area)) {
+    // 境界ぎりぎりから外向きに開始した場合も、接線に沿って進む。
+    const dx = state.x - area.avoid.x;
+    const dz = state.z - area.avoid.z;
+    const normal = Math.hypot(x - area.avoid.x, z - area.avoid.z) < area.avoid.radius
+      ? Math.atan2(dx, dz)
+      : Math.atan2(
+          (area.center.x - state.x) / area.radiusX ** 2,
+          (area.center.z - state.z) / area.radiusZ ** 2,
+        );
+    const tangent = normal + (wrapAngle(heading - normal) < 0 ? -1 : 1) * 1.42;
+    x = state.x + Math.sin(tangent) * step;
+    z = state.z + Math.cos(tangent) * step;
   }
-  state.moving = step > 0;
+  state.speedRatio = Math.hypot(x - state.x, z - state.z) / (speed * dt);
+  state.x = x;
+  state.z = z;
+  state.heading = heading;
+  state.moving = state.speedRatio > 0;
   return state;
 }

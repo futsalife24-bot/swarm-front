@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +12,11 @@ import {
   stepBuddyId,
   stepBuddyWander,
 } from "../src/client/lobby/buddyCast.js";
+
+// @ts-expect-error ロビーの経路は素のJSモジュール
+import { journey } from "../src/client/lobby/deckTrip.js";
+// @ts-expect-error デッキの寸法は素のJSモジュール
+import { deck } from "../src/client/lobby/deck.js";
 
 const root = process.cwd();
 
@@ -84,8 +90,20 @@ describe("ロビー内のバディの移動", () => {
     let travelled = 0;
     let previous = { x: state.x, z: state.z };
     for (let frame = 0; frame < 60 * 90; frame++) {
+      const { heading, pause, speedRatio } = state;
       stepBuddyWander(state, 1 / 60, { speed: 0.32, rng });
-      travelled += Math.hypot(state.x - previous.x, state.z - previous.z);
+      const moved = Math.hypot(state.x - previous.x, state.z - previous.z);
+      const turn = Math.abs(Math.atan2(
+        Math.sin(state.heading - heading),
+        Math.cos(state.heading - heading),
+      ));
+      assert(Math.abs(state.speedRatio - moved * 60 / 0.32) < 1e-9);
+      assert(Math.abs(state.speedRatio - speedRatio) < 0.07);
+      if (pause > 0) assert(moved === 0 && state.heading === heading);
+      if (turn > 0) assert(moved > 0);
+      assert(turn <= moved / BUDDY_WANDER.turnRadius + 1e-10);
+      assert(turn <= BUDDY_WANDER.turnRate / 60 + 1e-10);
+      travelled += moved;
       previous = { x: state.x, z: state.z };
       headings.add(Math.round(state.heading * 10));
       const nx = (state.x - BUDDY_WANDER.center.x) / BUDDY_WANDER.radiusX;
@@ -121,8 +139,8 @@ describe("ロビー内のバディの移動", () => {
         still = moved < 0.0001 ? still + 1 / 60 : 0;
         maxStill = Math.max(maxStill, still);
       }
-      // 休止上限3.2秒＋旋回分を見ても、10秒を超えて止まらない。
-      expect(maxStill, `seed ${seedBase}`).toBeLessThan(10);
+      // 休止上限3.2秒に減速・再加速の低速部分だけを加える。
+      expect(maxStill, `seed ${seedBase}`).toBeLessThan(3.6);
     }
   });
 
@@ -134,5 +152,74 @@ describe("ロビー内のバディの移動", () => {
     stepBuddyWander(state, 0, { speed: 1, rng: () => 0.5 });
     expect(state.x).toBe(0.48);
     expect(state.moving).toBe(false);
+  });
+});
+
+describe("ロビーの歩行と旋回", () => {
+  it("真後ろの目標にも初速から弧を描き、休止と通過を使い分ける", () => {
+    let seed = 7;
+    const rng = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const state = createBuddyWander({ x: 1.7, z: 0, heading: 0 }, rng);
+    state.target = { x: 1.7, z: -1 };
+    state.pause = 0;
+    let stops = 0;
+    let passes = 0;
+    let forward = 0;
+    for (let frame = 0; frame < 60 * 180; frame++) {
+      const { x, z, target, pause, heading } = state;
+      stepBuddyWander(state, 1 / 60, { speed: 0.32, rng });
+      if (frame === 0) assert(state.z > z && state.heading !== heading);
+      if (state.moving) {
+        const dx = state.x - x;
+        const dz = state.z - z;
+        assert(dx * Math.sin(state.heading) + dz * Math.cos(state.heading) > 0);
+      }
+      if (pause > 0) assert(state.heading === heading && !state.moving);
+      if (state.ramp === 1) assert(state.speedRatio >= 0.62 - 1e-10);
+      if (target !== state.target) {
+        if (state.braking) stops++;
+        else {
+          assert(state.moving);
+          passes++;
+        }
+        const bearing = Math.atan2(state.target.x - x, state.target.z - z);
+        if (Math.cos(bearing - heading) > 0) forward++;
+      }
+    }
+    assert(stops > 0 && passes > stops && forward > (passes + stops) / 2);
+  });
+
+  it("ベンチ・レールの往復で足幅と一歩の上限を守り、両端の姿勢を維持する", () => {
+    const home = { x: -0.52, z: 0.05, ry: (-3 * Math.PI) / 4 };
+    const start = { x: home.x, z: home.z, a: home.ry, w: 0.15 };
+    const stand = deck.railRadius - 0.565;
+    const railYaw = Math.asin(1.91 / stand);
+    for (const bench of [true, false]) {
+      const end = bench
+        ? { x: deck.bench.x - deck.bench.spacing / 2, z: deck.bench.z + 0.453, a: Math.PI, w: 0.15 }
+        : { x: -1.91, z: deck.z - stand * Math.cos(railYaw), a: railYaw, w: 0.15 };
+      for (const returning of [false, true]) {
+        const marks = journey(home, bench, returning);
+        const origin = returning ? end : start;
+        const goal = returning ? start : end;
+        assert.deepEqual(marks.slice(0, 2), [origin, origin]);
+        assert.deepEqual(marks.slice(-2), [goal, goal]);
+        for (let i = 2; i < marks.length - 1; i++) {
+          const p = marks[i - 1];
+          const q = marks[i];
+          const distance = Math.hypot(q.x - p.x, q.z - p.z);
+          assert(distance > 0.1 && distance <= 0.52 + 1e-10);
+          assert(Math.acos(Math.cos(q.a - p.a)) <= 0.35);
+          if (i < marks.length - 2) {
+            const next = marks[i + 1];
+            assert(q.w >= 0.025 && q.w <= 0.15);
+            if (p.a === q.a && q.a === next.a) assert.equal(q.w, 0.025);
+          }
+        }
+      }
+    }
   });
 });

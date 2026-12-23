@@ -1,3 +1,4 @@
+import { flowingSquatClip, startSoldierAction } from "./squat.js";
 import { createTrip } from "./deckTrip.js";
 import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
@@ -1520,10 +1521,11 @@ function initScene3D() {
   }
 
   function playSoldierMotion(u, index) {
-    u.mixer.stopAllAction();
+    const previous = u.actions[u.currentName];
     u.motionIndex = index % SOLDIER_SEQUENCE.length;
     u.currentName = SOLDIER_SEQUENCE[u.motionIndex];
     if (u.currentName === "Lobby_BenchTrip" || u.currentName === "Lobby_RailTrip") {
+      u.mixer.stopAllAction();
       u.actions.Lobby_IdleAlive.reset().setEffectiveWeight(1).play();
       u.mixer.update(0);
       u.trip = createTrip(u, SOLDIER_POS[0], u.currentName === "Lobby_BenchTrip");
@@ -1532,8 +1534,7 @@ function initScene3D() {
       return;
     }
     const action = u.actions[u.currentName];
-    action.reset().setEffectiveWeight(1).setLoop(THREE.LoopOnce, 1).play();
-    action.clampWhenFinished = true;
+    startSoldierAction(u.mixer, previous, action);
     stage.dataset.soldierMotion = action.getClip().name;
   }
 
@@ -1590,7 +1591,9 @@ function initScene3D() {
         u.mixer = new THREE.AnimationMixer(g);
         for (const clip of gltf.animations) {
           if (SOLDIER_SEQUENCE.includes(clip.name) || clip.name === "Lobby_Walk")
-            u.actions[clip.name] = u.mixer.clipAction(clip);
+            u.actions[clip.name] = u.mixer.clipAction(
+              clip.name === "Lobby_Squat" ? flowingSquatClip(clip) : clip,
+            );
           if (clip.name === "Lobby_SitIdle")
             u.actions.Lobby_SitQuiet = u.mixer.clipAction(quietSeatedClip(clip));
         }
@@ -1693,7 +1696,7 @@ function initScene3D() {
         // 歩き・這うは足の接地速度に合わせて前進する。少し速めに回し、
         // ロビー内を移動していることが分かる速さにする。浮遊は等倍のまま漂う。
         var pace = buddy.genre === "float" ? 1 : 1.7;
-        action.timeScale = pace;
+        action.timeScale = buddy.genre === "float" ? 1 : pace * buddyWander.speedRatio;
         action.play();
         mixer.update(0);
         var old = units[1];
@@ -1749,13 +1752,13 @@ function initScene3D() {
     unitPos[1].x = buddyWander.x;
     unitPos[1].z = buddyWander.z;
     u.group.rotation.y = buddyWander.heading;
-    // 休んでいる間は歩き・這うのモーションを緩め、浮遊はそのまま漂わせる。
+    // 歩き・這うは実移動に追従し、接地したままの休止中は止める。
     if (u.buddyAction) {
       var buddy = findBuddy(buddyState.id);
       var target =
-        buddy.genre === "float" || buddyWander.moving ? buddyState.pace : 0.12;
+        buddy.genre === "float" ? 1 : buddyState.pace * buddyWander.speedRatio;
       u.buddyAction.timeScale +=
-        (target - u.buddyAction.timeScale) * Math.min(1, dt * 5);
+        (target - u.buddyAction.timeScale) * (target ? 1 - Math.exp(-dt * 24) : 1);
     }
     window.__buddyLobby = {
       id: buddyState.id,
