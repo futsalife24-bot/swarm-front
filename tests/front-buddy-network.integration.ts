@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { STARTERS } from "../src/shared/defs";
-import { neutral } from "../src/shared/game";
+import { neutral, plannedEnemyHp } from "../src/shared/game";
 import { localCreationKey } from "./credentials";
 import { mkdirSync, writeFileSync } from "node:fs";
 const endpoint = process.env.SWARM_BUDDY_SERVER ?? "http://127.0.0.1:8821";
@@ -58,7 +58,8 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
     c.send({
       type: "equip",
       weapons: STARTERS.slice(0, 2),
-      buddy: { id, level: 1 },
+      // 端末が連動値を名乗っても、サーバーは装備から自分で計算する。
+      buddy: { id, level: 1, power: { link: 14 }, link: 14 },
     });
     await c.wait((m) =>
       m.members?.some((p: any) => p.id === c.id && p.buddy?.id === id),
@@ -92,6 +93,14 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
       .map((b: any) => b.buddyId)
       .sort(),
   ).toEqual(["oriha", "tatara", "tobari", "yosuga"]);
+  expect(
+    Object.values(battle.world.buddies.entries).map((b: any) => b.power.link),
+  ).toEqual([1, 1, 1, 1]);
+  expect(battle.world.buddies.medicCap).toBeCloseTo(
+    plannedEnemyHp(battle.world) / 4,
+    3,
+  );
+  expect(battle.world.buddies.medicSpent).toBe(0);
   const guardian = peers[2];
   // 自動チャージで段階1（8秒）が溜まるまで待ってから押す。
   const firstCycle = (

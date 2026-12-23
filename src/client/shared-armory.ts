@@ -5,6 +5,8 @@ import {
   type BuddyId,
 } from "../shared/buddy-progression";
 import { validWeapon, type Weapon } from "../shared/defs";
+import { grantGearWin } from "../shared/gear-ledger";
+import { recordSortieSet } from "../shared/sortie-set";
 import { validNewWeapon, type StoredWeapon } from "../shared/progression";
 import { fresh, type Save } from "./save";
 import { normalSaveId, CAMPAIGN_COUNT } from "../shared/campaign";
@@ -37,10 +39,12 @@ function project(s: ProgressSave): Save {
     favorites: [...s.locks],
     protectedWeapons: [
       ...new Set(
-        s.soldiers.flatMap((p) => [
-          ...p.equipped,
-          ...(p.sets ?? []).flatMap((set) => set?.ids ?? []),
-        ]),
+        s.soldiers
+          .flatMap((p) => [
+            ...p.equipped,
+            ...(p.sets ?? []).flatMap((set) => set?.ids ?? []),
+          ])
+          .concat((s.goal?.weapons ?? []).filter((id) => id !== null)),
       ),
     ],
     powder: s.powder,
@@ -89,7 +93,7 @@ export function persistSharedCoopSave(
       testData: false,
     };
   };
-  const updated = structuredClone(s);
+  let updated = structuredClone(s);
   updated.inventory = next.inventory.map(store);
   updated.pending = (next.pendingWeapons ?? []).map(store);
   updated.serial = Math.max(
@@ -137,6 +141,12 @@ export function persistSharedCoopSave(
         },
       );
       updated.receipts.push(receipt);
+      // next.receipts を経由すると週間ミッションの勝利に数えられるため直接足す。
+      updated = recordSortieSet(
+        grantGearWin(updated, campaign.run),
+        "win",
+        Date.now(),
+      );
     }
   }
   const finalized = campaign ? queueOrihaCelebration(s, updated) : updated;
