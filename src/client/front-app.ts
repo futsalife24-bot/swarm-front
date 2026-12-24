@@ -69,7 +69,8 @@ import { Controls } from "./input";
 import { FrontLocalMotion } from "./front-local-motion";
 import { Sound } from "./audio";
 import { prepareBattle } from "./battle-loading";
-import { placeControls, updateScopeButtons } from "./layout";
+import { controlsInsideViewport, placeControls, updateScopeButtons } from "./layout";
+import { BATTLE_TIPS } from "./battle-tips";
 import { FrontSettings } from "./front-settings";
 import { hudMarkup, updateCooldowns } from "./hud";
 import {
@@ -401,7 +402,7 @@ function previewHome() {
   $("home-tutorial").onclick = () =>
     menuDialog(
       "操作と作戦",
-      `<p>左側で移動、右側で視点を操作。射撃・装填・回避を組み合わせて敵を倒します。ボタン配置とジャイロは「設定・操作」で変更できます。</p><p>パソコン：移動 WASD・射撃 クリック・装填 R・回避 Space・ジャンプ F・蘇生 E。武器2本の作戦はQで切替できます。</p><p>生存戦は専用ライフル1本から開始。除外していない獲得済みの通常カードが抽選対象になり、ランダムな3択から強化を選びます。進撃を突破すると新しいカードが加わります。基地の「生存カード」で効果と融合素材を確認できます。防衛戦では従来の候補設定を使用します。</p><p>作戦中の強化は最大6枠。素材2種をそれぞれ最大段階まで育てると融合が抽選候補に登場し、2枠が1枠にまとまります。融合した強化も3段階まで育成できます。一時停止の強化状況でも素材と段階を確認できます。</p>`,
+      `<p>左側で移動、右側で視点を操作。射撃・装填・回避を組み合わせて敵を倒します。ボタン配置とジャイロは「設定・操作」で変更できます。</p><h2>出撃前に確認</h2><ul>${BATTLE_TIPS.map((tip) => `<li>${esc(tip)}</li>`).join("")}</ul><p>パソコン：移動 WASD・射撃 クリック・装填 R・回避 Space・ジャンプ F・蘇生 E。武器2本の作戦はQで切替できます。</p><p>生存戦は専用ライフル1本から開始。除外していない獲得済みの通常カードが抽選対象になり、ランダムな3択から強化を選びます。進撃を突破すると新しいカードが加わります。基地の「生存カード」で効果と融合素材を確認できます。防衛戦では従来の候補設定を使用します。</p><p>作戦中の強化は最大6枠。素材2種をそれぞれ最大段階まで育てると融合が抽選候補に登場し、2枠が1枠にまとまります。融合した強化も3段階まで育成できます。一時停止の強化状況でも素材と段階を確認できます。</p>`,
       home,
     );
   $("ui").querySelector(".fine")!.textContent =
@@ -748,6 +749,23 @@ async function loadBattle() {
           if (bar) bar.value = n;
         },
       );
+    if (current !== loadSerial) return;
+    // A portrait launch can finish loading before iOS reports its landscape
+    // visual viewport. Keep the local simulation gated until the targets fit.
+    while (current === loadSerial) {
+      // Wait two frames to catch a late viewport update before validating.
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      if (current !== loadSerial) return;
+      if (
+        !matchMedia("(orientation: portrait)").matches &&
+        controlsInsideViewport(settings.layout)
+      ) break;
+      const detail = document.getElementById("pt-load-detail");
+      if (detail) detail.textContent = "横向きに戻して操作を確認中";
+      await new Promise<void>((resolve) => setTimeout(resolve, 150));
+    }
     if (current !== loadSerial) return;
     ready = true;
     screen = "battle";
@@ -1309,6 +1327,22 @@ function pause() {
   // R7 C: 一時停止の開きは、パネルだけのせり上がり（画面全体は動かさない）。
   menuRise(document.querySelector<HTMLElement>("#ui .front-pause"));
 }
+let lastPortrait = matchMedia("(orientation: portrait)").matches;
+function protectViewportChange(event?: Event) {
+  const portrait = matchMedia("(orientation: portrait)").matches;
+  const rotated =
+    event?.type === "orientationchange" || portrait !== lastPortrait;
+  lastPortrait = portrait;
+  clearInput();
+  placeControls(settings.layout);
+  if (
+    screen === "battle" &&
+    ready &&
+    !gate.paused &&
+    (rotated || !controlsInsideViewport(settings.layout))
+  )
+    pause();
+}
 let triageRun = "",
   triageState = new TriageState();
 let releaseResultWeaponActions = () => {};
@@ -1373,6 +1407,8 @@ function paintOverlay() {
         paintOverlay();
       });
     $("front-resume").onclick = () => {
+      if (matchMedia("(orientation: portrait)").matches ||
+          !controlsInsideViewport(settings.layout)) return;
       clearInput();
       resumeRebuildUi(gate, false);
       paintOverlay();
@@ -1505,7 +1541,7 @@ function paintOverlay() {
     const retryButton = rewardError
       ? '<button id="front-retry-save">保存を再試行</button>'
       : "";
-    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel front-result-panel"><header><h1>${frontResultTitle(info.mode, info.phase)}</h1>${survivalResult ? retryButton : ""}<button id="front-leave" class="primary">タイトルへ</button></header><p>${esc(world.reason)}</p><div class="rebuild-result"><b>${formatRebuildTime(world.time)}</b><b>取得 ${info.picks}${info.growthVersion === 3 ? "回" : `/${info.maxPicks}`}</b><b>最大 ${info.maxChain}連鎖</b></div><p>${(info.growthVersion === 3 ? FRONT_FUSION_IDS.filter((f) => info!.levels[f] > 0).map((f) => FRONT_UPGRADE_CATALOG[f].name) : info.evolved.map((f) => FRONT_EVOLUTIONS[f].name)).join("・") || (info.growthVersion === 3 ? "融合なし" : "未進化")}</p>${rewards}${survivalResult ? (rewardError ? `<p role="alert">${esc(rewardText)}</p>` : "") : retryButton}</section>`;
+    ui.innerHTML = `<section class="pause-card field-panel rebuild-panel front-result-panel"><header><h1>${frontResultTitle(info.mode, info.phase)}</h1>${survivalResult ? retryButton : ""}<button id="front-leave" class="primary">タイトルへ</button></header><p>${esc(world.reason)}</p><div class="rebuild-result"><b>${formatRebuildTime(world.time)}</b><b>取得 ${info.picks}${info.growthVersion === 3 ? "回" : `/${info.maxPicks}`}</b><b>1回の攻撃で最大 ${info.maxChain}体を連鎖撃破</b></div><p>${(info.growthVersion === 3 ? FRONT_FUSION_IDS.filter((f) => info!.levels[f] > 0).map((f) => FRONT_UPGRADE_CATALOG[f].name) : info.evolved.map((f) => FRONT_EVOLUTIONS[f].name)).join("・") || (info.growthVersion === 3 ? "融合なし" : "未進化")}</p>${rewards}${survivalResult ? (rewardError ? `<p role="alert">${esc(rewardText)}</p>` : "") : retryButton}</section>`;
     $("front-leave").onclick = leave;
     guardMenuExit($("front-leave").closest("section")!, (proceed) => {
       if (rewardError) {
@@ -1952,13 +1988,16 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "battle") pause();
 });
 window.addEventListener("pagehide", clearInput);
-window.addEventListener("resize", () => placeControls(settings.layout));
-window.visualViewport?.addEventListener("resize", () =>
-  placeControls(settings.layout),
-);
+window.addEventListener("resize", protectViewportChange);
+window.addEventListener("orientationchange", protectViewportChange);
+window.visualViewport?.addEventListener("resize", protectViewportChange);
+window.visualViewport?.addEventListener("scroll", protectViewportChange);
 installLandscapeGuard(() => {
   clearInput();
-  pause();
+  if (screen === "battle") pause();
+  const button = document.getElementById("landscape-start");
+  if (button) button.textContent = screen === "battle"
+    ? "横向きに戻して再開" : "ゲームを開始";
 });
 installMenuNavigation($("ui"), {
   back: home,

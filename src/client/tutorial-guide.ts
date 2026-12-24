@@ -1,3 +1,4 @@
+import { BATTLE_TIPS } from "./battle-tips";
 import {
   bindFieldTabKeys,
   fieldTabCrossfade,
@@ -67,6 +68,13 @@ const sections = [
         "武器の整理や育成をして、次のステージや難易度へ挑戦します。仲間と遊ぶときはタイトルの「協力：進撃 または 生存」へ進みましょう。",
       ],
     ],
+  },
+  {
+    label: "出撃前に確認",
+    entries: BATTLE_TIPS.map((tip, index) => [
+      ["事前ダウンロード", "音声の確認", "操作ボタンの配置", "画面の向き", "生存戦"][index],
+      tip,
+    ]),
   },
 ];
 

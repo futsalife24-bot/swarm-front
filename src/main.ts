@@ -45,6 +45,7 @@ import {
   persistSharedCoopSave,
 } from "./client/shared-armory";
 import { prepareBattle } from "./client/battle-loading";
+import { nextBattleTip } from "./client/battle-tips";
 import {
   environmentPreferencesFromSave,
   environmentPreferencesForCoopWrite,
@@ -54,7 +55,7 @@ import {
 import { applyGameFeelPreferences } from "./client/game-feel-settings";
 import { playerName, addPlayerNameSetting } from "./client/player-profile";
 import { enhanceGameSelects, syncGameSelects } from "./client/game-select";
-import { updateScopeButtons } from "./client/layout";
+import { controlsInsideViewport, updateScopeButtons } from "./client/layout";
 import "./client/coop-lobby.css";
 import { roomAccessInfo } from "./client/room-access";
 import {
@@ -349,8 +350,7 @@ async function loadBattle(soloStart: boolean) {
   setScreen("loading");
   void sound.say("loading");
   void sound.prepareControlScene("battle");
-  ui.innerHTML =
-    '<section class="panel battle-loading"><h1>戦場を準備中</h1><progress max="100" value="0"></progress><p id="load-status" role="status">マップ・兵士・武器を読み込んでいます</p><small>初回は準備に数十秒かかる場合があります。端末や通信環境によって変わります。</small><button id="load-cancel">出撃を中止</button></section>';
+  ui.innerHTML = `<section class="panel battle-loading"><h1>戦場を準備中</h1><progress max="100" value="0"></progress><p id="load-status" role="status">マップ・兵士・武器を読み込んでいます</p><p class="battle-tip" role="note"><b>出撃のヒント</b><span>${nextBattleTip()}</span></p><small>初回は準備に数十秒かかる場合があります。端末や通信環境によって変わります。</small><button id="load-cancel">出撃を中止</button></section>`;
   $("load-cancel").onclick = () => {
     network?.close();
     network = undefined;
@@ -373,6 +373,23 @@ async function loadBattle(soloStart: boolean) {
           `戦場を準備中 ${percent}% · ${status.stage} · 経過 ${status.elapsedSeconds}秒`;
       },
     );
+    if (cancelled()) return;
+    while (!cancelled()) {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      if (cancelled()) return;
+      if (
+        !matchMedia("(orientation: portrait)").matches &&
+        controlsInsideViewport(layout)
+      )
+        break;
+      $("load-status").textContent =
+        mode === "coop"
+          ? "横向きに戻して操作を確認中。部隊の戦闘は続き、被弾します。"
+          : "横向きに戻して操作を確認中";
+      await new Promise<void>((resolve) => setTimeout(resolve, 150));
+    }
     if (cancelled()) return;
     if (soloStart) start(loadingWorld);
     battle();
@@ -1014,6 +1031,35 @@ function openSettings(back: () => void) {
     return ok;
   };
   alignSettings(dialog.querySelector("#settings-preferences")!);
+  const audioRow = document.createElement("div");
+  audioRow.className = "setting-row";
+  audioRow.innerHTML =
+    '<span class="setting-name">音の確認</span><span class="setting-control"><button id="coop-audio-test" type="button">試聴する</button><small id="coop-audio-state" role="status"></small></span>';
+  $("se-volume").closest("label")!.after(audioRow);
+  const audioState = audioRow.querySelector<HTMLElement>("#coop-audio-state")!;
+  const showAudioState = () => {
+    audioState.textContent =
+      save.volume === 0 || (save.seVolume ?? 1) === 0
+        ? "音量が0です。全体音量とSE音量を上げてください。"
+        : (save.bgmVolume ?? 1) === 0
+          ? "BGM音量が0です。試聴はSE音量で再生します。"
+          : sound.context?.state === "running"
+            ? "音声は使用できます。聞こえなければ端末の消音も確認してください。"
+            : "音声は停止中です。試聴をタップして有効にしてください。";
+  };
+  showAudioState();
+  audioRow.querySelector<HTMLButtonElement>("button")!.onclick = async () => {
+    sound.unlock();
+    const context = sound.context;
+    if (context?.state === "suspended" || context?.state === "interrupted")
+      await context.resume().catch(() => {});
+    if (context?.state === "interrupted")
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    showAudioState();
+    if (sound.playTestTone())
+      audioState.textContent =
+        "テスト音を再生しました。聞こえなければ端末の消音を確認してください。";
+  };
   mountMediaMenu(
     dialog,
     () => sound.volume,
@@ -1913,8 +1959,20 @@ installLandscapeGuard(() => {
   controls.reset();
   network?.discardPendingInput();
   if (screen === "battle" && !paused) openPause();
+  const button = document.getElementById("landscape-start");
+  if (button)
+    button.textContent =
+      screen === "battle"
+        ? "横向きに戻して再開（協力戦は続き、被弾します）"
+        : "ゲームを開始";
 });
 function closePause() {
+  if (
+    screen === "battle" &&
+    (matchMedia("(orientation: portrait)").matches ||
+      !controlsInsideViewport(layout))
+  )
+    return;
   paused = false;
   $("pause-menu").hidden = true;
   $("pause-menu").innerHTML = "";
@@ -2198,13 +2256,28 @@ document.addEventListener("change", (event) => {
     sound.play("menu");
   }
 });
-window.addEventListener("resize", () => placeControls(layout));
+let lastBattlePortrait = matchMedia("(orientation: portrait)").matches;
+const updateBattleViewport = (event?: Event) => {
+  const portrait = matchMedia("(orientation: portrait)").matches;
+  const rotated =
+    event?.type === "orientationchange" || portrait !== lastBattlePortrait;
+  lastBattlePortrait = portrait;
+  placeControls(layout);
+  if (
+    screen === "battle" &&
+    !paused &&
+    (rotated || !controlsInsideViewport(layout))
+  )
+    openPause();
+};
+window.addEventListener("resize", updateBattleViewport);
+window.addEventListener("orientationchange", updateBattleViewport);
 window.addEventListener("blur", () => network?.discardPendingInput());
 window.addEventListener("pagehide", () => network?.discardPendingInput());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) network?.discardPendingInput();
 });
-window.visualViewport?.addEventListener("resize", () => placeControls(layout));
+window.visualViewport?.addEventListener("resize", updateBattleViewport);
 window.addEventListener("hashchange", () => {
   if (
     inviteCode() &&

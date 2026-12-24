@@ -218,14 +218,11 @@ function drawBand(band: HTMLElement, route: TitleCutinRoute, name: string) {
 
   const face = element("div", "title-cutin-face");
   const swatches = element("div", "title-cutin-stops");
-  route.stops.forEach((stop, i) => {
+  route.stops.forEach((stop) => {
     const cell = element("div", "title-cutin-stop");
     cell.style.background = stop;
     cell.style.color = luminance(stop) > 0.35 ? "#14161a" : "#f4f1ea";
-    cell.append(
-      element("span", "", `${i * 25}%`),
-      element("span", "", stop.toUpperCase()),
-    );
+    cell.setAttribute("aria-hidden", "true");
     swatches.append(cell);
   });
   const head = element("div", "title-cutin-head");
@@ -234,24 +231,9 @@ function drawBand(band: HTMLElement, route: TitleCutinRoute, name: string) {
     element("b", "", String(index).padStart(2, "0")),
     document.createTextNode(`/${String(ROUTE_IDS.length).padStart(2, "0")}`),
   );
-  head.append(count, element("span", "title-cutin-tag", route.effect));
+  head.append(count);
   const title = titleBlock(route.label, name);
-  const spec = element("dl", "title-cutin-spec");
-  const rows: [string, string][] =
-    route.effect === "hatching"
-      ? [
-          ["effect", "hatching"],
-          ["period", "12 px"],
-        ]
-      : [
-          ["effect", "film grain"],
-          ["amount", "6% lightness"],
-        ];
-  spec.append(element("dt", "title-cutin-var", `--cutin-${route.code}`));
-  for (const [key, value] of rows) {
-    spec.append(element("dt", "", key), element("dd", "", value));
-  }
-  face.append(swatches, head, title, spec);
+  face.append(swatches, head, title);
   band.append(face);
 }
 

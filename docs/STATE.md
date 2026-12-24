@@ -1,3 +1,14 @@
+## 2026-12-23　iOSカメラ遮蔽（第2段、本人判断待ち・マージ・公開禁止）
+
+- [PR #599](https://github.com/futsalife24-bot/swarm-front/pull/599) の同じブランチで、戦闘中の自機より手前の敵面を視線に近いほど滑らかに透かす。画面固定の点で重なりに対応。視点・射撃・倍率・保存形式は維持。作業場所は下記第1段と同じ。
+- 対象5ファイル64件、型検査、ビルド、全体1回238ファイル2547件成功。隔離Chrome 844×390の描画用固定配置で通常・2倍・重なり・離脱と前方の標的を確認。スマホ実機、実戦での包囲と負荷、白抜けの原因は未確認。次は本人判断。記録 C:/Users/futsa/bibi-bridge/outbox/swarm-ios-fix-tips-20261223-results-astra.md。
+
+## 2026-12-23　iOS初戦操作・回転保護・出撃ヒント（第1段、本人判断待ち）
+
+- `fix/ios-hud-tips-20261223`（基点main `11204d54`）で両戦闘入口の操作配置を現行のvisualViewportに合わせ、横向き・全操作外枠を出撃と再開の条件にした。回転時は入力解除と既存ソロ一時停止・協力操作停止を利用。設定に試聴状態、ロードと既存チュートリアルへ5件のヒントを追加し、撃破指標と出撃カットインの表記を整理した。
+- 対象9ファイル115件、型、ビルド成功。全体238ファイル2545件でCSS色基線1件失敗、既存色トークンに修正して関連2ファイル5件成功。全体再実行なし。最終ビルド成功。隔離Chrome 844×390/390×844で初回ロードと戦闘中の回転、配置・試聴状態・Tips・実ロビーのチュートリアル・出撃演出を撮影確認。
+- スマホ実機・聴感・協力実通信は未確認。カメラ遮蔽は第2段（6.3 Astra）。既存開PR #402/#109/#100/#114 と `playtest-app.ts` 等で重なりうるため統合確認が必要。本人判断待ち、マージ・公開禁止。結果正本 `C:/Users/futsa/bibi-bridge/outbox/swarm-ios-fix-tips-20261223-results-resume.md`、作業場所 `D:/bibi-bridge/work/swarm-ios-fix-tips-20261223/repo-code`、静止画 `D:/bibi-bridge/work/swarm-ios-fix-tips-20261223/shots`。
+
 ## 2026-12-23　ロビー待機240秒と武器SE3点を本番公開（PR #594・#596）
 
 - [PR #594](https://github.com/futsalife24-bot/swarm-front/pull/594) は `e37e67a5`、[PR #596](https://github.com/futsalife24-bot/swarm-front/pull/596) は `b6cd2fdb` に通常マージ。公開元main `b6cd2fdb77b64dcf9f7edaac30990f9df1aa61f8` から既存 `swarm-front` Workerへ画面とサーバーを同時公開。Version `d5b91a4c-4193-4c14-8889-6cd4de675efb` が100%配信。

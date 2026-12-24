@@ -1,4 +1,5 @@
 import { FRONT_TRADEOFFS, hasFrontTradeoff } from "../shared/front-tradeoffs";
+import { EnemyOcclusion } from "./enemy-occlusion";
 import { FrontEnemyMotion } from "./front-enemy-motion";
 import { CombatFeedback } from "./combat-feedback";
 import {
@@ -418,7 +419,8 @@ export class Renderer {
   lodEnabled = true;
   private calyxEffects = new CalyxEffects();
   private harrowEffects = new HarrowEffects();
-  readonly bastion = new BastionView();
+  private readonly occlusion = new EnemyOcclusion();
+  readonly bastion = new BastionView(undefined, this.occlusion.attach);
   private structureInputs = new Map<StructureVisualKind, StructureInput[]>();
   enemyGlbDebug = new Map<string, import("./enemy-glb-debug").EnemyGlbDebug>();
   houndDebug?: import("./hound-glb-debug").HoundGlbDebug;
@@ -775,6 +777,7 @@ export class Renderer {
       }
       mechanizeMaterial(mesh.material);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      this.occlusion.attach(mesh);
       this.enemies.set(kind, mesh);
       this.scene.add(mesh);
     }
@@ -787,6 +790,7 @@ export class Renderer {
     );
     this.bossBody.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.bossBody.count = 0;
+    this.occlusion.attach(this.bossBody);
     this.scene.add(this.bossBody);
     this.foundryWarnings = new T.InstancedMesh(
       box,
@@ -938,6 +942,10 @@ export class Renderer {
           kind,
         ),
       );
+      const motion = this.structures.get(kind)!;
+      void motion.loading.then(() => {
+        if (motion.batch) this.occlusion.attach(motion.batch.group);
+      });
       this.structureInputs.set(kind, []);
     }
     if (
@@ -1148,6 +1156,7 @@ export class Renderer {
           }
           view.root.visible = false;
           pending.view = view;
+          this.occlusion.attach(view.root);
           this.scene.add(view.root);
         })
         .catch((error) => {
@@ -1243,6 +1252,7 @@ export class Renderer {
       this.camera.up.set(0, 1, 0);
     }
     if (droneActive) scoped = false;
+    this.occlusion.distance.value = 0;
     const localAim = w && local ? cameraShot(w, local, { yaw, pitch }) : null;
     scoped = scoped && !!local && local.hp > 0 && local.swapCd <= 0;
     const held = local?.weapons[local.slot];
@@ -2208,6 +2218,8 @@ export class Renderer {
           visualAim.target.y,
           visualAim.target.z,
         );
+        if (w.phase === "battle" && !droneActive && p.hp > 0)
+          this.occlusion.update(this.camera, pos);
         this.defenseVisual.camera(w, this.camera);
         if (droneActive) this.drone!.apply(this.camera, pos, dt, animate);
       }
