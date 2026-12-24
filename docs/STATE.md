@@ -1,3 +1,17 @@
+## 2026-12-25　バディ段階0をフル素材PCで再検証（PR作成、未マージ・未公開）
+
+- 旧項目の疎なVM環境から受け取った `stage0.patch`（SHA256 `15aedaafcfaa444d5d595eddfc8557f387892db3054419dc4ae15806fcf7a48c`）を、main `10cc0473` から `feat/raising-meter-stage0` に `git am` で競合なく適用。初期OFFの戦い方記録は、端末内の直近100戦とJSON書き出しだけに使い、戦闘・報酬・進行保存を変えない。
+- 対象2ファイル45件、型検査、ビルド成功。全体は240ファイル中239成功、2,574件中2,573成功。未変更の `asset-download-manifest.test.ts` のdev endpoint 1件だけ30秒で時間切れし、同じHEADの単独実行では16.74秒で成功した。全体成功とは扱わない。
+- 844×390のローカルChromeで管理者画面のOFF→ON切替、端末内設定、空ログ案内を確認し、ページ例外0件。管理者セッション応答はローカルで模擬したため実認証は未確認。実スマホ・実戦通しも未確認。証拠は `D:/bibi-bridge/work/sf-pr-20261224/STATUS2.md` と同フォルダーの検証ログ・画面写真。#600→#602→#599→#598の順序に従い、このPRはマージ・公開しない。
+
+## 2026-12-24　バディ段階0（記録だけ）PR準備・main未反映
+
+- 起点main `90e5c244`、作業場所 `~/workspace/buddy-stage0-20261224/worktree`、ブランチ `feat/raising-meter-stage0`。戦闘に影響しない計測を初期OFFで追加。端末内に直近100戦を残し、管理者画面から切替とJSON書き出しができる。進行保存・報酬・戦闘結果には書かない。
+- 対象試験 `tests/raising-meter.test.ts` 23/23、既存の `game-step-equivalence.test.ts` 22/22（スナップショット更新なし）、型検査は成功。記録ONでもWorldの差0を確認。
+- `npm run build` は疎なworktreeに `public/assets/fonts/rajdhani/Rajdhani-Bold.ttf` がなく停止。`npm test` は240ファイル中196成功・44失敗、2359件中2283成功・51失敗・25スキップ。多くは未展開の `server/`、`docs/evidence/`、`public/` 資産を参照。別に `catena-omega.test.ts` 1件タイムアウト。完全な素材がある環境でビルドと全体試験を再実行する。
+- 844×390で初稿の書き出しボタンが画面下へ出ることを確認し、ホームの入口を1ボタンに修正。修正後の型検査は成功。管理者の起動画面が重なり、ダイアログの実操作と本人の4方向の演じ分けは未確認。
+- #600→#602→#599→#598 の順序に従い、このPRはマージしない。公開もしない。再開条件は完全な資産環境でのビルド・全体試験と実画面確認、本人の演じ分け。
+
 ## 2026-12-23　ロビー待機240秒と武器SE3点を本番公開（PR #594・#596）
 
 - [PR #594](https://github.com/futsalife24-bot/swarm-front/pull/594) は `e37e67a5`、[PR #596](https://github.com/futsalife24-bot/swarm-front/pull/596) は `b6cd2fdb` に通常マージ。公開元main `b6cd2fdb77b64dcf9f7edaac30990f9df1aa61f8` から既存 `swarm-front` Workerへ画面とサーバーを同時公開。Version `d5b91a4c-4193-4c14-8889-6cd4de675efb` が100%配信。

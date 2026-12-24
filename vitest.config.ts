@@ -7,6 +7,7 @@ export default defineConfig({
       "tests/pleat-*.test.ts",
       "tests/surface-ray.test.ts",
       "tests/front-*.test.ts",
+      "tests/raising-meter.test.ts",
       "tests/rebuild-*.test.ts",
       "tests/harrow.test.ts",
       "tests/harrow-model.test.ts",
