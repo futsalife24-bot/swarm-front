@@ -151,6 +151,16 @@
     display: none;
   }
 }
+/* 低い横画面でも、出撃ボタンまでスクロールなしで収める。番号は選択欄にも出る。 */
+@media (max-height: 400px) and (orientation: landscape) {
+  .panel.lobby .lobby-mission {
+    padding: 5px 8px;
+    gap: 2px;
+  }
+  .panel.lobby .lobby-mission > .eyebrow {
+    display: none;
+  }
+}
 .room-browser .room-browser-columns {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);

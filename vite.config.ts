@@ -22,6 +22,23 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5186,
     strictPort: true,
+    // 画面の実行に使わない記録・制作元まで監視すると、起動時の最初の応答が大きく遅れる。
+    watch: {
+      ignored: [
+        "docs",
+        "evidence",
+        "design",
+        "assets",
+        "assets-src",
+        "dist-validation",
+      ].map(
+        (dir) =>
+          fileURLToPath(new URL(`./${dir}/`, import.meta.url)).replaceAll(
+            "\\",
+            "/",
+          ) + "**",
+      ),
+    },
     fs: { deny: ["**/.dev.vars*", "**/.env*", "**/*.{crt,pem}", "**/.git/**"] },
   },
   build: {
