@@ -153,6 +153,8 @@ import {
   type FrontMode,
   type FrontWeaponKind,
 } from "../shared/front-run";
+import { beginRaisingLog, recordRaisingResult } from "./raising-log";
+import { raisingTick } from "../shared/raising-meter";
 import {
   FRONT_UPGRADE_CATALOG,
   FRONT_FUSION_IDS,
@@ -697,6 +699,7 @@ async function solo() {
     },
     now(),
   );
+  if (localRun.mode === "survival") beginRaisingLog(localRun.world, id);
   setView();
   await loadBattle();
 }
@@ -1747,6 +1750,7 @@ function frame(time: number) {
       while (accumulator >= 0.05 && active) {
         const phase = localRun.phase;
         stepFrontRun(localRun, { [id]: controls.read() }, 0.05, now());
+        raisingTick(localRun.world);
         accumulator -= 0.05;
         if (phase !== localRun.phase) {
           clearInput();
@@ -1827,6 +1831,16 @@ function frame(time: number) {
         `${world.run}:result`,
       );
       awardedRun = world.run;
+      if (localRun)
+        recordRaisingResult(localRun.world, {
+          mode: "survival",
+          outcome:
+            retiredRun === world.run
+              ? "return"
+              : info.phase === "victory"
+                ? "victory"
+                : "defeat",
+        });
       rewardError = rewardStatus.error;
       rewardText = rewardStatus.text;
     }

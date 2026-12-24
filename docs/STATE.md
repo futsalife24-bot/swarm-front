@@ -1,3 +1,11 @@
+## 2026-12-24　バディ段階0（記録だけ）PR準備・main未反映
+
+- 起点main `90e5c244`、作業場所 `~/workspace/buddy-stage0-20261224/worktree`、ブランチ `feat/raising-meter-stage0`。戦闘に影響しない計測を初期OFFで追加。端末内に直近100戦を残し、管理者画面から切替とJSON書き出しができる。進行保存・報酬・戦闘結果には書かない。
+- 対象試験 `tests/raising-meter.test.ts` 23/23、既存の `game-step-equivalence.test.ts` 22/22（スナップショット更新なし）、型検査は成功。記録ONでもWorldの差0を確認。
+- `npm run build` は疎なworktreeに `public/assets/fonts/rajdhani/Rajdhani-Bold.ttf` がなく停止。`npm test` は240ファイル中196成功・44失敗、2359件中2283成功・51失敗・25スキップ。多くは未展開の `server/`、`docs/evidence/`、`public/` 資産を参照。別に `catena-omega.test.ts` 1件タイムアウト。完全な素材がある環境でビルドと全体試験を再実行する。
+- 844×390で初稿の書き出しボタンが画面下へ出ることを確認し、ホームの入口を1ボタンに修正。修正後の型検査は成功。管理者の起動画面が重なり、ダイアログの実操作と本人の4方向の演じ分けは未確認。
+- #600→#602→#599→#598 の順序に従い、このPRはマージしない。公開もしない。再開条件は完全な資産環境でのビルド・全体試験と実画面確認、本人の演じ分け。
+
 ## 2026-12-23　ロビー待機240秒と武器SE3点を本番公開（PR #594・#596）
 
 - [PR #594](https://github.com/futsalife24-bot/swarm-front/pull/594) は `e37e67a5`、[PR #596](https://github.com/futsalife24-bot/swarm-front/pull/596) は `b6cd2fdb` に通常マージ。公開元main `b6cd2fdb77b64dcf9f7edaac30990f9df1aa61f8` から既存 `swarm-front` Workerへ画面とサーバーを同時公開。Version `d5b91a4c-4193-4c14-8889-6cd4de675efb` が100%配信。
