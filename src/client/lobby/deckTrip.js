@@ -10,7 +10,8 @@ const ease = (x) => {
 const angle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 const yaw = (a) => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), a);
 const mix = (a, b, t) => a + (b - a) * t;
-const point = (x, z, a, w = 0.15) => ({ x, z, a, w });
+const restWidth = 0.15;
+const point = (x, z, a, w = restWidth) => ({ x, z, a, w });
 const blend = (a, b, t) =>
   point(
     mix(a.x, b.x, t),
@@ -19,62 +20,110 @@ const blend = (a, b, t) =>
     mix(a.w, b.w, t),
   );
 
-// 支持足ごとの接地点。旋回は最大40度ずつ踏み替え、短い区間ほど歩幅を詰める。
-function journey(home, bench, returning = false) {
+// 各点は交互に接地する足の基準。両端だけは両足を揃えるために重ねる。
+const walkWidth = 0.025;
+const toeCorrection = (16 * pi) / 180;
+export function journey(home, bench, returning = false) {
   const x = deck.bench.x - deck.bench.spacing / 2;
   const stand = deck.railRadius - 0.565;
   const railYaw = Math.asin(1.91 / stand);
-  const targets = [
-    [-0.42, 0.3],
-    [-0.54, 0.82],
-    [-1.91, 0.82],
-    ...(bench
-      ? [
-          [-1.91, -3.38],
-          [x, -3.4],
-          [x, deck.bench.z + 0.713],
-        ]
-      : [[-1.91, deck.z - stand * Math.cos(railYaw)]]),
-  ];
   const start = point(home.x, home.z, home.ry);
   const end = bench
     ? point(x, deck.bench.z + 0.453, pi)
-    : point(...targets.at(-1), railYaw);
-  if (returning) {
-    if (!bench) targets.pop();
-    targets.reverse();
-    targets.push([home.x, home.z]);
-  }
+    : point(-1.91, deck.z - stand * Math.cos(railYaw), railYaw);
   const origin = returning ? end : start;
+  const goal = returning ? start : end;
   const marks = [origin, origin];
-  function turn(a) {
-    const p = marks.at(-1);
-    const d = angle(a - p.a);
-    const n = Math.ceil(Math.abs(d) / 0.7);
-    for (let i = 1; i <= n; i++)
-      marks.push(point(p.x, p.z, p.a + (d * i) / n, 0.12));
-  }
-  for (const [tx, tz] of targets) {
-    const p = marks.at(-1);
-    const dx = tx - p.x,
-      dz = tz - p.z;
-    const a = returning && tx === home.x ? home.ry : Math.atan2(-dx, -dz);
-    if (marks.length > 2 || returning) turn(a);
-    const count = Math.ceil(Math.hypot(dx, dz) / 0.52);
+
+  // 直線は等分、角は二次ベジェ。制御辺の長さから一歩の上限を保証する。
+  function segment(to, corner) {
+    const from = marks.at(-1);
+    const cx = corner ? corner[0] : (from.x + to.x) / 2;
+    const cz = corner ? corner[1] : (from.z + to.z) / 2;
+    const bound =
+      2 *
+      Math.max(
+        Math.hypot(cx - from.x, cz - from.z),
+        Math.hypot(cx - to.x, cz - to.z),
+      );
+    const turn = angle(to.a - from.a);
+    const count = Math.ceil(Math.max(bound / 0.52, Math.abs(turn) / 0.35));
     for (let i = 1; i <= count; i++) {
+      const t = i / count;
+      const curve = (a, b, c) => mix(mix(a, b, t), mix(b, c, t), t);
       marks.push(
         point(
-          p.x + (dx * i) / count,
-          p.z + (dz * i) / count,
-          a,
-          i === count ? 0.12 : 0.066,
+          curve(from.x, cx, to.x),
+          curve(from.z, cz, to.z),
+          angle(from.a + turn * t),
+          walkWidth,
         ),
       );
     }
   }
-  const goal = returning ? start : end;
-  turn(goal.a);
-  marks.push(goal, goal);
+
+  const left = pi / 2;
+  const right = -left;
+  if (!returning) {
+    // 歩き出しは正面を接線にした円弧で、折り返しの途中も歩幅を保つ。
+    const radius = 0.67;
+    const cx = home.x + radius * Math.cos(home.ry);
+    const cz = home.z - radius * Math.sin(home.ry);
+    const turn = angle(left - home.ry);
+    const steps = Math.ceil(Math.abs(turn) / 0.35);
+    for (let i = 1; i <= steps; i++) {
+      const a = angle(home.ry + (turn * i) / steps);
+      marks.push(
+        point(
+          cx - radius * Math.cos(a),
+          cz + radius * Math.sin(a),
+          a,
+          walkWidth,
+        ),
+      );
+    }
+    segment(point(-1.91, -0.1, 0), [-1.91, cz + radius]);
+    if (bench) {
+      segment(point(-1.91, -2.36, 0));
+      segment(point(-0.91, -3.36, right), [-1.91, -3.36]);
+      segment(point(x - 0.98, -3.36, right));
+      // ベンチ手前では横から入り、最後は背を座面に向けて下がる。
+      segment(goal, [x, -3.36]);
+    } else {
+      segment(point(-1.91, end.z + 1.4, 0));
+      segment(goal, [-1.78, end.z + 0.7]);
+    }
+  } else {
+    if (bench) {
+      segment(point(x - 0.76, -3.36, left), [x, -3.36]);
+      segment(point(-0.91, -3.36, left));
+      segment(point(-1.91, -2.36, pi), [-1.91, -3.36]);
+    } else {
+      // 手すりから離れながら左へ回り込み、通路へ戻る。
+      segment(point(-2.62, end.z + 0.55, left), [-2.2, end.z + 0.18]);
+      segment(point(-3.12, end.z + 1.2, pi), [-3.12, end.z + 0.55]);
+      segment(point(-2.515, -3.3, (-3 * pi) / 4), [-3.12, -3.905]);
+      segment(point(-1.91, -2.1, pi), [-1.91, -2.695]);
+    }
+    segment(point(-1.91, -0.35, pi));
+    segment(point(-1.04, 0.52, right), [-1.91, 0.52]);
+    segment(goal, [home.x, 0.52]);
+  }
+  marks[marks.length - 1] = goal;
+  marks.push(goal);
+  // 横移動で次の足が支持足側に入る分を、両方の接地点で半分ずつ逃がす。
+  // M1で1cmまでの横ずれは通常幅のまま。前後の一歩のうち広い方を採用する。
+  for (let i = 2; i < marks.length - 1; i++) {
+    const a = marks[i - 1],
+      b = marks[i];
+    const facing = a.a + angle(b.a - a.a) / 2;
+    const lateral =
+      (b.x - a.x) * Math.cos(facing) - (b.z - a.z) * Math.sin(facing);
+    const inward = (i % 2 ? 1 : -1) * lateral;
+    const width = walkWidth + Math.max(0, inward - 0.01) / 2;
+    if (i > 2) a.w = Math.max(a.w, width);
+    if (i < marks.length - 2) b.w = Math.max(b.w, width);
+  }
   return marks;
 }
 
@@ -127,7 +176,7 @@ export function createTrip(u, home, bench) {
   const thumb = bone("Thumb1_R");
   const changed = [thumb, pelvis, chest, head, ...arm, ...legs.flat()];
   const base = changed.map((b) => [b.position.clone(), b.quaternion.clone()]);
-  const neutral = rot(g).invert().multiply(rot(legs[0][2]));
+  const neutral = legs.map((leg) => rot(g).invert().multiply(rot(leg[2])));
   let previous = "";
   function sample(name, time, weight = 0, phase = 0) {
     changed.forEach((b, i) => {
@@ -183,6 +232,8 @@ export function createTrip(u, home, bench) {
     );
     pelvis.position.y -= ramp * (0.014 + 0.028 * (1 - stride));
     const world = rot(g.parent);
+    const walking = (mark) =>
+      mark === path[0] || mark === path.at(-1) ? 0 : 1;
     for (const [j, leg] of legs.entries()) {
       const swing = i % 2 !== j;
       const h = ease((f - 0.06) / 0.88);
@@ -192,12 +243,18 @@ export function createTrip(u, home, bench) {
       foot.x += p.x;
       foot.z += p.z;
       if (swing) foot.y += 0.065 * Math.sin(pi * h);
+      // M1の靴底は骨の中立姿勢で約21度外向き。補正も接地点に固定し、
+      // 待機姿勢への復帰は遊脚の間だけ行う。
+      const weight = swing ? mix(walking(a), walking(c), h) : walking(b);
+      const side = j ? 1 : -1;
       const facing = world.clone().multiply(q);
       reach(
         ...leg,
         g.parent.localToWorld(foot),
-        new Vector3(0, 0, -1).applyQuaternion(facing),
-        facing.multiply(neutral),
+        new Vector3(side * 0.12 * weight, 0, -1).applyQuaternion(facing),
+        facing
+          .multiply(yaw(side * toeCorrection * weight))
+          .multiply(neutral[j]),
       );
     }
   }

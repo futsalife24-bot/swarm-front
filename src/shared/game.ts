@@ -62,6 +62,7 @@ import {
   stepBastion,
 } from "./bastion";
 import { noteSupportRewardAction } from "./front-support-rewards";
+import { raisingAssist, raisingHit, raisingShot } from "./raising-meter";
 import {
   HARROW,
   stepHarrow,
@@ -2101,6 +2102,7 @@ function healShot(
     if (amount > 0) {
       noteSupportRewardAction(w, p.id);
       creditAllyHeal(w, p.id, amount, cap);
+      raisingAssist(w, p.id);
     }
     event(w, {
       type: "heal",
@@ -2144,6 +2146,7 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
       ? FRONT_TRADEOFFS["piercing-spread"].spread
       : 1);
   p.ammo[p.slot] -= directions;
+  raisingShot(w, p, i, family);
   if (w.front?.survivalBuildVersion === 1)
     w.front.players[p.id].lastShotAt = w.time;
   // Accumulated, not assigned: the leftover past this shot carries into the
@@ -2297,6 +2300,7 @@ export function fire(w: World, p: Player, i: Input, airborne = false) {
     for (const h of hits) {
       // BASTION の連射耐性は実弾の直撃だけ。爆風・レーザー・副次効果は別の経路。
       const rapid = bastionShot(w, h.e, weapon.kind);
+      raisingHit(w, p.id, h.e, family);
       let dealt =
         def.damage * falloff(scatter ? "shotgun" : weapon.kind, h.along);
       if (rapid < 1) dealt = Math.max(1, dealt * rapid);
@@ -2661,6 +2665,7 @@ function stepRevives(w: World, inputs: Record<string, Input>, dt: number) {
       p.down = 0;
       p.revive = 0;
       if (aid) noteSupportRewardAction(w, aid.id);
+      if (aid) raisingAssist(w, aid.id);
       event(w, { type: "revive", x: p.x, z: p.z, y: (p.y ?? 0) + 1 });
     }
   }
@@ -3349,6 +3354,7 @@ function detonateRocket(w: World, q: Projectile, direct: Enemy | undefined) {
           mapFor(w).blocks,
         ) >=
           d - 0.01;
+      if (clear) raisingHit(w, q.owner, e, blastFamily, q.id);
       if (clear && w.front?.growthVersion === 3 && q.frontShot !== undefined)
         frontManualHit(
           w,

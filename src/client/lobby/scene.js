@@ -1,3 +1,4 @@
+import { flowingSquatClip, startSoldierAction } from "./squat.js";
 import { createTrip } from "./deckTrip.js";
 import * as THREE from "three";
 import { createGltfLoader } from "../gltf-loader";
@@ -5,17 +6,18 @@ import { decompressLobbyGzip } from "./gzip";
 import { buildDeck, deck } from "./deck.js";
 import { cushion, fitting, lampMaps, screenGlass } from "./deckFinishes.js";
 import "./fonts.css";
+import {
+  BUDDY_CAST,
+  BUDDY_GENRE_LABEL,
+  buddyIndex,
+  buddyScale,
+  createBuddyWander,
+  findBuddy,
+  stepBuddyId,
+  stepBuddyWander,
+} from "./buddyCast.js";
 const stage = document.querySelector("#stage");
 
-/* Z7 つぶやき：兵士のつぶやきのみ（文字）。28字以内・1行14字までに収まる
-         短い文だけを使う。 */
-var SOLDIER_LINES = [
-  "…異常なし。静かなもんだ。",
-  "ヨスガ、今日も頼むぞ。",
-  "装備よし。いつでも行ける。",
-  "風が気持ちいいな、ここは。",
-  "次の出撃まで、もう少し待機。",
-];
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* 1152×648 を等比で収め、横画面では余った方向にステージを広げる。
@@ -80,14 +82,6 @@ function $(s, r) {
 function $all(s, r) {
   return Array.prototype.slice.call((r || document).querySelectorAll(s));
 }
-var mutterIdx = -1;
-function showMutter() {
-  mutterIdx = (mutterIdx + 1) % SOLDIER_LINES.length;
-  $("#mutter-text").textContent = SOLDIER_LINES[mutterIdx];
-  $("#mutter").hidden = false;
-}
-setInterval(showMutter, 9000);
-
 /* ================= LOBBY: 3Dシーン（原典の形式：モデルを実際に配置） =================
          構成は3層：遠景＝正本画像プレート／中景＝手続き生成のシルエット帯／近景＝観測デッキ（3D）。
          パン時はレイヤーごとのグループを別々の量だけ動かして視差を作る（遠＜中＜近）。
@@ -96,12 +90,10 @@ setInterval(showMutter, 9000);
          琥珀のリムライト（フレネルシェル）。顔まわりは凹凸の影を作らず、背景には常時フォグで奥行き。 */
 var focusedIdx = 0;
 var sceneReady = false;
-/* キャストの配置（2026-11-27：兵士1＋バディ1）。hitR/hitH はタップ判定の
+/* キャストの配置（兵士1＋選択中のバディ1）。hitR/hitH はタップ判定の
          円柱、shadowR は接地シャドウの半径で、体格に合わせて個別に持つ。
-         ヨスガは兵士の横（画面右）に少し手前へ置く。中心間距離は約1.03mで、
-         両者の当たり判定（0.46＋0.34＝0.80m）と重ならない。 */
-/* キャストの配置。向きは工程0の採用向き R1（2026-12-06 確定）：
-         兵士 ry = −3π/4、ヨスガ ry = −0.9。 */
+         バディは兵士の横（画面右）に少し手前から出発し、ロビー内を歩き回る。
+         兵士の向きは工程0の採用向き R1（2026-12-06 確定）ry = −3π/4。 */
 var SOLDIER_POS = [
   {
     x: -0.52,
@@ -113,7 +105,8 @@ var SOLDIER_POS = [
   },
   { x: 0.48, z: 0.28, ry: -0.9, hitR: 0.34, hitH: 0.85, shadowR: 0.34 },
 ];
-const MODEL_FILES = ["assets/lobby/m1-v20b.glb.bin", "assets/lobby/yosuga.glb"];
+const MODEL_FILES = ["assets/lobby/m1-v20b.glb.bin"];
+const BUDDY_STORAGE_KEY = "swarm-lobby-buddy";
 // 最初の約36秒で腰に手・屈伸・見回し・着座から起立までを見せる。
 // クリップは等倍で最後まで再生し、長い外出の間にも短い動作を挟む。
 const SOLDIER_SEQUENCE = [
@@ -529,7 +522,7 @@ function initScene3D() {
   scene.add(hemi);
   var main = new THREE.DirectionalLight(0xffd9a8, 1.05);
   main.position.set(-7, 10, -6);
-  // 影はデッキ床だけに投影。顔やヨスガの材質には影を落とさない。
+  // 影はデッキ床だけに投影。顔やバディの材質には影を落とさない。
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   main.castShadow = true;
@@ -1452,7 +1445,7 @@ function initScene3D() {
   };
   applyDeckTheme(themeKey);
 
-  /* 兵士とヨスガは持ち場に固定。従来どおり徘徊は無効。 */
+  /* 兵士は持ち場に固定（徘徊は無効）。バディだけがロビー内を歩き回る。 */
   var WANDER_ENABLED = false;
   var units = [],
     hitList = [],
@@ -1528,10 +1521,11 @@ function initScene3D() {
   }
 
   function playSoldierMotion(u, index) {
-    u.mixer.stopAllAction();
+    const previous = u.actions[u.currentName];
     u.motionIndex = index % SOLDIER_SEQUENCE.length;
     u.currentName = SOLDIER_SEQUENCE[u.motionIndex];
     if (u.currentName === "Lobby_BenchTrip" || u.currentName === "Lobby_RailTrip") {
+      u.mixer.stopAllAction();
       u.actions.Lobby_IdleAlive.reset().setEffectiveWeight(1).play();
       u.mixer.update(0);
       u.trip = createTrip(u, SOLDIER_POS[0], u.currentName === "Lobby_BenchTrip");
@@ -1540,8 +1534,7 @@ function initScene3D() {
       return;
     }
     const action = u.actions[u.currentName];
-    action.reset().setEffectiveWeight(1).setLoop(THREE.LoopOnce, 1).play();
-    action.clampWhenFinished = true;
+    startSoldierAction(u.mixer, previous, action);
     stage.dataset.soldierMotion = action.getClip().name;
   }
 
@@ -1575,53 +1568,6 @@ function initScene3D() {
     u.mixer.update(dt);
   }
 
-  // 兵士の視線は着座前の振り返りも含めてGLBに任せ、ヨスガだけ従来の向きを保つ。
-  function setupBuddyHead(u, gltf) {
-    var head = null;
-    u.group.traverse(function (o) {
-      if (!head && o.isBone && o.name.toLowerCase() === "head") head = o;
-    });
-    if (!head) {
-      u.group.traverse(function (o) {
-        if (!head && o.isBone && o.name.toLowerCase().indexOf("head") === 0)
-          head = o;
-      });
-    }
-    if (!head) return;
-    /* 復元値：Idle クリップの head トラック先頭キー（クリップ本来のローカル姿勢）。
-             トラックが無い場合は読み込み直後のバインド姿勢を使う */
-    var rest = null;
-    gltf.animations.forEach(function (clip) {
-      if (rest || clip.name !== "Idle") return;
-      clip.tracks.forEach(function (tr) {
-        if (
-          !rest &&
-          tr.name === head.name + ".quaternion" &&
-          tr.values.length >= 4
-        ) {
-          rest = new THREE.Quaternion(
-            tr.values[0],
-            tr.values[1],
-            tr.values[2],
-            tr.values[3],
-          );
-        }
-      });
-    });
-    if (rest) head.quaternion.copy(rest);
-    head.quaternion.multiply(
-      new THREE.Quaternion().setFromEuler(
-        new THREE.Euler((-25 * Math.PI) / 180, (-10 * Math.PI) / 180, 0, "YXZ"),
-      ),
-    );
-    /* 全クリップから head ボーンのトラックを外す（ミキサーに head を書かせない） */
-    gltf.animations.forEach(function (clip) {
-      clip.tracks = clip.tracks.filter(function (tr) {
-        return tr.name.indexOf(head.name + ".") !== 0;
-      });
-    });
-  }
-
   const gltfLoader = createGltfLoader();
   MODEL_FILES.forEach(function (file, i) {
     loadCast(gltfLoader, file)
@@ -1634,22 +1580,21 @@ function initScene3D() {
           mixer: null,
           actions: {},
           currentName: null,
-          isBuddy: i === 1,
+          isBuddy: false,
         };
-        if (u.isBuddy) setupBuddyHead(u, gltf);
-        else {
-          const anchor = new THREE.Group();
-          anchor.position.copy(g.position);
-          anchor.rotation.copy(g.rotation);
-          nearGroup.add(anchor);
-          addSeat(anchor);
-        }
+        const anchor = new THREE.Group();
+        anchor.position.copy(g.position);
+        anchor.rotation.copy(g.rotation);
+        nearGroup.add(anchor);
+        addSeat(anchor);
         g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
         u.mixer = new THREE.AnimationMixer(g);
         for (const clip of gltf.animations) {
-          if (u.isBuddy ? clip.name === "Idle" : SOLDIER_SEQUENCE.includes(clip.name) || clip.name === "Lobby_Walk")
-            u.actions[clip.name] = u.mixer.clipAction(clip);
-          if (!u.isBuddy && clip.name === "Lobby_SitIdle")
+          if (SOLDIER_SEQUENCE.includes(clip.name) || clip.name === "Lobby_Walk")
+            u.actions[clip.name] = u.mixer.clipAction(
+              clip.name === "Lobby_Squat" ? flowingSquatClip(clip) : clip,
+            );
+          if (clip.name === "Lobby_SitIdle")
             u.actions.Lobby_SitQuiet = u.mixer.clipAction(quietSeatedClip(clip));
         }
         if (WANDER_ENABLED && i === 0) {
@@ -1670,13 +1615,8 @@ function initScene3D() {
           };
           setupRunClip(u, gltf);
         }
-        if (u.isBuddy) {
-          const idle = u.actions.Idle.play();
-          idle.time = 0.83 % idle.getClip().duration;
-        } else {
-          stage.dataset.soldier = "m1";
-          playSoldierMotion(u, reduced ? SOLDIER_SEQUENCE.indexOf("Lobby_IdleAlive") : 0);
-        }
+        stage.dataset.soldier = "m1";
+        playSoldierMotion(u, reduced ? SOLDIER_SEQUENCE.indexOf("Lobby_IdleAlive") : 0);
         u.mixer.update(0);
         nearGroup.add(g);
         units[i] = u;
@@ -1688,6 +1628,169 @@ function initScene3D() {
         stage.classList.add("no-3d");
       });
   });
+
+  /* ===== ロビーのバディ（34体から1体を選択表示） =====
+           モデルは選択時に1体だけ遅延読み込みする（1体約3〜12MB）。
+           歩き・浮遊・這うの全ジャンルが、モーション再生しながら
+           デッキ中央を移動し、目標ごとに滑らかに向きを変える。 */
+  var buddyWander = createBuddyWander({
+    x: SOLDIER_POS[1].x,
+    z: SOLDIER_POS[1].z,
+    heading: SOLDIER_POS[1].ry,
+  });
+  var buddyState = { id: null, loadToken: 0, speed: 0, pace: 1 };
+  function renderBuddyLabel(buddy, note) {
+    var nameEl = $("#buddy-name");
+    var metaEl = $("#buddy-meta");
+    if (nameEl) nameEl.textContent = buddy.name;
+    if (metaEl)
+      metaEl.textContent =
+        BUDDY_GENRE_LABEL[buddy.genre] +
+        " ｜ " +
+        (buddyIndex(buddy.id) + 1) +
+        "/" +
+        BUDDY_CAST.length +
+        (note ? " ｜ " + note : "");
+  }
+  function disposeBuddyGroup(group) {
+    group.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      var materials = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      materials.forEach(function (material) {
+        Object.values(material).forEach(function (value) {
+          if (value && value.isTexture) value.dispose();
+        });
+        material.dispose();
+      });
+    });
+  }
+  function loadBuddy(id) {
+    var buddy = findBuddy(id);
+    var token = ++buddyState.loadToken;
+    var previousId = buddyState.id;
+    stage.dataset.buddyId = buddy.id;
+    stage.dataset.buddyState = "loading";
+    renderBuddyLabel(buddy, "読み込み中");
+    loadCast(gltfLoader, "assets/lobby-buddy/" + buddy.file)
+      .then(function (gltf) {
+        if (token !== buddyState.loadToken) {
+          disposeBuddyGroup(gltf.scene);
+          return;
+        }
+        var clip =
+          gltf.animations.find(function (c) { return c.name === buddy.clip; }) ||
+          gltf.animations.find(function (c) { return /_Float$/.test(c.name); }) ||
+          gltf.animations.find(function (c) {
+            return ["Walk", "Follow", "Idle"].includes(c.name);
+          }) ||
+          gltf.animations[0];
+        if (!clip) throw new Error("バディのモーションがありません: " + buddy.id);
+        var scale = buddyScale(buddy);
+        var g = gltf.scene;
+        g.scale.setScalar(scale);
+        g.position.set(buddyWander.x, buddy.lift * scale, buddyWander.z);
+        g.rotation.y = buddyWander.heading;
+        g.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+        var mixer = new THREE.AnimationMixer(g);
+        var action = mixer.clipAction(clip);
+        // 歩き・這うは足の接地速度に合わせて前進する。少し速めに回し、
+        // ロビー内を移動していることが分かる速さにする。浮遊は等倍のまま漂う。
+        var pace = buddy.genre === "float" ? 1 : 1.7;
+        action.timeScale = buddy.genre === "float" ? 1 : pace * buddyWander.speedRatio;
+        action.play();
+        mixer.update(0);
+        var old = units[1];
+        if (old) {
+          nearGroup.remove(old.group);
+          if (old.mixer) old.mixer.uncacheRoot(old.group);
+          disposeBuddyGroup(old.group);
+        }
+        units[1] = {
+          group: g,
+          mixer: mixer,
+          actions: {},
+          currentName: clip.name,
+          isBuddy: true,
+          buddyAction: action,
+        };
+        buddyState.id = buddy.id;
+        buddyState.pace = pace;
+        // 足滑りを避けるため、接地速度×表示倍率×再生倍率をそのまま前進速度にする。
+        buddyState.speed =
+          buddy.genre === "float" ? 0.32 : buddy.speed * scale * pace;
+        unitPos[1].x = buddyWander.x;
+        unitPos[1].z = buddyWander.z;
+        var displayHeight = Math.max(0.35, buddy.height * scale);
+        shadowList[1].scale.setScalar(
+          Math.min(1.7, Math.max(0.85, displayHeight / 0.85)),
+        );
+        hitList[1].scale.set(1, displayHeight / SOLDIER_POS[1].hitH, 1);
+        hitList[1].position.y = displayHeight / 2;
+        nearGroup.add(g);
+        stage.dataset.buddyState = "ready";
+        renderBuddyLabel(buddy);
+        try {
+          window.localStorage.setItem(BUDDY_STORAGE_KEY, buddy.id);
+        } catch (e) {}
+      })
+      .catch(function (error) {
+        if (token !== buddyState.loadToken) return;
+        console.warn("ロビーのバディを表示できません", buddy.file, error);
+        stage.dataset.buddyState = "error";
+        if (previousId && previousId !== buddy.id) {
+          stage.dataset.buddyId = previousId;
+          renderBuddyLabel(findBuddy(previousId), "切り替え失敗");
+        } else {
+          renderBuddyLabel(buddy, "読み込み失敗");
+        }
+      });
+  }
+  function updateBuddyWander(dt) {
+    var u = units[1];
+    if (!u || !u.isBuddy) return;
+    stepBuddyWander(buddyWander, dt, { speed: buddyState.speed });
+    unitPos[1].x = buddyWander.x;
+    unitPos[1].z = buddyWander.z;
+    u.group.rotation.y = buddyWander.heading;
+    // 歩き・這うは実移動に追従し、接地したままの休止中は止める。
+    if (u.buddyAction) {
+      var buddy = findBuddy(buddyState.id);
+      var target =
+        buddy.genre === "float" ? 1 : buddyState.pace * buddyWander.speedRatio;
+      u.buddyAction.timeScale +=
+        (target - u.buddyAction.timeScale) * (target ? 1 - Math.exp(-dt * 24) : 1);
+    }
+    window.__buddyLobby = {
+      id: buddyState.id,
+      x: buddyWander.x,
+      z: buddyWander.z,
+      heading: buddyWander.heading,
+      moving: buddyWander.moving,
+    };
+  }
+  var buddyPrev = $("#buddy-prev");
+  var buddyNext = $("#buddy-next");
+  if (buddyPrev)
+    buddyPrev.addEventListener("click", function () {
+      loadBuddy(stepBuddyId(stage.dataset.buddyId, -1));
+    });
+  if (buddyNext)
+    buddyNext.addEventListener("click", function () {
+      loadBuddy(stepBuddyId(stage.dataset.buddyId, 1));
+    });
+  var initialBuddyId = BUDDY_CAST[0].id;
+  try {
+    var buddyParam = new URLSearchParams(window.location.search).get("buddy");
+    var storedBuddyId = window.localStorage.getItem(BUDDY_STORAGE_KEY);
+    if (buddyParam && BUDDY_CAST.some(function (b) { return b.id === buddyParam; }))
+      initialBuddyId = buddyParam;
+    else if (
+      storedBuddyId &&
+      BUDDY_CAST.some(function (b) { return b.id === storedBuddyId; })
+    )
+      initialBuddyId = storedBuddyId;
+  } catch (e) {}
+  loadBuddy(initialBuddyId);
 
   var ring = new THREE.Mesh(
     new THREE.RingGeometry(0.483, 0.517, 64),
@@ -2304,6 +2407,7 @@ function initScene3D() {
              徘徊は無効（2026-11-27）のため updateWander は即 return し、
              外出中だけ advanceUnit が位置を更新する */
     updateWander(reduced ? 0 : dt);
+    updateBuddyWander(reduced ? 0 : dt);
     units.forEach(function (u, i) {
       if (!u) return;
       u.group.position.x = unitPos[i].x;
@@ -2369,7 +2473,6 @@ function tick() {
 }
 tick();
 setInterval(tick, 10000);
-showMutter();
 fitStage();
 try {
   initScene3D();

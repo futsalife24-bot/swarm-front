@@ -274,6 +274,15 @@ import {
   clearBattleCheckpoint,
   type BattleCheckpoint,
 } from "./battle-checkpoint";
+import {
+  beginRaisingLog,
+  raisingLogEnabled,
+  raisingLogJson,
+  readRaisingLog,
+  recordRaisingResult,
+  setRaisingLogEnabled,
+} from "./raising-log";
+import { raisingTick } from "../shared/raising-meter";
 import { track, trackOnce } from "./analytics";
 import {
   installCloudSync,
@@ -389,6 +398,7 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
         // 戦闘の開始処理を先に確定し、入場の円形ワイプの終了は待たない（R7-1）。
         const entrySource = document.querySelector<HTMLElement>(".pt-loading");
         if (!resume) start(world!);
+        if (!daily) beginRaisingLog(world!, "solo", !!resume);
         firstBattleVoice = undefined;
         if (
           !resume &&
@@ -898,6 +908,13 @@ function defeat() {
     return;
   }
   discardCheckpoint();
+  recordRaisingResult(world, {
+    mode: "campaign",
+    outcome: world.players[0].hp > 0 ? "retire" : "defeat",
+    stage: world.solo!.stage,
+    difficulty: world.solo!.difficulty,
+    test: mode === "test",
+  });
   finish(world, false, "リタイア／敗北確定");
   const s = world.solo!,
     planned = stageFor(world).waves.reduce(
@@ -937,6 +954,13 @@ function victory() {
     finishDaily();
     return;
   }
+  recordRaisingResult(world, {
+    mode: "campaign",
+    outcome: "victory",
+    stage: world.solo!.stage,
+    difficulty: world.solo!.difficulty,
+    test: mode === "test",
+  });
   track("clear");
   if (mode === "normal") trackOnce("first_clear", "ftue:first-clear");
   const w = world,
@@ -1730,6 +1754,7 @@ function frame(now: number) {
       const hp = p.hp,
         kills = p.kills;
       step(world, { solo: input });
+      raisingTick(world);
       if (firstBattleVoice && firstBattleVoice.run === world.run) {
         if (!firstBattleVoice.killed && p.kills > kills) {
           firstBattleVoice.killed = true;
@@ -2679,6 +2704,36 @@ function showHome(initialized: boolean) {
       '<button id="pt-developer-exit">通常モード<br>へ戻る</button>',
     );
     bind("pt-developer-exit", () => exitDeveloperMode());
+    ui.querySelector(".home-utilities")!.insertAdjacentHTML(
+      "beforeend",
+      `<button id="pt-raising-tools">戦い方の記録<br>${raisingLogEnabled() ? "ON" : "OFF"}</button>`,
+    );
+    bind("pt-raising-tools", () => {
+      const d = dialog(
+        "戦い方の記録",
+        `<p>記録はこの端末だけに保存します。</p><button id="pt-raising-toggle">記録を${raisingLogEnabled() ? "OFF" : "ON"}にする</button><button id="pt-raising-export">JSONを書き出す</button><p id="pt-raising-note" role="status"></p>`,
+      );
+      d.querySelector<HTMLButtonElement>("#pt-raising-toggle")!.onclick = () => {
+        const on = !raisingLogEnabled();
+        if (!setRaisingLogEnabled(on)) {
+          d.querySelector("#pt-raising-note")!.textContent =
+            "この端末では記録の設定を保存できません。";
+          return;
+        }
+        d.querySelector("#pt-raising-toggle")!.textContent =
+          `記録を${on ? "OFF" : "ON"}にする`;
+        $("pt-raising-tools").innerHTML = `戦い方の記録<br>${on ? "ON" : "OFF"}`;
+      };
+      d.querySelector<HTMLButtonElement>("#pt-raising-export")!.onclick = () => {
+        if (!readRaisingLog().length)
+          d.querySelector("#pt-raising-note")!.textContent = "記録はまだありません。";
+        else
+          download(
+            new Blob([raisingLogJson()], { type: "application/json" }),
+            "swarm-raising-log.json",
+          );
+      };
+    });
   }
   let resumeMusic: (() => void) | undefined;
   if (mode === "normal" && !developerMode && (initialized || !firstTitleOpening)) {
