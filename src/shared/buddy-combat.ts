@@ -9,7 +9,7 @@ import {
   type Player,
   type World,
 } from "./game";
-import { BUDDY_LINK } from "./balance-config";
+import { BUDDY_LINK, BUDDY_LINK_ENABLED } from "./balance-config";
 import { linkBonusPerSecond } from "./buddy-link";
 import { mapFor } from "./stages";
 import { maxHp } from "./solo-progression";
@@ -252,7 +252,7 @@ export function equipBattleBuddy(
     healUntil: 0,
     healRate: 0,
     visible: true,
-    ...(power
+    ...(BUDDY_LINK_ENABLED && power
       ? {
           power: {
             link: power.link,
@@ -299,6 +299,7 @@ function creditBudget(
   kind: "linkBudget" | "medicBudget",
   amount: (bonusPerSecond: number) => number,
 ) {
+  if (!BUDDY_LINK_ENABLED) return;
   const b = state?.entries[ownerId];
   const power = b?.power;
   if (!state || !b || !power || !active(w, state)) return;
@@ -358,7 +359,8 @@ function strike(
   current: number,
 ) {
   const b = state.entries[ownerId];
-  const power = b.power;
+  // 中断保存や再接続で連動状態が残っていても、OFFの間は従来の威力を使う。
+  const power = BUDDY_LINK_ENABLED ? b.power : undefined;
   if (!power) {
     hurtEnemy(w, enemy, current, ownerId, 0, undefined, undefined, undefined, {
       base: current,

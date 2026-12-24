@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   BUDDY_LINK,
   ENEMY_HP_SCALING_ENABLED,
@@ -44,6 +44,11 @@ import {
 } from "../src/shared/game";
 import { makeWeapon } from "../src/shared/progression";
 import { initSolo } from "../src/shared/solo-progression";
+
+vi.mock("../src/shared/balance-config", async (original) => ({
+  ...(await original<typeof import("../src/shared/balance-config")>()),
+  BUDDY_LINK_ENABLED: true,
+}));
 
 const flat = { power: 0, reload: 0, range: 0, rate: 0 };
 const weapon = (

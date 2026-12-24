@@ -20,6 +20,7 @@ import {
   resetBuddyBudget,
   type BuddyBattleState,
 } from "./buddy-combat";
+import { BUDDY_LINK_ENABLED } from "./balance-config";
 import { activeEnemyHpScaling } from "./enemy-hp-scaling";
 import { buddyFollowTarget } from "./buddy-follow";
 import { buddyLevel, type BuddyId } from "./buddy-progression";
@@ -1168,7 +1169,8 @@ export function start(w: World) {
   w.scale = 1 + 0.75 * (w.players.length - 1);
   w.wave = 1;
   w.waveAt = 0;
-  if (w.buddies && !w.solo) openMedicPool(w.buddies, plannedEnemyHp(w));
+  if (BUDDY_LINK_ENABLED && w.buddies && !w.solo)
+    openMedicPool(w.buddies, plannedEnemyHp(w));
   if (!w.defense && !w.rebuild && !w.front && !w.anomalyTest) beginWave(w);
 }
 export function random(w: World) {
