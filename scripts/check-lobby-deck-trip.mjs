@@ -17,7 +17,7 @@ let { scene: g, animations } = await new GLTFLoader().parseAsync(
 let mixer = new T.AnimationMixer(g),
   bone = (n) => g.getObjectByName(n),
   p = (n) => bone(n).getWorldPosition(new T.Vector3());
-import { createTrip } from "../src/client/lobby/deckTrip.js";
+import { createTrip, journey } from "../src/client/lobby/deckTrip.js";
 const parent = new T.Group();
 parent.add(g);
 let mesh = g.getObjectByName("meshes0"),
@@ -39,6 +39,65 @@ let u = { group: g, actions, mixer },
   home = { x: -0.52, z: 0.05, ry: (-3 * Math.PI) / 4 };
 const vec = new T.Vector3(),
   world = (i) => mesh.localToWorld(mesh.getVertexPosition(i, vec));
+// 監査と同じく、脚の主ウェイトが0.6を超える頂点だけでできた面を使う。
+// 各辺は頂点番号の昇順で一度だけ採り、左右両方向から相手の面を調べる。
+const legs = ["L", "R"].map((side) => {
+  const vertices = new Map();
+  const bones = ["UpperLeg_", "LowerLeg_", "Foot_"].map((name) => name + side);
+  for (let i = 0; i < a.position.count; i++) {
+    if (
+      a.skinWeight.getX(i) > 0.6 &&
+      bones.includes(mesh.skeleton.bones[a.skinIndex.getX(i)].name)
+    )
+      vertices.set(i, new T.Vector3());
+  }
+  const faces = [],
+    edges = [];
+  const index = mesh.geometry.index.array;
+  for (let i = 0; i < index.length; i += 3) {
+    const ids = [index[i], index[i + 1], index[i + 2]];
+    if (!ids.every((id) => vertices.has(id))) continue;
+    const points = ids.map((id) => vertices.get(id));
+    faces.push({ points, box: new T.Box3() });
+    for (let j = 0; j < 3; j++) {
+      const k = (j + 1) % 3;
+      if (ids[j] < ids[k]) edges.push([points[j], points[k]]);
+    }
+  }
+  assert(faces.length && edges.length);
+  return { vertices, faces, edges, box: new T.Box3() };
+});
+const ray = new T.Ray(),
+  hit = new T.Vector3(),
+  edgeBox = new T.Box3();
+function legsIntersect() {
+  for (const { vertices, box } of legs) {
+    box.makeEmpty();
+    for (const [id, v] of vertices) box.expandByPoint(v.copy(world(id)));
+  }
+  const overlap = legs[0].box.intersect(legs[1].box);
+  if (overlap.isEmpty()) return false;
+  return legs.some(({ edges }, side) => {
+    const candidates = legs[1 - side].faces.filter(({ points, box }) =>
+      box.setFromPoints(points).intersectsBox(overlap),
+    );
+    for (const [p, q] of edges) {
+      edgeBox.makeEmpty().expandByPoint(p).expandByPoint(q);
+      if (!edgeBox.intersectsBox(overlap)) continue;
+      ray.origin.copy(p);
+      ray.direction.subVectors(q, p).normalize();
+      for (const { points, box } of candidates) {
+        if (
+          box.intersectsBox(edgeBox) &&
+          ray.intersectTriangle(...points, false, hit) &&
+          hit.distanceTo(p) <= p.distanceTo(q)
+        )
+          return true;
+      }
+    }
+    return false;
+  });
+}
 for (let bench of [true, false]) {
   mixer.stopAllAction();
   actions.Lobby_IdleAlive.reset().play();
@@ -53,11 +112,18 @@ for (let bench of [true, false]) {
     ground = 1,
     maxY = 0,
     where;
+  let checked = 0;
+  const intersections = [];
   for (let i = 0; i <= trip.duration * 60; i++) {
     let t = i / 60,
       s = t - trip.arrival;
     trip.pose(t);
     g.updateMatrixWorld(true);
+    // 監査の15Hzの間も含めて60Hzで検査。着座・寄りかかりと復路の予備動作を除く。
+    if (s <= 0 || s >= trip.rest + 1.1) {
+      checked++;
+      if (legsIntersect()) intersections.push(t);
+    }
     assert([g.position.x, g.position.z, g.rotation.y].every(Number.isFinite));
     // 足首、右肘、右手、頭、骨盤、膝の順でフレーム間最大移動を記録。
     let now = [
@@ -139,13 +205,63 @@ for (let bench of [true, false]) {
     assert(
       seat.length > 0 && Math.min(...seat) >= 0 && Math.max(...seat) < 0.001,
     );
+  assert.deepEqual(
+    intersections,
+    [],
+    JSON.stringify({ bench, checked, intersections }),
+  );
   assert(ground >= -0.00001 && maxY < 0.002);
   assert(slide < 0.0001);
   assert(peak[4].d < 0.03 && peak[5].d < 0.03);
+  // 中間の接地ごとに、支持脚の膝とスキニング後の靴底の長軸を調べる。
+  for (const returning of [false, true]) {
+    const path = journey(home, bench, returning);
+    const start = (returning ? trip.arrival + trip.rest : 0) + 1.1;
+    for (let i = 1; i < path.length - 3; i++) {
+      const mark = path[i + 1];
+      const j = i % 2;
+      const side = j ? "R" : "L";
+      const local = (v) => v.applyAxisAngle(new T.Vector3(0, 1, 0), -mark.a);
+      let planted;
+      for (const phase of [0.01, 0.25, 0.5, 0.75, 0.99]) {
+        trip.pose(start + (i + phase) * (1.0666666667 / 2));
+        g.updateMatrixWorld(true);
+        const hip = p("UpperLeg_" + side);
+        const foot = p("Foot_" + side);
+        planted ??= foot;
+        assert(foot.distanceTo(planted) < 0.0001);
+        const axis = foot.clone().sub(hip).normalize();
+        const knee = p("LowerLeg_" + side).sub(hip);
+        knee.addScaledVector(axis, -axis.dot(knee));
+        assert(local(knee).x * (j ? 1 : -1) > 0);
+      }
+      const sole = feet[j]
+        .filter((id) => a.skinWeight.getX(id) > 0.85)
+        .map((id) => local(world(id).clone().sub(planted)))
+        .filter((v) => v.y < -0.045);
+      const center = sole
+        .reduce((sum, v) => sum.add(v), new T.Vector3())
+        .divideScalar(sole.length);
+      const offset = mark.w + center.x * (j ? 1 : -1);
+      assert(offset > 0.08 && offset < 0.15 + (mark.w - 0.025));
+      let cross = 0;
+      let diff = 0;
+      for (const v of sole) {
+        const { x, z } = v.sub(center);
+        cross += 2 * x * z;
+        diff += z * z - x * x;
+      }
+      const toe = (Math.atan2(cross, diff) / 2) * (j ? -1 : 1);
+      assert(toe >= 0 && toe < Math.PI / 18);
+    }
+  }
+  trip.pose(trip.duration);
   console.log(
     JSON.stringify({
       bench,
       duration: trip.duration,
+      checked,
+      intersections,
       arrival: trip.arrival,
       min,
       hand: [Math.min(...contact), Math.max(...contact)],
