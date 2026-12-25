@@ -58,7 +58,8 @@ def check_one(repo, base, name, clip_name):
     assert len(attack["channels"]) == len({(c["target"]["node"], c["target"]["path"])
                                              for c in attack["channels"]})
     moved = 0
-    for sampler in attack["samplers"]:
+    for channel in attack["channels"]:
+        sampler = attack["samplers"][channel["sampler"]]
         times = values(new, new_bin, sampler["input"])
         poses = values(new, new_bin, sampler["output"])
         assert len(times) == len(poses) == 6
@@ -66,6 +67,8 @@ def check_one(repo, base, name, clip_name):
         assert math.isclose(times[-1][0], 0.86, abs_tol=1e-6)
         assert all(a[0] < b[0] for a, b in zip(times, times[1:]))
         assert all(math.isfinite(v) for pose in poses for v in pose)
+        if channel["target"]["path"] == "rotation":
+            assert all(abs(sum(v * v for v in pose) - 1) < 1e-3 for pose in poses)
         assert all(math.isclose(a, b, abs_tol=1e-5) for a, b in zip(poses[0], poses[-1]))
         if any(abs(a - b) > 1e-4 for a, b in zip(poses[0], poses[2])):
             moved += 1
