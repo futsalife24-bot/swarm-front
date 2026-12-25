@@ -1,15 +1,15 @@
+## 2026-12-25　iPhone SE ソロ出撃の初期読込軽減を本番公開（PR #604）
+
+- [PR #604](https://github.com/futsalife24-bot/swarm-front/pull/604) の先端 `ce248359` を通常マージ。公開元mainは `5aa927b48982bded4622522927f528020727fd6d`。マージ前の対象9ファイル94件、型検査、マージ後のビルドとWorker dry-runが成功。GitHub上の報告チェックは0件だった。
+- 既存 `swarm-front` Workerへ公開。Version `b6d3ca7d-c3d7-460e-9f1a-ae38906fb102` が100%配信。公開URLと`/api/health`はHTTP 200、healthは`ok:true`。公開ビルドとHTML3件・資産目録1件・JS20件のSHA-256が24/24一致。
+- 公開Chromeの667×375・DPR2で出撃準備画面を確認し、初期表示の敵GLB取得0件、ページ例外0件。iPhone Safari実機での元の障害解消、弱網・長時間動作は未確認。前Versionは `7ad5b861-4fe5-425f-80d2-035acd46adae`。詳細と証拠は `D:/bibi-bridge/work/sf-pr-20261224/STATUS5.md`。
+
 ## 2026-12-25　マップ切替後の遠景を解放（PR #608、未マージ・未公開）
 
 - 起点main `ea707806`。遠景モデルは切替時に非表示になるだけで、ジオメトリ・材質・テクスチャが前マップのグループに残り、切替中に完了した読込も再付着していた。追加した回帰テスト2件は修正前に失敗した。
 - [PR #608](https://github.com/futsalife24-bot/swarm-front/pull/608) で、前マップ遠景の解放・再訪時の再読込と、切替後に完了した遠景の破棄を実装。現行マップの遠景は維持する。作業場所は `D:/bibi-bridge/work/sf-pr-20261224/quality-map`、ブランチは `codex/map-memory-20261225`。
 - 型検査、関連3ファイル7件、ビルド、整形・差分検査が成功。ローカルChromeのSWARM FRONT画面で、遠景の読込→切替で解放→再訪で再読込（ready/1→idle/0→ready/1、読込2回）を確認。ビルドの `new URL('./assets/')` と大きいchunkの警告は既存と同じ。
 - iPhone実機の長時間周回、GPUメモリ量の数値測定は未確認。マージ・公開は行わない。詳細は `D:/bibi-bridge/work/sf-pr-20261224/quality-map-20261225.md`。
-
-## 2026-12-25　iPhone SE ソロ出撃の初期読込軽減を本番公開（PR #604）
-
-- [PR #604](https://github.com/futsalife24-bot/swarm-front/pull/604) の先端 `ce248359` を通常マージ。公開元mainは `5aa927b48982bded4622522927f528020727fd6d`。マージ前の対象9ファイル94件、型検査、マージ後のビルドとWorker dry-runが成功。GitHub上の報告チェックは0件だった。
-- 既存 `swarm-front` Workerへ公開。Version `b6d3ca7d-c3d7-460e-9f1a-ae38906fb102` が100%配信。公開URLと`/api/health`はHTTP 200、healthは`ok:true`。公開ビルドとHTML3件・資産目録1件・JS20件のSHA-256が24/24一致。
-- 公開Chromeの667×375・DPR2で出撃準備画面を確認し、初期表示の敵GLB取得0件、ページ例外0件。iPhone Safari実機での元の障害解消、弱網・長時間動作は未確認。前Versionは `7ad5b861-4fe5-425f-80d2-035acd46adae`。詳細と証拠は `D:/bibi-bridge/work/sf-pr-20261224/STATUS5.md`。
 
 ## 2026-12-25　iPhone SE ソロ出撃の初期読込を軽減（PR #604、未マージ・未公開）
 
