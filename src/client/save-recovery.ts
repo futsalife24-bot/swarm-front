@@ -1,4 +1,6 @@
+import { grantGearWin } from "../shared/gear-ledger";
 import { missionKey, victoryCoins } from "../shared/progression";
+import { recordSortieSet } from "../shared/sortie-set";
 import {
   bank,
   loadProgress,
@@ -25,7 +27,7 @@ export function recoverUnsavedResult(
     throw new SaveConflictError(
       "最新の保存が見つかりません。未保存戦果を保持しています。",
     );
-  const next = structuredClone(latest);
+  let next = structuredClone(latest);
   const previousIds = new Set(
     base.result?.run === r.run ? base.result.weapons.map((w) => w.id) : [],
   );
@@ -126,6 +128,8 @@ export function recoverUnsavedResult(
     };
   }
   next.receipts.push(recoveryId);
+  if (freshRun && r.win)
+    next = recordSortieSet(grantGearWin(next, r.run), "win", Date.now());
   persistProgress(next, storage);
   return next;
 }
