@@ -27,13 +27,15 @@
 - 起点 `ea707806c020c9deebfa3ddd298e5a5b4a2e0607` のGLBから、`scripts/build-lobby-buddy-attack-prototype.py` で追加クリップだけを生成。元のBIN領域、nodes、meshes、skins、materials、textures、images、既存animationsと各accessorのJSONを照合した。再生成した3ファイルは作業ブランチの成果物とバイト一致。
 - `scripts/check-buddy-attack-prototypes.py` で3/3件の構造・不変性検査成功。全トラックの開始・終了姿勢一致、時刻単調増加、有限値、着弾姿勢の変化を確認。詳細は [validation.json](evidence/buddy-attack-prototype-20261225/validation.json)。
 - Blender 5.2で3体を実読込し、各5姿勢と各24連続フレームをレンダー。開始と復帰の画像は3体ともピクセル一致。連続フレームを並べて見た範囲では急な姿勢の飛びや足元の移動は見えない。ゴーレムの初稿で小さい拳が動いていたのを目視で発見し、大きい拳の骨へ修正。ワームは胴体の一部だけが前へ出た初稿を頭・首の骨へ修正。ヘンガーは外殻動作を強めた。
-- 現行のロビー名簿試験10件、全体型検査、コミット`484c19ed`からの配布ビルド（490モジュール）が成功。Three.jsでの追加クリップ再生、ロビーの実画面、低端末性能は未検証。製品側は追加クリップを呼ばない。
+- 現行のロビー名簿試験10件、全体型検査、コミット`484c19ed`からの配布ビルド（490モジュール）が成功。さらにローカルVite上のChromeでゲームと同じ`createGltfLoader()`とThree.jsの`AnimationMixer`を使い、3体の追加クリップを読み込み、着弾姿勢への変化と0.86秒後の復帰、全節点の有限値を確認した。[実測値](evidence/buddy-attack-prototype-20261225/three-playback.json)と再現用の`scripts/verify-buddy-attack-three.mjs`を保存。ロビーの実画面、低端末性能は未検証。製品側は追加クリップを呼ばない。
 
 再生成例（未改変の起点commitから読み取るため、現ブランチで再実行しても重複しない）:
 
 ```powershell
 python scripts/build-lobby-buddy-attack-prototype.py . <出力フォルダー> --base-commit ea707806c020c9deebfa3ddd298e5a5b4a2e0607
 python scripts/check-buddy-attack-prototypes.py . ea707806c020c9deebfa3ddd298e5a5b4a2e0607 docs/evidence/buddy-attack-prototype-20261225/validation.json
+# Viteを別端末で npm run dev -- --port 5190 してから
+node scripts/verify-buddy-attack-three.mjs http://127.0.0.1:5190
 ```
 
 ## 次工程

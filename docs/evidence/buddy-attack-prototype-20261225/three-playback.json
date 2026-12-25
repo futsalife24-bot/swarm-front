@@ -1,0 +1,32 @@
+[
+  {
+    "file": "golem-walk.glb",
+    "clip": "Attack_HeavyFist_Prototype",
+    "duration": 0.8600000143051147,
+    "tracks": 162,
+    "objects": 59,
+    "impactDelta": 0.4502801072155893,
+    "returnDelta": 3.819858329645598e-8,
+    "finite": true
+  },
+  {
+    "file": "henger-float.glb",
+    "clip": "Attack_RadialPulse_Prototype",
+    "duration": 0.8600000143051147,
+    "tracks": 27,
+    "objects": 124,
+    "impactDelta": 0.3056507396027577,
+    "returnDelta": 2.7842904315455996e-8,
+    "finite": true
+  },
+  {
+    "file": "worm-crawl.glb",
+    "clip": "Attack_HeadLunge_Prototype",
+    "duration": 0.8600000143051147,
+    "tracks": 112,
+    "objects": 340,
+    "impactDelta": 0.269999949421207,
+    "returnDelta": 1.4790265789876855e-8,
+    "finite": true
+  }
+]

@@ -5,7 +5,7 @@
 ## 読む正本と現物
 
 - 本体：`src/client/lobby/buddyCast.js` の34体名簿、`public/assets/lobby-buddy/*.glb` の現物。[全34体のリグ実測一覧](evidence/buddy-attack-prototype-20261225/rig-inventory.json)は `scripts/inventory-lobby-buddy-rigs.py` で再生成できる。歩行19、浮遊9、這行6。31体がスキンあり、ヘンガー・モッチー・ニャーの3体はスキンなし。既存GLBに攻撃名クリップは0件。歩行19体のうち11体は静止用クリップがなくWalkのみを起点にするため、接地姿勢の選び方が必要。
-- 代表候補：ゴーレム・ヘンガー・ワームの追加クリップ、[5姿勢比較図](evidence/buddy-attack-prototype-20261225/contact-sheet.png)、[連続動作の無音動画](evidence/buddy-attack-prototype-20261225/attack-review.mp4)、[バイナリ不変性の検査](evidence/buddy-attack-prototype-20261225/validation.json)。いずれもゲーム接続前の候補。
+- 代表候補：ゴーレム・ヘンガー・ワームの追加クリップ、[5姿勢比較図](evidence/buddy-attack-prototype-20261225/contact-sheet.png)、[連続動作の無音動画](evidence/buddy-attack-prototype-20261225/attack-review.mp4)、[バイナリ不変性の検査](evidence/buddy-attack-prototype-20261225/validation.json)、[Three.jsの読込・再生実測](evidence/buddy-attack-prototype-20261225/three-playback.json)。いずれもゲーム接続前の候補。
 - ゲーム側は `src/client/buddy-assets.ts` の戦闘バディ7体と、`src/client/lobby/scene.js` のロビー34体で対象が異なる。34体の戦闘能力・攻撃判定を新規に決めない。今回の候補はロビーGLBへの動作追加のみ。
 
 ## Opusへ求める裁定
