@@ -16,6 +16,7 @@ import {
   stepBuddyId,
   stepBuddyWander,
 } from "./buddyCast.js";
+import { BUDDY_IDLE_PAUSE, buddyStanding, createBuddyIdle } from "./buddyIdle.js";
 const stage = document.querySelector("#stage");
 
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1671,8 +1672,17 @@ function initScene3D() {
     stage.dataset.buddyId = buddy.id;
     stage.dataset.buddyState = "loading";
     renderBuddyLabel(buddy, "読み込み中");
-    loadCast(gltfLoader, "assets/lobby-buddy/" + buddy.file)
-      .then(function (gltf) {
+    // 待機は小さな別ファイル。読めなくても、本体は従来の動きのまま表示する。
+    var idleLoad = buddy.idle
+      ? loadCast(gltfLoader, "assets/lobby-buddy-idle/" + buddy.idle).catch(function (error) {
+          console.warn("バディの待機を読み込めません", buddy.idle, error);
+          return null;
+        })
+      : Promise.resolve(null);
+    Promise.all([loadCast(gltfLoader, "assets/lobby-buddy/" + buddy.file), idleLoad])
+      .then(function (loaded) {
+        var gltf = loaded[0];
+        var idleClip = loaded[1] && loaded[1].animations[0];
         if (token !== buddyState.loadToken) {
           disposeBuddyGroup(gltf.scene);
           return;
@@ -1698,6 +1708,10 @@ function initScene3D() {
         var pace = buddy.genre === "float" ? 1 : 1.7;
         action.timeScale = buddy.genre === "float" ? 1 : pace * buddyWander.speedRatio;
         action.play();
+        var idle = idleClip
+          ? createBuddyIdle(mixer, action, idleClip, { fade: buddy.genre === "float" ? 0.7 : 0.35 })
+          : null;
+        if (idle && !reduced && !buddyStanding(buddyWander)) idle.step(Infinity, false);
         mixer.update(0);
         var old = units[1];
         if (old) {
@@ -1712,6 +1726,7 @@ function initScene3D() {
           currentName: clip.name,
           isBuddy: true,
           buddyAction: action,
+          buddyIdle: idle,
         };
         buddyState.id = buddy.id;
         buddyState.pace = pace;
@@ -1748,11 +1763,15 @@ function initScene3D() {
   function updateBuddyWander(dt) {
     var u = units[1];
     if (!u || !u.isBuddy) return;
-    stepBuddyWander(buddyWander, dt, { speed: buddyState.speed });
+    stepBuddyWander(buddyWander, dt, {
+      speed: buddyState.speed,
+      pause: u.buddyIdle ? BUDDY_IDLE_PAUSE : undefined,
+    });
+    if (u.buddyIdle && dt > 0) u.buddyIdle.step(dt, buddyStanding(buddyWander));
     unitPos[1].x = buddyWander.x;
     unitPos[1].z = buddyWander.z;
     u.group.rotation.y = buddyWander.heading;
-    // 歩き・這うは実移動に追従し、接地したままの休止中は止める。
+    // 歩き・這うは実移動に追従し、接地したままの休止中は止める（待機を持つ体は上で待機へ移る）。
     if (u.buddyAction) {
       var buddy = findBuddy(buddyState.id);
       var target =
@@ -1766,6 +1785,7 @@ function initScene3D() {
       z: buddyWander.z,
       heading: buddyWander.heading,
       moving: buddyWander.moving,
+      idle: u.buddyIdle ? u.buddyIdle.state.weight : null,
     };
   }
   var buddyPrev = $("#buddy-prev");

@@ -4,39 +4,41 @@
 // （scripts/asset-download-catalog.mjs がこのファイルの file: を拾う）。
 // height はモーション再生時の最上点（モデル単位）、speed は推奨前進速度（モデル単位/秒）。
 // どちらも 2026-12-23 のモーション付きGLB実測マニフェストに基づく。
+// idle は立ち止まる間に重ねる待機モーション（public/assets/lobby-buddy-idle/、1体約20KB）。
+// 作り方は scripts/lobby-buddy-idle/。idle のない「這う」6体は従来どおり移動の動きを止めて待つ。
 // lift は原点が体の中心にあるヘンガーだけ床から持ち上げる量（モデル単位）。
 
 export const BUDDY_GENRE_LABEL = { walk: "歩き", float: "浮遊", crawl: "這う" };
 
 export const BUDDY_CAST = [
-  { id: "dragon", name: "ドラゴン", genre: "walk", file: "dragon-walk.glb", clip: "Walk", height: 1.1903, speed: 0.186, lift: 0 },
-  { id: "gujira", name: "グジラ", genre: "walk", file: "gujira-walk.glb", clip: "Walk", height: 1.1486, speed: 0.167, lift: 0 },
-  { id: "kawazumo", name: "カワズモー", genre: "walk", file: "kawazumo-walk.glb", clip: "Walk", height: 1.7539, speed: 0.405, lift: 0 },
-  { id: "centaur", name: "ケンタウロス", genre: "walk", file: "centaur-walk.glb", clip: "Walk", height: 2.053, speed: 0.35, lift: 0 },
-  { id: "golem", name: "ゴーレム", genre: "walk", file: "golem-walk.glb", clip: "Walk", height: 2.3044, speed: 0.453, lift: 0 },
-  { id: "dino", name: "ディノ", genre: "walk", file: "dino-walk.glb", clip: "Walk", height: 1.0016, speed: 0.35, lift: 0 },
-  { id: "durahan", name: "デュラハン", genre: "walk", file: "durahan-walk.glb", clip: "Walk", height: 1.7297, speed: 0.573, lift: 0 },
-  { id: "metalner", name: "メタルナー", genre: "walk", file: "metalner-walk.glb", clip: "Walk", height: 1.7213, speed: 0.513, lift: 0 },
-  { id: "arc", name: "アーク", genre: "walk", file: "arc-walk.glb", clip: "Walk", height: 2.4782, speed: 0.219, lift: 0 },
-  { id: "yggdrasil", name: "ユグドラシル", genre: "walk", file: "yggdrasil-walk.glb", clip: "Walk", height: 2.0785, speed: 0.271, lift: 0 },
-  { id: "mocchi", name: "モッチー", genre: "walk", file: "mocchi-walk.glb", clip: "Walk", height: 1.1258, speed: 0.325, lift: 0 },
-  { id: "pixie", name: "ピクシー", genre: "walk", file: "pixie-walk.glb", clip: "Walk", height: 1.9575, speed: 0.468, lift: 0 },
-  { id: "kijin", name: "キジン", genre: "walk", file: "kijin-walk.glb", clip: "Walk", height: 3.6804, speed: 0.528, lift: 0 },
-  { id: "zan", name: "ザン", genre: "walk", file: "zan-walk.glb", clip: "Walk", height: 1.7433, speed: 0.609, lift: 0 },
-  { id: "liger", name: "ライガー", genre: "walk", file: "liger-walk.glb", clip: "Walk", height: 1.0683, speed: 0.35, lift: 0 },
-  { id: "ham", name: "ハム", genre: "walk", file: "ham-walk.glb", clip: "Walk", height: 1.6765, speed: 0.273, lift: 0 },
-  { id: "nyaa", name: "ニャー", genre: "walk", file: "nyaa-walk.glb", clip: "Walk", height: 1.1983, speed: 0.178, lift: 0 },
-  { id: "plant", name: "プラント", genre: "walk", file: "plant-walk.glb", clip: "Walk", height: 1.6706, speed: 0.35, lift: 0 },
-  { id: "arrowhead", name: "アローヘッド", genre: "walk", file: "arrowhead-walk.glb", clip: "Walk", height: 1.0451, speed: 0.35, lift: 0 },
-  { id: "undine", name: "ウンディーネ", genre: "float", file: "undine-float.glb", clip: "Undine_Float", height: 2.5403, speed: 0.22, lift: 0 },
-  { id: "illumine", name: "イルミネ", genre: "float", file: "illumine-float.glb", clip: "Illumine_Float", height: 2.0585, speed: 0.22, lift: 0 },
-  { id: "ghost", name: "ゴースト", genre: "float", file: "ghost-float.glb", clip: "Ghost_Float", height: 1.3256, speed: 0.22, lift: 0 },
-  { id: "gali", name: "ガリ", genre: "float", file: "gali-float.glb", clip: "Gali_Float", height: 1.2362, speed: 0.22, lift: 0 },
-  { id: "henger", name: "ヘンガー", genre: "float", file: "henger-float.glb", clip: "Henger_Float", height: 2.2794, speed: 0.22, lift: 1.2 },
-  { id: "joker", name: "ジョーカー", genre: "float", file: "joker-float.glb", clip: "Joker_Float", height: 1.2409, speed: 0.22, lift: 0 },
-  { id: "shinryu", name: "シンリュウ", genre: "float", file: "shinryu-float.glb", clip: "Shinryu_Float", height: 4.249, speed: 0.22, lift: 0 },
-  { id: "hinotori", name: "ヒノトリ", genre: "float", file: "hinotori-float.glb", clip: "Hinotori_Float", height: 1.4926, speed: 0.22, lift: 0 },
-  { id: "kyubi", name: "キュービ", genre: "float", file: "kyubi-float.glb", clip: "Kyubi_Float", height: 2.2407, speed: 0.22, lift: 0 },
+  { id: "dragon", name: "ドラゴン", genre: "walk", file: "dragon-walk.glb", clip: "Walk", height: 1.1903, speed: 0.186, lift: 0, idle: "dragon-idle.glb" },
+  { id: "gujira", name: "グジラ", genre: "walk", file: "gujira-walk.glb", clip: "Walk", height: 1.1486, speed: 0.167, lift: 0, idle: "gujira-idle.glb" },
+  { id: "kawazumo", name: "カワズモー", genre: "walk", file: "kawazumo-walk.glb", clip: "Walk", height: 1.7539, speed: 0.405, lift: 0, idle: "kawazumo-idle.glb" },
+  { id: "centaur", name: "ケンタウロス", genre: "walk", file: "centaur-walk.glb", clip: "Walk", height: 2.053, speed: 0.35, lift: 0, idle: "centaur-idle.glb" },
+  { id: "golem", name: "ゴーレム", genre: "walk", file: "golem-walk.glb", clip: "Walk", height: 2.3044, speed: 0.453, lift: 0, idle: "golem-idle.glb" },
+  { id: "dino", name: "ディノ", genre: "walk", file: "dino-walk.glb", clip: "Walk", height: 1.0016, speed: 0.35, lift: 0, idle: "dino-idle.glb" },
+  { id: "durahan", name: "デュラハン", genre: "walk", file: "durahan-walk.glb", clip: "Walk", height: 1.7297, speed: 0.573, lift: 0, idle: "durahan-idle.glb" },
+  { id: "metalner", name: "メタルナー", genre: "walk", file: "metalner-walk.glb", clip: "Walk", height: 1.7213, speed: 0.513, lift: 0, idle: "metalner-idle.glb" },
+  { id: "arc", name: "アーク", genre: "walk", file: "arc-walk.glb", clip: "Walk", height: 2.4782, speed: 0.219, lift: 0, idle: "arc-idle.glb" },
+  { id: "yggdrasil", name: "ユグドラシル", genre: "walk", file: "yggdrasil-walk.glb", clip: "Walk", height: 2.0785, speed: 0.271, lift: 0, idle: "yggdrasil-idle.glb" },
+  { id: "mocchi", name: "モッチー", genre: "walk", file: "mocchi-walk.glb", clip: "Walk", height: 1.1258, speed: 0.325, lift: 0, idle: "mocchi-idle.glb" },
+  { id: "pixie", name: "ピクシー", genre: "walk", file: "pixie-walk.glb", clip: "Walk", height: 1.9575, speed: 0.468, lift: 0, idle: "pixie-idle.glb" },
+  { id: "kijin", name: "キジン", genre: "walk", file: "kijin-walk.glb", clip: "Walk", height: 3.6804, speed: 0.528, lift: 0, idle: "kijin-idle.glb" },
+  { id: "zan", name: "ザン", genre: "walk", file: "zan-walk.glb", clip: "Walk", height: 1.7433, speed: 0.609, lift: 0, idle: "zan-idle.glb" },
+  { id: "liger", name: "ライガー", genre: "walk", file: "liger-walk.glb", clip: "Walk", height: 1.0683, speed: 0.35, lift: 0, idle: "liger-idle.glb" },
+  { id: "ham", name: "ハム", genre: "walk", file: "ham-walk.glb", clip: "Walk", height: 1.6765, speed: 0.273, lift: 0, idle: "ham-idle.glb" },
+  { id: "nyaa", name: "ニャー", genre: "walk", file: "nyaa-walk.glb", clip: "Walk", height: 1.1983, speed: 0.178, lift: 0, idle: "nyaa-idle.glb" },
+  { id: "plant", name: "プラント", genre: "walk", file: "plant-walk.glb", clip: "Walk", height: 1.6706, speed: 0.35, lift: 0, idle: "plant-idle.glb" },
+  { id: "arrowhead", name: "アローヘッド", genre: "walk", file: "arrowhead-walk.glb", clip: "Walk", height: 1.0451, speed: 0.35, lift: 0, idle: "arrowhead-idle.glb" },
+  { id: "undine", name: "ウンディーネ", genre: "float", file: "undine-float.glb", clip: "Undine_Float", height: 2.5403, speed: 0.22, lift: 0, idle: "undine-idle.glb" },
+  { id: "illumine", name: "イルミネ", genre: "float", file: "illumine-float.glb", clip: "Illumine_Float", height: 2.0585, speed: 0.22, lift: 0, idle: "illumine-idle.glb" },
+  { id: "ghost", name: "ゴースト", genre: "float", file: "ghost-float.glb", clip: "Ghost_Float", height: 1.3256, speed: 0.22, lift: 0, idle: "ghost-idle.glb" },
+  { id: "gali", name: "ガリ", genre: "float", file: "gali-float.glb", clip: "Gali_Float", height: 1.2362, speed: 0.22, lift: 0, idle: "gali-idle.glb" },
+  { id: "henger", name: "ヘンガー", genre: "float", file: "henger-float.glb", clip: "Henger_Float", height: 2.2794, speed: 0.22, lift: 1.2, idle: "henger-idle.glb" },
+  { id: "joker", name: "ジョーカー", genre: "float", file: "joker-float.glb", clip: "Joker_Float", height: 1.2409, speed: 0.22, lift: 0, idle: "joker-idle.glb" },
+  { id: "shinryu", name: "シンリュウ", genre: "float", file: "shinryu-float.glb", clip: "Shinryu_Float", height: 4.249, speed: 0.22, lift: 0, idle: "shinryu-idle.glb" },
+  { id: "hinotori", name: "ヒノトリ", genre: "float", file: "hinotori-float.glb", clip: "Hinotori_Float", height: 1.4926, speed: 0.22, lift: 0, idle: "hinotori-idle.glb" },
+  { id: "kyubi", name: "キュービ", genre: "float", file: "kyubi-float.glb", clip: "Kyubi_Float", height: 2.2407, speed: 0.22, lift: 0, idle: "kyubi-idle.glb" },
   { id: "worm", name: "ワーム", genre: "crawl", file: "worm-crawl.glb", clip: "Follow", height: 0.5518, speed: 0.086, lift: 0 },
   { id: "gel", name: "ゲル", genre: "crawl", file: "gel-crawl.glb", clip: "Follow", height: 0.5186, speed: 0.2082, lift: 0 },
   { id: "naga", name: "ナーガ", genre: "crawl", file: "naga-crawl.glb", clip: "Follow", height: 1.8236, speed: 0.1852, lift: 0 },
@@ -178,7 +180,7 @@ function steer(state, desired, area) {
 
 // heading はモデルの正面（+Z）。加減速中も移動距離で旋回角を制限する。
 export function stepBuddyWander(state, dt, options) {
-  const { speed, rng = Math.random, area = BUDDY_WANDER } = options;
+  const { speed, rng = Math.random, area = BUDDY_WANDER, pause } = options;
   state.moving = false;
   state.speedRatio = 0;
   if (!(dt > 0) || !(speed > 0)) return state;
@@ -196,7 +198,9 @@ export function stepBuddyWander(state, dt, options) {
   const change = (state.braking ? -dt : dt) / 0.65;
   state.ramp = Math.max(0, Math.min(1, state.ramp + change));
   if (!state.ramp) {
-    state.pause = area.pauseMin + rng() * (area.pauseMax - area.pauseMin);
+    const min = pause?.min ?? area.pauseMin;
+    const max = pause?.max ?? area.pauseMax;
+    state.pause = min + rng() * (max - min);
     state.braking = false;
     return state;
   }

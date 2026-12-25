@@ -281,6 +281,13 @@ export function collectCurrentAssetPacks(root) {
   ).map((file) => `assets/lobby-buddy/${file}`);
   if (lobbyBuddies.length !== 34 || unique(lobbyBuddies).length !== 34)
     throw new Error("Lobby buddy catalog changed; review the 34 buddies");
+  // 待機モーション（1体約20KB）は本体と同じ任意パックへ入れる。
+  const lobbyBuddyIdles = matches(
+    source("src/client/lobby/buddyCast.js"),
+    /idle: "([a-z0-9-]+\.glb)"/g,
+  ).map((file) => `assets/lobby-buddy-idle/${file}`);
+  if (lobbyBuddyIdles.length !== 28 || unique(lobbyBuddyIdles).length !== 28)
+    throw new Error("Lobby buddy idle catalog changed; review the 28 idles");
   const webmanifest = one(
     html,
     /rel="manifest" href="%BASE_URL%([^"]+)"/g,
@@ -352,7 +359,7 @@ export function collectCurrentAssetPacks(root) {
       description:
         "ロビーで切り替えられるバディ34体のモデル。選択した1体だけ読み込むため、保存しなくても表示できます。",
       optional: true,
-      urls: lobbyBuddies,
+      urls: [...lobbyBuddies, ...lobbyBuddyIdles],
     },
     {
       id: "movies",
