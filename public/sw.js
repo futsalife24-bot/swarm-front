@@ -117,17 +117,20 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(CACHE);
       const index = await fetch(appUrl, { cache: "no-cache" });
       if (!index.ok) throw new Error(`Game shell HTTP ${index.status}`);
-      await cache.put(appUrl, index.clone());
-      const html = await index.text();
+      const html = await index.clone().text();
       const assets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
         .map((match) => new URL(match[1], appUrl))
         .filter(isAppAsset);
       await Promise.all(
         assets.map(async (asset) => {
           const response = await fetch(asset, { cache: "no-cache" });
-          if (response.ok) await cache.put(asset, response);
+          if (!response.ok)
+            throw new Error(`Game asset HTTP ${response.status}`);
+          await cache.put(asset, response);
         }),
       );
+      // Publish the entry only after every directly linked asset is available.
+      await cache.put(appUrl, index);
       await self.skipWaiting();
     })(),
   );
