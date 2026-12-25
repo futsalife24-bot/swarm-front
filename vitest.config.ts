@@ -76,6 +76,7 @@ export default defineConfig({
       "tests/asset-download.test.ts",
       "tests/lobby-buddy-cast.test.ts",
       "tests/lobby-buddy-attack-four.test.ts",
+      "tests/lobby-buddy-idle.test.ts",
       "tests/lobby-gzip.test.ts",
       "tests/asset-download-manifest.test.ts",
       "tests/first-launch-download.test.ts",
