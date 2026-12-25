@@ -176,9 +176,16 @@ self.addEventListener("fetch", (event) => {
     url.pathname === new URL("asset-download-manifest.json", scope).pathname
   ) {
     const cacheKey = request.mode === "navigate" ? navigationKey(url) : request;
+    const savedResponse = async () =>
+      (await cachedAsset(cacheKey)) ??
+      (cacheKey === new URL("index.html", scope).href
+        ? await (await caches.open(CACHE)).match(appUrl)
+        : undefined);
     event.respondWith(
       fetch(request)
         .then(async (response) => {
+          if (response.status >= 500)
+            return (await savedResponse().catch(() => undefined)) ?? response;
           if (response.ok) {
             try {
               await (await caches.open(CACHE)).put(cacheKey, response.clone());
@@ -188,14 +195,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(
-          async () =>
-            (await cachedAsset(cacheKey)) ??
-            (cacheKey === new URL("index.html", scope).href
-              ? await (await caches.open(CACHE)).match(appUrl)
-              : undefined) ??
-            Response.error(),
-        ),
+        .catch(async () => (await savedResponse()) ?? Response.error()),
     );
     return;
   }
