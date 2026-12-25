@@ -1,3 +1,9 @@
+## 2026-12-25　iPhone SE ソロ出撃の初期読込軽減を本番公開（PR #604）
+
+- [PR #604](https://github.com/futsalife24-bot/swarm-front/pull/604) の先端 `ce248359` を通常マージ。公開元mainは `5aa927b48982bded4622522927f528020727fd6d`。マージ前の対象9ファイル94件、型検査、マージ後のビルドとWorker dry-runが成功。GitHub上の報告チェックは0件だった。
+- 既存 `swarm-front` Workerへ公開。Version `b6d3ca7d-c3d7-460e-9f1a-ae38906fb102` が100%配信。公開URLと`/api/health`はHTTP 200、healthは`ok:true`。公開ビルドとHTML3件・資産目録1件・JS20件のSHA-256が24/24一致。
+- 公開Chromeの667×375・DPR2で出撃準備画面を確認し、初期表示の敵GLB取得0件、ページ例外0件。iPhone Safari実機での元の障害解消、弱網・長時間動作は未確認。前Versionは `7ad5b861-4fe5-425f-80d2-035acd46adae`。詳細と証拠は `D:/bibi-bridge/work/sf-pr-20261224/STATUS5.md`。
+
 ## 2026-12-25　iPhone SE ソロ出撃の初期読込を軽減（PR #604、未マージ・未公開）
 
 - 本番main `0c17723c` で、Renderer生成時に敵8種を全読込・アニメーション配列化し、出撃時も全種のGPU準備を待つことを確認。ST1の予定敵は2種。iPhone Safariの報告エラーそのものは実機で未再現のため、全種先読みを低メモリ端末の有力な負荷要因と判断した。
