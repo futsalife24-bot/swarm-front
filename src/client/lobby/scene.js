@@ -1758,7 +1758,7 @@ function initScene3D() {
         unit.buddyIdle = createBuddyIdle(unit.mixer, moveAction, gltf.animations[0], blend);
         unit.buddySettle = blend.settle;
         // 動きを減らす設定では、待機の最初の姿勢で静止させる。
-        if (!reduced) unit.buddyIdle.startMoving();
+        if (!reduced) unit.buddyIdle.startMoving(buddyWander);
       })
       .catch(function (error) {
         console.warn("バディの待機を読み込めません", buddy.idle, error);

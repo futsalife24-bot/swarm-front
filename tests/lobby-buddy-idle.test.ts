@@ -165,6 +165,31 @@ describe("移動と待機の切り替え", () => {
     expect(idle.action.getEffectiveWeight()).toBe(0);
   });
 
+  it.each([0.2, 1.5, 4.9])("前の体が立ち止まっている間に替えても（残り%s秒）、最初の癖を最後まで見せる", (left) => {
+    const { idle } = setup();
+    const state = createBuddyWander({ x: 0.48, z: 0.28, heading: -0.9 }, () => 0.5);
+    state.pause = left;
+    idle.startMoving(state);
+    expect(state.pause).toBe(4.5);
+    let still = 0;
+    while (state.pause > 0) {
+      stepBuddyWander(state, 1 / 60, { speed: 0.32, rng: () => 0.5, pause: idle.pause });
+      idle.step(1 / 60, buddyStanding(state));
+      still += 1 / 60;
+    }
+    expect(still).toBeCloseTo(4.5, 1);
+    for (let i = 0; i < 30; i++) idle.step(1 / 60, false);
+    expect(idle.state.habit).toBe(1);
+  });
+
+  it("歩いている間に替えた時は、歩みを止めない", () => {
+    const { idle } = setup();
+    const state = createBuddyWander({ x: 0.48, z: 0.28, heading: -0.9 }, () => 0.5);
+    state.pause = 0;
+    idle.startMoving(state);
+    expect(state.pause).toBe(0);
+  });
+
   it("徘徊は渡された長さだけ立ち止まり、止まりきる前から待機へ移り始める", () => {
     let seed = 7;
     const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

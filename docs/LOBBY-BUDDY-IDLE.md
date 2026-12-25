@@ -32,9 +32,10 @@ node scripts/lobby-buddy-idle/check.mjs ham        # つなぎ目・足の滑り
 npx vitest run tests/lobby-buddy-idle.test.ts
 ```
 
-外したい体は次の4か所を直すと、従来の動きに戻る。
+外したい体は次の5か所を直すと、従来の動きに戻る。
 
 1. `src/client/lobby/buddyCast.js` のその体の `idle:` を消す
 2. `public/assets/lobby-buddy-idle/<id>-idle.glb` を消す
 3. `scripts/asset-download-catalog.mjs` の件数（28）を減らす
 4. `tests/asset-download-manifest.test.ts` と `tests/lobby-buddy-idle.test.ts` の件数（28・19・9）を減らす
+5. `scripts/lobby-buddy-idle/motions.mjs` のその体の項目を消す（残すと、焼き直しでファイルが戻る）

@@ -44,10 +44,14 @@ export function createBuddyIdle(mixer, moveAction, idleClip, { fade = BUDDY_IDLE
     get lift() {
       return (idleClip.userData?.lift ?? 0) * 4 * state.weight * (1 - state.weight);
     },
-    /** 移動中に読み込みが終わった時、移動の姿勢から始める。 */
-    startMoving() {
+    /**
+     * 読み込みが終わった時、移動の姿勢から始める。前の体が立ち止まっている間に替えた時は、
+     * 休止をこの体の癖の長さに合わせ直し、最初の癖を途中で切らない。
+     */
+    startMoving(wander) {
       state.blend = 0;
       apply();
+      if (wander?.pause > 0) wander.pause = this.pause;
     },
     step(dt, standing) {
       const before = state.blend;
