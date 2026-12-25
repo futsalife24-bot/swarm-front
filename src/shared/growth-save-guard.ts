@@ -1,10 +1,12 @@
 import { BUDDY_IDS, validBuddyProgress } from "./buddy-progression";
+import { preservesGearLedger } from "./gear-ledger";
 
 /** Reject older-client overwrites which strip the additive growth fields. */
 export function preservesGrowthSave(
   previous: Record<string, unknown>,
   next: Record<string, unknown>,
 ) {
+  if (!preservesGearLedger(previous, next)) return false;
   if (previous.buddies !== undefined) {
     const a = previous.buddies;
     const b = next.buddies;

@@ -17,6 +17,18 @@ import { campaignNumber } from "../shared/campaign";
 import { supplyMilestones } from "../shared/supply-grants";
 import { preservesGrowthSave } from "../shared/growth-save-guard";
 import {
+  gearLedgerProblem,
+  grantGearWin,
+  type GearLedger,
+} from "../shared/gear-ledger";
+import {
+  isGoalWeapon,
+  recordSortieSet,
+  validGoalProgress,
+  type BuddyMastery,
+  type GoalProgress,
+} from "../shared/sortie-set";
+import {
   CAMPAIGN_COUNT,
   validSoloStage,
   soloUnlocked,
@@ -94,6 +106,12 @@ export interface Receipt {
   collectionDone: boolean;
 }
 export interface ProgressSave {
+  /** ギア片の台帳。配布開始前は保存に現れない。 */
+  gear?: GearLedger;
+  /** 出撃セットの登録と完成記録。 */
+  goal?: GoalProgress;
+  /** バディごとの熟練。まだ書き込む処理は無い。 */
+  mastery?: BuddyMastery;
   /** 追加フィールド。旧保存は初回操作/進撃報酬時に初期化する。 */
   buddies?: BuddyProgress;
   /** 未指定の既存保存は旧カード所持を維持。新規作成だけ新しい解放順を使う。 */
@@ -213,6 +231,7 @@ export const spent = (levels: Record<Skill, number>) =>
   SKILLS.reduce((n, k) => n + COSTS[levels[k]], 0);
 export const weaponProtected = (s: ProgressSave, id: string) =>
   s.locks.includes(id) ||
+  isGoalWeapon(s, id) ||
   s.soldiers.some(
     (p) =>
       p.equipped.includes(id) || p.sets?.some((set) => set?.ids.includes(id)),
@@ -248,6 +267,10 @@ export const accessoryProtected = (s: ProgressSave, id: string) =>
 export function validateProgress(s: ProgressSave) {
   if (s?.buddies !== undefined && !validBuddyProgress(s.buddies))
     throw Error("バディ保存の形式が不正です。上書きを停止しました。");
+  if (s?.goal !== undefined && !validGoalProgress(s.goal))
+    throw Error("出撃セットの保存形式が不正です。上書きを停止しました。");
+  if (s && gearLedgerProblem(s))
+    throw Error("ギア片の記録が一致しません。上書きを停止しました。");
   const integer = (v: number) => Number.isSafeInteger(v) && v >= 0;
   if (s?.survivalCardVersion !== undefined && s.survivalCardVersion !== 1)
     throw Error("生存カードの保存形式が不正です。上書きを停止しました。");
@@ -852,7 +875,8 @@ export function grantResult(
     repeatUnits: 1,
   });
   n.weaponReceipts = weaponReceiptSnapshot(n);
-  return n;
+  if (!input.win || n.mode !== "normal") return n;
+  return recordSortieSet(grantGearWin(n, input.run), "win", Date.now());
 }
 export function appendCollected(
   s: ProgressSave,

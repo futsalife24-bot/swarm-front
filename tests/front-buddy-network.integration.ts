@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
+import { BUDDY_LINK_ENABLED } from "../src/shared/balance-config";
 import { STARTERS } from "../src/shared/defs";
-import { neutral } from "../src/shared/game";
+import { neutral, plannedEnemyHp } from "../src/shared/game";
 import { localCreationKey } from "./credentials";
 import { mkdirSync, writeFileSync } from "node:fs";
 const endpoint = process.env.SWARM_BUDDY_SERVER ?? "http://127.0.0.1:8821";
@@ -42,6 +43,55 @@ class Client {
   }
 }
 afterEach(() => clients.splice(0).forEach((client) => client.ws.close()));
+
+it("実Workerで最後の接続が切れても再接続時に武器連動の設定が保たれる", async () => {
+  const response = await fetch(`${endpoint}/rooms`, {
+    method: "POST",
+    headers: { "X-Room-Creation-Key": localCreationKey() },
+    body: JSON.stringify({ name: "相棒武器連動の再接続検証", listed: false }),
+  });
+  expect(response.status).toBe(200);
+  const { code } = (await response.json()) as { code: string };
+  const client = new Client(code);
+  await client.wait((m) => m.type === "welcome");
+  client.send({
+    type: "equip",
+    weapons: STARTERS.slice(0, 2),
+    buddy: { id: "tsugiho", level: 40, power: { link: 14, gearBonus: 1 } },
+  });
+  const equipped = await client.wait(
+    (m) => m.members?.[0]?.buddy?.id === "tsugiho",
+  );
+  const preparation = {
+    stage: equipped.stage,
+    preparationGeneration: equipped.preparationGeneration,
+  };
+  client.send({ type: "ready", ready: true, ...preparation });
+  await client.wait((m) => m.members?.[0]?.ready);
+  client.send({ type: "start", ...preparation });
+  const battle = await client.wait((m) => m.world?.phase === "battle");
+  const power = BUDDY_LINK_ENABLED
+    ? { link: 1, gearBonus: 0, linkBudget: 0, medicBudget: 0 }
+    : undefined;
+  expect(battle.world.buddies.entries[client.id].power).toEqual(power);
+
+  await new Promise<void>((resolve) => {
+    client.ws.addEventListener("close", () => resolve(), { once: true });
+    client.ws.close();
+  });
+  const restored = new Client(code, client.token);
+  await restored.wait((m) => m.type === "welcome");
+  expect(restored.id).toBe(client.id);
+  const resumed = await restored.wait((m) => m.world?.phase === "battle");
+  expect(resumed.world.run).toBe(battle.world.run);
+  expect(Object.keys(resumed.world.buddies.entries)).toEqual([client.id]);
+  expect(resumed.world.buddies.entries[client.id]).toMatchObject({
+    buddyId: "tsugiho",
+    level: 40,
+  });
+  expect(resumed.world.buddies.entries[client.id].power).toEqual(power);
+});
+
 it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有者再接続・チャージ保持を確認", async () => {
   const response = await fetch(`${endpoint}/rooms`, {
     method: "POST",
@@ -58,7 +108,8 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
     c.send({
       type: "equip",
       weapons: STARTERS.slice(0, 2),
-      buddy: { id, level: 1 },
+      // 端末が連動値を名乗っても、サーバーは装備から自分で計算する。
+      buddy: { id, level: 1, power: { link: 14 }, link: 14 },
     });
     await c.wait((m) =>
       m.members?.some((p: any) => p.id === c.id && p.buddy?.id === id),
@@ -92,6 +143,21 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
       .map((b: any) => b.buddyId)
       .sort(),
   ).toEqual(["oriha", "tatara", "tobari", "yosuga"]);
+  const powers = Object.values(battle.world.buddies.entries).map(
+    (b: any) => b.power,
+  );
+  if (BUDDY_LINK_ENABLED) {
+    expect(powers.map((power) => power?.link)).toEqual([1, 1, 1, 1]);
+    expect(battle.world.buddies.medicCap).toBeCloseTo(
+      plannedEnemyHp(battle.world) / 4,
+      1, // 通信では小数2桁に丸まる
+    );
+    expect(battle.world.buddies.medicSpent).toBe(0);
+  } else {
+    expect(powers).toEqual([undefined, undefined, undefined, undefined]);
+    expect(battle.world.buddies.medicCap).toBeUndefined();
+    expect(battle.world.buddies.medicSpent).toBeUndefined();
+  }
   const guardian = peers[2];
   // 自動チャージで段階1（8秒）が溜まるまで待ってから押す。
   const firstCycle = (
@@ -132,6 +198,11 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
   expect(Object.keys(resumed.world.buddies.entries)).toHaveLength(4);
   expect(resumed.world.run).toBe(battle.world.run);
   expect(resumed.world.buddies.entries[guardian.id].buddyId).toBe("tobari");
+  expect(resumed.world.buddies.entries[guardian.id].power).toEqual(
+    BUDDY_LINK_ENABLED
+      ? { link: 1, gearBonus: 0, linkBudget: 0, medicBudget: 0 }
+      : undefined,
+  );
   expect(resumed.world.buddies.entries[guardian.id].chargeCycleStartedAt).toBe(
     readyAt,
   );
@@ -161,6 +232,7 @@ it("実Workerで4人の装備を同期し、発動・変更拒否・同一所有
           sameOwnerReconnected: true,
           noDuplicate: true,
           chargePreserved: true,
+          weaponLinkEnabled: BUDDY_LINK_ENABLED,
         },
         transport:
           "実ローカルWorkerとWebSocket。UI・インターネット回線・実スマホは未確認。",

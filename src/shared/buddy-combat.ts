@@ -1,11 +1,16 @@
 import {
+  ENEMY_WEAK_MULTIPLIER,
   event,
   eye,
   hurtEnemy,
   visible,
+  type BuddyHit,
+  type Enemy,
   type Player,
   type World,
 } from "./game";
+import { BUDDY_LINK, BUDDY_LINK_ENABLED } from "./balance-config";
+import { linkBonusPerSecond } from "./buddy-link";
 import { mapFor } from "./stages";
 import { maxHp } from "./solo-progression";
 import { buddyGrowthFactor, type BuddyId } from "./buddy-progression";
@@ -14,6 +19,7 @@ import {
   BUDDY_STAGE,
   buddyAttackDamage,
   buddyEffectDuration,
+  buddyLinkCoefficient,
   buddyReactionRange,
   buddySkillRadius,
   stageDuration,
@@ -158,7 +164,21 @@ export interface BuddyPosition {
   y: number;
   z: number;
 }
+/** 武器連動の戦闘状態。出撃時に作り、link と gearBonus は戦闘中変えない。 */
+export interface BuddyLinkState {
+  link: number;
+  /** ギアによる純増（0.08 = +8%）。 */
+  gearBonus: number;
+  /** 持ち主自身が減らした敵体力から得た、上乗せの残り。 */
+  linkBudget: number;
+  /** MD-4 で他の参加者を回復して得た、上乗せの残り。 */
+  medicBudget: number;
+  /** 持ち主の最後の有効打（world time）。無ければ未命中。 */
+  lastHitAt?: number;
+}
 export interface BuddyCombatEntry extends BuddyPosition {
+  /** 未指定なら連動なし（現行と同じ威力）。 */
+  power?: BuddyLinkState;
   buddyId: BuddyId;
   level: number;
   attackReadyAt: number;
@@ -192,6 +212,10 @@ export interface BuddyBattleState {
   run: string;
   entries: Record<string, BuddyCombatEntry>;
   buffs: Record<string, { guardUntil: number; boostUntil: number }>;
+  /** 回復由来の上乗せで減らせる敵体力（作戦に1つ、出撃時に確定）。 */
+  medicCap?: number;
+  /** 全参加者の相棒が回復由来で実際に減らした敵体力。減らない。 */
+  medicSpent?: number;
 }
 export function createBuddyBattleState(w: World): BuddyBattleState {
   return { run: w.run, entries: {}, buffs: {} };
@@ -204,6 +228,8 @@ export function equipBattleBuddy(
   owner: Player,
   buddyId: BuddyId,
   level = 1,
+  /** 渡さなければ連動も個体係数も掛からない。 */
+  power?: { link: number; gearBonus?: number },
 ) {
   // 出撃準備でだけ呼ぶ。再接続では既存stateを保持してチャージをリセットしない。
   state.entries[owner.id] = {
@@ -226,7 +252,156 @@ export function equipBattleBuddy(
     healUntil: 0,
     healRate: 0,
     visible: true,
+    ...(BUDDY_LINK_ENABLED && power
+      ? {
+          power: {
+            link: power.link,
+            gearBonus: power.gearBonus ?? 0,
+            linkBudget: 0,
+            medicBudget: 0,
+          },
+        }
+      : {}),
   };
+}
+
+/** 協力の出撃時に1回だけ呼ぶ。連動中の相棒がいなければ何もしない。 */
+export function openMedicPool(state: BuddyBattleState, enemyHpTotal: number) {
+  if (!Object.values(state.entries).some((b) => b.power)) return;
+  state.medicCap = enemyHpTotal * BUDDY_LINK.medicCapFraction;
+  state.medicSpent = 0;
+}
+/** 倒れた時・切断時。作戦全体の medicSpent は戻さない。 */
+export function resetBuddyBudget(
+  state: BuddyBattleState | undefined,
+  ownerId: string,
+) {
+  const power = state?.entries[ownerId]?.power;
+  if (!power) return;
+  power.linkBudget = 0;
+  power.medicBudget = 0;
+  delete power.lastHitAt;
+}
+function expireBudget(power: BuddyLinkState, time: number) {
+  if (
+    power.lastHitAt === undefined ||
+    time - power.lastHitAt > BUDDY_LINK.expireSeconds + 1e-8
+  ) {
+    power.linkBudget = 0;
+    power.medicBudget = 0;
+  }
+}
+/** 有効打として時刻を更新し、2種類の合計が上限を超えない範囲で枠を足す。 */
+function creditBudget(
+  w: World,
+  state: BuddyBattleState | undefined,
+  ownerId: string,
+  kind: "linkBudget" | "medicBudget",
+  amount: (bonusPerSecond: number) => number,
+) {
+  if (!BUDDY_LINK_ENABLED) return;
+  const b = state?.entries[ownerId];
+  const power = b?.power;
+  if (!state || !b || !power || !active(w, state)) return;
+  if (!w.players.some((p) => p.id === ownerId && alive(p))) return;
+  const perSecond = linkBonusPerSecond(
+    buddyGrowthFactor(b.level),
+    power.gearBonus,
+    power.link,
+  );
+  const gain = amount(perSecond);
+  if (!(gain > 0)) return;
+  expireBudget(power, w.time);
+  const room =
+    BUDDY_LINK.capSeconds * perSecond - power.linkBudget - power.medicBudget;
+  power[kind] += Math.max(0, Math.min(room, gain));
+  power.lastHitAt = w.time;
+}
+/** 持ち主本人の攻撃が実際に減らした敵体力。hurtEnemy だけが呼ぶ。 */
+export function creditOwnerDamage(w: World, ownerId: string, dealt: number) {
+  creditBudget(
+    w,
+    w.buddies,
+    ownerId,
+    "linkBudget",
+    () => dealt * BUDDY_LINK.gainPerDamage,
+  );
+}
+/** 他の参加者の体力を実際に増やした量。自分・満タンの相手は呼出側で0になる。 */
+export function creditAllyHeal(
+  w: World,
+  ownerId: string,
+  restored: number,
+  targetMaxHp: number,
+) {
+  // 出撃時に回復由来の上限を決めていない戦闘では、この枠を使わない。
+  if (w.buddies?.medicCap === undefined) return;
+  creditBudget(
+    w,
+    w.buddies,
+    ownerId,
+    "medicBudget",
+    (perSecond) =>
+      (restored / (targetMaxHp * BUDDY_LINK.medicHealFraction)) *
+      BUDDY_LINK.medicSeconds *
+      perSecond,
+  );
+}
+/**
+ * 相棒の攻撃はすべてここを通る。current は現行の威力（育成係数・段階込み）。
+ * 上乗せ分は自分の枠、次に回復由来の枠から、実際に減らした量だけ払う。
+ */
+function strike(
+  w: World,
+  state: BuddyBattleState,
+  ownerId: string,
+  enemy: Enemy,
+  current: number,
+) {
+  const b = state.entries[ownerId];
+  // 中断保存や再接続で連動状態が残っていても、OFFの間は従来の威力を使う。
+  const power = BUDDY_LINK_ENABLED ? b.power : undefined;
+  if (!power) {
+    hurtEnemy(w, enemy, current, ownerId, 0, undefined, undefined, undefined, {
+      base: current,
+      excess: 0,
+    });
+    return;
+  }
+  expireBudget(power, w.time);
+  const base =
+    current * buddyLinkCoefficient(b.buddyId) * (1 + power.gearBonus);
+  const medicLeft =
+    state.medicCap !== undefined && state.medicSpent !== undefined
+      ? Math.max(0, state.medicCap - state.medicSpent)
+      : 0;
+  const medic = Math.min(power.medicBudget, medicLeft);
+  // 枠は敵体力の量。弱点露出中は増幅後に枠を超えないよう、増幅前へ割り戻す。
+  const amplify = w.time < (enemy.weakUntil ?? 0) ? ENEMY_WEAK_MULTIPLIER : 1;
+  const bonus = Math.min(
+    base * (BUDDY_LINK.fullMultiplier * power.link - 1),
+    (power.linkBudget + medic) / amplify,
+  );
+  const hit: BuddyHit = { base, excess: 0 };
+  hurtEnemy(
+    w,
+    enemy,
+    base + bonus,
+    ownerId,
+    0,
+    undefined,
+    undefined,
+    undefined,
+    hit,
+  );
+  const fromLink = Math.min(power.linkBudget, hit.excess);
+  const fromMedic = Math.min(medic, hit.excess - fromLink);
+  power.linkBudget -= fromLink;
+  if (fromMedic > 0) {
+    power.medicBudget -= fromMedic;
+    // 次の攻撃（同じtickの他の相棒を含む）が読む前に確定させる。
+    state.medicSpent! += fromMedic;
+  }
 }
 
 /** 両側共通の段階計算。progress は次の段階までの進み（MAXでは1）。 */
@@ -317,6 +492,7 @@ export function tickBuddyCombat(
       b.giantUntil = 0;
       b.tauntUntil = 0;
       delete state.buffs[id];
+      resetBuddyBudget(state, id);
       continue;
     }
     // Cast stays at the release point instead of sliding after its owner.
@@ -380,11 +556,12 @@ export function tickBuddyCombat(
       ty: eye(target),
       tz: target.z,
     });
-    hurtEnemy(
+    strike(
       w,
+      state,
+      id,
       target,
       buddyAttackDamage(b.buddyId) * buddyGrowthFactor(b.level),
-      id,
     );
   }
   for (const id of Object.keys(state.buffs)) {
@@ -470,11 +647,12 @@ function applyBuddySkill(w: World, state: BuddyBattleState, ownerId: string) {
     });
   } else if (n.kind === "blast") {
     for (const enemy of enemiesInBlast(w, center, n.radius))
-      hurtEnemy(
+      strike(
         w,
+        state,
+        ownerId,
         enemy,
         BUDDY_COMBAT.blastDamage * buddyGrowthFactor(b.level) * n.power,
-        ownerId,
       );
     event(w, {
       type: "burst",
@@ -486,11 +664,12 @@ function applyBuddySkill(w: World, state: BuddyBattleState, ownerId: string) {
     });
   } else if (n.kind === "smash") {
     for (const enemy of enemiesInBlast(w, center, n.radius))
-      hurtEnemy(
+      strike(
         w,
+        state,
+        ownerId,
         enemy,
         BUDDY_COMBAT.smashDamage * buddyGrowthFactor(b.level) * n.power,
-        ownerId,
       );
     // 着弾から巨大化の終わりまで、周囲の敵の狙いを持ち主へ寄せる。
     b.tauntUntil = b.giantUntil ?? w.time + n.duration;
@@ -511,11 +690,12 @@ function applyBuddySkill(w: World, state: BuddyBattleState, ownerId: string) {
       else {
         enemy.slowUntil = Math.max(enemy.slowUntil ?? 0, until);
         enemy.slowFactor = BUDDY_COMBAT.slowFactor;
-        hurtEnemy(
+        strike(
           w,
+          state,
+          ownerId,
           enemy,
           BUDDY_COMBAT.slowDamage * buddyGrowthFactor(b.level) * n.power,
-          ownerId,
         );
       }
     }
