@@ -34,10 +34,15 @@ export function adoptionLosses(local: ProgressSave, cloud: ProgressSave) {
     [...cloud.receipts, ...(cloud.buddies?.runs ?? [])],
   );
   const supply = lostReceipts.filter((id) => id.startsWith("supply:"));
-  add(
-    lostReceipts.filter((id) => !/^(supply|recovery)/.test(id)).length,
-    (n) => `出撃 ${n}回分`,
-  );
+  // One sortie can leave several receipts, e.g. for its coins and its weapons.
+  const sorties = lostReceipts
+    .filter((id) => !/^(supply|recovery)/.test(id))
+    .map((id) =>
+      id
+        .replace(/^(front-survival|coop-campaign):/, "")
+        .replace(/:weapons$/, ""),
+    );
+  add(new Set(sorties).size, (n) => `出撃 ${n}回分`);
   add(
     Object.entries(local.missions).reduce(
       (sum, [key, done]) =>

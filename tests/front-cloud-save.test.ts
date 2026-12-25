@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { playerVault } from "../server/player-vault";
-import type { ProgressSave } from "../src/client/progression-save";
+import { adoptionLosses } from "../src/client/cloud-adoption";
+import {
+  freshProgress,
+  type ProgressSave,
+} from "../src/client/progression-save";
+import { freshBuddyProgress } from "../src/shared/buddy-progression";
 
 // 端末側の実コードと実際の保管庫の処理をつなぎ、通信と端末保存の失敗だけを差し込む。
 vi.mock("../src/client/save-writer", () => ({ assertSaveWriter: () => {} }));
@@ -729,4 +734,128 @@ it("別のコードの採用中に終了しても、相手の保存で自分の�
     a.cloud.keepLocalAfterConflict((await a.cloud.inspectCloud(code)).version),
   ).rejects.toThrow("報酬を守る");
   expect(vaultSave(code)).toEqual(mine);
+});
+
+it("控えを書く途中で空きが足りなくなっても、以前のクラウドの控えを失わない", async () => {
+  const { a, rewarded } = await rewardConflict((save) => {
+    save.coins += 7;
+  });
+  a.data.set(REPLACED, "1つ前の控え");
+  a.data.set(`${REPLACED}-older`, "2つ前の控え");
+  const before = new Map(a.data);
+  const remote = await a.cloud.inspectCloud(code);
+  let writes = 0;
+  a.refuse = (key) => key === REPLACED && ++writes === 1;
+  await expect(a.cloud.keepLocalAfterConflict(remote.version)).rejects.toThrow(
+    "空き容量",
+  );
+  expect(a.data).toEqual(before);
+  expect(vaultSave(code)).toEqual(rewarded);
+});
+
+it("採用のたびに、直前の控えを1つ前として残し、失敗したら元へ戻す", async () => {
+  const { a } = await rewardConflict((save) => {
+    save.coins += 7;
+  });
+  a.data.set(BACKUP, "1つ前の控え");
+  a.data.set(`${BACKUP}-older`, "2つ前の控え");
+  const own = a.raw(),
+    before = new Map(a.data);
+  a.refuse = (key) => key === LOCAL;
+  await expect(adopt(a)).rejects.toThrow();
+  a.refuse = () => false;
+  expect(a.data).toEqual(before);
+  await adopt(a);
+  expect(a.data.get(BACKUP)).toBe(own);
+  expect(a.data.get(`${BACKUP}-older`)).toBe("1つ前の控え");
+});
+
+it("端末保存を繰り返すと、置き換えたクラウドの直前の控えも残る", async () => {
+  const { a } = await pair();
+  a.data.set(REPLACED, "1つ前の控え");
+  const b = await newDevice();
+  await adopt(b);
+  b.edit((save) => {
+    save.coins += 40;
+  });
+  expect(await sync(b)).toBe("saved");
+  use(a);
+  a.edit((save) => {
+    save.coins += 7;
+  });
+  expect(await sync(a)).toBe("conflict");
+  await a.cloud.keepLocalAfterConflict(
+    (await a.cloud.inspectCloud(code)).version,
+  );
+  expect(a.cloud.cloudStatus().status).toBe("saved");
+  expect(JSON.parse(a.data.get(REPLACED)!).coins).toBe(40);
+  expect(a.data.get(`${REPLACED}-older`)).toBe("1つ前の控え");
+});
+
+it("クラウド保存の削除に失敗しても競合扱いにせず、古いクラウドで置き換えない", async () => {
+  const { a } = await pair();
+  use(a);
+  a.edit((save) => {
+    save.coins += 7;
+  });
+  const before = new Map(a.data);
+  online = false;
+  await expect(a.cloud.deleteCloudSave()).rejects.toThrow();
+  online = true;
+  expect(a.data).toEqual(before);
+  await expect(adopt(a)).rejects.toThrow("今すぐ同期");
+  expect(await sync(a)).toBe("saved");
+  expect(vaultSave(code).coins).toBe(7);
+  await a.cloud.deleteCloudSave();
+  expect(a.cloud.transferCode()).toBeNull();
+  expect(a.load().coins).toBe(7);
+});
+
+it("消える記録を、実際の出撃や武器の数で示す", () => {
+  const cloud = freshProgress("normal");
+  cloud.buddies = freshBuddyProgress();
+  const losses = (change: (local: ProgressSave) => void) => {
+    const local = structuredClone(cloud);
+    change(local);
+    return adoptionLosses(local, cloud);
+  };
+  expect(losses(() => {})).toEqual([]);
+  // 生存戦と協力進撃は、1回の出撃で受領記録を2つ残す。
+  expect(
+    losses((s) => {
+      s.receipts.push("front-survival:r1", "front-survival:r1:weapons");
+    }),
+  ).toEqual(["出撃 1回分"]);
+  expect(
+    losses((s) => {
+      s.receipts.push("r2", "coop-campaign:r2");
+      s.buddies!.runs.push("r2");
+    }),
+  ).toEqual(["出撃 1回分"]);
+  expect(losses((s) => s.buddies!.runs.push("r3"))).toEqual(["出撃 1回分"]);
+  expect(
+    losses((s) => {
+      s.receipts.push("supply:x", 'recovery:["r4"]');
+    }),
+  ).toEqual(["補給 1回分"]);
+  // 名前を付けられない記録でも、確認なしでは進めない。
+  expect(
+    losses((s) => {
+      s.buddies!.starterChosen = true;
+    }),
+  ).toEqual(["細かな成長の記録"]);
+  cloud.buddies.owned.tatara = { xp: 40, breakthrough: 0 };
+  expect(
+    losses((s) => {
+      s.buddies!.owned.tatara!.breakthrough = 1;
+    }),
+  ).toEqual(["バディの育成 1体"]);
+  // クラウド側で受け取り済みの後に解体した武器は、消える武器に数えない。
+  cloud.weaponReceipts = { ids: ["dismantled"], runs: [] };
+  expect(
+    losses((s) => {
+      s.inventory.push({ ...s.inventory[0], id: "dismantled" });
+      s.buddies!.runs.push("r5");
+    }),
+  ).toEqual(["出撃 1回分"]);
 });

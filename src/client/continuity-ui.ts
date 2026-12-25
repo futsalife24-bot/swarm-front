@@ -146,7 +146,7 @@ export function openCloudSettings(dialog: Dialog, refreshed: () => void) {
     const confirmLosses = (losses: string[]) => {
       const w = dialog(
         "この端末の記録が消えます",
-        `<p>クラウドを採用すると、この端末にだけある次の記録が消えます。</p><p><strong>${losses.join(" · ")}</strong></p><p>採用前の保存は端末内に控えますが、ゲーム内から戻す機能はありません。</p><div class="continuity-actions"><button id="pt-use-cloud-confirm">消してクラウドを採用</button><button id="pt-use-cloud-cancel">何も変更せず戻る</button></div><p data-feedback role="status"></p>`,
+        `<p>クラウドを採用すると、この端末にだけある次の記録が消えます。</p><p><strong>${losses.join(" · ")}</strong></p><p>コインなどの数もクラウドの内容に置き換わります。採用前の保存は端末内に控えますが、ゲーム内から戻す機能はありません。</p><div class="continuity-actions"><button id="pt-use-cloud-confirm">消してクラウドを採用</button><button id="pt-use-cloud-cancel">何も変更せず戻る</button></div><p data-feedback role="status"></p>`,
       );
       const decide = operation(w);
       w.querySelector<HTMLButtonElement>("#pt-use-cloud-cancel")!.onclick =

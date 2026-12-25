@@ -353,7 +353,7 @@ function applyCloud(
         blocked: true,
         basisVersion: same ? basisOf(previous) : 0,
       });
-    persistProgress(next, localStorage, true);
+    persistProgress(next, localStorage, !!adoption);
     writeLink({
       code,
       version: remote.version,
@@ -410,7 +410,12 @@ export async function keepLocalAfterConflict(expectedVersion: number) {
     const remote = await inspectCompared(link.code, expectedVersion);
     if (busy || localStorage.getItem(KEY) !== compared)
       throw Error("同期の状態が変わりました。比較し直してください。");
-    pushCopy(REPLACED, JSON.stringify(remote.save));
+    try {
+      pushCopy(REPLACED, JSON.stringify(remote.save));
+    } catch (error) {
+      undoCopy();
+      throw error;
+    }
   }
   writeLink({
     ...link,
@@ -431,11 +436,18 @@ export async function keepLocalAfterConflict(expectedVersion: number) {
 export async function deleteCloudSave() {
   if (busy) throw Error("同期が終わってから再試行してください。");
   assertSaveWriter(localStorage);
+  const undo = remember([KEY]);
   const link = readLink();
   if (!link) return;
   link.blocked = true;
   writeLink(link);
-  await call(link.code, "delete", {});
+  try {
+    await call(link.code, "delete", {});
+  } catch (error) {
+    // Nobody else changed the cloud, so a failed deletion must not look like a conflict.
+    undo();
+    throw error;
+  }
   localStorage.removeItem(KEY);
   announce("unlinked");
 }
