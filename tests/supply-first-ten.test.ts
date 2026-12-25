@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_DELIVERED } from "../server/supply-vault";
 import {
   chooseStarterBuddy,
@@ -21,7 +22,10 @@ import {
   createSupplyService,
   type SupplyError,
 } from "../src/client/supply-service";
+import { cloudLinkUnsettled } from "../src/client/cloud-save";
 import { memoryLocal, supplyWorld } from "./supply-harness";
+
+const CLOUD_LINK = "swarm-front-cloud-link-v1";
 
 /** ST1を勝ち、最初のバディを選んだ直後の進行。 */
 function firstWin(starter = true): ProgressSave {
@@ -294,5 +298,35 @@ describe("断られた抽選で補給が止まらない", () => {
     lose = false;
     const id = service.pendingRequest()!.requestId;
     expect((await service.draw(10)).pending!.requestId).toBe(id);
+  });
+});
+
+describe("別の保管庫の補給を取り戻さない", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("接続先と端末の進行が食い違っている間は、未確認と答える", () => {
+    const local = memoryLocal();
+    vi.stubGlobal("localStorage", local);
+    const link = {
+      code: `SF1-${"a".repeat(32)}-${"b".repeat(64)}`,
+      version: 1,
+      synced: "",
+    };
+    expect(cloudLinkUnsettled()).toBe(false);
+    local.setItem(CLOUD_LINK, JSON.stringify({ ...link, blocked: true }));
+    expect(cloudLinkUnsettled()).toBe(true);
+    local.setItem(CLOUD_LINK, JSON.stringify({ ...link, blocked: false }));
+    expect(cloudLinkUnsettled()).toBe(false);
+  });
+  it("補給画面は、問い合わせの前と後の両方で食い違いを確かめる", () => {
+    const menu = readFileSync("src/client/supply-menu.ts", "utf8");
+    const body = menu.slice(
+      menu.indexOf("const restoreDelivered"),
+      menu.indexOf("const refresh"),
+    );
+    const asked = body.indexOf("service.receipts()");
+    expect(body.slice(0, asked)).toContain("if (cloudLinkUnsettled())");
+    expect(body.slice(asked, body.indexOf("persistProgress"))).toContain(
+      "cloudLinkUnsettled() || transferCode() !== code",
+    );
   });
 });

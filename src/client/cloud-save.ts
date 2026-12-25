@@ -121,6 +121,10 @@ export async function inspectCloud(code: string): Promise<CloudSnapshot> {
 export function transferCode() {
   return readLink()?.code ?? null;
 }
+/** 接続先の保管庫と、この端末の進行が同じものだと確かめられていない。 */
+export function cloudLinkUnsettled() {
+  return readLink()?.blocked === true;
+}
 export async function createCloudSave() {
   assertSaveWriter(localStorage);
   if (readLink()) throw Error("既にクラウド保存を利用しています。");

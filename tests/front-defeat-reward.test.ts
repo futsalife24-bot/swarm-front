@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   addPlayer,
@@ -178,10 +179,22 @@ describe("敗北の保存", () => {
     expect([again.coins, again.powder]).toEqual([merged.coins, merged.powder]);
   });
 
+  it("倒れた時は、画面を出す前に保存する", () => {
+    const app = readFileSync("src/client/playtest-app.ts", "utf8");
+    const body = app.slice(
+      app.indexOf("function defeatChoice()"),
+      app.indexOf("function downScreen()"),
+    );
+    expect(body).toContain("settleDefeat(downScreen);");
+    expect(body.indexOf("settleDefeat")).toBeLessThan(
+      body.indexOf("discardCheckpoint"),
+    );
+  });
+
   it("ダウン画面は、保存が済んでいることを伝える", () => {
     const markup = advanceDownMarkup({ stageLabel: "前哨掃討", kills: 0 });
     expect(markup).toContain('id="pt-defeat"');
-    expect(markup).toContain("保存しました");
+    expect(markup).toContain("敗北を記録しました");
     expect(markup).not.toContain("まだ敗北は確定していません");
   });
 });

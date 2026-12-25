@@ -146,7 +146,7 @@ export function advanceDownMarkup(
   const kills = finite(stats?.kills);
   const cell = (label: string, value: string | null) =>
     `<div><dt>${label}</dt><dd${value === null ? ' class="is-missing"' : ""}>${value === null ? "—" : esc(value)}</dd></div>`;
-  return `<div class="pt-intro ap-down"><div class="ap-down-state"><span class="ap-down-mark" aria-hidden="true"></span><div><p class="ap-down-kicker">戦闘不能</p><p class="ap-down-lead">ここまでの戦果を保存しました</p></div></div><dl class="ap-down-stats" aria-label="この出撃の戦況">${cell("作戦", stage)}${cell("経過", elapsed)}${cell("撃破", kills === null ? null : `${Math.max(0, Math.floor(kills))}体`)}</dl><div class="ap-down-next"><button id="pt-defeat" class="primary">結果を見る</button><p class="ap-down-hint">作戦は敗北として記録されています。</p></div><p id="pt-ad-note"></p></div>`;
+  return `<div class="pt-intro ap-down"><div class="ap-down-state"><span class="ap-down-mark" aria-hidden="true"></span><div><p class="ap-down-kicker">戦闘不能</p><p class="ap-down-lead">敗北を記録しました</p></div></div><dl class="ap-down-stats" aria-label="この出撃の戦況">${cell("作戦", stage)}${cell("経過", elapsed)}${cell("撃破", kills === null ? null : `${Math.max(0, Math.floor(kills))}体`)}</dl><div class="ap-down-next"><button id="pt-defeat" class="primary">結果を見る</button><p class="ap-down-hint">進捗コインは保存済みです。未確定の武器は失います。</p></div><p id="pt-ad-note"></p></div>`;
 }
 
 /** 共通pauseボタンの中身。既存 id="pause"・aria-label・操作接続・寸法はそのまま。 */

@@ -224,8 +224,12 @@ try {
     await capture("result");
     if (!baseline) {
       assert.match(
-        await page.locator("#pt-result-retry").innerText(),
+        await page.locator("#pt-result-ftue-original").innerText(),
         /装備.*再出撃/,
+      );
+      assert.match(
+        await page.locator("#pt-result-retry").innerText(),
+        /最初のバディを選ぶ/,
       );
       assert.match(
         await page.locator("#pt-result-retry").getAttribute("class"),
@@ -233,7 +237,9 @@ try {
       );
     }
     const won = (await state()).save;
-    await page.locator("#pt-result-retry").tap();
+    await page
+      .locator(baseline ? "#pt-result-retry" : "#pt-result-ftue-original")
+      .tap();
     await page.locator('[data-gear-slot="1"]').tap();
     if (!baseline)
       assert.match(

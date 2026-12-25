@@ -12,7 +12,11 @@ import {
   type SupplySnapshot,
 } from "../shared/supply-contract";
 import { createSupplyService, type SupplyError } from "./supply-service";
-import { createCloudSave } from "./cloud-save";
+import {
+  cloudLinkUnsettled,
+  createCloudSave,
+  transferCode,
+} from "./cloud-save";
 import { applySupplyReceipt, missingSupply } from "./supply-rewards";
 import { getMenuReducedMotion } from "./menu-effects";
 import { resourceFrame, shortageNote } from "./resource-frame";
@@ -244,12 +248,16 @@ export function mountSupplyMenu(
    * 受け取ったあとに端末の保存が消えた・クラウドの古い保存へ戻った補給を、
    * 確定済みの同じ中身で進行へ戻す。受領IDがある進行には何もしない。
    */
-  const restoreDelivered = async () => {
+  const restoreDelivered = async (code: string | null) => {
     const lacks = () =>
       missingSupply(loadProgress("normal") ?? getSave(), snapshot?.delivered);
     if (!lacks().length) return "";
+    // 食い違いの間は、別の人の保管庫につながっていることもある。その補給は入れない。
+    // 問い合わせ中に別のタブが別の保存を復元した時も、下で同じように止める。
+    if (cloudLinkUnsettled())
+      return "クラウド保存の食い違いを解決すると、受け取り済みの補給を確認できます。";
     const receipts = await service.receipts();
-    if (closed) return "";
+    if (closed || cloudLinkUnsettled() || transferCode() !== code) return "";
     // 通信中に別の画面が保存した場合に備え、読み直した最新の進行へ入れる。
     const current = loadProgress("normal") ?? getSave();
     const missing = new Set(lacks().map((r) => r.requestId));
@@ -263,14 +271,16 @@ export function mountSupplyMenu(
     return `受け取り済みの補給${missing.size}回分を、この進行へ戻しました。`;
   };
   const refresh = async () => {
-    if (busy || closed) return;
+    if (busy || closed) return "";
     busy = true;
+    let restored = "";
     feedback("補給券を確認しています…");
     update();
     try {
+      const code = transferCode();
       snapshot = await service.status();
       needsCloud = false;
-      const restored = await restoreDelivered();
+      restored = await restoreDelivered(code);
       feedback(
         restored +
           (snapshot.pending
@@ -286,12 +296,13 @@ export function mountSupplyMenu(
       busy = false;
       update();
     }
+    return restored;
   };
   const fail = async (error: unknown) => {
     busy = false;
     // 別の端末で引いた後など。画面の残高が古いので読み直してから理由を出す。
-    if ((error as SupplyError).settled) await refresh();
-    feedback((error as Error).message);
+    const restored = (error as SupplyError).settled ? await refresh() : "";
+    feedback(restored + (error as Error).message);
     update();
   };
   const draw = async (count: 1 | 10) => {
