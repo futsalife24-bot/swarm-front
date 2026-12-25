@@ -13,6 +13,7 @@ import {
   claimCloudWeekly,
   type CloudState,
 } from "./cloud-save";
+import { AdoptionLossError } from "./cloud-adoption";
 import {
   loadProgress,
   newSaveKey,
@@ -131,10 +132,36 @@ export function openCloudSettings(dialog: Dialog, refreshed: () => void) {
     };
     c.querySelector<HTMLButtonElement>("#pt-use-cloud")!.onclick = () =>
       void choose(async () => {
-        await restoreCloud(target, remote, expected);
+        try {
+          await restoreCloud(target, remote, expected);
+        } catch (error) {
+          if (!(error instanceof AdoptionLossError)) throw error;
+          c.close();
+          confirmLosses(error.losses);
+          return;
+        }
         c.close();
         refreshed();
       });
+    const confirmLosses = (losses: string[]) => {
+      const w = dialog(
+        "この端末の記録が消えます",
+        `<p>クラウドを採用すると、この端末にだけある次の記録が消えます。</p><p><strong>${losses.join(" · ")}</strong></p><p>採用前の保存は端末内に控えますが、ゲーム内から戻す機能はありません。</p><div class="continuity-actions"><button id="pt-use-cloud-confirm">消してクラウドを採用</button><button id="pt-use-cloud-cancel">何も変更せず戻る</button></div><p data-feedback role="status"></p>`,
+      );
+      const decide = operation(w);
+      w.querySelector<HTMLButtonElement>("#pt-use-cloud-cancel")!.onclick =
+        () => {
+          w.close();
+          openCloudSettings(dialog, refreshed);
+        };
+      w.querySelector<HTMLButtonElement>("#pt-use-cloud-confirm")!.onclick =
+        () =>
+          void decide(async () => {
+            await restoreCloud(target, remote, expected, losses);
+            w.close();
+            refreshed();
+          });
+    };
     c.querySelector<HTMLButtonElement>("#pt-use-local")?.addEventListener(
       "click",
       () =>

@@ -8,6 +8,7 @@ vi.mock("../src/client/save-writer", () => ({ assertSaveWriter: () => {} }));
 const LOCAL = "swarm-front-shared-progress-v3";
 const LINK = "swarm-front-cloud-link-v1";
 const BACKUP = "swarm-front-before-cloud-restore-v1";
+const SYNCED_BACKUP = "swarm-front-before-cloud-restore-synced-v1";
 const REPLACED = "swarm-front-before-cloud-overwrite-v1";
 const now = Date.parse("2026-12-25T00:00:00Z");
 const day = "2026-12-25";
@@ -24,6 +25,8 @@ interface Device {
   refuse: (key: string, value: string) => boolean;
   load(): ProgressSave;
   edit(change: (save: ProgressSave) => void): void;
+  /** 負けた1戦。勝敗に関係なくバディの作戦記録が増える。 */
+  battle(run: string): void;
   raw(): string | null;
   link(): Record<string, any>;
 }
@@ -32,6 +35,8 @@ let vaults: Map<string, any>;
 let online: boolean;
 /** 保管庫が処理した後の応答を1回だけ失わせる。 */
 let loseResponse: boolean;
+/** 次の読み出しの応答を、処理の後でこの約束が済むまで届けない。 */
+let holdRead: Promise<void> | undefined;
 
 function vaultStorage(id: string) {
   return {
@@ -57,6 +62,11 @@ async function api(path: string, init: RequestInit = {}) {
     false,
     now,
   );
+  if (holdRead && init.method === "GET") {
+    const gate = holdRead;
+    holdRead = undefined;
+    await gate;
+  }
   if (loseResponse && init.method === "POST") {
     loseResponse = false;
     throw TypeError("response lost");
@@ -96,21 +106,42 @@ function use(device: Device) {
   vi.stubGlobal("localStorage", storage);
   return device;
 }
-async function newDevice(): Promise<Device> {
+async function open(device: Device) {
   vi.resetModules();
+  use(device);
+  device.cloud = await import("../src/client/cloud-save");
+  device.progress = await import("../src/client/progression-save");
+}
+async function newDevice(): Promise<Device> {
   const device = {
     data: new Map<string, string>(),
     refuse: () => false,
   } as unknown as Device;
-  use(device);
-  device.cloud = await import("../src/client/cloud-save");
-  device.progress = await import("../src/client/progression-save");
+  await open(device);
   device.load = () => device.progress.loadProgress("normal")!;
   device.edit = (change) => {
     const save = device.load();
     change(save);
     device.progress.persistProgress(save);
   };
+  device.battle = (run) =>
+    device.progress.persistProgress(
+      device.progress.grantResult(
+        device.load(),
+        {
+          run,
+          stage: 1,
+          difficulty: "normal",
+          win: false,
+          time: 20,
+          kills: 3,
+          missions: [false, false, false],
+          weapons: [],
+          collected: 0,
+        },
+        () => 0.5,
+      ),
+    );
   device.raw = () => device.data.get(LOCAL) ?? null;
   device.link = () => JSON.parse(device.data.get(LINK)!);
   return device;
@@ -130,6 +161,23 @@ async function adopt(device: Device, target = code) {
   use(device);
   const remote = await device.cloud.inspectCloud(target);
   await device.cloud.restoreCloud(target, remote, device.raw());
+}
+/** 画面と同じく、消えるものを示された後にもう一度確定する。 */
+async function adoptConfirmed(device: Device, target = code) {
+  use(device);
+  const remote = await device.cloud.inspectCloud(target);
+  const losses: string[] = await device.cloud
+    .restoreCloud(target, remote, device.raw())
+    .then(
+      () => [],
+      (error) => {
+        expect(error.name).toBe("AdoptionLossError");
+        return error.losses;
+      },
+    );
+  expect(losses).not.toEqual([]);
+  await device.cloud.restoreCloud(target, remote, device.raw(), losses);
+  return losses;
 }
 async function sync(device: Device) {
   use(device);
@@ -165,6 +213,7 @@ beforeEach(() => {
   vaults = new Map();
   online = true;
   loseResponse = false;
+  holdRead = undefined;
   vi.stubGlobal("fetch", api);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -174,9 +223,7 @@ it("採用に失敗した後で端末を保存しても、クラウドで受け�
   const local = a.raw(),
     link = a.link();
   const remote = await a.cloud.inspectCloud(code);
-  await expect(
-    (async () => a.cloud.restoreCloud(code, remote, local))(),
-  ).rejects.toThrow();
+  await expect(a.cloud.restoreCloud(code, remote, local)).rejects.toThrow();
   expect(a.raw()).toBe(local);
   expect(a.link()).toEqual(link);
   await expect(a.cloud.keepLocalAfterConflict(remote.version)).rejects.toThrow(
@@ -207,9 +254,7 @@ it.each([
     const remote = await a.cloud.inspectCloud(code);
     let writes = 0;
     a.refuse = (target) => target === key && ++writes === nth;
-    await expect(
-      (async () => a.cloud.restoreCloud(code, remote, a.raw()))(),
-    ).rejects.toThrow();
+    await expect(a.cloud.restoreCloud(code, remote, a.raw())).rejects.toThrow();
     a.refuse = () => false;
     expect(a.data).toEqual(before);
     await expect(
@@ -231,9 +276,7 @@ it("採用の途中で終了しても、取り込んでいないクラウドを�
   // 端末の進行を書く直前から後の書込みがすべて届かない＝その時点で画面が閉じた状態。
   let stopped = false;
   a.refuse = (key) => (stopped ||= key === LOCAL);
-  await expect(
-    (async () => a.cloud.restoreCloud(code, remote, a.raw()))(),
-  ).rejects.toThrow();
+  await expect(a.cloud.restoreCloud(code, remote, a.raw())).rejects.toThrow();
   a.refuse = () => false;
   expect(await sync(a)).toBe("conflict");
   await expect(a.cloud.keepLocalAfterConflict(remote.version)).rejects.toThrow(
@@ -255,9 +298,7 @@ it("別のコードの採用に失敗しても、自分のコードと接続先�
   a.edit(survive);
   expect(await sync(a)).toBe("saved");
   const remote = await a.cloud.inspectCloud(other);
-  await expect(
-    (async () => a.cloud.restoreCloud(other, remote, a.raw()))(),
-  ).rejects.toThrow();
+  await expect(a.cloud.restoreCloud(other, remote, a.raw())).rejects.toThrow();
   expect(a.cloud.transferCode()).toBe(code);
   expect(await sync(a)).toBe("saved");
   expect(vaultSave(other).coins).toBe(999);
@@ -295,9 +336,7 @@ it("端末をクラウドへ保存するとき、置き換えるクラウドの�
   a.edit(survive);
   expect(await sync(a)).toBe("conflict");
   const remote = await a.cloud.inspectCloud(code);
-  await expect(
-    (async () => a.cloud.restoreCloud(code, remote, a.raw()))(),
-  ).rejects.toThrow();
+  await expect(a.cloud.restoreCloud(code, remote, a.raw())).rejects.toThrow();
   await a.cloud.keepLocalAfterConflict(remote.version);
   expect(a.cloud.cloudStatus().status).toBe("saved");
   expect(vaultSave(code).survival).toEqual(a.load().survival);
@@ -320,9 +359,9 @@ it("比較中に端末の新しい進行が同期されたら、古いクラウ�
   expect(await sync(a)).toBe("saved");
   expect(a.raw()).toBe(compared);
   const before = new Map(a.data);
-  await expect(
-    (async () => a.cloud.restoreCloud(code, stale, compared))(),
-  ).rejects.toThrow("比較し直して");
+  await expect(a.cloud.restoreCloud(code, stale, compared)).rejects.toThrow(
+    "比較し直して",
+  );
   expect(a.data).toEqual(before);
 });
 
@@ -337,9 +376,9 @@ it("比較中に別の端末がクラウドを進めたら、古い内容を採�
   });
   expect(await sync(b)).toBe("saved");
   use(a);
-  await expect(
-    (async () => a.cloud.restoreCloud(code, stale, compared))(),
-  ).rejects.toThrow("比較し直して");
+  await expect(a.cloud.restoreCloud(code, stale, compared)).rejects.toThrow(
+    "比較し直して",
+  );
   expect(a.raw()).toBe(compared);
   await adopt(a);
   expect(a.load().coins).toBe(vaultSave(code).coins);
@@ -418,7 +457,7 @@ it("同期済みの端末でも、別の端末が進めたクラウドを採用�
   expect(b.cloud.cloudStatus().status).toBe("saved");
   await adopt(a);
   expect(a.load().coins).toBe(b.load().coins);
-  expect(a.data.get(BACKUP)).toBe(own);
+  expect(a.data.get(SYNCED_BACKUP)).toBe(own);
 });
 
 it("拒否された端末保存では、以前に残したクラウドの控えを差し替えない", async () => {
@@ -456,12 +495,238 @@ it("通信できない間は採用も端末保存も始めず、どちらの保�
   const remote = await a.cloud.inspectCloud(code),
     before = new Map(a.data);
   online = false;
-  await expect(
-    (async () => a.cloud.restoreCloud(code, remote, a.raw()))(),
-  ).rejects.toThrow();
+  await expect(a.cloud.restoreCloud(code, remote, a.raw())).rejects.toThrow();
   await expect(
     a.cloud.keepLocalAfterConflict(remote.version),
   ).rejects.toThrow();
   expect(a.data).toEqual(before);
   expect(vaultSave(code)).toEqual(rewarded);
+});
+
+it.each(["週間報酬", "防衛の開始"])(
+  "%sの応答を失った後に1戦しても、報酬を守ったまま同期へ戻れる",
+  async (kind) => {
+    const { a } = await pair();
+    use(a);
+    a.edit((save) => win(save, "w-1", "w-2", "w-3"));
+    expect(await sync(a)).toBe("saved");
+    loseResponse = true;
+    await expect(
+      kind === "週間報酬"
+        ? a.cloud.claimCloudWeekly("campaign-3")
+        : a.cloud.admitDailyDefense("front-cloud-daily-002", day),
+    ).rejects.toThrow();
+    const rewarded = structuredClone(vaultSave(code));
+    a.battle("after-lost-response");
+    const own = a.raw();
+    expect(await sync(a)).toBe("conflict");
+    await expect(
+      a.cloud.keepLocalAfterConflict(
+        (await a.cloud.inspectCloud(code)).version,
+      ),
+    ).rejects.toThrow("クラウドを採用");
+    expect(await adoptConfirmed(a)).toEqual(["出撃 1回分"]);
+    expect(await sync(a)).toBe("saved");
+    expect(vaultSave(code)).toEqual(rewarded);
+    expect(a.load().inventory).toEqual(rewarded.inventory);
+    expect(a.load().coins).toBe(rewarded.coins);
+    expect(a.data.get(BACKUP)).toBe(own);
+  },
+);
+
+it("2台がそれぞれ遊んだ競合は、消えるものを確認した後にだけクラウドを採用する", async () => {
+  const { a, b } = await pair();
+  use(b);
+  b.battle("b-1");
+  expect(await sync(b)).toBe("saved");
+  use(a);
+  a.battle("a-1");
+  a.battle("a-2");
+  a.edit((save) => {
+    survive(save);
+    save.missions["1:normal"] = [true, false, true];
+    save.inventory[0].level = 5;
+    save.inventory.push({ ...save.inventory[1], id: "only-on-a" });
+    save.buddies!.owned.tatara = { xp: 40, breakthrough: 0 };
+    save.buddies!.starterChosen = true;
+    save.buddies!.selected = "tatara";
+  });
+  expect(await sync(a)).toBe("conflict");
+  const before = new Map(a.data);
+  const remote = await a.cloud.inspectCloud(code);
+  const losses = [
+    "出撃 2回分",
+    "作戦の達成 2個",
+    "武器 1丁",
+    "武器の強化 1丁",
+    "バディの育成 1体",
+    "生存戦の記録",
+  ];
+  await expect(
+    a.cloud.restoreCloud(code, remote, a.raw()),
+  ).rejects.toMatchObject({ losses });
+  // 示した内容と違う確認では進めない。
+  await expect(
+    a.cloud.restoreCloud(code, remote, a.raw(), ["出撃 1回分"]),
+  ).rejects.toMatchObject({ losses });
+  expect(a.data).toEqual(before);
+  await a.cloud.restoreCloud(code, remote, a.raw(), losses);
+  expect(a.data.get(BACKUP)).toBe(before.get(LOCAL));
+  a.battle("a-3");
+  expect(await sync(a)).toBe("saved");
+  expect(vaultSave(code).buddies!.runs).toEqual(["b-1", "a-3"]);
+});
+
+it("始めただけの端末は、以前からの保存を確認なしで引き継げる", async () => {
+  const old = await newDevice(),
+    legacy = old.progress.freshProgress("normal");
+  legacy.coins = 5000;
+  legacy.armoryMigration = 1;
+  expect(legacy.survivalCardVersion).toBeUndefined();
+  await createVault(code, legacy);
+  const fresh = await newDevice();
+  fresh.progress.initializeProgress("normal");
+  expect(fresh.load().survivalCardVersion).toBe(1);
+  await adopt(fresh);
+  expect(fresh.load().coins).toBe(5000);
+  expect(await sync(fresh)).toBe("saved");
+});
+
+it("端末の進行を書いた直後に終了しても、採用のやり直しで元の進行の控えを失わない", async () => {
+  const { a } = await rewardConflict((save) => {
+    save.coins += 7;
+  });
+  const own = a.raw();
+  let links = 0,
+    stopped = false;
+  a.refuse = (key) => (stopped ||= key === LINK && ++links === 2);
+  await expect(adopt(a)).rejects.toThrow();
+  a.refuse = () => false;
+  await open(a);
+  expect(await sync(a)).toBe("conflict");
+  await adopt(a);
+  expect(await sync(a)).toBe("saved");
+  expect(a.data.get(BACKUP)).toBe(own);
+});
+
+it("端末を持ち替えて採用を繰り返しても、控えは増え続けず、端末だけの進行の控えも残る", async () => {
+  const { a, b } = await rewardConflict((save) => {
+    save.coins += 7;
+  });
+  const own = a.raw();
+  await adopt(a);
+  let keys = 0;
+  for (let round = 0; round < 4; round++) {
+    use(b);
+    b.edit((save) => {
+      save.coins += 1;
+    });
+    expect(await sync(b)).toBe("saved");
+    await adopt(a);
+    if (round === 0) keys = a.data.size;
+  }
+  expect(a.data.size).toBe(keys);
+  expect(a.data.get(BACKUP)).toBe(own);
+});
+
+it("端末の保存が送信前に失敗しても、置き換えるクラウドの控えを残す", async () => {
+  const { a, b } = await pair();
+  use(b);
+  b.edit((save) => {
+    save.coins += 40;
+  });
+  expect(await sync(b)).toBe("saved");
+  const replaced = structuredClone(vaultSave(code));
+  use(a);
+  a.edit((save) => {
+    save.coins += 7;
+  });
+  expect(await sync(a)).toBe("conflict");
+  const remote = await a.cloud.inspectCloud(code);
+  a.refuse = (key, value) => key === LINK && value.includes('"pending"');
+  await a.cloud.keepLocalAfterConflict(remote.version);
+  expect(a.cloud.cloudStatus().status).toBe("offline");
+  a.refuse = () => false;
+  expect(await sync(a)).toBe("saved");
+  expect(vaultSave(code).coins).toBe(a.load().coins);
+  expect(JSON.parse(a.data.get(REPLACED)!)).toEqual(replaced);
+});
+
+it("採用の確認を取り直している間に自動同期が終わったら、古い内容を採用しない", async () => {
+  const { a } = await pair();
+  use(a);
+  a.edit((save) => {
+    save.coins += 50;
+  });
+  const remote = await a.cloud.inspectCloud(code),
+    compared = a.raw();
+  let release!: () => void;
+  holdRead = new Promise<void>((resolve) => (release = resolve));
+  const adopting = a.cloud.restoreCloud(code, remote, compared);
+  await vi.waitFor(() => expect(holdRead).toBeUndefined());
+  expect(await sync(a)).toBe("saved");
+  release();
+  await expect(adopting).rejects.toThrow("比較し直して");
+  expect(a.load().coins).toBe(50);
+  expect(vaultSave(code).coins).toBe(50);
+});
+
+it("端末保存の確認を取り直している間に接続情報が変わったら、上書きしない", async () => {
+  const { a, rewarded } = await rewardConflict((save) => {
+    save.coins += 7;
+  });
+  const remote = await a.cloud.inspectCloud(code);
+  let release!: () => void;
+  holdRead = new Promise<void>((resolve) => (release = resolve));
+  const keeping = a.cloud.keepLocalAfterConflict(remote.version);
+  await vi.waitFor(() => expect(holdRead).toBeUndefined());
+  await adopt(a);
+  release();
+  await expect(keeping).rejects.toThrow("比較し直して");
+  expect(await sync(a)).toBe("saved");
+  expect(vaultSave(code)).toEqual(rewarded);
+  expect(a.data.has(REPLACED)).toBe(false);
+});
+
+it("比較した後に端末の進行が変わったら採用しない", async () => {
+  const { a } = await rewardConflict((save) => {
+    save.coins += 1;
+  });
+  const remote = await a.cloud.inspectCloud(code),
+    compared = a.raw();
+  a.edit((save) => {
+    save.coins += 7;
+  });
+  const latest = a.raw();
+  await expect(a.cloud.restoreCloud(code, remote, compared)).rejects.toThrow(
+    "比較し直して",
+  );
+  expect(a.raw()).toBe(latest);
+});
+
+it("別のコードの採用中に終了しても、相手の保存で自分のクラウドを上書きしない", async () => {
+  const { a } = await pair();
+  const other = codeFor("c"),
+    guest = await newDevice();
+  guest.progress.initializeProgress("normal");
+  guest.edit((save) => {
+    save.coins = 999;
+  });
+  await createVault(other, guest.load());
+  use(a);
+  a.edit((save) => win(save, "a-1", "a-2", "a-3"));
+  await a.cloud.claimCloudWeekly("campaign-3");
+  const mine = structuredClone(vaultSave(code));
+  let links = 0,
+    stopped = false;
+  a.refuse = (key) => (stopped ||= key === LINK && ++links === 2);
+  await expect(adopt(a, other)).rejects.toThrow();
+  a.refuse = () => false;
+  await open(a);
+  expect(a.load().coins).toBe(999);
+  expect(await sync(a)).toBe("conflict");
+  await expect(
+    a.cloud.keepLocalAfterConflict((await a.cloud.inspectCloud(code)).version),
+  ).rejects.toThrow("報酬を守る");
+  expect(vaultSave(code)).toEqual(mine);
 });
