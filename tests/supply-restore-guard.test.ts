@@ -9,6 +9,7 @@ import {
   keepLocalAfterConflict,
   restoreCloud,
 } from "../src/client/cloud-save";
+import { AdoptionLossError } from "../src/client/cloud-adoption";
 import {
   allWeapons,
   freshProgress,
@@ -62,7 +63,7 @@ function terminal(world: World, save: ProgressSave) {
   persistProgress({ ...structuredClone(save), revision: 0 }, local);
   const state = {
     online: true,
-    before: (_url: string) => {},
+    before: (_url: string, _init?: RequestInit) => {},
   };
   // 書き込み権（タブ間の排他）はここでは見ないので、別の保存領域にしておく。
   const win = { dispatchEvent: () => true, localStorage: {} };
@@ -74,7 +75,7 @@ function terminal(world: World, save: ProgressSave) {
   });
   vi.stubGlobal("fetch", (async (url: string, init?: RequestInit) => {
     if (!state.online) throw new TypeError("Failed to fetch");
-    state.before(String(url));
+    state.before(String(url), init);
     return world.request(url, init);
   }) as typeof fetch);
   const progress = () => loadProgress("normal", local)!;
@@ -138,21 +139,42 @@ describe("補給の取り戻しは、自分の保管庫と確かめられた時�
     expect(JSON.stringify(t.progress())).toBe(once);
   });
 
-  it("他人の保存の採用に失敗し、続く上書きも通信で失敗した端末には入れない", async () => {
+  it("他人の保存の採用に失敗しても、相手の補給は入らない", async () => {
     const world = supplyWorld();
     const theirs = await drawnVault(world, firstWin());
     const mine = firstWin(777);
     mine.receipts.push("supply:11111111-1111-4111-8111-111111111111:10");
     const t = terminal(world, mine);
-    const remote = await inspectCloud(theirs.code);
-    expect(() =>
-      restoreCloud(theirs.code, remote, t.local.getItem(newSaveKey("normal"))),
-    ).toThrow();
+    const own = await world.createVault(mine);
+    t.link(own);
+    await expect(
+      restoreCloud(
+        theirs.code,
+        await inspectCloud(theirs.code),
+        t.local.getItem(newSaveKey("normal")),
+      ),
+    ).rejects.toThrow();
+    await t.open();
+    expect(pulled(t.progress())).toEqual([]);
+    expect(t.progress().coins).toBe(mine.coins);
+  });
+
+  it("以前の版が残した他人への接続は、上書きが受け付けられるまで入れない", async () => {
+    const world = supplyWorld();
+    const theirs = await drawnVault(world, firstWin());
+    const mine = firstWin(777);
+    mine.receipts.push("supply:11111111-1111-4111-8111-111111111111:10");
+    const t = terminal(world, mine);
+    t.link(theirs.code, { synced: "", blocked: true });
     expect(await t.open()).toContain("食い違い");
-    t.state.online = false;
-    await keepLocalAfterConflict(remote.version);
+    // 「端末をクラウドへ保存」の送信だけが通信で失敗する。
+    t.state.before = (url, init) => {
+      if (url.endsWith("/save") && init?.method === "POST")
+        throw new TypeError("Failed to fetch");
+    };
+    await keepLocalAfterConflict(1);
     expect(JSON.parse(t.local.getItem(LINK)!).blocked).toBe(false);
-    t.state.online = true;
+    t.state.before = () => {};
     expect(cloudLinkUnsettled()).toBe(true);
     expect(await t.open()).toContain("食い違い");
     expect(pulled(t.progress())).toEqual([]);
@@ -212,12 +234,39 @@ describe("補給の取り戻しは、自分の保管庫と確かめられた時�
     t.link(vault.code);
     expect(await t.open()).toContain("保存を比較");
     expect(pulled(t.progress())).toEqual([]);
-    restoreCloud(
+    await restoreCloud(
       vault.code,
       await inspectCloud(vault.code),
       t.local.getItem(newSaveKey("normal")),
     );
     expect(await t.open()).toContain("1回分を、この進行へ戻しました");
     expect(pulled(t.progress())).toEqual(vault.weapons);
+  });
+
+  it("消える記録を承知でクラウドを採用した後も、同じ10連が1回だけ戻る", async () => {
+    const world = supplyWorld();
+    const save = firstWin();
+    const vault = await drawnVault(world, save);
+    const t = terminal(world, save);
+    t.link(vault.code);
+    await t.open();
+    expect(pulled(t.progress())).toEqual(vault.weapons);
+    const powder = t.progress().powder;
+    t.link(vault.code, { blocked: true });
+    const adopt = async (accepted: string[]) =>
+      restoreCloud(
+        vault.code,
+        await inspectCloud(vault.code),
+        t.local.getItem(newSaveKey("normal")),
+        accepted,
+      );
+    const refused = await adopt([]).catch((error) => error);
+    expect(refused).toBeInstanceOf(AdoptionLossError);
+    await adopt((refused as AdoptionLossError).losses);
+    expect(pulled(t.progress())).toEqual([]);
+    expect(await t.open()).toContain("1回分を、この進行へ戻しました");
+    await t.open();
+    expect(pulled(t.progress())).toEqual(vault.weapons);
+    expect(t.progress().powder).toBe(powder);
   });
 });

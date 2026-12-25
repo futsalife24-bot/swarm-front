@@ -7,9 +7,20 @@ import {
 } from "./progression-save";
 import { assertSaveWriter } from "./save-writer";
 import { clearBattleCheckpoint } from "./battle-checkpoint";
+import {
+  AdoptionLossError,
+  adoptionLosses,
+  sameProgress,
+} from "./cloud-adoption";
 
 const KEY = "swarm-front-cloud-link-v1";
+/** 採用で置き換えた、この端末にだけあった進行（直近2回分）。 */
 const BACKUP = "swarm-front-before-cloud-restore-v1";
+/** 採用で置き換えた、クラウドへ送信済みだった進行（直近1回分）。 */
+const SYNCED_BACKUP = "swarm-front-before-cloud-restore-synced-v1";
+/** 端末の保存で置き換えたクラウドの進行（直近2回分）。 */
+const REPLACED = "swarm-front-before-cloud-overwrite-v1";
+const older = (key: string) => key + "-older";
 interface Pending {
   mutation: string;
   version: number;
@@ -66,8 +77,41 @@ function readLink(): Link | null {
     throw Error("クラウド接続情報を読めません。");
   return link;
 }
+function putItem(key: string, raw: string | null) {
+  if (localStorage.getItem(key) === raw) return;
+  try {
+    if (raw === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, raw);
+  } catch {
+    throw Error(
+      "端末の空き容量が足りないため中止しました。空きを作ってから、もう一度お試しください。",
+    );
+  }
+}
+/** The number of copies stays fixed so that they never crowd out normal saving. */
+function pushCopy(key: string, raw: string) {
+  const latest = localStorage.getItem(key);
+  if (latest === raw) return;
+  if (latest !== null) putItem(older(key), latest);
+  putItem(key, raw);
+}
+function remember(keys: string[]) {
+  const before = keys.map((key) => [key, localStorage.getItem(key)] as const);
+  return () => before.forEach(([key, raw]) => putItem(key, raw));
+}
 function writeLink(link: Link) {
-  localStorage.setItem(KEY, JSON.stringify(link));
+  putItem(KEY, JSON.stringify(link));
+}
+/**
+ * The cloud version this device's progress was really based on. The server uses
+ * it to refuse uploads which would erase a reward the device never took in.
+ */
+function basisOf(link: Link) {
+  if (link.basisVersion !== undefined) return link.basisVersion;
+  // Older builds left this shape when a restore failed: `version` names a cloud
+  // save that was never applied here, so the real basis is unknown.
+  if (link.blocked && link.synced === "") return 0;
+  return link.version;
 }
 async function call(
   code: string,
@@ -267,61 +311,163 @@ async function performCloudSync() {
   }
 }
 
-/** UI must preview both saves and explicitly confirm which to keep before calling. */
-export function restoreCloud(
+/**
+ * Replace the device save with a cloud save the server returned just now.
+ * Either everything is applied, or progress, copy and link all stay as they were.
+ */
+function applyCloud(
   code: string,
   remote: CloudSnapshot,
   expectedLocal: string | null,
+  // Absent for a reward the server added on top of this very save.
+  adoption?: { accepted: string[] },
 ) {
   assertSaveWriter(localStorage);
   if (busy) throw Error("同期が終わってから再試行してください。");
-  if (localStorage.getItem(newSaveKey("normal")) !== expectedLocal)
-    throw Error("端末の進行が更新されました。確認し直してください。");
+  const localKey = newSaveKey("normal");
+  if (localStorage.getItem(localKey) !== expectedLocal)
+    throw Error("端末の進行が更新されました。比較し直してください。");
   validateProgress(remote.save);
-  parseCode(code);
+  code = parseCode(code).code;
   if (remote.save.mode !== "normal") throw Error("通常保存ではありません。");
-  if (expectedLocal) localStorage.setItem(BACKUP, expectedLocal);
+  const previous = readLink();
+  const same = previous?.code === code;
+  if (same && remote.version < previous.version)
+    throw Error("クラウドの保存が更新されました。比較し直してください。");
+  const local =
+    expectedLocal === null ? null : (JSON.parse(expectedLocal) as ProgressSave);
+  const uploaded = same && JSON.stringify(local) === previous.synced;
+  // Without a conflict the device is simply ahead: the cloud save is an old one.
+  if (same && local && !uploaded && !previous.blocked)
+    throw Error(
+      "この端末に、まだクラウドへ送っていない新しい進行があります。「今すぐ同期」のあとで比較し直してください。",
+    );
+  const losses = local ? adoptionLosses(local, remote.save) : [];
+  if (
+    losses.length &&
+    JSON.stringify(adoption?.accepted) !== JSON.stringify(losses)
+  )
+    throw new AdoptionLossError(losses);
   const next = structuredClone(remote.save);
-  next.revision = expectedLocal ? (JSON.parse(expectedLocal).revision ?? 0) : 0;
-  const link = {
-    code: code.trim(),
-    version: remote.version,
-    synced: "",
-    blocked: true,
-  };
-  writeLink(link); // If local restore fails, do not upload another account's data.
-  persistProgress(next);
+  next.revision = local?.revision ?? 0;
+  // Restored in this order: the link may only be released after the progress.
+  const undo = remember([localKey, KEY, BACKUP, older(BACKUP), SYNCED_BACKUP]);
+  try {
+    if (adoption && local && !sameProgress(local, remote.save)) {
+      // Switching devices every day must not push out progress that exists nowhere else.
+      if (uploaded) putItem(SYNCED_BACKUP, expectedLocal);
+      else pushCopy(BACKUP, expectedLocal!);
+    }
+    // If the page dies between the writes below, this link stops syncing and
+    // never claims that the device already contains the cloud save.
+    if (previous)
+      writeLink({
+        ...previous,
+        blocked: true,
+        basisVersion: same ? basisOf(previous) : 0,
+      });
+    persistProgress(next, localStorage, !!adoption);
+    writeLink({
+      code,
+      version: remote.version,
+      synced: JSON.stringify(next),
+    });
+  } catch (error) {
+    try {
+      undo();
+    } catch {
+      /* The blocked link above stays in place and still protects the cloud. */
+    }
+    throw error;
+  }
   clearBattleCheckpoint();
-  link.synced = JSON.stringify(next);
-  link.blocked = false;
-  writeLink(link);
   updatedAt = remote.updatedAt;
   announce("saved");
+}
+/** Fetch the cloud save again and require it to be the one that was compared. */
+async function inspectCompared(code: string, version: number) {
+  const latest = await inspectCloud(code);
+  if (latest.version !== version)
+    throw Error("クラウドの保存が更新されました。比較し直してください。");
+  return latest;
+}
+/**
+ * UI must preview both saves and explicitly confirm which to keep before calling.
+ * Throws AdoptionLossError until `accepted` repeats exactly the losses it listed.
+ */
+export async function restoreCloud(
+  code: string,
+  compared: CloudSnapshot,
+  expectedLocal: string | null,
+  accepted: string[] = [],
+) {
+  assertSaveWriter(localStorage);
+  applyCloud(
+    code,
+    await inspectCompared(code, compared.version),
+    expectedLocal,
+    { accepted },
+  );
 }
 export async function keepLocalAfterConflict(expectedVersion: number) {
   assertSaveWriter(localStorage);
   if (busy) throw Error("同期が終わってから再試行してください。");
+  const compared = localStorage.getItem(KEY);
   const link = readLink();
   if (!link) throw Error("クラウド保存がありません。");
   // A further remote change still produces a conflict; never fetch-and-overwrite blindly.
-  link.basisVersion ??= link.version;
-  link.version = expectedVersion;
-  link.blocked = false;
-  link.pending = undefined;
-  link.synced = "";
-  writeLink(link);
+  const basisVersion = basisOf(link);
+  const undoCopy = remember([REPLACED, older(REPLACED)]);
+  if (expectedVersion !== basisVersion) {
+    // The cloud holds progress this device never took in. Keep a copy of it.
+    const remote = await inspectCompared(link.code, expectedVersion);
+    assertSaveWriter(localStorage);
+    if (busy || localStorage.getItem(KEY) !== compared)
+      throw Error("同期の状態が変わりました。比較し直してください。");
+    try {
+      pushCopy(REPLACED, JSON.stringify(remote.save));
+    } catch (error) {
+      undoCopy();
+      throw error;
+    }
+  }
+  writeLink({
+    ...link,
+    basisVersion,
+    version: expectedVersion,
+    blocked: false,
+    pending: undefined,
+    synced: "",
+  });
+  // Leave the old conflict behind, or a failure before sending would look like one.
+  announce("pending");
   await syncCloud();
-  if (status === "conflict")
+  if (status === "conflict") {
+    undoCopy();
     throw Error(lastError || "保存を比較し直してください。");
+  }
 }
 export async function deleteCloudSave() {
   if (busy) throw Error("同期が終わってから再試行してください。");
   assertSaveWriter(localStorage);
+  const undo = remember([KEY]);
   const link = readLink();
   if (!link) return;
   link.blocked = true;
   writeLink(link);
-  await call(link.code, "delete", {});
+  try {
+    await call(link.code, "delete", {});
+  } catch (error) {
+    assertSaveWriter(localStorage);
+    // 401 means that no such cloud save is left, e.g. an earlier deletion went
+    // through without its answer. Only then may this device forget the code.
+    if ((error as { status?: number }).status !== 401) {
+      // Nobody else changed the cloud: a failed deletion must not look like a conflict.
+      undo();
+      throw error;
+    }
+  }
+  assertSaveWriter(localStorage);
   localStorage.removeItem(KEY);
   announce("unlinked");
 }
@@ -379,7 +525,7 @@ export async function admitDailyDefense(run: string, day: string) {
     day,
     version: link.version,
   })) as CloudSnapshot;
-  restoreCloud(link.code, snapshot, expected);
+  applyCloud(link.code, snapshot, expected);
   return snapshot;
 }
 
@@ -397,6 +543,6 @@ export async function claimCloudWeekly(id: string) {
     id,
     version: link.version,
   })) as CloudSnapshot;
-  restoreCloud(link.code, snapshot, expected);
+  applyCloud(link.code, snapshot, expected);
   return snapshot;
 }

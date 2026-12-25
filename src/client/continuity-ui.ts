@@ -13,6 +13,7 @@ import {
   claimCloudWeekly,
   type CloudState,
 } from "./cloud-save";
+import { AdoptionLossError } from "./cloud-adoption";
 import {
   loadProgress,
   newSaveKey,
@@ -112,14 +113,17 @@ export function openCloudSettings(dialog: Dialog, refreshed: () => void) {
       throw Error(labels[cloudStatus().status]);
   });
   const compare = async (target: string) => {
+    // Send this device's newer progress first, so an old cloud save is never offered.
+    if (target === code) await syncCloud();
     const remote = await inspectCloud(target);
     const expected = localStorage.getItem(newSaveKey("normal"));
     const local = loadProgress("normal");
     if (!d.isConnected) return;
     d.close();
+    const canKeepLocal = code === target && !!local;
     const c = dialog(
       "保存を比較",
-      `<div class="continuity-comparison"><section><h3>この端末</h3><p>${summary(local)}</p></section><section><h3>クラウド</h3><p>${summary(remote.save)}</p><p>${stamp(remote.updatedAt)}</p></section></div><p>クラウドを採用すると、端末の進行を置き換えます。現在の端末保存は控えとして残します。</p><div class="continuity-actions"><button id="pt-use-cloud">クラウドを採用</button>${code === target && local ? '<button id="pt-use-local">端末をクラウドへ保存</button>' : ""}<button id="pt-cloud-cancel">何も変更せず戻る</button></div><p data-feedback role="status"></p>`,
+      `<div class="continuity-comparison"><section><h3>この端末</h3><p>${summary(local)}</p></section><section><h3>クラウド</h3><p>${summary(remote.save)}</p><p>${stamp(remote.updatedAt)}</p></section></div><p>${canKeepLocal ? "クラウドを採用すると端末の進行を、端末をクラウドへ保存するとクラウドの進行を置き換えます。置き換えた側はこの端末に控えを残します。" : "クラウドを採用すると、端末の進行を置き換えます。現在の端末保存は控えとして残します。"}</p><div class="continuity-actions"><button id="pt-use-cloud">クラウドを採用</button>${canKeepLocal ? '<button id="pt-use-local">端末をクラウドへ保存</button>' : ""}<button id="pt-cloud-cancel">何も変更せず戻る</button></div><p data-feedback role="status"></p>`,
     );
     const choose = operation(c);
     c.querySelector<HTMLButtonElement>("#pt-cloud-cancel")!.onclick = () => {
@@ -128,10 +132,36 @@ export function openCloudSettings(dialog: Dialog, refreshed: () => void) {
     };
     c.querySelector<HTMLButtonElement>("#pt-use-cloud")!.onclick = () =>
       void choose(async () => {
-        restoreCloud(target, remote, expected);
+        try {
+          await restoreCloud(target, remote, expected);
+        } catch (error) {
+          if (!(error instanceof AdoptionLossError)) throw error;
+          c.close();
+          confirmLosses(error.losses);
+          return;
+        }
         c.close();
         refreshed();
       });
+    const confirmLosses = (losses: string[]) => {
+      const w = dialog(
+        "この端末の記録が消えます",
+        `<p>クラウドを採用すると、この端末にだけある次の記録が消えます。</p><p><strong>${losses.join(" · ")}</strong></p><p>コインなどの数もクラウドの内容に置き換わります。採用前の保存は端末内に控えますが、ゲーム内から戻す機能はありません。</p><div class="continuity-actions"><button id="pt-use-cloud-confirm">消してクラウドを採用</button><button id="pt-use-cloud-cancel">何も変更せず戻る</button></div><p data-feedback role="status"></p>`,
+      );
+      const decide = operation(w);
+      w.querySelector<HTMLButtonElement>("#pt-use-cloud-cancel")!.onclick =
+        () => {
+          w.close();
+          openCloudSettings(dialog, refreshed);
+        };
+      w.querySelector<HTMLButtonElement>("#pt-use-cloud-confirm")!.onclick =
+        () =>
+          void decide(async () => {
+            await restoreCloud(target, remote, expected, losses);
+            w.close();
+            refreshed();
+          });
+    };
     c.querySelector<HTMLButtonElement>("#pt-use-local")?.addEventListener(
       "click",
       () =>
