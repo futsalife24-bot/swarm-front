@@ -33,8 +33,9 @@ Luna版のキャンセルで端末データをクラウドへ送る問題、復�
 - `cloudStatus()` / `swarm-cloud-status`: unlinked/saved/pending/saving/offline/conflict と更新時刻。
 - `syncCloud()` 未送信の正確なmutationを再試行。ローカル保存イベント後1.5秒、復帰/オンライン、表示中15秒ごと。変更なしは通信しない。
 - `inspectCloud(code)` 検証済み保存とserverNow/day/week/versionを取得。
-- `restoreCloud(code, snapshot, expectedLocalRaw)` UIで比較/確認した後だけ実行。`newSaveKey("normal")` のraw一致を要求し、既存保存を `swarm-front-before-cloud-restore-v1` へ退避。戦闘checkpointは破棄。
-- `keepLocalAfterConflict(expectedVersion)` 比較したversionへCAS保存。さらに別端末が更新すれば再び停止。
+- `restoreCloud(code, snapshot, expectedLocalRaw, accepted?)` UIで比較/確認した後だけ実行（2026-12-25改訂、非同期）。採用直前にクラウドを取り直し、比較した版と違えば中止。全部適用するか、進行・控え・接続情報を元のまま残すかのどちらか。成長記録が消える採用は `AdoptionLossError` で消えるものを返し、UIが示した内容を `accepted` で返した時だけ進む。競合していない端末の未送信の進行は、古いクラウドで置き換えない。戦闘checkpointは破棄。
+- 控えのキー（端末内だけ、ゲーム内から戻す機能は無い）: 採用前の端末だけの進行 `swarm-front-before-cloud-restore-v1`（1つ前は `-older`）、送信済みだった進行 `swarm-front-before-cloud-restore-synced-v1`、端末保存で置き換えたクラウド `swarm-front-before-cloud-overwrite-v1`（1つ前は `-older`）。数は固定で増え続けない。
+- `keepLocalAfterConflict(expectedVersion)` 比較したversionへCAS保存。取り込んでいないクラウドの進行を置き換える時は、先に端末へ控える。`basisVersion` は端末が本当に取り込んだ版だけを送り、採用に失敗した版を送らない。さらに別端末が更新すれば再び停止。
 - `deleteCloudSave()` クラウド保存と接続情報のみ削除、端末のゲーム進行は残す。UIで明示確認する。
 - `admitDailyDefense(run, day)` / `claimCloudWeekly(id)` 同期完了とローカル一致を確認して操作、返された保存を反映。
 

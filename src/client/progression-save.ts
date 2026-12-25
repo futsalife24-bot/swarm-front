@@ -620,6 +620,8 @@ export function persistProgress(
   s: ProgressSave,
   storage: Pick<Storage, "setItem"> &
     Partial<Pick<Storage, "getItem">> = localStorage,
+  /** Only for a cloud save the player chose after seeing what it replaces. */
+  replacesGrowth = false,
 ) {
   assertSaveWriter(storage);
   validateProgress(s);
@@ -639,6 +641,7 @@ export function persistProgress(
     if ((current.revision ?? 0) !== (s.revision ?? 0))
       throw new SaveConflictError();
     if (
+      !replacesGrowth &&
       !preservesGrowthSave(
         current as unknown as Record<string, unknown>,
         s as unknown as Record<string, unknown>,
