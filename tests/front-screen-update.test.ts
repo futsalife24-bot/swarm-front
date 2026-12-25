@@ -116,5 +116,11 @@ it("最新の画面では何も出さず、古い画面には一度だけ案内�
   noteOutdatedScreen(409);
   expect(body).toEqual([]);
   noteOutdatedScreen(426);
+  expect(body).toEqual([]); // 「あとで」の直後は出し直さない
+  await vi.advanceTimersByTimeAsync(SCREEN_CHECK_MS - 1);
+  noteOutdatedScreen(426);
+  expect(body).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  noteOutdatedScreen(426);
   expect(body).toHaveLength(1);
 });

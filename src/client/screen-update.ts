@@ -56,10 +56,15 @@ function showNotice(onLater: () => void) {
 export function installScreenUpdateNotice() {
   // 起動した直後の画面は最新なので、ここでは聞かない。
   let checkedAt = Date.now();
-  const show = () =>
+  // 「あとで」の間は、保存や補給が断られるたびに出し直さない。
+  let quietUntil = 0;
+  const show = () => {
+    if (Date.now() < quietUntil) return;
     showNotice(() => {
       checkedAt = Date.now();
+      quietUntil = checkedAt + SCREEN_CHECK_MS;
     });
+  };
   const check = async () => {
     if (document.hidden || Date.now() - checkedAt < SCREEN_CHECK_MS) return;
     checkedAt = Date.now();

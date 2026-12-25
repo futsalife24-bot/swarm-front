@@ -34,7 +34,10 @@ body:is(
     [data-screen="battle"],
     [data-screen="loading"],
     [data-screen="stage-clear"],
-    [data-screen="choice"]
+    [data-screen="choice"],
+    [data-screen="down"],
+    [data-screen="result"],
+    [data-screen="daily-result"]
   )
   .screen-update {
   display: none;
