@@ -13,7 +13,7 @@ import {
 } from "../shared/supply-contract";
 import { createSupplyService, type SupplyError } from "./supply-service";
 import { createCloudSave } from "./cloud-save";
-import { applySupplyReceipt } from "./supply-rewards";
+import { applySupplyReceipt, missingSupply } from "./supply-rewards";
 import { getMenuReducedMotion } from "./menu-effects";
 import { resourceFrame, shortageNote } from "./resource-frame";
 import {
@@ -240,6 +240,28 @@ export function mountSupplyMenu(
     feedback("確定した補給を保存しました。");
     await reveal!.play(results);
   };
+  /**
+   * 受け取ったあとに端末の保存が消えた・クラウドの古い保存へ戻った補給を、
+   * 確定済みの同じ中身で進行へ戻す。受領IDがある進行には何もしない。
+   */
+  const restoreDelivered = async () => {
+    const lacks = () =>
+      missingSupply(loadProgress("normal") ?? getSave(), snapshot?.delivered);
+    if (!lacks().length) return "";
+    const receipts = await service.receipts();
+    if (closed) return "";
+    // 通信中に別の画面が保存した場合に備え、読み直した最新の進行へ入れる。
+    const current = loadProgress("normal") ?? getSave();
+    const missing = new Set(lacks().map((r) => r.requestId));
+    let next = current;
+    for (const receipt of receipts)
+      if (missing.has(receipt.requestId))
+        next = applySupplyReceipt(next, receipt);
+    if (next === current) return "";
+    persistProgress(next);
+    saved(next);
+    return `受け取り済みの補給${missing.size}回分を、この進行へ戻しました。`;
+  };
   const refresh = async () => {
     if (busy || closed) return;
     busy = true;
@@ -248,10 +270,14 @@ export function mountSupplyMenu(
     try {
       snapshot = await service.status();
       needsCloud = false;
+      const restored = await restoreDelivered();
       feedback(
-        snapshot.pending
-          ? "前回の確定した補給を再開できます。"
-          : "補給券を確認しました。",
+        restored +
+          (snapshot.pending
+            ? "前回の確定した補給を再開できます。"
+            : restored
+              ? ""
+              : "補給券を確認しました。"),
       );
     } catch (error) {
       needsCloud = (error as SupplyError).cloudRequired === true;
@@ -260,6 +286,13 @@ export function mountSupplyMenu(
       busy = false;
       update();
     }
+  };
+  const fail = async (error: unknown) => {
+    busy = false;
+    // 別の端末で引いた後など。画面の残高が古いので読み直してから理由を出す。
+    if ((error as SupplyError).settled) await refresh();
+    feedback((error as Error).message);
+    update();
   };
   const draw = async (count: 1 | 10) => {
     if (busy || closed) return;
@@ -273,9 +306,7 @@ export function mountSupplyMenu(
       if (!snapshot.pending) throw Error("確定結果を再確認してください");
       await present(snapshot.pending);
     } catch (error) {
-      busy = false;
-      feedback((error as Error).message);
-      update();
+      await fail(error);
     }
   };
   const recover = async () => {
@@ -297,9 +328,7 @@ export function mountSupplyMenu(
         }
       }
     } catch (error) {
-      busy = false;
-      feedback((error as Error).message);
-      update();
+      await fail(error);
     }
   };
   host

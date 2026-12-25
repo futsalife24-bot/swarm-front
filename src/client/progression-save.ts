@@ -76,6 +76,8 @@ export interface Receipt {
   buddyId?: BuddyId | null;
   powder?: number;
   powderCollected?: number;
+  /** 敗北で受け取った武装片。`powder` は敗北なら0のままにし、以前の版でも読める。 */
+  defeatPowder?: number;
   supplyEstimate?: { first: number; stars: number; front: number };
   run: string;
   stage: number;
@@ -435,6 +437,7 @@ export function validateProgress(s: ProgressSave) {
           (r.win
             ? 2 + campaignNumber(r.stage) + (r.powderCollected ?? 0)
             : 0)) ||
+      (r.defeatPowder !== undefined && (r.win || !integer(r.defeatPowder))) ||
       (r.supplyEstimate !== undefined &&
         (!r.win ||
           ![

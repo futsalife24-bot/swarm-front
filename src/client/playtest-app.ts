@@ -160,6 +160,7 @@ import { openBestiary } from "./bestiary";
 import { highestClearedStage, nextCampaignStage } from "./front-campaign";
 import { readFrontProgress } from "./front-progress";
 import { firstVictoryRoute, nextFtueStep } from "./ftue";
+import { grantDefeat } from "./defeat-result";
 import { hasFirstSupplyTen } from "../shared/supply-contract";
 import { currentCampaignUnlock } from "./unlock-wiring";
 import {
@@ -167,7 +168,7 @@ import {
   campaignMenuUnlocked,
   type BaseCardEntry,
 } from "./unlock-wiring";
-import { createSupplyService } from "./supply-service";
+import { createSupplyService, type SupplyError } from "./supply-service";
 import { loadSupplyReveal } from "./supply-presentation";
 import { ENEMY_REPORT_NAMES, enemyReportId } from "../shared/enemy-identity";
 import { developerProgress } from "./developer-mode";
@@ -180,7 +181,7 @@ import {
   checkDeveloperSession,
   returnToNormal,
 } from "./developer-access";
-import { STAGES, stageFor, mapFor, troopCount } from "../shared/stages";
+import { STAGES, stageFor, mapFor } from "../shared/stages";
 import {
   WEAPONS,
   FAMILY_NAMES,
@@ -838,8 +839,16 @@ function pause() {
 }
 function defeatChoice() {
   if (screen === "down") return;
-  discardCheckpoint();
   setScreen("down");
+  if (!SHOW_AD_UI && world?.solo && !world.defense) {
+    // 復活がないので敗北はここで決まる。この画面で閉じても報酬を失わないよう先に保存する。
+    settleDefeat(downScreen);
+    return;
+  }
+  discardCheckpoint();
+  downScreen();
+}
+function downScreen() {
   header(
     "ダウン",
     !SHOW_AD_UI && world?.solo && !world.defense
@@ -853,7 +862,10 @@ function defeatChoice() {
       : `<div class="pt-intro">${SHOW_AD_UI ? `<p>復活成功時はHP50%・2秒無敵。戦況・残弾・救急箱は維持されます。ミッション③は復活後も未達成です。</p><button id="pt-revive" ${mode === "test" && !world!.solo!.revived ? "" : "disabled"}>${mode === "test" ? "テスト広告で復活" : "広告は準備中"}</button>` : ""}<button id="pt-defeat">敗北を確定</button><p id="pt-ad-note"></p></div>`,
     false,
   );
-  bind("pt-defeat", defeat);
+  bind(
+    "pt-defeat",
+    world && save.receipts.includes(world.run) ? result : defeat,
+  );
   bind("pt-revive", () => void requestAd("revive"));
 }
 async function requestAd(benefit: "revive" | "reward") {
@@ -905,46 +917,21 @@ function defeat() {
     finishDaily(true);
     return;
   }
-  discardCheckpoint();
-  recordRaisingResult(world, {
+  settleDefeat(result);
+}
+/** 倒れた・リタイアした出撃を、画面の操作を待たずに敗北として保存する。 */
+function settleDefeat(after: () => void) {
+  const w = world!,
+    retired = w.players[0].hp > 0;
+  recordRaisingResult(w, {
     mode: "campaign",
-    outcome: world.players[0].hp > 0 ? "retire" : "defeat",
-    stage: world.solo!.stage,
-    difficulty: world.solo!.difficulty,
+    outcome: retired ? "retire" : "defeat",
+    stage: w.solo!.stage,
+    difficulty: w.solo!.difficulty,
     test: mode === "test",
   });
-  finish(world, false, "リタイア／敗北確定");
-  const s = world.solo!,
-    planned = stageFor(world).waves.reduce(
-      (n, w) => n + troopCount(w) + w.bosses.length,
-      0,
-    ),
-    kills = Math.min(planned, s.plannedKills),
-    n = grantResult(
-      save,
-      {
-        run: world.run,
-        buddyId: world.buddies?.entries.solo?.buddyId ?? null,
-        stage: s.stage,
-        difficulty: s.difficulty,
-        win: false,
-        time: world.time,
-        kills,
-        missions: [false, false, false],
-        weapons: [],
-        collected: 0,
-      },
-      () => random(world!),
-    );
-  if (n !== save) {
-    const coins = Math.floor(
-      ((victoryCoins(s.stage, s.difficulty) * kills) / Math.max(1, planned)) *
-        0.5,
-    );
-    n.coins += coins;
-    n.result!.coins = coins;
-  }
-  commit(n, result);
+  finish(w, false, "リタイア／敗北確定");
+  commit(grantDefeat(save, w, retired), after);
 }
 function victory() {
   if (!world || screen !== "battle") return;
@@ -1198,7 +1185,7 @@ function result() {
   world = null;
   header(
     r.win ? "戦果" : "敗北",
-    `<div class="pt-result"><aside><div class="pt-summary"><span>${Math.floor(r.time)}秒</span><span>${r.kills}撃破</span>${resourceFrame("coins", r.coins * (r.choice === "ad" ? 2 : 1) + r.firstCoins, "gain")}${resourceFrame("powder", r.powder ?? 0, "gain")}</div><p>${stageLabel(r.stage)} ${r.difficulty === "normal" ? "通常" : "中難易度"}</p><p>${r.missions.map((v, i) => `${i + 1}${v ? "✓" : "○"}`).join("　")}</p>${r.first ? `<p>初達成 ${r.stage === 21 ? `${resourceFrame("coins", 500, "gain")}＋武器3個` : `${resourceFrame("points", 3, "gain")}${r.stage <= 4 && r.difficulty === "normal" ? resourceFrame("materials", 1, "gain") : ""}`}</p>` : ""}<button id="pt-result-retry" class="primary">装備変更・再出撃</button></aside><section><div data-result-triage></div></section></div>`,
+    `<div class="pt-result"><aside><div class="pt-summary"><span>${Math.floor(r.time)}秒</span><span>${r.kills}撃破</span>${resourceFrame("coins", r.coins * (r.choice === "ad" ? 2 : 1) + r.firstCoins, "gain")}${resourceFrame("powder", (r.powder ?? 0) + (r.defeatPowder ?? 0), "gain")}</div><p>${stageLabel(r.stage)} ${r.difficulty === "normal" ? "通常" : "中難易度"}</p><p>${r.missions.map((v, i) => `${i + 1}${v ? "✓" : "○"}`).join("　")}</p>${r.first ? `<p>初達成 ${r.stage === 21 ? `${resourceFrame("coins", 500, "gain")}＋武器3個` : `${resourceFrame("points", 3, "gain")}${r.stage <= 4 && r.difficulty === "normal" ? resourceFrame("materials", 1, "gain") : ""}`}</p>` : ""}<button id="pt-result-retry" class="primary">装備変更・再出撃</button></aside><section><div data-result-triage></div></section></div>`,
     false,
   );
   const triage = new TriageState();
@@ -1227,46 +1214,59 @@ function result() {
     r.first &&
     r.stage === 1
   ) {
+    const offer = (ticketsAvailable: number | "cloud-required") => {
+      const route = firstVictoryRoute({
+        normalMode: mode === "normal",
+        developerMode,
+        firstVictory: r.first,
+        stage: r.stage,
+        firstBuddyChosen: save.buddies?.starterChosen === true,
+        firstSupplyDone: hasFirstSupplyTen(save.receipts),
+        ticketsAvailable,
+      });
+      if (
+        route === "none" ||
+        screen !== "result" ||
+        save.result?.run !== r.run
+      )
+        return;
+      ftueRouteToSupply = save.buddies?.starterChosen === true;
+      const primary = $("pt-result-retry");
+      primary.textContent =
+        route === "buddy" ? "最初のバディを選ぶ" : "初回補給を受け取る";
+      primary.onclick = () => {
+        if (route === "buddy") {
+          ftueRouteToSupply = true;
+          buddy();
+        } else {
+          supplyFirstTime = true;
+          supply();
+        }
+      };
+      primary.insertAdjacentHTML(
+        "afterend",
+        '<button id="pt-result-ftue-original">装備変更・再出撃</button>',
+      );
+      bind("pt-result-ftue-original", gear);
+    };
     void createSupplyService()
       .status()
-      .then((snapshot) => {
-        const route = firstVictoryRoute({
-          normalMode: mode === "normal",
-          developerMode,
-          firstVictory: r.first,
-          stage: r.stage,
-          firstBuddyChosen: save.buddies?.starterChosen === true,
-          firstSupplyDone: hasFirstSupplyTen(save.receipts),
-          ticketsAvailable: snapshot.tickets,
-        });
-        if (
-          route === "none" ||
-          screen !== "result" ||
-          save.result?.run !== r.run
-        )
-          return;
-        ftueRouteToSupply = save.buddies?.starterChosen === true;
-        const primary = $("pt-result-retry");
-        primary.textContent =
-          route === "buddy" ? "最初のバディを選ぶ" : "初回補給を受け取る";
-        primary.onclick = () => {
-          if (route === "buddy") {
-            ftueRouteToSupply = true;
-            buddy();
-          } else {
-            supplyFirstTime = true;
-            supply();
-          }
-        };
-        primary.insertAdjacentHTML(
-          "afterend",
-          '<button id="pt-result-ftue-original">装備変更・再出撃</button>',
-        );
-        bind("pt-result-ftue-original", gear);
-      })
-      .catch(() => {
-        /* Connection/cloud-save failures leave the existing main button in place. */
-      });
+      .then(
+        (snapshot) => offer(snapshot.tickets),
+        (error: SupplyError) => {
+          // クラウド保存の作成は補給の画面でできる。案内ごと消さない。
+          if (error.cloudRequired) offer("cloud-required");
+          else if (
+            screen === "result" &&
+            save.result?.run === r.run &&
+            !hasFirstSupplyTen(save.receipts)
+          )
+            $("pt-result-retry").insertAdjacentHTML(
+              "afterend",
+              `<p data-first-supply-later role="status">初回補給10連は、通信できる時に基地の「${destinationLabel("supply")}」で受け取れます。</p>`,
+            );
+        },
+      );
   }
   // 敗北は作戦キュー adv-failed の声が先に鳴るため、勝利の時だけ案内する。
   if (r.win && hasSeen(`ftue:tutorial-run:${r.run}`)) {
@@ -3819,8 +3819,22 @@ if (!developerMode && save && screen === "home") {
       };
       d.querySelector<HTMLButtonElement>("#pt-discard-battle")!.onclick =
         () => {
-          discardCheckpoint();
-          d.close();
+          // 戦闘中のリタイアと同じ扱い。進捗コインを渡してから中断保存を消す。
+          let next = save;
+          try {
+            next = grantDefeat(save, checkpoint.world, true);
+          } catch {
+            /* 記録できない古い中断保存でも、終了は必ずできるようにする。 */
+          }
+          const coins = next.coins - save.coins;
+          const closed = () => {
+            discardCheckpoint();
+            d.close();
+            if (coins)
+              message(`中断した作戦を終了しました。進捗コイン +${coins}`);
+          };
+          if (next === save) closed();
+          else commit(next, closed);
         };
     }
   } catch (error) {

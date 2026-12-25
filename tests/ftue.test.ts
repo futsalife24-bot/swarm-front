@@ -199,4 +199,13 @@ describe("firstVictoryRoute (C-6 F6)", () => {
     ])
       expect(firstVictoryRoute({ ...base, ...override })).toBe("none");
   });
+
+  it("keeps the first 10-pull route for a player without a cloud save", () => {
+    const local = { ...base, ticketsAvailable: "cloud-required" as const };
+    expect(firstVictoryRoute(local)).toBe("buddy");
+    expect(firstVictoryRoute({ ...local, firstBuddyChosen: true })).toBe(
+      "supply",
+    );
+    expect(firstVictoryRoute({ ...local, firstSupplyDone: true })).toBe("none");
+  });
 });

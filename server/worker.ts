@@ -304,12 +304,13 @@ export default {
         // `cloud/<vault ID>` = vault-bound account (vault token); a bare ID is
         // a legacy device account, which can only be used or migrated.
         const match =
-          /^\/supply\/(?:(cloud)\/)?([a-f0-9]{32})\/(initialize|status|daily|draw|ack|migrate)$/.exec(
+          /^\/supply\/(?:(cloud)\/)?([a-f0-9]{32})\/(initialize|status|receipts|daily|draw|ack|migrate)$/.exec(
             path,
           );
         if (
           !match ||
-          (req.method === "GET") !== (match[3] === "status") ||
+          (req.method === "GET") !==
+            (match[3] === "status" || match[3] === "receipts") ||
           (match[1] === "cloud" && match[3] === "migrate")
         )
           return cloudReply({ error: "見つかりません" }, 404);
