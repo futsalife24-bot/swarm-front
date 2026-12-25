@@ -97,9 +97,11 @@ import { StateDeltaSender } from "../src/shared/state-delta";
 import {
   createBuddyBattleState,
   equipBattleBuddy,
+  resetBuddyBudget,
   validBuddyEquipment,
   type BuddyEquipment,
 } from "../src/shared/buddy-combat";
+import { buddyWeaponLink } from "../src/shared/buddy-link";
 import { encodeState, prepareState } from "../src/shared/state-wire";
 import { encodeStateChunks } from "../src/shared/state-chunks";
 import {
@@ -2187,6 +2189,8 @@ export class Room extends DurableObject<Env> {
                 player,
                 member.buddy.id,
                 member.buddy.level,
+                // 連動値は通信で受け取らず、検証済みの装備から求める。
+                { link: buddyWeaponLink(player.weapons) },
               );
           }
         }
@@ -2580,7 +2584,11 @@ export class Room extends DurableObject<Env> {
     delete this.inputs[s.id];
     const w = this.saved.world;
     const p = w?.players.find((p) => p.id === s.id);
-    if (p) p.connected = false;
+    if (p) {
+      p.connected = false;
+      // 全員切断でtickが止まる場合も、復帰時に枠を残さない。
+      resetBuddyBudget(w?.buddies, p.id);
+    }
     if (![...this.sockets.values()].some((a) => a.id)) {
       this.stop();
       this.saved.paused = true;
