@@ -147,10 +147,17 @@ export class AssetDownloadStore {
       const text = await response.text();
       if (text.length > 1_000_000) invalid();
       const manifest = validateDownloadManifest(JSON.parse(text), this.base);
-      await cache.put(
-        url,
-        new Response(text, { headers: { "content-type": "application/json" } }),
-      );
+      try {
+        await cache.put(
+          url,
+          new Response(text, {
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      } catch (error) {
+        if (signal.aborted) throw error;
+        // 保存領域が満杯でも、検証済みの最新版を古い一覧で上書きしない。
+      }
       return { manifest, offline: false };
     } catch (error) {
       if (signal.aborted) throw error;

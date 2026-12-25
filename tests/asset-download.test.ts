@@ -4,6 +4,7 @@ import {
   AssetDownloadStore,
   DOWNLOAD_CACHE,
   DOWNLOAD_HASH,
+  DOWNLOAD_META_CACHE,
   assetUrl,
   selectedAssets,
   validateDownloadManifest,
@@ -260,5 +261,22 @@ describe("事前保存の範囲と整合性", () => {
     expect((await store.manifest(new AbortController().signal)).offline).toBe(
       true,
     );
+  });
+  it("最新版の一覧はメタキャッシュ書込失敗でも古い一覧へ戻さない", async () => {
+    const mem = memory();
+    const url = new URL("asset-download-manifest.json", base).href;
+    const meta = await mem.storage.open(DOWNLOAD_META_CACHE);
+    const stale = manifest([asset("assets/old.glb")]);
+    const latest = manifest([asset("assets/new.glb")]);
+    await meta.put(url, Response.json(stale));
+    meta.put = async () => {
+      throw new DOMException("quota", "QuotaExceededError");
+    };
+    const store = new AssetDownloadStore(base, mem.storage, (async () =>
+      Response.json(latest)) as typeof fetch);
+    expect(await store.manifest(new AbortController().signal)).toEqual({
+      manifest: latest,
+      offline: false,
+    });
   });
 });
