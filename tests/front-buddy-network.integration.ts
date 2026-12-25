@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { BUDDY_LINK_ENABLED } from "../src/shared/balance-config";
 import { STARTERS } from "../src/shared/defs";
 import { neutral, plannedEnemyHp } from "../src/shared/game";
@@ -11,9 +11,11 @@ class Client {
   messages: any[] = [];
   id = "";
   token = "";
-  constructor(code: string, token = "") {
+  closed?: { code: number; reason: string };
+  constructor(code: string, token = "", screen?: number) {
     this.ws = new WebSocket(`${endpoint.replace("http", "ws")}/rooms/${code}`);
-    this.ws.onopen = () => this.send({ type: "hello", token });
+    this.ws.onopen = () => this.send({ type: "hello", token, screen });
+    this.ws.onclose = ({ code, reason }) => (this.closed = { code, reason });
     this.ws.onmessage = (event) => {
       const message = JSON.parse(String(event.data));
       this.messages.push(message);
@@ -378,4 +380,65 @@ it("実Workerで旧装備パケットは選択を保持し、null解除と不正
   await c.wait(
     (m) => m.type === "error" && m.reason === "バディ装備が不正です",
   );
+});
+
+it("実Workerで新しいバディの名前を受け付け、古い画面だけに再読み込みを求める", async () => {
+  const response = await fetch(`${endpoint}/rooms`, {
+    method: "POST",
+    headers: { "X-Room-Creation-Key": localCreationKey() },
+    body: JSON.stringify({ name: "新しいバディの名前の検証", listed: false }),
+  });
+  expect(response.status).toBe(200);
+  const { code } = (await response.json()) as { code: string };
+  const equip = (id: string) => ({
+    type: "equip",
+    weapons: STARTERS.slice(0, 2),
+    buddy: { id, level: 12 },
+  });
+  const [host, mate] = [new Client(code, "", 1), new Client(code, "", 1)];
+  const old = new Client(code);
+  for (const c of [host, mate, old]) await c.wait((m) => m.type === "welcome");
+  // 7体だけの部屋では、古い画面も今までどおり居られる。
+  mate.send(equip("oriha"));
+  await old.wait((m) => m.members?.some((p: any) => p.buddy?.id === "oriha"));
+  expect(old.closed).toBeUndefined();
+
+  host.send(equip("golem"));
+  const reload = await old.wait((m) => m.type === "notice");
+  expect(reload.reason).toContain("再読み込み");
+  await vi.waitFor(() => expect(old.closed?.code).toBe(4010), 5000);
+  expect(old.messages.some((m) => m.type === "error")).toBe(false);
+  // 読み込み直した画面は、同じ人として部屋へ戻れる。
+  const back = new Client(code, old.token, 1);
+  await back.wait((m) => m.type === "welcome");
+  expect(back.id).toBe(old.id);
+  // 後から来た古い画面は、席を取る前に断る。
+  const late = new Client(code);
+  await late.wait((m) => m.type === "notice");
+  expect(late.id).toBe("");
+  back.send(equip("yosuga"));
+
+  const full = await mate.wait(
+    (m) =>
+      m.members?.length === 3 && m.members.every((p: any) => p.buddy?.level),
+  );
+  expect(full.members.map((p: any) => p.buddy.id).sort()).toEqual([
+    "golem",
+    "oriha",
+    "yosuga",
+  ]);
+  const preparation = {
+    stage: full.stage,
+    preparationGeneration: full.preparationGeneration,
+  };
+  for (const c of [host, mate, back])
+    c.send({ type: "ready", ready: true, ...preparation });
+  await host.wait((m) => m.members?.every((p: any) => p.ready));
+  host.send({ type: "start", ...preparation });
+  // 能力の無い子は同行なし。ほかの人の相棒と戦闘は止まらない。
+  const battle = await mate.wait((m) => m.world?.phase === "battle");
+  expect(Object.keys(battle.world.buddies.entries).sort()).toEqual(
+    [mate.id, back.id].sort(),
+  );
+  await mate.wait((m) => m.world?.time > battle.world.time + 0.5);
 });

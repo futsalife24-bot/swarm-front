@@ -1,4 +1,4 @@
-import { BUDDY_IDS, validBuddyProgress } from "./buddy-progression";
+import { KNOWN_BUDDY_IDS, validBuddyProgress } from "./buddy-progression";
 import { preservesGearLedger } from "./gear-ledger";
 
 /** Reject older-client overwrites which strip the additive growth fields. */
@@ -13,7 +13,7 @@ export function preservesGrowthSave(
     if (!validBuddyProgress(a) || !validBuddyProgress(b)) return false;
     if (a.starterChosen && !b.starterChosen) return false;
     if (
-      BUDDY_IDS.some((id) => {
+      KNOWN_BUDDY_IDS.some((id) => {
         const old = a.owned[id],
           current = b.owned[id];
         return (

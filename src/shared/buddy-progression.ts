@@ -9,7 +9,51 @@ export const BUDDY_IDS = [
   "shizuku",
   "tsugiho",
 ] as const;
+/** 戦闘・招集・補給の抽選に出せるバディ。 */
 export type BuddyId = (typeof BUDDY_IDS)[number];
+/**
+ * 入れ替えで加わる34体の名前。保存・補給・協力の部屋で読めるだけで、まだ戦闘にも抽選にも出ない。
+ * 一度でも配った名前は、保存を読むために残す（変更・削除しない）。表示名は別に持つ。
+ */
+export const NEXT_BUDDY_IDS = [
+  "dragon",
+  "gujira",
+  "kawazumo",
+  "centaur",
+  "golem",
+  "dino",
+  "durahan",
+  "metalner",
+  "arc",
+  "yggdrasil",
+  "mocchi",
+  "pixie",
+  "kijin",
+  "zan",
+  "liger",
+  "ham",
+  "nyaa",
+  "plant",
+  "arrowhead",
+  "undine",
+  "illumine",
+  "ghost",
+  "gali",
+  "henger",
+  "joker",
+  "shinryu",
+  "hinotori",
+  "kyubi",
+  "worm",
+  "gel",
+  "naga",
+  "nendoro",
+  "monolith",
+  "suezo",
+] as const;
+export const KNOWN_BUDDY_IDS = [...BUDDY_IDS, ...NEXT_BUDDY_IDS] as const;
+/** 保存や通信に現れてよい名前。戦闘に出せるとは限らない。 */
+export type KnownBuddyId = (typeof KNOWN_BUDDY_IDS)[number];
 /** 初期調整値。攻撃成長は最大19.5%。支援量・時間には適用しない。 */
 export const BUDDY_LEVEL_CAPS = [10, 20, 30, 40] as const;
 export const BUDDY_BREAKTHROUGH_COSTS = [3, 6, 10] as const;
@@ -29,7 +73,7 @@ export interface BuddyGrowth {
 }
 export interface BuddyDrawReceipt {
   requestId: string;
-  buddyId: BuddyId;
+  buddyId: KnownBuddyId;
   duplicate: boolean;
   guaranteed: boolean;
 }
@@ -44,9 +88,10 @@ export interface BuddyCare {
 }
 export interface BuddyProgress {
   version: 1;
-  owned: Partial<Record<BuddyId, BuddyGrowth>>;
-  care?: Record<BuddyId, BuddyCare>;
-  selected: BuddyId | null;
+  owned: Partial<Record<KnownBuddyId, BuddyGrowth>>;
+  /** 記録がある個体のキーだけを持つ。 */
+  care?: Partial<Record<KnownBuddyId, BuddyCare>>;
+  selected: KnownBuddyId | null;
   starterChosen: boolean;
   tickets: number;
   fragments: number;
@@ -60,6 +105,11 @@ const integer = (v: unknown, max: number): v is number =>
   Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= max;
 export const isBuddyId = (v: unknown): v is BuddyId =>
   typeof v === "string" && BUDDY_IDS.includes(v as BuddyId);
+export const isKnownBuddyId = (v: unknown): v is KnownBuddyId =>
+  typeof v === "string" && KNOWN_BUDDY_IDS.includes(v as KnownBuddyId);
+/** 新しいバディの名前を含むか。古い画面へ渡してよいかをサーバーが決めるのに使う。 */
+export const namesNextBuddy = (ids: Iterable<unknown>) =>
+  [...ids].some((id) => isKnownBuddyId(id) && !isBuddyId(id));
 const key = (v: unknown): v is string =>
   typeof v === "string" && /^[a-zA-Z0-9:_-]{1,120}$/.test(v);
 export const buddyXpForLevel = (level: number) => {
@@ -103,7 +153,7 @@ export function validBuddyProgress(value: unknown): value is BuddyProgress {
     !p.owned ||
     typeof p.owned !== "object" ||
     Array.isArray(p.owned) ||
-    Object.keys(p.owned).some((id) => !isBuddyId(id)) ||
+    Object.keys(p.owned).some((id) => !isKnownBuddyId(id)) ||
     typeof p.starterChosen !== "boolean" ||
     !integer(p.tickets, MAX_CURRENCY) ||
     !integer(p.fragments, MAX_CURRENCY) ||
@@ -123,14 +173,17 @@ export function validBuddyProgress(value: unknown): value is BuddyProgress {
       (r) =>
         r &&
         key(r.requestId) &&
-        isBuddyId(r.buddyId) &&
+        isKnownBuddyId(r.buddyId) &&
         typeof r.duplicate === "boolean" &&
         typeof r.guaranteed === "boolean",
     ) ||
     new Set(p.draws.map((r) => r.requestId)).size !== p.draws.length
   )
     return false;
-  if (p.selected !== null && (!isBuddyId(p.selected) || !p.owned[p.selected]))
+  if (
+    p.selected !== null &&
+    (!isKnownBuddyId(p.selected) || !p.owned[p.selected])
+  )
     return false;
   const owned = Object.values(p.owned);
   if (
@@ -173,6 +226,13 @@ export function equipBuddy(progress: BuddyProgress, id: BuddyId | null) {
     throw Error("未所持のバディです");
   p.selected = id;
   return p;
+}
+/** 出撃に連れていく相棒。この版で戦えない子を選んだ保存は、同行なしとして扱う。 */
+export function battleBuddy(progress: BuddyProgress | undefined) {
+  const id = progress?.selected;
+  if (!isBuddyId(id)) return null;
+  const growth = progress!.owned[id];
+  return growth ? { id, level: buddyLevel(growth) } : null;
 }
 /** 全所持中の保証カウントは未決のため、製品の呼出元で明示選択が必要。 */
 export function drawBuddy(
@@ -229,7 +289,7 @@ export interface BuddyRunReward {
   stage: number;
   win: boolean;
   /** 作戦開始時に固定した同行者。終了時の画面選択を使わない。 */
-  buddyId: BuddyId | null;
+  buddyId: KnownBuddyId | null;
   /** 反復クリアの重み。通常1で3クリア1枚。難度別調整は呼出側の設定。 */
   repeatUnits: number;
 }
@@ -245,7 +305,7 @@ export function settleBuddyRun(
     typeof reward.win !== "boolean" ||
     !integer(reward.repeatUnits, BUDDY_RECRUIT_RULES.repeatUnitsPerTicket) ||
     (reward.buddyId !== null &&
-      (!isBuddyId(reward.buddyId) || !progress.owned[reward.buddyId]))
+      (!isKnownBuddyId(reward.buddyId) || !progress.owned[reward.buddyId]))
   )
     throw Error("バディ戦果が不正です");
   if (progress.runs.includes(reward.run)) return progress;
