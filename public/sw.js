@@ -116,6 +116,7 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       const index = await fetch(appUrl, { cache: "no-cache" });
+      if (!index.ok) throw new Error(`Game shell HTTP ${index.status}`);
       await cache.put(appUrl, index.clone());
       const html = await index.text();
       const assets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]

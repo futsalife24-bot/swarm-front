@@ -19,9 +19,9 @@
 
 ## 2026-12-25　サーバー障害時に保存済みゲーム入口を開く（PR #609、未マージ・未公開）
 
-- 起点main `ea707806`。Service Workerがゲーム入口へのHTTP 503を受けると、端末に保存済みの入口があっても503を返した。追加した回帰テストは修正前に失敗した。
-- [PR #609](https://github.com/futsalife24-bot/swarm-front/pull/609) で、HTTP 5xx時だけ保存済み画面へ切り替える。保存版がなければ元のHTTP応答を返し、403などアクセス拒否も維持する。作業場所は `D:/bibi-bridge/work/sf-pr-20261224/quality-sw`、ブランチは `codex/sw-navigation-fallback-20261225`。
-- 関連2ファイル5件、型、ビルド、整形・差分検査が成功。ローカルChromeの実Service Workerでサーバー503後の再読込がHTTP 200・保存済み画面となり、既存のオフライン旧版・オンライン新版切替も成功。ビルド済み `dist/sw.js` と修正元のSHA-256が一致した。
+- 起点main `ea707806`。Service Workerがゲーム入口へのHTTP 503を受けると、端末に保存済みの入口があっても503を返した。さらに更新版のinstall中に入口取得が503でも同じCACHEへ書き込み、旧版の正常な入口を上書きした。ローカルChromeで更新前200→更新後503→オフライン再読込503を再現した。
+- [PR #609](https://github.com/futsalife24-bot/swarm-front/pull/609) で、ナビゲーションのHTTP 5xx時だけ保存済み画面へ切り替え、installでは入口が正常な応答でなければ更新を止める。保存版がなければ元の5xxを返し、403などアクセス拒否も維持する。作業場所は `D:/bibi-bridge/work/sf-pr-20261224/quality-sw`、ブランチは `codex/sw-navigation-fallback-20261225`。
+- 関連3ファイル6件、型、ビルド、整形・差分検査が成功。ローカルChromeの実Service Workerで、障害時の再読込は保存済み画面を表示し、失敗した更新後も正常な旧入口200を保持してオフライン再読込できた。既存のオフライン旧版・オンライン新版切替も成功。
 - 実運用の障害とスマホ実機は未確認。マージ・公開は行わない。詳細は `D:/bibi-bridge/work/sf-pr-20261224/quality-sw-20261225.md`。
 
 ## 2026-12-24　バディ段階0（記録だけ）PR準備・main未反映
