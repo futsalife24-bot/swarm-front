@@ -14,8 +14,14 @@ import {
   buddyMoveMultiplier,
   buddyEvadeCooldownMultiplier,
   buddyTauntTarget,
+  creditAllyHeal,
+  creditOwnerDamage,
+  openMedicPool,
+  resetBuddyBudget,
   type BuddyBattleState,
 } from "./buddy-combat";
+import { BUDDY_LINK_ENABLED } from "./balance-config";
+import { activeEnemyHpScaling } from "./enemy-hp-scaling";
 import { buddyFollowTarget } from "./buddy-follow";
 import { buddyLevel, type BuddyId } from "./buddy-progression";
 import type { Block } from "./map-blocks";
@@ -1164,6 +1170,8 @@ export function start(w: World) {
   w.scale = 1 + 0.75 * (w.players.length - 1);
   w.wave = 1;
   w.waveAt = 0;
+  if (BUDDY_LINK_ENABLED && w.buddies && !w.solo)
+    openMedicPool(w.buddies, plannedEnemyHp(w));
   if (!w.defense && !w.rebuild && !w.front && !w.anomalyTest) beginWave(w);
 }
 export function random(w: World) {
@@ -1444,6 +1452,33 @@ export function enemySpawnHeight(
   );
 }
 
+function enemyMaxHp(w: World, kind: Enemy["kind"], size: number) {
+  return (
+    ENEMIES[kind].hp *
+    w.scale *
+    stageFor(w).hp *
+    size *
+    activeEnemyHpScaling(w)
+  );
+}
+/** 協力作戦で出現予定の敵全員の最大体力。ボスの増援は含めない。 */
+export function plannedEnemyHp(w: World) {
+  let slot = 0,
+    total = 0;
+  for (const wave of stageFor(w).waves) {
+    for (const form of wave.bosses) {
+      const kind = form === "harrow" ? "harrow" : "boss";
+      total +=
+        enemyMaxHp(w, kind, spawnSize(kind, form === "worm", slot++)) /
+        Math.sqrt(wave.bosses.length);
+    }
+    for (let i = 0; i < troopCount(wave); i++) {
+      const kind = troopAt(wave, i);
+      total += enemyMaxHp(w, kind, spawnSize(kind, false, slot++));
+    }
+  }
+  return total;
+}
 export function spawn(
   w: World,
   kind: Enemy["kind"],
@@ -1496,7 +1531,7 @@ export function spawn(
     ex = point.x;
     ez = point.z;
   }
-  const hp = ENEMIES[kind].hp * w.scale * stageFor(w).hp * size;
+  const hp = enemyMaxHp(w, kind, size);
   const enemy: Enemy = {
     id: ++w.serial,
     size,
@@ -1624,6 +1659,7 @@ export function hurtPlayer(
   p.safe = 0;
   if (!p.hp) {
     p.down = 25;
+    resetBuddyBudget(w.buddies, p.id);
     event(w, { type: "down", x: p.x, z: p.z, y: (p.y ?? 0) + 1 });
   }
 }
@@ -1690,6 +1726,14 @@ export function enemySlowFactor(w: World, e: Enemy) {
     ? factor!
     : 1;
 }
+/** 攻撃の由来が相棒であることを示す。無ければ owner 本人の攻撃。 */
+export interface BuddyHit {
+  /** 上乗せ前の1発。 */
+  base: number;
+  /** hurtEnemy が書く。素の1発を超えて実際に減らした体力。 */
+  excess: number;
+}
+/** 実際に減った敵体力を返す（倒しすぎた分は含めない）。 */
 export function hurtEnemy(
   w: World,
   e: Enemy,
@@ -1699,19 +1743,23 @@ export function hurtEnemy(
   weapon?: Event["weapon"],
   attribution?: RebuildAttribution,
   visual?: FrontShotVisual,
-) {
-  if (e.hp <= 0) return;
+  buddyHit?: BuddyHit,
+): number {
+  if (e.hp <= 0) return 0;
+  const hpBefore = e.hp,
+    requested = damage;
   if (w.defense && (w.front || owner === w.players[0]?.id))
     e.defenseAggroUntil = w.time + 4;
   e.active = true;
   // 全ての武器・爆風・副次効果がここを通る。軽減と硬化の加算は bastion.ts。
   if (e.bastion) damage = bastionDamage(w, e, damage);
   if (w.time < (e.weakUntil ?? 0)) damage *= ENEMY_WEAK_MULTIPLIER;
+  const applied = damage;
   let impact = { x: e.x, y: eye(e), z: e.z };
   if (e.segments) {
     initWorm(e);
     const node = wormNodes(e)[part];
-    if (!node || !node.partHp || node.partHp <= 0) return;
+    if (!node || !node.partHp || node.partHp <= 0) return 0;
     damage = Math.min(damage, node.partHp);
     if (part === 0 && damage >= node.partHp) queueFoundrySpawn(w, e);
     node.partHp -= damage;
@@ -1730,6 +1778,13 @@ export function hurtEnemy(
     }
     e.hp = wormNodes(e).reduce((sum, n) => sum + Math.max(0, n.partHp ?? 0), 0);
   } else e.hp -= damage;
+  const dealt = Math.max(0, Math.min(damage, hpBefore));
+  if (buddyHit)
+    buddyHit.excess =
+      requested > 0
+        ? Math.max(0, dealt - (buddyHit.base * applied) / requested)
+        : 0;
+  else if (w.buddies) creditOwnerDamage(w, owner, dealt);
   staggerHarrow(w, e, damage);
   if (damage > 0) noteSupportRewardAction(w, owner);
   e.hurt = 0.15;
@@ -1790,6 +1845,7 @@ export function hurtEnemy(
         });
       }
   }
+  return dealt;
 }
 export function finish(w: World, win: boolean, reason = "") {
   if (w.phase !== "battle") return;
@@ -2043,8 +2099,11 @@ function healShot(
     });
   }
   for (const [a, amount] of restored) {
-    if (amount > 0) noteSupportRewardAction(w, p.id);
-    if (amount > 0) raisingAssist(w, p.id);
+    if (amount > 0) {
+      noteSupportRewardAction(w, p.id);
+      creditAllyHeal(w, p.id, amount, cap);
+      raisingAssist(w, p.id);
+    }
     event(w, {
       type: "heal",
       amount: Math.round(amount),

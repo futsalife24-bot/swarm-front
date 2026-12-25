@@ -12,6 +12,7 @@ import {
   createBuddyBattleState,
   equipBattleBuddy,
 } from "../shared/buddy-combat";
+import { buddyWeaponLink } from "../shared/buddy-link";
 import { BUDDY_IDS, buddyLevel } from "../shared/buddy-progression";
 import { getAdvanceBuddyView } from "./buddy-presentation";
 import {
@@ -346,6 +347,7 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
       actor,
       selectedBuddy,
       buddyLevel(save.buddies.owned[selectedBuddy]!),
+      { link: buddyWeaponLink(actor.weapons) },
     );
   }
   if (daily) initDailyDefense(world, daily.day);
