@@ -222,7 +222,10 @@ export class StructureMotionController {
       // VOLLEY uses 1.2s after melee and 2.7s after its three-round shot.
       const releaseCooldown = this.kind === "ant" ? 1.2 : spec.cooldown;
       const fired =
-        !(this.kind === "boss" && (s.clip === "Leap" || s.clip === "Barrage")) &&
+        !(
+          this.kind === "boss" &&
+          (s.clip === "Leap" || s.clip === "Barrage")
+        ) &&
         e.wind <= 0 &&
         e.cool > releaseCooldown - 0.35 &&
         ((s.wind > 0 && e.cool > s.cool) || e.cool > s.cool + 0.4);
@@ -282,7 +285,7 @@ export class StructureMotion {
   private blocks?: Block[];
   batch?: HoundMotionBatch;
   readonly controller: StructureMotionController;
-  readonly loading: Promise<void>;
+  private loading?: Promise<void>;
   error = "";
   enabled = true;
   private matrix = new T.Matrix4();
@@ -299,24 +302,35 @@ export class StructureMotion {
   private readonly alive = new Set<number>();
   private readonly position = new T.Vector3();
   constructor(
-    scene: T.Scene,
-    capacity: number,
+    private readonly scene: T.Scene,
+    private readonly capacity: number,
     readonly kind: StructureVisualKind,
   ) {
     this.controller = new StructureMotionController(kind);
     this.lodDistance = ENEMY_LOD_DISTANCE[STRUCTURE_ASSETS[kind]];
-    this.loading = loadEnemyMotion(STRUCTURE_ASSETS[kind])
+  }
+  load() {
+    if (this.loading) return this.loading;
+    const name = STRUCTURE_ASSETS[this.kind];
+    this.error = "";
+    this.loading = loadEnemyMotion(name)
       .then((asset) => {
-        this.batch = new HoundMotionBatch(asset, capacity);
-        if (kind === "crawler") this.pleat = new PleatProcedural(this.batch);
-        this.batch.group.name =
-          STRUCTURE_ASSETS[kind].toUpperCase() + "_PRODUCTION";
-        scene.add(this.batch.group);
+        const batch = new HoundMotionBatch(asset, this.capacity);
+        if (this.kind === "crawler") this.pleat = new PleatProcedural(batch);
+        batch.group.name = name.toUpperCase() + "_PRODUCTION";
+        this.scene.add(batch.group);
+        this.batch = batch;
       })
-      .catch((e) => {
-        this.error = String(e);
-        console.warn("Enemy asset unavailable; using fallback", kind, e);
+      .catch((error) => {
+        this.loading = undefined;
+        this.error = String(error);
+        console.warn(
+          "Enemy asset unavailable; using fallback",
+          this.kind,
+          error,
+        );
       });
+    return this.loading;
   }
   /** Renderer-placed PLEAT contacts of one instance (review page, diagnostics). */
   pleatContacts(id: number) {
@@ -382,6 +396,8 @@ export class StructureMotion {
   }
   sync(source: T.InstancedMesh, inputs: readonly StructureInput[], dt: number) {
     const b = this.batch;
+    // Dynamic spawns and previews may have no prior battle preparation.
+    if (!b && this.enabled && inputs.length && !this.error) void this.load();
     this.pleat?.beginFrame();
     if (!b || !this.enabled) {
       source.visible = true;

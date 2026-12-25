@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -20,6 +20,7 @@ import {
   HoundMotionBatch,
   type HoundMotionAsset,
 } from "../src/client/hound-motion";
+import * as enemyMotion from "../src/client/hound-motion";
 import { StructureMotion } from "../src/client/structure-motion";
 
 const TARGETS = Object.keys(ENEMY_LOD_DISTANCE) as EnemyMotionName[];
@@ -232,6 +233,38 @@ describe("近/遠の振り分け", () => {
         new T.Vector3().setFromMatrixPosition(batch.matrixAt(slot, matrix)).x,
       ).toBeCloseTo(slot + 1);
     batch.dispose();
+  });
+
+  it("途中出現までモデルを読み込まず、読込中は簡易形状を描く", async () => {
+    const load = vi
+      .spyOn(enemyMotion, "loadEnemyMotion")
+      .mockResolvedValue(asset);
+    const motion = new StructureMotion(new T.Scene(), 1, "ant");
+    const source = new T.InstancedMesh(
+      new T.BoxGeometry(),
+      new T.MeshBasicMaterial(),
+      1,
+    );
+    const inputs = [
+      { id: 1, slot: 0, moving: false, wind: 0, cool: 0, distance: 0 },
+    ];
+    try {
+      motion.sync(source, [], 0);
+      expect(load).not.toHaveBeenCalled();
+      motion.sync(source, inputs, 0);
+      expect(source.visible).toBe(true);
+      const pending = motion.load();
+      expect(motion.load()).toBe(pending);
+      expect(load).toHaveBeenCalledExactlyOnceWith("hound");
+      await pending;
+      motion.sync(source, inputs, 0);
+      expect(source.visible).toBe(false);
+    } finally {
+      load.mockRestore();
+      motion.batch?.dispose();
+      source.geometry.dispose();
+      source.material.dispose();
+    }
   });
 
   it("距離・往復防止・少数時の抑止・無効化をカメラ位置から判定する", () => {

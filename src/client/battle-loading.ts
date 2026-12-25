@@ -1,6 +1,6 @@
 import type { Renderer } from "./render";
-import type { World } from "../shared/game";
-import { mapFor, stageFor } from "../shared/stages";
+import type { Enemy, World } from "../shared/game";
+import { mapFor, stageFor, type TroopKind } from "../shared/stages";
 import { VIEW_MAPS } from "./map-assets";
 import { loadStandardTrooper } from "./standard-trooper";
 import { loadProgressionWeapons } from "./progression-weapons";
@@ -76,9 +76,48 @@ export async function prepareBattle(
   await nextPreparationFrame();
   check();
   report(5);
+  const stageWaves = stageFor(world).waves;
+  const waves =
+    world.front || world.rebuild || world.anomalyTest
+      ? []
+      : world.defense
+        ? stageWaves.slice(0, 1)
+        : stageWaves;
+  const plannedKinds = new Set<Enemy["kind"]>();
+  for (const wave of waves) {
+    for (const kind of Object.keys(wave.troops) as TroopKind[])
+      if (wave.troops[kind]) plannedKinds.add(kind);
+    if (world.defense) continue;
+    for (const form of wave.bosses) {
+      // Segmented worms use their separate renderer.
+      if (form !== "worm")
+        plannedKinds.add(form === "harrow" ? "harrow" : "boss");
+    }
+  }
+  if (world.defense && !plannedKinds.size) plannedKinds.add("crawler");
+  const additionalKinds = new Set(
+    world.enemies.filter((enemy) => !enemy.segments).map((enemy) => enemy.kind),
+  );
+  // Timed FRONT/rebuild spawns do not come from the campaign wave plan.
+  if (world.front || world.rebuild)
+    for (const kind of ["crawler", "spitter", "hornet", "boss"] as const)
+      additionalKinds.add(kind);
+  if (world.anomalyTest)
+    for (const kind of [...view.structures.keys(), "bastion" as const]) {
+      const setting = world.anomalyTest.enemies[kind];
+      if ((setting.pendingCount ?? setting.count) > 0)
+        additionalKinds.add(kind);
+    }
+  const structures = [...view.structures].filter(
+    ([kind]) => plannedKinds.has(kind) || additionalKinds.has(kind),
+  );
   const prepareBastion =
     (world.front?.growthVersion === 3 && !world.defense) ||
-    stageFor(world).waves.some((wave) => wave.troops.bastion);
+    plannedKinds.has("bastion") ||
+    additionalKinds.has("bastion");
+  const enemyModels = Promise.all(
+    structures.map(([, motion]) => motion.load()),
+  );
   await wait(
     Promise.all([
       loadStandardTrooper(),
@@ -90,16 +129,9 @@ export async function prepareBattle(
   );
   pending = "敵の素材";
   report(35);
-  await wait(Promise.all([...view.structures.values()].map((s) => s.loading)));
-  for (const wave of stageFor(world).waves) {
-    for (const kind of [
-      ...Object.keys(wave.troops),
-      ...(wave.bosses.length ? ["boss"] : []),
-    ]) {
-      const error = view.structures.get(kind as "crawler")?.error;
-      if (error) throw new Error(error);
-    }
-  }
+  await wait(enemyModels);
+  for (const [kind, motion] of structures)
+    if (plannedKinds.has(kind) && motion.error) throw new Error(motion.error);
   pending = "マップ・兵士";
   if (
     world.buddies &&
@@ -192,8 +224,8 @@ export async function prepareBattle(
   // then wait for its GPU fence without blocking the browser with gl.finish().
   // World, animation state, transforms and the normal viewport stay unchanged.
   const roots = [
-    ...[...view.structures.values()].flatMap((s) =>
-      s.batch ? [s.batch.group] : [],
+    ...structures.flatMap(([, motion]) =>
+      motion.batch ? [motion.batch.group] : [],
     ),
     ...view.spawnEffects.preparationRoots,
     ...(prepareBastion ? view.bastion.preparationRoots : []),
