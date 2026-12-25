@@ -13,6 +13,7 @@ import {
 } from "../shared/supply-contract";
 import { createSupplyService, type SupplyError } from "./supply-service";
 import {
+  cloudHasNewer,
   cloudLinkUnsettled,
   createCloudSave,
   transferCode,
@@ -254,8 +255,11 @@ export function mountSupplyMenu(
     if (!lacks().length) return "";
     // 食い違いの間は、別の人の保管庫につながっていることもある。その補給は入れない。
     // 問い合わせ中に別のタブが別の保存を復元した時も、下で同じように止める。
-    if (cloudLinkUnsettled())
+    if (!code || cloudLinkUnsettled())
       return "クラウド保存の食い違いを解決すると、受け取り済みの補給を確認できます。";
+    // 遅れている端末へ先に入れると、端末とクラウドのどちらにも寄せられなくなる。
+    if (await cloudHasNewer(code))
+      return "クラウドに新しい保存があります。設定の「保存を比較」で確認すると、受け取り済みの補給がそろいます。";
     const receipts = await service.receipts();
     if (closed || cloudLinkUnsettled() || transferCode() !== code) return "";
     // 通信中に別の画面が保存した場合に備え、読み直した最新の進行へ入れる。

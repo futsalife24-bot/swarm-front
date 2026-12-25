@@ -78,6 +78,10 @@ export function supplyWorld(
   const request = (async (url: string, init: RequestInit = {}) => {
     requests++;
     const req = new Request(new URL(url, "https://game.example"), init);
+    const cloud = /^\/api\/cloud\/([a-f0-9]{32})\/save$/.exec(
+      new URL(req.url).pathname,
+    );
+    if (cloud) return playerVault(req, store("cloud/" + cloud[1]), false, now);
     const match =
       /^\/api\/supply\/(?:(cloud)\/)?([a-f0-9]{32})\/([a-z]+)$/.exec(
         new URL(req.url).pathname,
