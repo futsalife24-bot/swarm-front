@@ -3,16 +3,20 @@
 // 待機は「落ち着いた姿勢 → 癖 → 落ち着いた姿勢」の区切り（userData.marks）を持ち、
 // 1回の立ち止まりで癖を1つ見せ、次に止まった時は次の癖を見せる。
 
-// 止まりきる少し前から待機へ移り始める（減速の残り具合）。
-const SETTLE_RAMP = 0.5;
+// settle は待機へ移り始める時期（減速の残り具合。1なら減速と同時、0.5なら半ば）。
+// どちらも、止まりきる頃に待機へ移り終わる長さにしてある。
+export const BUDDY_IDLE_BLEND = {
+  walk: { fade: 0.35, settle: 0.5 },
+  float: { fade: 0.5, settle: 0.95 },
+};
 
 /** 徘徊の状態から、いま待機を見せる場面かどうかを決める。 */
-export function buddyStanding(wander) {
-  return wander.pause > 0 || (wander.braking && wander.ramp < SETTLE_RAMP);
+export function buddyStanding(wander, settle = BUDDY_IDLE_BLEND.walk.settle) {
+  return wander.pause > 0 || (wander.braking && wander.ramp < settle);
 }
 
 /** 移動の動きに待機を重ねる。作った直後は待機の最初の姿勢。 */
-export function createBuddyIdle(mixer, moveAction, idleClip, { fade = 0.35 } = {}) {
+export function createBuddyIdle(mixer, moveAction, idleClip, { fade = BUDDY_IDLE_BLEND.walk.fade } = {}) {
   const idleAction = mixer.clipAction(idleClip);
   const marks = idleClip.userData?.marks ?? [0];
   const state = { blend: 1, weight: 1, habit: 0, shown: 0 };
@@ -29,9 +33,9 @@ export function createBuddyIdle(mixer, moveAction, idleClip, { fade = 0.35 } = {
   return {
     state,
     action: idleAction,
-    /** いまの癖を最後まで見せる立ち止まりの長さ（秒）。 */
+    /** いまの癖を見せ終えて、次の区切りで歩き出すまでの残り（秒）。 */
     get pause() {
-      return length(state.habit);
+      return Math.max(0.1, length(state.habit) - state.shown);
     },
     /**
      * 切り替えの途中だけ体を持ち上げる量（モデル単位）。脚の曲がり具合が違う2つの姿勢を
@@ -55,8 +59,10 @@ export function createBuddyIdle(mixer, moveAction, idleClip, { fade = 0.35 } = {
       }
       if (standing) state.shown += dt;
       // 見せ終わった癖だけ次へ進める。短く途切れた時は、次に同じ癖をやり直す。
-      if (!standing && before > 0 && state.blend === 0 && state.shown > length(state.habit) * 0.7)
-        state.habit = (state.habit + 1) % marks.length;
+      if (!standing && before > 0 && state.blend === 0) {
+        if (state.shown > length(state.habit) * 0.7) state.habit = (state.habit + 1) % marks.length;
+        state.shown = 0;
+      }
       apply();
       return state.weight;
     },

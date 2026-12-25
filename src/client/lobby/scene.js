@@ -16,7 +16,7 @@ import {
   stepBuddyId,
   stepBuddyWander,
 } from "./buddyCast.js";
-import { buddyStanding, createBuddyIdle } from "./buddyIdle.js";
+import { BUDDY_IDLE_BLEND, buddyStanding, createBuddyIdle } from "./buddyIdle.js";
 const stage = document.querySelector("#stage");
 
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1754,9 +1754,9 @@ function initScene3D() {
     loadCast(gltfLoader, "assets/lobby-buddy-idle/" + buddy.idle)
       .then(function (gltf) {
         if (units[1] !== unit) return;
-        unit.buddyIdle = createBuddyIdle(unit.mixer, moveAction, gltf.animations[0], {
-          fade: buddy.genre === "float" ? 0.7 : 0.35,
-        });
+        var blend = BUDDY_IDLE_BLEND[buddy.genre];
+        unit.buddyIdle = createBuddyIdle(unit.mixer, moveAction, gltf.animations[0], blend);
+        unit.buddySettle = blend.settle;
         // 動きを減らす設定では、待機の最初の姿勢で静止させる。
         if (!reduced) unit.buddyIdle.startMoving();
       })
@@ -1772,7 +1772,7 @@ function initScene3D() {
       pause: u.buddyIdle ? u.buddyIdle.pause : undefined,
     });
     if (u.buddyIdle && dt > 0) {
-      u.buddyIdle.step(dt, buddyStanding(buddyWander));
+      u.buddyIdle.step(dt, buddyStanding(buddyWander, u.buddySettle));
       u.group.position.y = buddyState.baseY + u.buddyIdle.lift * u.group.scale.y;
     }
     unitPos[1].x = buddyWander.x;

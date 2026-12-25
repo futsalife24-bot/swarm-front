@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUDDY_CAST } from "../../src/client/lobby/buddyCast.js";
 import { bake, loadModel, toIdleGlb } from "./rig.mjs";
-import { crossfadeLow } from "./measure.mjs";
+import { crossfadeLow, lowestMeter } from "./measure.mjs";
 import { IDLES } from "./motions.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -29,7 +29,8 @@ for (const [id, idle] of Object.entries(IDLES)) {
   if (buddy.genre !== "float") {
     const move = gltf.animations.find((clip) => clip.name === buddy.clip);
     const model = await loadModel(path.join(root, "public/assets/lobby-buddy", buddy.file));
-    const low = crossfadeLow(model.scene, move, (await loadModel(file)).animations[0], buddy.genre);
+    const low = crossfadeLow(model.scene, move, (await loadModel(file)).animations[0],
+      buddy.genre, lowestMeter(model.scene, buddy.height));
     if (low < -0.005 * buddy.height)
       glb = write({ marks: idle.marks, lift: +(-low / 2).toFixed(4) });
   }

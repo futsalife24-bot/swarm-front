@@ -235,7 +235,7 @@ export class Rig {
   solve() {
     this.root.updateMatrixWorld(true);
     this.miss = 0;
-    for (const [upperName, lowerName, footName] of this.spec.legs ?? []) {
+    for (const [upperName, lowerName, footName, hinge] of this.spec.legs ?? []) {
       const upper = this.get(upperName);
       const lower = this.get(lowerName);
       const foot = this.get(footName);
@@ -264,9 +264,13 @@ export class Rig {
       let axis = u.clone().cross(v);
       if (axis.length() < 1e-4 * a * b) axis = new THREE.Vector3(1, 0, 0);
       axis.normalize();
-      const now = u.angleTo(v);
-      const want = Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - d * d) / (2 * a * b))));
-      this.turn(lower, new THREE.Quaternion().setFromAxisAngle(axis, want - now));
+      if (hinge) {
+        this.flexForward(upperName, lower, A, K, C, d);
+      } else {
+        const now = u.angleTo(v);
+        const want = Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - d * d) / (2 * a * b))));
+        this.turn(lower, new THREE.Quaternion().setFromAxisAngle(axis, want - now));
+      }
       const C2 = endLocal.clone().applyMatrix4(lower.matrixWorld);
       this.turn(upper, new THREE.Quaternion().setFromUnitVectors(
         C2.sub(A).normalize(), goal.clone().sub(A).normalize()));
@@ -306,6 +310,31 @@ export class Rig {
       goal.decompose(n.position, n.quaternion, n.scale);
       n.updateMatrixWorld(true);
     }
+  }
+  /**
+   * 膝を必ず前へ曲げる。ほぼ真っすぐな脚は、素の姿勢から曲がる向きを決めると横へ開くため、
+   * 左右の軸のまわりだけで曲げ、付け根から足までの距離が d になる角度を探す。
+   */
+  flexForward(upperName, lower, A, K, C, d) {
+    const now = new THREE.Quaternion();
+    this.get(upperName).getWorldQuaternion(now);
+    const base = new THREE.Quaternion();
+    this.world.get(upperName).decompose(new THREE.Vector3(), base, new THREE.Vector3());
+    const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(now.multiply(base.invert()));
+    const q = new THREE.Quaternion();
+    const reach = (angle) =>
+      C.clone().sub(K).applyQuaternion(q.setFromAxisAngle(axis, angle)).add(K).distanceTo(A);
+    let low = 0;
+    for (let angle = -30; angle <= 30; angle++)
+      if (reach(angle * DEG) > reach(low * DEG)) low = angle;
+    low *= DEG;
+    let high = low + 120 * DEG;
+    for (let i = 0; i < 40; i++) {
+      const middle = (low + high) / 2;
+      if (reach(middle) > d) low = middle;
+      else high = middle;
+    }
+    this.turn(lower, new THREE.Quaternion().setFromAxisAngle(axis, (low + high) / 2));
   }
   turn(node, worldDelta) {
     const p = new THREE.Quaternion();

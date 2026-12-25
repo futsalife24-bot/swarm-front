@@ -7,6 +7,8 @@ import { BUDDY_CAST, createBuddyWander, stepBuddyWander } from "../src/client/lo
 // @ts-expect-error 待機の切り替えは素のJSモジュール
 import { buddyStanding, createBuddyIdle } from "../src/client/lobby/buddyIdle.js";
 
+// @ts-expect-error 測定の道具は素のJSモジュール
+import { checkIdle, problems } from "../scripts/lobby-buddy-idle/check.mjs";
 // @ts-expect-error 焼き出しの道具は素のJSモジュール
 import { loadModel } from "../scripts/lobby-buddy-idle/rig.mjs";
 
@@ -69,6 +71,16 @@ describe("ロビーのバディの待機ファイル", () => {
   });
 });
 
+describe("待機の動きの質", () => {
+  it.each(withIdle.map((b: any) => [b.name, b.id]))(
+    "%s: つなぎ目・足の固定・床への沈みが合格の線に収まる",
+    async (_name, id) => {
+      expect(problems(await checkIdle(id, { quick: true }))).toEqual([]);
+    },
+    30_000,
+  );
+});
+
 describe("移動と待機の切り替え", () => {
   const setup = () => {
     const node = new THREE.Object3D();
@@ -115,6 +127,7 @@ describe("移動と待機の切り替え", () => {
   it("1回の立ち止まりで癖を1つ見せ、次は次の癖。短く途切れたら同じ癖をやり直す", () => {
     const { mixer, idle } = setup();
     idle.startMoving();
+    let rest = 0;
     const run = (seconds: number, standing: boolean) => {
       for (let t = 0; t < seconds; t += 1 / 60) {
         idle.step(1 / 60, standing);
@@ -127,6 +140,10 @@ describe("移動と待機の切り替え", () => {
     };
     expect(idle.pause).toBe(4.5);
     expect(enter()).toBe(0);
+    run(0.3, true);
+    rest = idle.pause; // 止まりきるまでに見せた分だけ、残りの立ち止まりは短くなる
+    expect(rest).toBeGreaterThan(4.1);
+    expect(rest).toBeLessThan(4.25);
     run(4.5, true);
     run(1, false);
     expect(enter()).toBe(4.5);

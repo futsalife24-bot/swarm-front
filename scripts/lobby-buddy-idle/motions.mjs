@@ -1,15 +1,19 @@
 // ロビーのバディ28体の待機モーションの振り付け。
 // どの体も「落ち着いた姿勢 → 癖 → 落ち着いた姿勢 → 別の癖」を seconds 秒で一周する。
 // marks は落ち着いた姿勢の時刻。1回の立ち止まりで、区切りから次の区切りまでを1つ見せる。
-//   癖は区切りの0.5〜0.6秒後に始め、次の区切りの0.4秒以上前に終える。
-//   癖は体高の8〜20%ほど動かし、ずっと続く揺れは5%以下に抑える（スマホの大きさで読めるように）。
+//   癖は区切りの0.4〜0.6秒後に始め、次の区切りの0.4秒ほど前に本体の動きを終える。
+//   尾・葉・ひれなど遅れて付いてくる部品だけは、次の区切りの直前まで余韻が残る。
+//   癖はスマホの大きさでも読める量（目安は体高の1割以上）を動かし、ずっと続く揺れは5%以下に抑える。
 // r.sin(n)・r.breath(n) の n は一周の回数（整数）なので、終わりと始まりは必ずつながる。
 
 const LEGS = [
   ["upper_legL", "lower_legL", "footL"],
   ["upper_legR", "lower_legR", "footR"],
 ];
+// 4つ目に true を付けた脚は、膝を必ず前へ曲げる（素の姿勢がほぼ真っすぐな脚に使う）。
+const LEGS_FORWARD = LEGS.map((leg) => [...leg, true]);
 const four = (...names) => names.map((k) => [`${k}1`, `${k}2`, `${k}3`]);
+const fourForward = (...names) => four(...names).map((leg) => [...leg, true]);
 
 export const IDLES = {
   // ================ 二本足 ================
@@ -128,12 +132,12 @@ export const IDLES = {
     },
   },
 
-  // デュラハン: 盾を引き寄せて構え直す ／ 浮いた兜だけがくるりと周りを確かめ、剣先が揺れる。
+  // デュラハン: 盾を前へ構え直す ／ 浮いた兜だけがくるりと周りを確かめ、剣先が揺れる。
   durahan: {
     seconds: 9,
     marks: [0, 4.5],
     base: { clip: "Walk", time: 0, only: /arm|hand|shoulder|index|middle|ring|little|thumb/ },
-    legs: LEGS,
+    legs: LEGS_FORWARD,
     stance(r) {
       r.move("hips", 0, -0.03, 0);
       r.foot("footL", 0.05, 0, 0, 0, 8, 0).foot("footR", -0.05, 0, 0, 0, -8, 0);
@@ -369,7 +373,7 @@ export const IDLES = {
   centaur: {
     seconds: 9,
     marks: [0, 4.5],
-    legs: [...four("FL", "FR", "HL", "HR"), ["armR", "foreR", "hammer"]],
+    legs: [...fourForward("FL", "FR"), ...four("HL", "HR"), ["armR", "foreR", "hammer"]],
     movers: ["FL3"], // 蹄で地面をかく脚
     motion(r) {
       const b = r.breath(3);
@@ -420,7 +424,7 @@ export const IDLES = {
   liger: {
     seconds: 9,
     marks: [0, 4.5],
-    legs: four("FL", "FR", "HL", "HR"),
+    legs: [...fourForward("FL", "FR"), ...four("HL", "HR")],
     motion(r) {
       const b = r.breath(3);
       const look = r.key([[0.8, 0], [1.3, 1], [2.3, 1], [2.9, -0.7], [3.4, -0.7], [4.0, 0]]);
@@ -516,8 +520,8 @@ export const IDLES = {
       const rise = r.hold(5.5, 6.7, 7.6, 9.3);
       r.move("illumine_core", 0.01 * r.sin(1), 0.03 * r.sin(2) + 0.05 * rise, 0);
       r.rot("illumine_core", 1 * r.sin(2, 0.25), 20 * turn() - 6 * raise, 1.2 * r.sin(1));
-      r.rot("illumine_arm-1", -44 * raise + 2 * r.sin(2), 0, -13 * raise - 9 * turn());
-      r.rot("illumine_fore-1", -40 * raise + 2 * r.sin(2, 0, 0.3), 0, 0);
+      r.rot("illumine_arm-1", -58 * raise + 2 * r.sin(2), 0, -13 * raise - 9 * turn());
+      r.rot("illumine_fore-1", -48 * raise + 2 * r.sin(2, 0, 0.3), 0, 0);
       r.rot("illumine_arm1", 2 * r.sin(2, 0.4) + 5 * raise, 0, 4 * raise + 9 * turn(0.1));
       r.rot("illumine_fore1", -14 * turn(0.15), 0, 8 * turn(0.2));
       ["illumine_gown1", "illumine_gown2", "illumine_gown3"].forEach((n, i) =>
@@ -598,7 +602,7 @@ export const IDLES = {
     },
   },
 
-  // ジョーカー: 袖を広げて芝居がかった一礼 ／ くるりと身をひるがえし、裾が波打つ。
+  // ジョーカー: 袖を広げて芝居がかった一礼 ／ 向きを変えて身をひるがえし、裾が波打つ。
   joker: {
     seconds: 9,
     marks: [0, 4.5],
@@ -608,7 +612,7 @@ export const IDLES = {
       const sleeve = r.hold(0.5, 1.4, 2.8, 3.9);
       const turn = (d = 0) => r.key([[5.0, 0], [5.4, -0.2], [6.3, 1], [6.9, 1], [8.3, 0]], d);
       r.move("joker_core", 0.008 * r.sin(1), 0.022 * r.sin(2) - 0.012 * bow, 0);
-      r.rot("joker_core", 11 * bow + 0.8 * r.sin(2, 0.2), 24 * turn() + 8 * bow, 1.2 * r.sin(1) + 5 * bow);
+      r.rot("joker_core", 11 * bow + 0.8 * r.sin(2, 0.2), 34 * turn() + 8 * bow, 1.2 * r.sin(1) + 5 * bow);
       r.rot("joker_gown1", 0, 5 * (turn(0.2) - turn()), 0);
       r.rot("joker_gown2", 0.8 * r.sin(2, 0, 0.3), 9 * (turn(0.35) - turn()), 0.8 * r.sin(1, 0, 0.4));
       r.rot("joker_sleeve-1", -12 * sleeve + 2 * r.sin(2), 0, -38 * sleeve - 16 * turn(0.1));
@@ -678,7 +682,7 @@ export const IDLES = {
     },
   },
 
-  // キュービ: 提灯を掲げて中をのぞく ／ 二本の尾と冠羽を、扇のように大きくひるがえす。
+  // キュービ: 提灯を前へ掲げる ／ 二本の尾と冠羽を、扇のように大きくひるがえす。
   kyubi: {
     seconds: 9,
     marks: [0, 4.5],
