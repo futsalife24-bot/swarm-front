@@ -1,3 +1,9 @@
+## 2026-12-25　事前保存の最新版一覧が容量不足で旧版に戻る問題を修正（PR #606、未マージ）
+
+- [PR #606](https://github.com/futsalife24-bot/swarm-front/pull/606) はmain `ea707806` 起点の `codex/quality-fix-20261225`。通信で最新版manifestを取得・検証できた後、端末のメタキャッシュ書込が失敗すると旧一覧へ戻る問題を修正した。通信・検証失敗時の前回一覧は維持。実装 `a8a3433e`、試験の版差明確化 `c269d6e2`。
+- 再現テストは修正前26件中1件失敗し、旧一覧と `offline: true` を確認。修正後は対象26/26、全体型検査、Prettier、差分検査、実装commit `a8a3433e` の配布ビルド490モジュールが成功。配布manifestの実ファイル照合もビルド内で通過。既存mainのビルドにもある `new URL('./assets/', import.meta.url)` と大きいchunkの警告が残る。検証ログは `D:/bibi-bridge/work/sf-pr-20261224/quality-*.log`。
+- 実機の容量不足は再現していない。UI・保存データ・契約の変更なし。PRは未マージ、Worker公開なし。詳細は `D:/bibi-bridge/work/sf-pr-20261224/quality-fix-20261225.md`。
+
 ## 2026-12-25　iPhone SE ソロ出撃の初期読込軽減を本番公開（PR #604）
 
 - [PR #604](https://github.com/futsalife24-bot/swarm-front/pull/604) の先端 `ce248359` を通常マージ。公開元mainは `5aa927b48982bded4622522927f528020727fd6d`。マージ前の対象9ファイル94件、型検査、マージ後のビルドとWorker dry-runが成功。GitHub上の報告チェックは0件だった。
