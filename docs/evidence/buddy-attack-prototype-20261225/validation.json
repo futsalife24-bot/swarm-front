@@ -26,12 +26,12 @@
     {
       "file": "worm-crawl.glb",
       "sourceSha256": "2dcd371e6cf9962953cf5548838df50699c8c71c522c60357e4923cbf07cf485",
-      "resultSha256": "af59e7d3a6601c1b5fb35cca411017efeb5cdeb9f42b6298d952720aff8a4425",
+      "resultSha256": "2bdbc9f132d56113464fed1f4e627971aa7a28d5edf1cc6bf084068d10160aa0",
       "sourceBytes": 4889072,
       "resultBytes": 4923704,
       "addedBytes": 34632,
       "attackTracks": 112,
-      "movingTracks": 7,
+      "movingTracks": 9,
       "impactSeconds": 0.3
     }
   ]
