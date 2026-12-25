@@ -182,6 +182,11 @@ describe("移動と待機の切り替え", () => {
     expect(idle.state.habit).toBe(1);
   });
 
+  it("ロビーの画面は、いまの徘徊の状態を待機へ渡している", () => {
+    const scene = readFileSync(join(root, "src/client/lobby/scene.js"), "utf8");
+    expect(scene).toContain("unit.buddyIdle.startMoving(buddyWander)");
+  });
+
   it("歩いている間に替えた時は、歩みを止めない", () => {
     const { idle } = setup();
     const state = createBuddyWander({ x: 0.48, z: 0.28, heading: -0.9 }, () => 0.5);
