@@ -267,7 +267,10 @@ describe("事前保存の範囲と整合性", () => {
     const url = new URL("asset-download-manifest.json", base).href;
     const meta = await mem.storage.open(DOWNLOAD_META_CACHE);
     const stale = manifest([asset("assets/old.glb")]);
-    const latest = manifest([asset("assets/new.glb")]);
+    const latest = {
+      ...manifest([asset("assets/new.glb")]),
+      revision: "b".repeat(64),
+    };
     await meta.put(url, Response.json(stale));
     meta.put = async () => {
       throw new DOMException("quota", "QuotaExceededError");
