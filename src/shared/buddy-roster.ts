@@ -40,6 +40,17 @@ export const BUDDY_RANKS: Record<BuddyId, BuddyRanks> = {
   tsugiho: { attack: "S", move: "D", range: "B", effect: "B" },
 };
 
+/**
+ * 武器連動時だけ素の1発へ掛ける個体係数【初期値】。欄が無い個体は1.00。
+ * 配分点（BUDDY_RANKS）とは別の欄なので、追加しても合計12点の規約に触れない。
+ */
+export const BUDDY_LINK_COEFFICIENTS: Partial<Record<BuddyId, number>> = {
+  tsugiho: 0.75,
+  tatara: 0.88,
+};
+export const buddyLinkCoefficient = (id: BuddyId) =>
+  BUDDY_LINK_COEFFICIENTS[id] ?? 1;
+
 /** 合計12点・Sは1つまで・オールB禁止。違反理由を返し、適合なら null。 */
 export function buddyRanksProblem(ranks: BuddyRanks): string | null {
   const values = Object.values(ranks);

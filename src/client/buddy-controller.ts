@@ -8,6 +8,7 @@ import {
   type BuddyDrawReceipt,
   type BuddyProgress,
 } from "../shared/buddy-progression";
+import { recordSortieSet } from "../shared/sortie-set";
 import { queueOrihaCelebration } from "./buddy-care";
 import { persistProgress, type ProgressSave } from "./progression-save";
 
@@ -99,7 +100,11 @@ export function applyBuddyAction(
   const updated = { ...structuredClone(save), buddies };
   const next =
     action.kind === "breakthrough"
-      ? queueOrihaCelebration(save, updated)
+      ? recordSortieSet(
+          queueOrihaCelebration(save, updated),
+          "breakthrough",
+          Date.now(),
+        )
       : updated;
   if (options.persist) options.persist(next);
   else persistProgress(next, storage);

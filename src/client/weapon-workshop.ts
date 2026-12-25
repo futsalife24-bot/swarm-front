@@ -6,6 +6,7 @@ import {
   WEAPON_MOD_NAMES,
   type WeaponMod,
 } from "../shared/weapon-growth";
+import { recordSortieSet } from "../shared/sortie-set";
 import { validateProgress, type ProgressSave } from "./progression-save";
 
 export const conversionCost = (w: StoredWeapon) => 8 + weaponLevel(w) * 2;
@@ -61,8 +62,7 @@ export function levelUpWeapon(s: ProgressSave, id: string, target?: number) {
   n.powder -= plan.total;
   w.invested = (w.invested ?? 0) + plan.total;
   w.level = goal;
-  validateProgress(n);
-  return n;
+  return validateProgress(recordSortieSet(n, "weapon", Date.now()));
 }
 export function convertWeapon(s: ProgressSave, id: string, target: Kind) {
   const n = structuredClone(s);

@@ -4,6 +4,8 @@ import {
 } from "../src/shared/supply-grants";
 import { japanDay, japanWeek } from "../src/shared/calendar";
 import { preservesGrowthSave } from "../src/shared/growth-save-guard";
+import { addsRefusedGear, gearLedgerProblem } from "../src/shared/gear-ledger";
+import { validGoalProgress } from "../src/shared/sortie-set";
 import { validBuddyProgress } from "../src/shared/buddy-progression";
 import { validWeaponGrowth } from "../src/shared/weapon-growth";
 import type { Weapon } from "../src/shared/defs";
@@ -57,6 +59,8 @@ export function validCloudSave(
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const s = value as Record<string, unknown>;
   if (s.buddies !== undefined && !validBuddyProgress(s.buddies)) return false;
+  if (s.goal !== undefined && !validGoalProgress(s.goal)) return false;
+  if (gearLedgerProblem(s)) return false;
   const growth = s.survival as Record<string, number> | undefined;
   if (
     growth &&
@@ -159,6 +163,12 @@ export async function playerVault(
     const body = await cloudBody(req);
     if (!validCloudSave(body.save))
       return cloudReply({ error: "通常プレイの保存が必要です" }, 400);
+    // 比べる現行保存が無いので、受け付けない記録は1件でもあれば断る。
+    if (addsRefusedGear({}, body.save))
+      return cloudReply(
+        { error: "端末からは追加できない受領記録が含まれています" },
+        400,
+      );
     const pending = body.save.weeklyPending;
     if (
       pending !== undefined &&
@@ -377,6 +387,14 @@ export async function playerVault(
       {
         error:
           "武器成長・生存戦果が新しい端末で更新されています。クラウドを採用してください。",
+        conflict: true,
+      },
+      409,
+    );
+  if (addsRefusedGear(state.save, body.save))
+    return cloudReply(
+      {
+        error: "端末からは追加できない受領記録が含まれています",
         conflict: true,
       },
       409,
