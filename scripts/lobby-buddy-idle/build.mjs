@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUDDY_CAST } from "../../src/client/lobby/buddyCast.js";
 import { bake, loadModel, toIdleGlb } from "./rig.mjs";
+import { crossfadeLow } from "./measure.mjs";
 import { IDLES } from "./motions.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -17,8 +18,21 @@ for (const [id, idle] of Object.entries(IDLES)) {
   const buddy = BUDDY_CAST.find((entry) => entry.id === id);
   const gltf = await loadModel(path.join(root, "public/assets/lobby-buddy", buddy.file));
   const { tracks, miss } = bake(gltf, { id, size: buddy.height, ...idle });
-  const glb = toIdleGlb("Idle", tracks);
-  fs.writeFileSync(path.join(out, `${id}-idle.glb`), glb);
+  const file = path.join(out, `${id}-idle.glb`);
+  const write = (extras) => {
+    const glb = toIdleGlb("Idle", tracks, extras);
+    fs.writeFileSync(file, glb);
+    return glb;
+  };
+  let glb = write({ marks: idle.marks });
+  // 切り替え中に足が沈む体は、沈みの半分だけ持ち上げる（沈みと浮きを同じくらいに抑える）。
+  if (buddy.genre !== "float") {
+    const move = gltf.animations.find((clip) => clip.name === buddy.clip);
+    const model = await loadModel(path.join(root, "public/assets/lobby-buddy", buddy.file));
+    const low = crossfadeLow(model.scene, move, (await loadModel(file)).animations[0], buddy.genre);
+    if (low < -0.005 * buddy.height)
+      glb = write({ marks: idle.marks, lift: +(-low / 2).toFixed(4) });
+  }
   total += glb.length;
   console.log(id, `${idle.seconds}秒`, `${tracks.length}本`, `${(glb.length / 1024).toFixed(1)}KB`,
     `足の届かなさ ${((miss / buddy.height) * 100).toFixed(3)}%`);

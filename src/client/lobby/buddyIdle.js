@@ -1,8 +1,8 @@
 // ロビーのバディの「移動 ⇔ 待機」の切り替え。
 // 待機は本体モデルと別の小さなGLB（骨の名前と動きだけ）で、立ち止まる間だけ重ねる。
+// 待機は「落ち着いた姿勢 → 癖 → 落ち着いた姿勢」の区切り（userData.marks）を持ち、
+// 1回の立ち止まりで癖を1つ見せ、次に止まった時は次の癖を見せる。
 
-// 待機を持つバディは、癖が見える長さだけ立ち止まる（秒）。
-export const BUDDY_IDLE_PAUSE = { min: 4, max: 7.5 };
 // 止まりきる少し前から待機へ移り始める（減速の残り具合）。
 const SETTLE_RAMP = 0.5;
 
@@ -11,13 +11,12 @@ export function buddyStanding(wander) {
   return wander.pause > 0 || (wander.braking && wander.ramp < SETTLE_RAMP);
 }
 
-/**
- * 移動の動きに待機を重ねる。still は「動きを減らす」設定用で、待機の最初の姿勢のまま動かさない。
- * 待機の再生位置は歩いている間は止め、次に立ち止まった時に続きから見せる。
- */
+/** 移動の動きに待機を重ねる。作った直後は待機の最初の姿勢。 */
 export function createBuddyIdle(mixer, moveAction, idleClip, { fade = 0.35 } = {}) {
   const idleAction = mixer.clipAction(idleClip);
-  const state = { blend: 1, weight: 1 };
+  const marks = idleClip.userData?.marks ?? [0];
+  const state = { blend: 1, weight: 1, habit: 0, shown: 0 };
+  const length = (habit) => (marks[habit + 1] ?? idleClip.duration) - marks[habit];
   const apply = () => {
     const x = state.blend;
     state.weight = x * x * (3 - 2 * x);
@@ -30,9 +29,34 @@ export function createBuddyIdle(mixer, moveAction, idleClip, { fade = 0.35 } = {
   return {
     state,
     action: idleAction,
+    /** いまの癖を最後まで見せる立ち止まりの長さ（秒）。 */
+    get pause() {
+      return length(state.habit);
+    },
+    /**
+     * 切り替えの途中だけ体を持ち上げる量（モデル単位）。脚の曲がり具合が違う2つの姿勢を
+     * 混ぜると足が床へ沈む体があるため、焼き出し時に測った分の半分を足す。
+     */
+    get lift() {
+      return (idleClip.userData?.lift ?? 0) * 4 * state.weight * (1 - state.weight);
+    },
+    /** 移動中に読み込みが終わった時、移動の姿勢から始める。 */
+    startMoving() {
+      state.blend = 0;
+      apply();
+    },
     step(dt, standing) {
+      const before = state.blend;
       const change = dt / fade;
-      state.blend = Math.max(0, Math.min(1, state.blend + (standing ? change : -change)));
+      state.blend = Math.max(0, Math.min(1, before + (standing ? change : -change)));
+      if (standing && before === 0) {
+        idleAction.time = marks[state.habit];
+        state.shown = 0;
+      }
+      if (standing) state.shown += dt;
+      // 見せ終わった癖だけ次へ進める。短く途切れた時は、次に同じ癖をやり直す。
+      if (!standing && before > 0 && state.blend === 0 && state.shown > length(state.habit) * 0.7)
+        state.habit = (state.habit + 1) % marks.length;
       apply();
       return state.weight;
     },

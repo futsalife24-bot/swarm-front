@@ -72,6 +72,9 @@ export class Rig {
       mixer.setTime(spec.base.time ?? 0);
       const base = this.snapshot();
       mixer.stopAllAction();
+      if (spec.base.only)
+        for (const name of base.keys())
+          if (!spec.base.only.test(name)) base.set(name, this.rest.get(name));
       this.restore(base);
     }
     this.capture();
@@ -142,6 +145,10 @@ export class Rig {
     }
     return last[1];
   }
+  /** a から b で 0→1、c まで保ち、d で 0 へ戻る。 */
+  hold(a, b, c, d, delay = 0) {
+    return this.key([[a, 0], [b, 1], [c, 1], [d, 0]], delay);
+  }
   /** start から短い時間だけ 0→1→0 と跳ねる（耳や指のぴくり）。 */
   flick(start, length = 0.28, delay = 0) {
     return this.key([[start, 0], [start + length * 0.35, 1], [start + length, 0]], delay);
@@ -201,6 +208,10 @@ export class Rig {
       this.root.updateMatrixWorld(true);
     }
     return this.centers.get(key);
+  }
+  /** 基準の姿勢での、親から見た位置。 */
+  home(name) {
+    return this.base.get(name).position.toArray();
   }
   parentWorld(name) {
     const base = this.world.get(name);
@@ -274,6 +285,16 @@ export class Rig {
         foot.quaternion.copy(q.invert().multiply(goalQ));
         foot.updateMatrixWorld(true);
       }
+    }
+    // 関節が1つだけの脚は、向きだけを足へ合わせる。
+    for (const [boneName, footName] of this.spec.aims ?? []) {
+      const bone = this.get(boneName);
+      const goal = new THREE.Vector3().setFromMatrixPosition(this.world.get(footName));
+      const end = goal.clone().applyMatrix4(this.world.get(boneName).clone().invert())
+        .applyMatrix4(bone.matrixWorld);
+      const A = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+      this.turn(bone, new THREE.Quaternion().setFromUnitVectors(
+        end.sub(A).normalize(), goal.sub(A).normalize()));
     }
     // 親を動かしても、基準の場所に残す部品（関節を持たない足など）。
     for (const name of this.spec.pinned ?? []) {
@@ -374,14 +395,14 @@ function reduce(values, kind, size) {
 }
 
 /** 骨の名前と動きだけのGLBにする。形・画像は入れない。 */
-export function toIdleGlb(clipName, tracks) {
+export function toIdleGlb(clipName, tracks, extras) {
   const names = [...new Set(tracks.map((track) => track.name))];
   const json = {
     asset: { version: "2.0", generator: "scripts/lobby-buddy-idle/build.mjs" },
     scene: 0,
     scenes: [{ nodes: names.map((_, i) => i) }],
     nodes: names.map((name) => ({ name })),
-    animations: [{ name: clipName, channels: [], samplers: [] }],
+    animations: [{ name: clipName, channels: [], samplers: [], extras }],
     accessors: [],
     bufferViews: [],
     buffers: [],

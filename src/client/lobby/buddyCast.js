@@ -198,9 +198,8 @@ export function stepBuddyWander(state, dt, options) {
   const change = (state.braking ? -dt : dt) / 0.65;
   state.ramp = Math.max(0, Math.min(1, state.ramp + change));
   if (!state.ramp) {
-    const min = pause?.min ?? area.pauseMin;
-    const max = pause?.max ?? area.pauseMax;
-    state.pause = min + rng() * (max - min);
+    // 待機を持つバディは、癖を1つ見せ終わる長さだけ止まる。
+    state.pause = pause ?? area.pauseMin + rng() * (area.pauseMax - area.pauseMin);
     state.braking = false;
     return state;
   }

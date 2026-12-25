@@ -16,7 +16,7 @@ import {
   stepBuddyId,
   stepBuddyWander,
 } from "./buddyCast.js";
-import { BUDDY_IDLE_PAUSE, buddyStanding, createBuddyIdle } from "./buddyIdle.js";
+import { buddyStanding, createBuddyIdle } from "./buddyIdle.js";
 const stage = document.querySelector("#stage");
 
 var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1639,7 +1639,7 @@ function initScene3D() {
     z: SOLDIER_POS[1].z,
     heading: SOLDIER_POS[1].ry,
   });
-  var buddyState = { id: null, loadToken: 0, speed: 0, pace: 1 };
+  var buddyState = { id: null, loadToken: 0, speed: 0, pace: 1, baseY: 0 };
   function renderBuddyLabel(buddy, note) {
     var nameEl = $("#buddy-name");
     var metaEl = $("#buddy-meta");
@@ -1672,17 +1672,8 @@ function initScene3D() {
     stage.dataset.buddyId = buddy.id;
     stage.dataset.buddyState = "loading";
     renderBuddyLabel(buddy, "読み込み中");
-    // 待機は小さな別ファイル。読めなくても、本体は従来の動きのまま表示する。
-    var idleLoad = buddy.idle
-      ? loadCast(gltfLoader, "assets/lobby-buddy-idle/" + buddy.idle).catch(function (error) {
-          console.warn("バディの待機を読み込めません", buddy.idle, error);
-          return null;
-        })
-      : Promise.resolve(null);
-    Promise.all([loadCast(gltfLoader, "assets/lobby-buddy/" + buddy.file), idleLoad])
-      .then(function (loaded) {
-        var gltf = loaded[0];
-        var idleClip = loaded[1] && loaded[1].animations[0];
+    loadCast(gltfLoader, "assets/lobby-buddy/" + buddy.file)
+      .then(function (gltf) {
         if (token !== buddyState.loadToken) {
           disposeBuddyGroup(gltf.scene);
           return;
@@ -1708,10 +1699,6 @@ function initScene3D() {
         var pace = buddy.genre === "float" ? 1 : 1.7;
         action.timeScale = buddy.genre === "float" ? 1 : pace * buddyWander.speedRatio;
         action.play();
-        var idle = idleClip
-          ? createBuddyIdle(mixer, action, idleClip, { fade: buddy.genre === "float" ? 0.7 : 0.35 })
-          : null;
-        if (idle && !reduced && !buddyStanding(buddyWander)) idle.step(Infinity, false);
         mixer.update(0);
         var old = units[1];
         if (old) {
@@ -1726,10 +1713,12 @@ function initScene3D() {
           currentName: clip.name,
           isBuddy: true,
           buddyAction: action,
-          buddyIdle: idle,
+          buddyIdle: null,
         };
+        if (buddy.idle) loadBuddyIdle(buddy, units[1], action);
         buddyState.id = buddy.id;
         buddyState.pace = pace;
+        buddyState.baseY = g.position.y;
         // 足滑りを避けるため、接地速度×表示倍率×再生倍率をそのまま前進速度にする。
         buddyState.speed =
           buddy.genre === "float" ? 0.32 : buddy.speed * scale * pace;
@@ -1760,14 +1749,32 @@ function initScene3D() {
         }
       });
   }
+  // 待機は小さな別ファイル。本体を先に出し、届いたら重ねる。読めなければ従来の動きのまま。
+  function loadBuddyIdle(buddy, unit, moveAction) {
+    loadCast(gltfLoader, "assets/lobby-buddy-idle/" + buddy.idle)
+      .then(function (gltf) {
+        if (units[1] !== unit) return;
+        unit.buddyIdle = createBuddyIdle(unit.mixer, moveAction, gltf.animations[0], {
+          fade: buddy.genre === "float" ? 0.7 : 0.35,
+        });
+        // 動きを減らす設定では、待機の最初の姿勢で静止させる。
+        if (!reduced) unit.buddyIdle.startMoving();
+      })
+      .catch(function (error) {
+        console.warn("バディの待機を読み込めません", buddy.idle, error);
+      });
+  }
   function updateBuddyWander(dt) {
     var u = units[1];
     if (!u || !u.isBuddy) return;
     stepBuddyWander(buddyWander, dt, {
       speed: buddyState.speed,
-      pause: u.buddyIdle ? BUDDY_IDLE_PAUSE : undefined,
+      pause: u.buddyIdle ? u.buddyIdle.pause : undefined,
     });
-    if (u.buddyIdle && dt > 0) u.buddyIdle.step(dt, buddyStanding(buddyWander));
+    if (u.buddyIdle && dt > 0) {
+      u.buddyIdle.step(dt, buddyStanding(buddyWander));
+      u.group.position.y = buddyState.baseY + u.buddyIdle.lift * u.group.scale.y;
+    }
     unitPos[1].x = buddyWander.x;
     unitPos[1].z = buddyWander.z;
     u.group.rotation.y = buddyWander.heading;
