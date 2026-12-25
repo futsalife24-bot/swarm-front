@@ -8,7 +8,12 @@ import {
 import { freshBuddyProgress } from "../src/shared/buddy-progression";
 
 // 端末側の実コードと実際の保管庫の処理をつなぎ、通信と端末保存の失敗だけを差し込む。
-vi.mock("../src/client/save-writer", () => ({ assertSaveWriter: () => {} }));
+const writer = vi.hoisted(() => ({ owned: true }));
+vi.mock("../src/client/save-writer", () => ({
+  assertSaveWriter: () => {
+    if (!writer.owned) throw Error("保存権限がありません");
+  },
+}));
 
 const LOCAL = "swarm-front-shared-progress-v3";
 const LINK = "swarm-front-cloud-link-v1";
@@ -219,6 +224,7 @@ beforeEach(() => {
   online = true;
   loseResponse = false;
   holdRead = undefined;
+  writer.owned = true;
   vi.stubGlobal("fetch", api);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -838,6 +844,14 @@ it("消える記録を、実際の出撃や武器の数で示す", () => {
       s.receipts.push("supply:x", 'recovery:["r4"]');
     }),
   ).toEqual(["補給 1回分"]);
+  // ギア片の受領記録は、勝った出撃とは別の行で示す。
+  expect(
+    losses((s) => {
+      s.receipts.push("r6", "gear-win:1:r6");
+      s.gear = { earned: 1 };
+      s.buddies!.runs.push("r6");
+    }),
+  ).toEqual(["出撃 1回分", "ギア片と出撃セットの記録"]);
   // 名前を付けられない記録でも、確認なしでは進めない。
   expect(
     losses((s) => {
@@ -858,4 +872,64 @@ it("消える記録を、実際の出撃や武器の数で示す", () => {
       s.buddies!.runs.push("r5");
     }),
   ).toEqual(["出撃 1回分"]);
+});
+
+it.each(["応答だけが失われた", "別の端末が行った"])(
+  "削除の%s後でも、もう一度削除すれば接続を外して作り直せる",
+  async (cause) => {
+    const { a, b } = await pair();
+    if (cause === "別の端末が行った") {
+      use(b);
+      await b.cloud.deleteCloudSave();
+      use(a);
+    } else {
+      use(a);
+      loseResponse = true;
+      await expect(a.cloud.deleteCloudSave()).rejects.toThrow();
+      expect(a.cloud.transferCode()).toBe(code);
+    }
+    expect(vaults.has(idOf(code))).toBe(false);
+    a.edit((save) => {
+      save.coins += 7;
+    });
+    const own = a.raw();
+    expect(await sync(a)).toBe("offline");
+    await a.cloud.deleteCloudSave();
+    expect(a.cloud.transferCode()).toBeNull();
+    expect(a.cloud.cloudStatus().status).toBe("unlinked");
+    expect(a.raw()).toBe(own);
+  },
+);
+
+it("確認の通信中に保存権限を失ったら、端末の保存に何も書かない", async () => {
+  const { a, rewarded } = await rewardConflict((save) => {
+    save.coins += 7;
+  });
+  const remote = await a.cloud.inspectCloud(code),
+    before = new Map(a.data);
+  for (const action of [
+    () => a.cloud.restoreCloud(code, remote, a.raw()),
+    () => a.cloud.keepLocalAfterConflict(remote.version),
+  ]) {
+    let release!: () => void;
+    holdRead = new Promise<void>((resolve) => (release = resolve));
+    const running = action();
+    await vi.waitFor(() => expect(holdRead).toBeUndefined());
+    writer.owned = false;
+    release();
+    await expect(running).rejects.toThrow("保存権限");
+    writer.owned = true;
+    expect(a.data).toEqual(before);
+  }
+  expect(vaultSave(code)).toEqual(rewarded);
+});
+
+it("報酬のあるクラウドを採用した後は、続きの進行を普通に送れる", async () => {
+  const { a } = await rewardConflict();
+  await adoptConfirmed(a);
+  expect(a.link().basisVersion).toBeUndefined();
+  a.battle("after-adoption");
+  expect(await sync(a)).toBe("saved");
+  expect(vaultSave(code).buddies!.runs).toEqual(["after-adoption"]);
+  expect(vaultSave(code).weekly!.claimed).toEqual(["campaign-3"]);
 });

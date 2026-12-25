@@ -1,3 +1,4 @@
+import { isGearReceipt, preservesGearLedger } from "../shared/gear-ledger";
 import { preservesGrowthSave } from "../shared/growth-save-guard";
 import { allWeapons, type ProgressSave } from "./progression-save";
 
@@ -36,7 +37,7 @@ export function adoptionLosses(local: ProgressSave, cloud: ProgressSave) {
   const supply = lostReceipts.filter((id) => id.startsWith("supply:"));
   // One sortie can leave several receipts, e.g. for its coins and its weapons.
   const sorties = lostReceipts
-    .filter((id) => !/^(supply|recovery)/.test(id))
+    .filter((id) => !/^(supply|recovery)/.test(id) && !isGearReceipt(id))
     .map((id) =>
       id
         .replace(/^(front-survival|coop-campaign):/, "")
@@ -90,6 +91,8 @@ export function adoptionLosses(local: ProgressSave, cloud: ProgressSave) {
   )
     losses.push("生存戦の記録");
   add(supply.length, (n) => `補給 ${n}回分`);
+  if (!preservesGearLedger(own as Loose, cloud as unknown as Loose))
+    losses.push("ギア片と出撃セットの記録");
   return losses.length ? losses : ["細かな成長の記録"];
 }
 

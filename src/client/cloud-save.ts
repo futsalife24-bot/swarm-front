@@ -408,6 +408,7 @@ export async function keepLocalAfterConflict(expectedVersion: number) {
   if (expectedVersion !== basisVersion) {
     // The cloud holds progress this device never took in. Keep a copy of it.
     const remote = await inspectCompared(link.code, expectedVersion);
+    assertSaveWriter(localStorage);
     if (busy || localStorage.getItem(KEY) !== compared)
       throw Error("同期の状態が変わりました。比較し直してください。");
     try {
@@ -444,10 +445,16 @@ export async function deleteCloudSave() {
   try {
     await call(link.code, "delete", {});
   } catch (error) {
-    // Nobody else changed the cloud, so a failed deletion must not look like a conflict.
-    undo();
-    throw error;
+    assertSaveWriter(localStorage);
+    // 401 means that no such cloud save is left, e.g. an earlier deletion went
+    // through without its answer. Only then may this device forget the code.
+    if ((error as { status?: number }).status !== 401) {
+      // Nobody else changed the cloud: a failed deletion must not look like a conflict.
+      undo();
+      throw error;
+    }
   }
+  assertSaveWriter(localStorage);
   localStorage.removeItem(KEY);
   announce("unlinked");
 }
