@@ -25,7 +25,7 @@ try {
     const THREE = await import("/node_modules/.vite/deps/three.js");
     const { createGltfLoader } = await import("/src/client/gltf-loader.ts");
     const loader = createGltfLoader();
-    const frames = [["開始", 0], ["溜め", 0.16], ["着弾", 0.3], ["反動", 0.55], ["復帰", 0.86]];
+    const frames = [["開始", 0], ["溜め", 0.16], ["着弾", 0.3], ["反動", 0.42], ["復帰", 0.86]];
     document.body.style.cssText = "margin:0;background:#121a27;color:#f3f6fb;font:18px sans-serif";
     const grid = document.createElement("div");
     grid.style.cssText = "display:grid;grid-template-columns:120px repeat(5,250px);gap:8px;padding:12px";
