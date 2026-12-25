@@ -12,6 +12,8 @@ import {
   adoptionLosses,
   sameProgress,
 } from "./cloud-adoption";
+import { SCREEN_HEADER, SCREEN_VERSION } from "../shared/screen-version";
+import { noteOutdatedScreen } from "./screen-outdated";
 
 const KEY = "swarm-front-cloud-link-v1";
 /** 採用で置き換えた、この端末にだけあった進行（直近2回分）。 */
@@ -132,6 +134,7 @@ async function call(
     signal: AbortSignal.timeout(12000),
     headers: {
       Authorization: "Bearer " + token,
+      [SCREEN_HEADER]: String(SCREEN_VERSION),
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     ...(serialized === undefined ? {} : { body: serialized }),
@@ -144,6 +147,7 @@ async function call(
   const data = await response.json();
   if (!response.ok) {
     lastError = data.error ?? "クラウドに接続できません。";
+    noteOutdatedScreen(response.status);
     if (response.status === 409) announce("conflict");
     throw Object.assign(Error(data.error ?? "クラウドに接続できません。"), {
       status: response.status,

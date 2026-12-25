@@ -4,7 +4,7 @@ import {
   validBuddyProgress,
   settleBuddyRun,
   type BuddyProgress,
-  type BuddyId,
+  type KnownBuddyId,
 } from "../shared/buddy-progression";
 import { readFrontProgress } from "./front-progress";
 import {
@@ -85,7 +85,7 @@ export interface Soldier {
 }
 export interface Receipt {
   /** 作戦開始時の同行者。旧戦果では未指定。 */
-  buddyId?: BuddyId | null;
+  buddyId?: KnownBuddyId | null;
   powder?: number;
   powderCollected?: number;
   supplyEstimate?: { first: number; stars: number; front: number };

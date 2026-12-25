@@ -13,8 +13,13 @@ import { BUDDY_LINK, BUDDY_LINK_ENABLED } from "./balance-config";
 import { linkBonusPerSecond } from "./buddy-link";
 import { mapFor } from "./stages";
 import { maxHp } from "./solo-progression";
-import { buddyGrowthFactor, type BuddyId } from "./buddy-progression";
-import { isBuddyId } from "./buddy-progression";
+import {
+  buddyGrowthFactor,
+  isBuddyId,
+  isKnownBuddyId,
+  type BuddyId,
+  type KnownBuddyId,
+} from "./buddy-progression";
 import {
   BUDDY_STAGE,
   buddyAttackDamage,
@@ -27,7 +32,7 @@ import {
 } from "./buddy-roster";
 
 export interface BuddyEquipment {
-  id: BuddyId;
+  id: KnownBuddyId;
   level: number;
 }
 /** 所持の証明ではなく既存のローカル装備送信と同じ信頼境界での型/範囲検証。 */
@@ -35,7 +40,7 @@ export function validBuddyEquipment(value: unknown): value is BuddyEquipment {
   if (!value || typeof value !== "object") return false;
   const v = value as Partial<BuddyEquipment>;
   return (
-    isBuddyId(v.id) &&
+    isKnownBuddyId(v.id) &&
     Number.isSafeInteger(v.level) &&
     v.level! >= 1 &&
     v.level! <= 40
@@ -219,6 +224,15 @@ export interface BuddyBattleState {
 }
 export function createBuddyBattleState(w: World): BuddyBattleState {
   return { run: w.run, entries: {}, buffs: {} };
+}
+/**
+ * この版で戦えない相棒を戦闘の状態から外す。新しい版のサーバーや中断保存から届いた時に、
+ * 能力・技・モデルが無い名前で画面を止めないため。
+ */
+export function dropUnplayableBuddies(world: { buddies?: BuddyBattleState }) {
+  const entries = world.buddies?.entries;
+  for (const [owner, entry] of Object.entries(entries ?? {}))
+    if (!isBuddyId(entry?.buddyId)) delete entries![owner];
 }
 export function buddyMode(w: World) {
   return !w.front && !w.rebuild && !w.defense && !w.training;

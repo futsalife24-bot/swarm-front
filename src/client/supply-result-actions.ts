@@ -1,5 +1,5 @@
 import type { StoredWeapon } from "../shared/progression";
-import type { BuddyId } from "../shared/buddy-progression";
+import type { KnownBuddyId } from "../shared/buddy-progression";
 import { setResultWeaponLock } from "./result-weapon-lock";
 import {
   freshProgress,
@@ -18,7 +18,7 @@ type Result = {
   rarity?: string;
   amount?: number;
   weapon?: StoredWeapon;
-  buddyId?: BuddyId;
+  buddyId?: KnownBuddyId;
 };
 
 /** 実受領時だけ保存先を渡す。プレビューでは変更不可。 */
