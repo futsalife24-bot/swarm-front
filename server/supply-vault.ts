@@ -9,7 +9,14 @@ import {
   type SupplyReceipt,
   type SupplySnapshot,
 } from "../src/shared/supply-contract";
-import { cloudBody, cloudHash, cloudReply } from "./player-vault";
+import { namesNextBuddy } from "../src/shared/buddy-progression";
+import {
+  cloudBody,
+  cloudHash,
+  cloudReply,
+  outdatedScreen,
+  reloadReply,
+} from "./player-vault";
 
 /*
  * Supply accounts and the one-time initial grant (F-17 H-1).
@@ -94,6 +101,12 @@ const bodyIs = (body: Record<string, unknown>, keys: string[]) =>
 
 const unauthorized = () =>
   cloudReply({ error: "補給認証を確認してください" }, 401);
+
+const holdsNextBuddy = (receipt: SupplyReceipt | null) =>
+  !!receipt &&
+  namesNextBuddy(
+    receipt.rewards.map((r) => (r.type === "buddy" ? r.buddyId : undefined)),
+  );
 
 export async function supplyVault(
   req: Request,
@@ -191,6 +204,9 @@ export async function supplyVault(
     return unauthorized();
   }
   if (!state) return cloudReply({ error: "補給データがありません" }, 404);
+  // 確定した補給はそのまま残る。再読み込みした画面が同じ中身を受け取る。
+  if (outdatedScreen(req) && holdsNextBuddy(state.pending))
+    return reloadReply();
 
   if (action === "migrate" && req.method === "POST") {
     if (!access.migrate || !access.legacyId)
@@ -305,6 +321,7 @@ export async function supplyVault(
     state.tickets -= cost;
     state.pending = receipt;
     await storage.put("supply", state);
+    if (outdatedScreen(req) && holdsNextBuddy(receipt)) return reloadReply();
     return cloudReply(snapshot());
   }
   if (action === "ack") {

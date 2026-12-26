@@ -5,7 +5,9 @@ import {
   type SupplyReceipt,
   type SupplySnapshot,
 } from "../shared/supply-contract";
+import { SCREEN_HEADER, SCREEN_VERSION } from "../shared/screen-version";
 import { transferCode } from "./cloud-save";
+import { noteOutdatedScreen } from "./screen-outdated";
 
 /** 旧方式: 端末生成の補給口座。新規作成は不可、残高はクラウド保存へ1回だけ移行する。 */
 const LEGACY = "swarm-front-supply-link-v1";
@@ -119,6 +121,7 @@ export function createSupplyService(
       signal: AbortSignal.timeout(12000),
       headers: {
         Authorization: "Bearer " + account.token,
+        [SCREEN_HEADER]: String(SCREEN_VERSION),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -128,6 +131,7 @@ export function createSupplyService(
       retired?: boolean;
       settled?: boolean;
     };
+    noteOutdatedScreen(response.status);
     if (!response.ok)
       throw Object.assign(
         Error(data.error || "補給に接続できません。再試行してください"),

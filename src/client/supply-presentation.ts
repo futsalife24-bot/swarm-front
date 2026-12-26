@@ -2,7 +2,7 @@ import { WEAPONS } from "../shared/defs";
 import { GRADES, weaponVisualTier } from "../shared/progression";
 import type { SupplyReward } from "../shared/supply-contract";
 import { orderSupplyRewards } from "../shared/supply-policy";
-import { BUDDY_ASSETS } from "./buddy-assets";
+import { buddyName } from "./buddy-names";
 
 export interface Reveal {
   ready: Promise<unknown>;
@@ -51,7 +51,7 @@ export function supplyResults(
     if (reward.type === "buddy") {
       const result = {
         type: "buddy",
-        name: BUDDY_ASSETS[reward.buddyId].name,
+        name: buddyName(reward.buddyId),
         art: `b-${reward.buddyId}`,
         buddyId: reward.buddyId,
         new: !acquired.has(reward.buddyId),

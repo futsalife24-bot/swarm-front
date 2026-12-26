@@ -8,6 +8,8 @@ import { createFrontExit } from "./front-exit";
 import "./boot-screen";
 import { installExitConfirmation } from "./exit-confirmation";
 installExitConfirmation();
+import { installScreenUpdateNotice } from "./screen-update";
+installScreenUpdateNotice();
 import {
   downloadNetworkDiagnostics,
   diagnosticBuild,

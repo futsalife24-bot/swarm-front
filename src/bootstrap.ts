@@ -8,6 +8,7 @@ import { installPlayerProfile } from "./client/player-profile";
 import "./client/app-install";
 import { installInviteLaunch } from "./client/invite-launch";
 import { startWithSaveWriter } from "./client/save-writer";
+import { installScreenUpdateNotice } from "./client/screen-update";
 import { track, trackReturn } from "./client/analytics";
 import { loadNetworkSession } from "./client/network";
 import {
@@ -22,6 +23,7 @@ async function boot() {
   track("view");
   trackReturn();
   installInviteLaunch();
+  installScreenUpdateNotice();
   installPlayerProfile();
   const url = new URL(location.href);
   // Old shared links retain their progress, but no longer select a separate edition.

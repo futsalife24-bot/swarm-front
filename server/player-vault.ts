@@ -6,7 +6,18 @@ import { japanDay, japanWeek } from "../src/shared/calendar";
 import { preservesGrowthSave } from "../src/shared/growth-save-guard";
 import { addsRefusedGear, gearLedgerProblem } from "../src/shared/gear-ledger";
 import { validGoalProgress } from "../src/shared/sortie-set";
-import { validBuddyProgress } from "../src/shared/buddy-progression";
+import {
+  namesNextBuddy,
+  validBuddyProgress,
+  type BuddyProgress,
+} from "../src/shared/buddy-progression";
+import {
+  NEXT_BUDDY_SCREEN,
+  RELOAD_MESSAGE,
+  RELOAD_STATUS,
+  SCREEN_HEADER,
+  screenVersion,
+} from "../src/shared/screen-version";
 import { validWeaponGrowth } from "../src/shared/weapon-growth";
 import type { Weapon } from "../src/shared/defs";
 import { beginDefense, type DefenseSave } from "../src/shared/daily-rewards";
@@ -19,6 +30,21 @@ import {
 
 export const cloudReply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+/** 新しいバディの名前を読めない古い画面からの要求か。 */
+export const outdatedScreen = (req: Request) =>
+  screenVersion(req.headers.get(SCREEN_HEADER)) < NEXT_BUDDY_SCREEN;
+export const reloadReply = () =>
+  cloudReply({ error: RELOAD_MESSAGE, reload: true }, RELOAD_STATUS);
+/** 保存のどこかに新しいバディの名前があるか。以前の画面はこの保存を「形式が不正」と読む。 */
+function holdsNextBuddy(save: Record<string, unknown>) {
+  const buddies = save.buddies as BuddyProgress | undefined;
+  const goal = save.goal as { buddy?: unknown } | undefined;
+  return namesNextBuddy([
+    ...Object.keys(buddies?.owned ?? {}),
+    ...(buddies?.draws ?? []).map((draw) => draw.buddyId),
+    goal?.buddy,
+  ]);
+}
 export async function cloudHash(value: string) {
   return Array.from(
     new Uint8Array(
@@ -244,6 +270,14 @@ export async function playerVault(
     return cloudReply({ error: "引き継ぎコードを確認してください" }, 401);
   }
   if (!state) return cloudReply({ error: "保存がありません" }, 404);
+  // 何も変えずに断る。古い画面は「未送信」のまま待ち、再読み込みのあとで続きから同期する。
+  if (
+    !initialize &&
+    action !== "delete" &&
+    outdatedScreen(req) &&
+    holdsNextBuddy(state.save)
+  )
+    return reloadReply();
   const result = () =>
     cloudReply({
       version: state!.version,

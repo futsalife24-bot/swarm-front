@@ -1,10 +1,10 @@
 import { validNewWeapon, type NewWeapon } from "./progression";
-import { isBuddyId, type BuddyId } from "./buddy-progression";
+import { isKnownBuddyId, type KnownBuddyId } from "./buddy-progression";
 
 /** サーバーが券消費と同時に確定した報酬。表示側で再抽選しない。 */
 export type SupplyReward =
   | { type: "weapon"; weapon: NewWeapon }
-  | { type: "buddy"; buddyId: BuddyId }
+  | { type: "buddy"; buddyId: KnownBuddyId }
   | { type: "shard"; amount: number };
 
 export interface SupplyReceipt {
@@ -52,7 +52,7 @@ export function validSupplyReceipt(value: unknown): value is SupplyReceipt {
       ids.add(reward.weapon.id);
       return true;
     }
-    if (reward.type === "buddy") return isBuddyId(reward.buddyId);
+    if (reward.type === "buddy") return isKnownBuddyId(reward.buddyId);
     return (
       reward.type === "shard" &&
       Number.isSafeInteger(reward.amount) &&

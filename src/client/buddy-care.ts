@@ -1,10 +1,10 @@
 import { japanDay } from "../shared/calendar";
 import {
-  BUDDY_IDS,
+  KNOWN_BUDDY_IDS,
   buddyLevel,
   type BuddyCare,
   type BuddyCareKind,
-  type BuddyId,
+  type KnownBuddyId,
   type BuddyProgress,
 } from "../shared/buddy-progression";
 import type { BuddyMotion } from "./buddy-assets";
@@ -43,7 +43,7 @@ const dateKey = (value: unknown): value is string =>
 
 export function readBuddyCare(
   buddies: BuddyProgress | undefined,
-  id: BuddyId = "oriha",
+  id: KnownBuddyId = "oriha",
 ): BuddyCare | undefined {
   const care = buddies?.care;
   if (!object(care)) return;
@@ -105,8 +105,8 @@ function withOrihaCare(save: ProgressSave, entry: BuddyCare): ProgressSave {
   if (!buddies?.owned.oriha)
     throw Error("オリハを仲間にしてからお世話できます。");
   // 保存には記録がある個体のキーだけを入れる。
-  const care = { oriha: entry } as NonNullable<BuddyProgress["care"]>;
-  for (const id of BUDDY_IDS) {
+  const care: NonNullable<BuddyProgress["care"]> = { oriha: entry };
+  for (const id of KNOWN_BUDDY_IDS) {
     if (id === "oriha") continue;
     const previous = readBuddyCare(buddies, id);
     if (previous) care[id] = previous;

@@ -13,7 +13,7 @@ import {
   equipBattleBuddy,
 } from "../shared/buddy-combat";
 import { buddyWeaponLink } from "../shared/buddy-link";
-import { BUDDY_IDS, buddyLevel } from "../shared/buddy-progression";
+import { BUDDY_IDS, battleBuddy } from "../shared/buddy-progression";
 import { getAdvanceBuddyView } from "./buddy-presentation";
 import {
   advancePauseMarkup,
@@ -340,14 +340,14 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
     p.equipped.map((id) => save.inventory.find((w) => w.id === id)!),
   );
   actor.hp = maxHp(world);
-  const selectedBuddy = save.buddies?.selected;
-  if (!daily && selectedBuddy && save.buddies?.owned[selectedBuddy]) {
+  const selectedBuddy = battleBuddy(save.buddies);
+  if (!daily && selectedBuddy) {
     world.buddies = createBuddyBattleState(world);
     equipBattleBuddy(
       world.buddies,
       actor,
-      selectedBuddy,
-      buddyLevel(save.buddies.owned[selectedBuddy]!),
+      selectedBuddy.id,
+      selectedBuddy.level,
       { link: buddyWeaponLink(actor.weapons) },
     );
   }
@@ -3218,7 +3218,7 @@ function base(tab?: "care") {
       ${card("pt-base-weapons", "weapons", destinationLabel("armory"), "一覧・比較・整理", ftueStatus && pendingCount ? `整理待ち ${pendingCount}丁` : `${allWeapons(save).length}丁を所持`)}
       ${card("pt-base-accessories", "accessories", "アクセサリ", "作成・装備・合成", `${save.accessories.length}個を所持`)}
       ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", `育成ポイント ${save.points.toLocaleString("ja-JP")}`)}
-      ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", buddyUnchosen ? "最初の1体 未選択" : `所持 ${Object.keys(save.buddies?.owned ?? {}).length}/${BUDDY_IDS.length}体`)}
+      ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", buddyUnchosen ? "最初の1体 未選択" : `所持 ${BUDDY_IDS.filter((id) => save!.buddies?.owned[id]).length}/${BUDDY_IDS.length}体`)}
       ${card("pt-base-supply", "supply", destinationLabel("supply"), developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "確認用・取得なし" : mode === "normal" ? (firstSupplyDone ? "初回10連 実施済み" : "初回10連 未実施") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
       ${card("pt-base-voice-shop", "voiceShop", destinationLabel("voiceShop"), "管制AI・兵士の声を購入", mode === "normal" || developerMode ? voiceShopOwnedSummary(voiceShopHost.voiceStorage) : "通常プレイで利用できます", !developerMode && mode !== "normal")}
       ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", (save.survival?.runs ?? 0) > 0 ? `${save.survival!.runs}回挑戦` : "未挑戦")}

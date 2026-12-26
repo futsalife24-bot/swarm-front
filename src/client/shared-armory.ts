@@ -2,7 +2,7 @@ import { queueOrihaCelebration } from "./buddy-care";
 import {
   settleBuddyRun,
   freshBuddyProgress,
-  type BuddyId,
+  type KnownBuddyId,
 } from "../shared/buddy-progression";
 import { validWeapon, type Weapon } from "../shared/defs";
 import { grantGearWin } from "../shared/gear-ledger";
@@ -67,7 +67,7 @@ export function loadSharedCoopSave(
 export function persistSharedCoopSave(
   next: Save,
   storage: StorageAccess = localStorage,
-  campaign?: { run: string; stage: number; buddyId?: BuddyId | null },
+  campaign?: { run: string; stage: number; buddyId?: KnownBuddyId | null },
 ): void {
   const s = loadProgress("normal", storage);
   if (!s || !next.sharedArmory || next.sharedRevision === undefined)

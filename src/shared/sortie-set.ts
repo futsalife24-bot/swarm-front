@@ -1,8 +1,8 @@
 import { SORTIE_SET_RULES } from "./balance-config";
 import {
   buddyLevel,
-  isBuddyId,
-  type BuddyId,
+  isKnownBuddyId,
+  type KnownBuddyId,
   type BuddyProgress,
 } from "./buddy-progression";
 import {
@@ -38,7 +38,7 @@ export interface SetRecord {
   /** 完成後に後から記録したもの。 */
   backfilled: boolean;
   buddy: {
-    id: BuddyId;
+    id: KnownBuddyId;
     level: number;
     xp: number;
     breakthrough: number;
@@ -54,14 +54,14 @@ export interface SetRecord {
   equipped: string[];
 }
 export interface GoalProgress {
-  buddy?: BuddyId | null;
+  buddy?: KnownBuddyId | null;
   /** 愛用武器2丁の個体ID。 */
   weapons?: (string | null)[];
   done?: SetRecord[];
 }
 /** 熟練はまだ保存項目が無い。欄が無ければ未完成と判定する。 */
 export type BuddyMastery = Partial<
-  Record<BuddyId, { level: number; wins: number }>
+  Record<KnownBuddyId, { level: number; wins: number }>
 >;
 export interface SetSave {
   goal?: GoalProgress;
@@ -79,7 +79,7 @@ export function validGoalProgress(value: unknown): value is GoalProgress {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const g = value as GoalProgress;
   return (
-    (g.buddy === undefined || g.buddy === null || isBuddyId(g.buddy)) &&
+    (g.buddy === undefined || g.buddy === null || isKnownBuddyId(g.buddy)) &&
     (g.weapons === undefined ||
       (Array.isArray(g.weapons) &&
         g.weapons.length <= 2 &&
@@ -128,9 +128,9 @@ export function registerGoalWeapon<T extends SetSave>(
 }
 export function registerGoalBuddy<T extends SetSave>(
   save: T,
-  id: BuddyId | null,
+  id: KnownBuddyId | null,
 ): T {
-  if (id !== null && (!isBuddyId(id) || !save.buddies?.owned[id]))
+  if (id !== null && (!isKnownBuddyId(id) || !save.buddies?.owned[id]))
     throw Error("未所持のバディです");
   return { ...save, goal: { ...save.goal, buddy: id } };
 }
@@ -152,7 +152,7 @@ function completeGear(
   }
   return slots;
 }
-function attachedGear(save: SetSave, id: BuddyId) {
+function attachedGear(save: SetSave, id: KnownBuddyId) {
   const preset = save.gear?.presets?.[id];
   return Object.fromEntries(
     GEAR_SLOTS.filter((slot) => isGearKind(preset?.[slot])).map((slot) => [

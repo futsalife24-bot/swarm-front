@@ -1,0 +1,44 @@
+/* 古い画面に再読み込みを求める案内。既存の色トークンだけを使う。 */
+.screen-update {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--field-amber);
+  border-radius: 8px;
+  background: var(--field-metal);
+  color: var(--field-button-text);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.45);
+  font-size: 13px;
+  line-height: 1.4;
+  transform: translateX(-50%);
+}
+.screen-update p {
+  margin: 0;
+}
+.screen-update button {
+  flex: none;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+/* 遊んでいる最中と戦果の受け取り中は邪魔をしない。メニューへ戻ると見える。 */
+body:is(
+    [data-screen="battle"],
+    [data-screen="loading"],
+    [data-screen="stage-clear"],
+    [data-screen="choice"],
+    [data-screen="down"],
+    [data-screen="result"],
+    [data-screen="daily-result"]
+  )
+  .screen-update {
+  display: none;
+}
