@@ -180,11 +180,19 @@ export class FrontNetwork {
     return (await res.json()).code as string;
   }
   connect(code: string, token = "") {
+    const previousSocket = this.ws;
+    this.ws = undefined;
     this.diagnostics.reset();
     if (this.code !== code || !token) this.rateLimitRetries = 0;
     this.chunks?.close();
     this.inputLoop.stop();
     this.stateReceipt.configure(false);
+    try {
+      if (previousSocket && previousSocket.readyState < 2)
+        previousSocket.close(1000, "接続先を切り替えます");
+    } catch {
+      // The replacement connection must still be allowed to start.
+    }
     this.roomListed = undefined;
     if (this.code !== code) {
       this.messages = [];
@@ -218,8 +226,9 @@ export class FrontNetwork {
     this.chunks = chunks;
     let welcomed = false;
     let firstState = true;
+    let rateLimited = false;
     const timeout = setTimeout(() => {
-      if (!welcomed) {
+      if (!welcomed && !this.closed && this.ws === ws) {
         ws.close();
         this.onStatus("接続がタイムアウトしました。装備画面に戻れます", false);
       }
@@ -439,6 +448,7 @@ export class FrontNetwork {
         this.onChat();
       } else if (m.type === "error") {
         if (m.code === 4008 && this.token && this.rateLimitRetries < 2) {
+          rateLimited = true;
           this.inputLoop.stop();
           this.stateReceipt.configure(false);
           return; // Server close drives bounded recovery; never replay old input.
@@ -473,8 +483,11 @@ export class FrontNetwork {
       this.inputLoop.stop();
       this.stateReceipt.configure(false);
       this.diagnostics.event("close", e.code);
+      // The 4008 close frame can be lost (1006) after its error body arrived.
       const recoverRateLimit =
-        e.code === 4008 && !!this.token && this.rateLimitRetries < 2;
+        (e.code === 4008 || (rateLimited && e.code < 4000)) &&
+        !!this.token &&
+        this.rateLimitRetries < 2;
       if (recoverRateLimit) this.rateLimitRetries++;
       if (e.code >= 4000 && !recoverRateLimit) {
         this.closed = true;
