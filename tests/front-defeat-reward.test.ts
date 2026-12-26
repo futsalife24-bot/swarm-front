@@ -47,21 +47,36 @@ const plannedOf = (world: ReturnType<typeof battle>) =>
   stageFor(world).waves.reduce((n, w) => n + waveCount(w), 0);
 
 describe("敗北で渡す量", () => {
-  it("公開中の設定は、これまでと同じコインだけを渡す", () => {
-    expect(DEFEAT_PLAN).toBe("current");
+  it("倒れた出撃はゼロ、リタイアは従来の進捗コインを渡す", () => {
+    expect(DEFEAT_PLAN).toBe("zero");
     for (const stage of SOLO_STAGE_IDS)
       for (const difficulty of DIFFICULTIES)
         for (const planned of [1, 32, 107, 176])
-          for (let kills = 0; kills <= planned; kills++)
-            for (const retired of [true, false])
-              expect(
-                defeatReward({ stage, difficulty, kills, planned, retired }),
-              ).toEqual({
-                coins: Math.floor(
-                  ((victoryCoins(stage, difficulty) * kills) / planned) * 0.5,
-                ),
-                powder: 0,
-              });
+          for (let kills = 0; kills <= planned; kills++) {
+            expect(
+              defeatReward({
+                stage,
+                difficulty,
+                kills,
+                planned,
+                retired: false,
+              }),
+            ).toEqual({ coins: 0, powder: 0 });
+            expect(
+              defeatReward({
+                stage,
+                difficulty,
+                kills,
+                planned,
+                retired: true,
+              }),
+            ).toEqual({
+              coins: Math.floor(
+                ((victoryCoins(stage, difficulty) * kills) / planned) * 0.5,
+              ),
+              powder: 0,
+            });
+          }
   });
 
   it.each(Object.entries(DEFEAT_PLANS))(
@@ -100,9 +115,11 @@ describe("敗北で渡す量", () => {
 });
 
 describe("敗北の保存", () => {
-  it("倒れた時点で保存すれば、結果を見る前に閉じても残り、2回は入らない", () => {
+  it("倒れた時点で報酬ゼロの記録を保存し、結果を見る前に閉じても残る", () => {
     const local = memoryLocal();
     const save = freshProgress("normal");
+    save.coins = 77;
+    save.powder = 9;
     persistProgress(save, local);
     const world = battle();
     world.solo!.plannedKills = 16;
@@ -114,14 +131,16 @@ describe("敗北の保存", () => {
 
     // ここで画面を閉じた。中断保存が残っていても、同じ出撃は再開も再受領もできない。
     const reopened = loadProgress("normal", local)!;
-    const expected = Math.floor(((100 * 16) / plannedOf(world)) * 0.5);
-    expect(expected).toBeGreaterThan(0);
-    expect(reopened.coins).toBe(save.coins + expected);
+    expect(reopened.coins).toBe(save.coins);
+    expect(reopened.powder).toBe(save.powder);
     expect(reopened.result).toMatchObject({
       win: false,
-      coins: expected,
+      coins: 0,
+      powder: 0,
       choice: "normal",
     });
+    expect(reopened.result).not.toHaveProperty("defeatPowder");
+    expect(reopened.receipts).toContain(world.run);
     expect(readBattleCheckpoint(reopened, local)).toBeNull();
     expect(grantDefeat(reopened, world, false)).toBe(reopened);
     expect(grantDefeat(reopened, world, true)).toBe(reopened);
@@ -177,6 +196,29 @@ describe("敗北の保存", () => {
     expect(merged.powder).toBe(other.powder + 6);
     const again = recoverUnsavedResult(base, lost, local);
     expect([again.coins, again.powder]).toEqual([merged.coins, merged.powder]);
+  });
+
+  it("報酬ゼロの敗北も、別画面の保存へ出撃記録を1回だけ合流させる", () => {
+    const local = memoryLocal();
+    const base = freshProgress("normal");
+    base.coins = 77;
+    base.powder = 9;
+    persistProgress(base, local);
+    const other = structuredClone(base);
+    other.coins += 50;
+    persistProgress(other, local);
+    const world = battle();
+    world.solo!.plannedKills = 16;
+    world.players[0].hp = 0;
+    const lost = grantDefeat(base, world, false);
+    expect(lost.result).toMatchObject({ win: false, coins: 0, powder: 0 });
+    expect(() => persistProgress(lost, local)).toThrow();
+    const merged = recoverUnsavedResult(base, lost, local);
+    expect([merged.coins, merged.powder]).toEqual([other.coins, other.powder]);
+    expect(merged.receipts).toContain(world.run);
+    expect(merged.result?.run).toBe(world.run);
+    const again = recoverUnsavedResult(base, lost, local);
+    expect(again.receipts.filter((run) => run === world.run)).toHaveLength(1);
   });
 
   it("倒れた時は、画面を出す前に保存する", () => {

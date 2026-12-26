@@ -825,7 +825,7 @@ function pause() {
       "リタイア",
       screen === "collection"
         ? "<p>未回収の戦利品を自動回収して結果へ進みます。</p>"
-        : "<p>敗北として進捗コインを受け取ります。未確定武器は失います。</p>",
+        : "<p>リタイア時点の進捗コインを受け取ります。未確定武器は失います。</p>",
       () => {
         d.close();
         screen === "collection" ? endCollection() : defeat();
@@ -843,7 +843,7 @@ function defeatChoice() {
   if (screen === "down") return;
   setScreen("down");
   if (!SHOW_AD_UI && world?.solo && !world.defense) {
-    // 復活がないので敗北はここで決まる。この画面で閉じても報酬を失わないよう先に保存する。
+    // 復活がないので敗北はここで決まる。この画面で閉じても記録が消えないよう先に保存する。
     settleDefeat(downScreen);
     return;
   }
