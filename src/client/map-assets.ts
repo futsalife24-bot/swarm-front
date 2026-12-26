@@ -188,8 +188,11 @@ export class MapAssets {
         // GPU memory is bounded by the active map, including both detail levels.
         const previous = this.selected;
         disposeMap(this.groups[previous]);
+        disposeMap(this.distantGroups[previous]);
         if (this.status[previous].state !== "loading")
           this.status[previous] = { state: "idle", error: "" };
+        if (this.distantStatus[previous].state !== "loading")
+          this.distantStatus[previous] = { state: "idle", error: "" };
       }
       this.selected = index;
       this.shadowDirty = true;
@@ -251,6 +254,11 @@ export class MapAssets {
       this.loader
         .loadAsync(`${import.meta.env.BASE_URL}${mapFiles.distant[assetIndex]}`)
         .then(({ scene }) => {
+          if (this.selected !== index) {
+            disposeMap(scene);
+            this.distantStatus[index] = { state: "idle", error: "" };
+            return;
+          }
           scene.traverse((o) => {
             if (!(o instanceof T.Mesh)) return;
             o.castShadow = false;
@@ -264,6 +272,10 @@ export class MapAssets {
           this.distantStatus[index].state = "ready";
         })
         .catch((e) => {
+          if (this.selected !== index) {
+            this.distantStatus[index] = { state: "idle", error: "" };
+            return;
+          }
           this.distantStatus[index] = { state: "error", error: String(e) };
           console.error("Distant scenery load failed", index, e);
         });
@@ -276,9 +288,7 @@ export class MapAssets {
     }
     this.status[index].state = "loading";
     this.loader
-      .loadAsync(
-        `${import.meta.env.BASE_URL}${mapFiles.map[assetIndex]}`,
-      )
+      .loadAsync(`${import.meta.env.BASE_URL}${mapFiles.map[assetIndex]}`)
       .then(({ scene }) => {
         if (this.selected !== index) {
           disposeMap(scene);
