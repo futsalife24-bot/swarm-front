@@ -1,4 +1,4 @@
-## 2026-12-26　初見導線の計測と初回データ保存の復旧（ドラフトPR、未マージ・未公開）
+## 2026-12-26　初見導線の計測と初回データ保存の復旧（[ドラフトPR #619](https://github.com/futsalife24-bot/swarm-front/pull/619)、未マージ・未公開）
 
 - 起点main `219fa40f`、ブランチ [`codex/first-run-flow-20261226`](https://github.com/futsalife24-bot/swarm-front/tree/codex/first-run-flow-20261226)、作業場所 `D:/bibi-bridge/work/sf-firstrun-20261226/working`。既存チェックアウトを触らず新規clone。マージ・公開・報酬量の変更はしない。
 - 初回の事前データ保存が失敗・中断すると、再訪時に3択が無言で消えていた。完了か明示的な開始時だけ選択済みと記録し、失敗時は説明と再試行ボタンを画面内へ表示する。通信がなくても「今すぐ始める」で進める仕様を維持。
