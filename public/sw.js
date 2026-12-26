@@ -116,17 +116,21 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       const index = await fetch(appUrl, { cache: "no-cache" });
-      await cache.put(appUrl, index.clone());
-      const html = await index.text();
+      if (!index.ok) throw new Error(`Game shell HTTP ${index.status}`);
+      const html = await index.clone().text();
       const assets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
         .map((match) => new URL(match[1], appUrl))
         .filter(isAppAsset);
       await Promise.all(
         assets.map(async (asset) => {
           const response = await fetch(asset, { cache: "no-cache" });
-          if (response.ok) await cache.put(asset, response);
+          if (!response.ok)
+            throw new Error(`Game asset HTTP ${response.status}`);
+          await cache.put(asset, response);
         }),
       );
+      // Publish the entry only after every directly linked asset is available.
+      await cache.put(appUrl, index);
       await self.skipWaiting();
     })(),
   );
@@ -176,9 +180,16 @@ self.addEventListener("fetch", (event) => {
     url.pathname === new URL("asset-download-manifest.json", scope).pathname
   ) {
     const cacheKey = request.mode === "navigate" ? navigationKey(url) : request;
+    const savedResponse = async () =>
+      (await cachedAsset(cacheKey)) ??
+      (cacheKey === new URL("index.html", scope).href
+        ? await (await caches.open(CACHE)).match(appUrl)
+        : undefined);
     event.respondWith(
       fetch(request)
         .then(async (response) => {
+          if (response.status >= 500)
+            return (await savedResponse().catch(() => undefined)) ?? response;
           if (response.ok) {
             try {
               await (await caches.open(CACHE)).put(cacheKey, response.clone());
@@ -188,14 +199,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(
-          async () =>
-            (await cachedAsset(cacheKey)) ??
-            (cacheKey === new URL("index.html", scope).href
-              ? await (await caches.open(CACHE)).match(appUrl)
-              : undefined) ??
-            Response.error(),
-        ),
+        .catch(async () => (await savedResponse()) ?? Response.error()),
     );
     return;
   }
