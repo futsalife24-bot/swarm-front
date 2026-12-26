@@ -1020,8 +1020,8 @@
   left: 50%;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #0b171d;
-  color: #93a5a8;
+  background: var(--el-deep);
+  color: var(--bd-dim);
   font:
     700 10px/1.1 "Bahnschrift",
     "Segoe UI",
@@ -1032,7 +1032,7 @@
 }
 .bd-skill-link[data-link="on"] {
   background: var(--el);
-  color: #0b171d;
+  color: var(--el-deep);
 }
 .bd-skill-link[hidden] {
   display: none;
