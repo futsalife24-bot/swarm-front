@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // 配布フラグのON・OFFを切り替えて、クラウドの2つの入口（通常保存・初回登録）を確かめる。
-const flag = vi.hoisted(() => ({ on: false }));
+const flag = vi.hoisted(() => ({ on: false, released: false }));
 vi.mock("../src/shared/balance-config", async (original) => ({
   ...(await original<typeof import("../src/shared/balance-config")>()),
   get GEAR_PIECES_ENABLED() {
     return flag.on;
+  },
+  get GEAR_PIECES_RELEASED() {
+    return flag.released;
   },
 }));
 
@@ -24,6 +27,7 @@ import {
 let values: Map<string, unknown>;
 beforeEach(() => {
   flag.on = false;
+  flag.released = false;
   values = new Map();
 });
 const storage = {
@@ -177,6 +181,45 @@ describe("配布OFF", () => {
     delete lost.gear;
     lost.receipts = [];
     expect((await put(lost)).status).toBe(409);
+  });
+});
+
+describe("配布を始めた後に止めた間（ENABLED=false・RELEASED=true）", () => {
+  beforeEach(() => {
+    flag.released = true;
+  });
+  it("止める前に得た未同期の分を保存でき、行き止まりにならない", async () => {
+    flag.on = true;
+    expect((await create(rich())).status).toBe(200);
+    // 同期の後、止まる前に端末だけで得た分。
+    const unsynced = won(rich(), "unsynced");
+    flag.on = false;
+    expect((await put(unsynced)).status).toBe(200);
+    expect(stored()!.save.gear).toEqual(unsynced.gear);
+    // 止まった後の普通の保存も続けられる。
+    expect((await put({ ...unsynced, coins: 9 })).status).toBe(200);
+    expect(stored()!.save).toMatchObject({ coins: 9, gear: unsynced.gear });
+  });
+  it.each(playerMade)("%s を持つ端末の初回登録も通る", async (_, make) => {
+    expect((await create(make())).status).toBe(200);
+  });
+  it("新しい付与・交換・強化は止まったまま", () => {
+    const save = rich();
+    expect(grantGearWin(save, "after-stop")).toBe(save);
+    expect(() => exchangePowderForGear(save, 1, "x")).toThrow("まだ");
+    expect(() => upgradeGear(save, "skill-1")).toThrow("まだ");
+  });
+  it.each(serverMade)("サーバー専用の %s は断る", async (_, make) => {
+    await refuses(create(make()), 400);
+    expect((await create(fresh())).status).toBe(200);
+    await refuses(put(make()), 409);
+  });
+  it("つじつまの合わない台帳と、記録の消失は断る", async () => {
+    const broken = won();
+    broken.gear!.earned = 999;
+    expect((await create(broken)).status).toBe(400);
+    expect((await create(rich())).status).toBe(200);
+    expect((await put(fresh())).status).toBe(409);
   });
 });
 

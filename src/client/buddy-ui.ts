@@ -13,6 +13,7 @@ import {
   mountFieldTabs,
 } from "./field-tabs";
 import { buddyCareStage } from "./buddy-care";
+import { linkLabel } from "../shared/buddy-link";
 import { mountBuddyCare, type BuddyCareActions } from "./buddy-care-view";
 import {
   bindBuddySkillInput,
@@ -42,6 +43,8 @@ export interface BuddyCatalogItem {
 }
 
 export interface BuddyGrowthView {
+  /** 今の装備で武器連動が満額の時の、通常攻撃の倍率。連動が無い版では欄なし。 */
+  linkMultiplier?: number;
   level: number;
   levelCap: number;
   /** 現在レベル内の経験値と、次レベルまでの必要量。上限到達時は xpForNext=null。 */
@@ -432,7 +435,7 @@ export function mountBuddyMenu(
         ? `<button type="button" data-bd="equip" data-id="" ${locked || busy ? "disabled" : ""} ${equipBusy ? 'aria-busy="true"' : ""}>同行を外す</button>`
         : `<button type="button" class="primary" data-bd="equip" data-id="${esc(c.id)}" ${locked || busy ? "disabled" : ""} ${equipBusy ? 'aria-busy="true"' : ""}>${equipBusy ? "保存中…" : "同行させる"}</button>`;
     return `<section class="bd-detail" data-element="${esc(c.element)}" aria-labelledby="bd-detail-name">
-      <div class="bd-detail-head">${portrait(c, "l")}<div class="bd-detail-id"><div class="bd-detail-title"><h2 id="bd-detail-name">${esc(c.name)}${escort ? '<span class="bd-tag is-escort">同行中</span>' : ""}</h2>${equipBtn}</div><p>${elementChip(c)}<span class="bd-role">${esc(c.role)}</span></p><div class="bd-skill"><span class="bd-label">固有スキル</span><strong>${esc(c.skillName)}</strong><p>${esc(c.skillText)}</p><small class="bd-cooldown">${chargeNote(c)}・通常攻撃は自動</small></div></div></div>
+      <div class="bd-detail-head">${portrait(c, "l")}<div class="bd-detail-id"><div class="bd-detail-title"><h2 id="bd-detail-name">${esc(c.name)}${escort ? '<span class="bd-tag is-escort">同行中</span>' : ""}</h2>${equipBtn}</div><p>${elementChip(c)}<span class="bd-role">${esc(c.role)}</span></p><div class="bd-skill"><span class="bd-label">固有スキル</span><strong>${esc(c.skillName)}</strong><p>${esc(c.skillText)}</p><small class="bd-cooldown">${chargeNote(c)}・通常攻撃は自動</small>${g?.linkMultiplier === undefined ? "" : `<small class="bd-link">武器連動 <b>${linkLabel(g.linkMultiplier)}</b>（今の装備）自分の攻撃が当たると、相棒の攻撃が強くなる</small>`}</div></div></div>
       ${growth}
     </section>`;
   }
@@ -681,6 +684,8 @@ export interface BuddySkillView {
   casting?: boolean;
   /** 戦闘不能・表示不可などで押せない理由 */
   unavailable?: string | null;
+  /** 武器連動の強さと、今かかっているか。連動しない戦闘では null。 */
+  link?: { multiplier: number; active: boolean } | null;
 }
 
 // 配置の値と純関数は DOM 非依存の buddy-ui-placement.ts に置き、ここから再公開する。
@@ -710,7 +715,7 @@ export function createBuddySkillButton(
   button.id = options.id ?? "buddy";
   button.className = "bd-skill-btn";
   button.dataset.label = "below";
-  button.innerHTML = `<span class="bd-skill-ring" aria-hidden="true"></span><span class="bd-skill-icon" aria-hidden="true"></span><span class="bd-skill-sec" aria-hidden="true"></span><span class="bd-skill-name" aria-hidden="true"></span>${options.keyHint ? `<kbd class="bd-skill-key" aria-hidden="true">${esc(options.keyHint)}</kbd>` : ""}`;
+  button.innerHTML = `<span class="bd-skill-ring" aria-hidden="true"></span><span class="bd-skill-icon" aria-hidden="true"></span><span class="bd-skill-sec" aria-hidden="true"></span><span class="bd-skill-name" aria-hidden="true"></span><span class="bd-skill-link" aria-hidden="true" hidden></span>${options.keyHint ? `<kbd class="bd-skill-key" aria-hidden="true">${esc(options.keyHint)}</kbd>` : ""}`;
   if (options.keyHint)
     button.setAttribute("aria-keyshortcuts", options.keyHint);
   let view: BuddySkillView | null = null;
@@ -723,6 +728,7 @@ export function createBuddySkillButton(
   const icon = button.querySelector<HTMLElement>(".bd-skill-icon")!;
   const sec = button.querySelector<HTMLElement>(".bd-skill-sec")!;
   const name = button.querySelector<HTMLElement>(".bd-skill-name")!;
+  const linkChip = button.querySelector<HTMLElement>(".bd-skill-link")!;
   let element: string | null = null;
 
   const usable = (v: BuddySkillView | null) =>
@@ -764,7 +770,9 @@ export function createBuddySkillButton(
         full ? 1 : Math.max(0, Math.min(1, next.stageProgress))
       ).toFixed(2);
       // 毎フレーム呼ばれる。輪の進み（1%刻み）・段階・状態が変わった時だけDOMを書き換える。
-      const key = `${state}|${label}|${stage}|${progress}|${next.name}|${next.skillName}|${next.unavailable ?? ""}`;
+      const link = next.link ? linkLabel(next.link.multiplier) : "";
+      const linkState = next.link?.active ? "on" : "off";
+      const key = `${state}|${label}|${stage}|${progress}|${next.name}|${next.skillName}|${next.unavailable ?? ""}|${link}|${linkState}`;
       if (key !== lastKey) {
         lastKey = key;
         button.style.setProperty("--p", progress);
@@ -772,10 +780,14 @@ export function createBuddySkillButton(
         button.dataset.stage = String(stage);
         sec.textContent = label;
         name.textContent = next.skillName;
+        // 有無は色だけに頼らず、切れている間は倍率を「切」に替える。
+        linkChip.hidden = !link;
+        linkChip.dataset.link = linkState;
+        linkChip.textContent = `連動${linkState === "on" ? link : "切"}`;
         button.setAttribute("aria-disabled", String(!ready));
         button.setAttribute(
           "aria-label",
-          `${next.name}の固有スキル ${next.skillName} 段階${stage}/${max}${next.unavailable ? ` ${next.unavailable}` : next.casting ? " 発動中" : ready ? "。押すと溜まった段階を全部使って発動" : "。自動でチャージ中"}`,
+          `${next.name}の固有スキル ${next.skillName} 段階${stage}/${max}${next.unavailable ? ` ${next.unavailable}` : next.casting ? " 発動中" : ready ? "。押すと溜まった段階を全部使って発動" : "。自動でチャージ中"}${link ? `。武器連動 ${linkState === "on" ? `有効 ${link}` : "切れています"}` : ""}`,
         );
       }
       if (initialized && !next.unavailable && stage > lastStage && stage >= 1) {

@@ -4,6 +4,7 @@
  * pt-retire / pt-defeat / pt-ad-note）を保ち、処理は呼び出し側の既存コールバックが接続する。
  * 表示文字は全てescapeし、undefined / NaN / Infinity を出さない。
  */
+import { linkLabel } from "../shared/buddy-link";
 
 export interface AdvanceBuddyMarkupView {
   status: "present" | "none" | "unavailable";
@@ -19,6 +20,8 @@ export interface AdvanceBuddyMarkupView {
   stageProgress?: number | null;
   activeRemaining?: number | null;
   unavailable?: string | null;
+  /** 武器連動の強さと、今かかっているか。連動しない戦闘では null。 */
+  link?: { multiplier: number; active: boolean } | null;
 }
 export interface AdvanceDownStats {
   stageLabel: string;
@@ -97,6 +100,7 @@ export function advanceBuddyMarkup(
   const active = finite(buddy!.activeRemaining);
   const blocked = text(buddy!.unavailable);
   const max = maxStage !== null && maxStage >= 1 ? Math.floor(maxStage) : 3;
+  const link = finite(buddy!.link?.multiplier);
 
   // 再開後の状態（効果中 / チャージ中 / 使用可能）。停止中の操作不可は下の注記で別に示す。
   let state: { key: string; label: string; value: string } | null = null;
@@ -120,7 +124,7 @@ export function advanceBuddyMarkup(
       ? `<span class="ap-meter" aria-hidden="true"><i style="--p:${Math.min(1, Math.max(0, stageProgress)).toFixed(3)}"></i></span>`
       : "";
 
-  return `<section class="ap-buddy" data-status="present" data-element="${element.key}" aria-label="同行バディ ${esc(name)}"><div class="ap-buddy-head"><p class="ap-buddy-kicker">同行バディ</p><h3 class="ap-buddy-name">${esc(name)}</h3>${level !== null ? `<span class="ap-buddy-lv">Lv<b>${Math.floor(level)}</b></span>` : ""}${elementLabel ? `<span class="ap-element">${glyph(element.glyph)}${esc(elementLabel)}</span>` : ""}</div><div class="ap-skill"><p class="ap-skill-title"><span class="ap-skill-kicker">固有スキル</span><b>${skillName ? esc(skillName) : "スキル情報なし"}</b>${stageSeconds !== null && stageSeconds > 0 ? `<small>${seconds(stageSeconds)}で1段階</small>` : ""}</p>${skillText ? `<p class="ap-skill-text">${esc(skillText)}</p>` : ""}${state ? `<p class="ap-skill-state" data-state="${state.key}"><span>${state.label}</span>${state.value ? `<b>${esc(state.value)}</b>` : ""}${meter}</p>` : ""}<p class="ap-skill-paused">停止中は時間が止まり、スキルは使えません。</p></div></section>`;
+  return `<section class="ap-buddy" data-status="present" data-element="${element.key}" aria-label="同行バディ ${esc(name)}"><div class="ap-buddy-head"><p class="ap-buddy-kicker">同行バディ</p><h3 class="ap-buddy-name">${esc(name)}</h3>${level !== null ? `<span class="ap-buddy-lv">Lv<b>${Math.floor(level)}</b></span>` : ""}${elementLabel ? `<span class="ap-element">${glyph(element.glyph)}${esc(elementLabel)}</span>` : ""}</div><div class="ap-skill"><p class="ap-skill-title"><span class="ap-skill-kicker">固有スキル</span><b>${skillName ? esc(skillName) : "スキル情報なし"}</b>${stageSeconds !== null && stageSeconds > 0 ? `<small>${seconds(stageSeconds)}で1段階</small>` : ""}</p>${skillText ? `<p class="ap-skill-text">${esc(skillText)}</p>` : ""}${state ? `<p class="ap-skill-state" data-state="${state.key}"><span>${state.label}</span>${state.value ? `<b>${esc(state.value)}</b>` : ""}${meter}</p>` : ""}${link !== null ? `<p class="ap-skill-state" data-link="${buddy!.link!.active ? "on" : "off"}"><span>武器連動</span><b>${buddy!.link!.active ? `有効 ${linkLabel(link)}` : `切れています（自分の攻撃が当たると ${linkLabel(link)}）`}</b></p>` : ""}<p class="ap-skill-paused">停止中は時間が止まり、スキルは使えません。</p></div></section>`;
 }
 
 /**

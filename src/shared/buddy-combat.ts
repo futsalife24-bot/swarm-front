@@ -10,7 +10,7 @@ import {
   type World,
 } from "./game";
 import { BUDDY_LINK, BUDDY_LINK_ENABLED } from "./balance-config";
-import { linkBonusPerSecond } from "./buddy-link";
+import { linkBonusPerSecond, linkBonusRatio, linkedReach } from "./buddy-link";
 import { mapFor } from "./stages";
 import { maxHp } from "./solo-progression";
 import {
@@ -242,7 +242,7 @@ export function equipBattleBuddy(
   owner: Player,
   buddyId: BuddyId,
   level = 1,
-  /** 渡さなければ連動も個体係数も掛からない。 */
+  /** 渡さなければ連動しない（威力も届く距離も従来のまま）。 */
   power?: { link: number; gearBonus?: number },
 ) {
   // 出撃準備でだけ呼ぶ。再接続では既存stateを保持してチャージをリセットしない。
@@ -296,14 +296,46 @@ export function resetBuddyBudget(
   power.medicBudget = 0;
   delete power.lastHitAt;
 }
+const budgetExpired = (power: BuddyLinkState, time: number) =>
+  power.lastHitAt === undefined ||
+  time - power.lastHitAt > BUDDY_LINK.expireSeconds + 1e-8;
 function expireBudget(power: BuddyLinkState, time: number) {
-  if (
-    power.lastHitAt === undefined ||
-    time - power.lastHitAt > BUDDY_LINK.expireSeconds + 1e-8
-  ) {
+  if (budgetExpired(power, time)) {
     power.linkBudget = 0;
     power.medicBudget = 0;
   }
+}
+/** 今使える回復由来の枠。作戦全体の残りを超えない。 */
+function usableMedic(state: BuddyBattleState, power: BuddyLinkState) {
+  const left =
+    state.medicCap !== undefined && state.medicSpent !== undefined
+      ? Math.max(0, state.medicCap - state.medicSpent)
+      : 0;
+  return Math.min(power.medicBudget, left);
+}
+/** 上乗せが今かかるか。状態は書き換えない。 */
+const linkActive = (
+  state: BuddyBattleState,
+  power: BuddyLinkState,
+  time: number,
+) =>
+  !budgetExpired(power, time) &&
+  power.linkBudget + usableMedic(state, power) > 0;
+
+/** 連動の強さと有無（表示用）。連動していない戦闘とOFFの間は null。 */
+export function buddyLinkStatus(
+  state: BuddyBattleState,
+  ownerId: string,
+  time: number,
+) {
+  const b = state.entries[ownerId];
+  const power = BUDDY_LINK_ENABLED ? b?.power : undefined;
+  if (!power) return null;
+  return {
+    /** 素の1発を1とした、満額の1発の倍率。 */
+    multiplier: 1 + linkBonusRatio(power.link, buddyLinkCoefficient(b.buddyId)),
+    active: linkActive(state, power, time),
+  };
 }
 /** 有効打として時刻を更新し、2種類の合計が上限を超えない範囲で枠を足す。 */
 function creditBudget(
@@ -322,6 +354,7 @@ function creditBudget(
     buddyGrowthFactor(b.level),
     power.gearBonus,
     power.link,
+    buddyLinkCoefficient(b.buddyId),
   );
   const gain = amount(perSecond);
   if (!(gain > 0)) return;
@@ -383,17 +416,13 @@ function strike(
     return;
   }
   expireBudget(power, w.time);
-  const base =
-    current * buddyLinkCoefficient(b.buddyId) * (1 + power.gearBonus);
-  const medicLeft =
-    state.medicCap !== undefined && state.medicSpent !== undefined
-      ? Math.max(0, state.medicCap - state.medicSpent)
-      : 0;
-  const medic = Math.min(power.medicBudget, medicLeft);
+  // 個体係数は上乗せだけに掛ける。枠が空でも従来の1発を下回らない。
+  const base = current * (1 + power.gearBonus);
+  const medic = usableMedic(state, power);
   // 枠は敵体力の量。弱点露出中は増幅後に枠を超えないよう、増幅前へ割り戻す。
   const amplify = w.time < (enemy.weakUntil ?? 0) ? ENEMY_WEAK_MULTIPLIER : 1;
   const bonus = Math.min(
-    base * (BUDDY_LINK.fullMultiplier * power.link - 1),
+    base * linkBonusRatio(power.link, buddyLinkCoefficient(b.buddyId)),
     (power.linkBudget + medic) / amplify,
   );
   const hit: BuddyHit = { base, excess: 0 };
@@ -544,7 +573,10 @@ export function tickBuddyCombat(
     )
       continue;
     const origin = { x: b.x, y: b.y, z: b.z };
-    const range = buddyReactionRange(b.buddyId, BUDDY_COMBAT.attackRange);
+    const reach = buddyReactionRange(b.buddyId, BUDDY_COMBAT.attackRange);
+    const power = BUDDY_LINK_ENABLED ? b.power : undefined;
+    const range =
+      power && linkActive(state, power, w.time) ? linkedReach(reach) : reach;
     const target = w.enemies
       .filter((e) => e.hp > 0)
       .filter((e) => distance(origin, { x: e.x, y: eye(e), z: e.z }) <= range)
