@@ -115,7 +115,9 @@ export default defineConfig({
       "tests/css-hex-baseline.test.ts",
     ],
     testTimeout: 30000,
-    // Full mission simulations compete for CPU and can exhaust the wall-clock timeout.
-    fileParallelism: false,
+    // Limit simultaneous mission simulations to two workers.
+    fileParallelism: true,
+    maxWorkers: 2,
+    isolate: true,
   },
 });
