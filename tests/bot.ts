@@ -193,6 +193,7 @@ export function pilot(w: World, id: string): Input {
     z: number;
     radius: number;
     until: number;
+    dodgeAtImpact?: boolean;
   }[] = [];
   for (const enemy of w.enemies) {
     if (enemy.hp <= 0) continue;
@@ -212,6 +213,7 @@ export function pilot(w: World, id: string): Input {
         z: enemy.z,
         radius: HARROW.spinRadius,
         until: attack.started + HARROW.spinWind - w.time,
+        dodgeAtImpact: true,
       });
     } else if (
       (attack.kind === "Glide" || attack.kind === "Dive") &&
@@ -247,12 +249,13 @@ export function pilot(w: World, id: string): Input {
     const weight = escape / Math.max(0.25, warning.until);
     warningX += (distance > 0.01 ? dx / distance : 1) * weight;
     warningZ += (distance > 0.01 ? dz / distance : 0) * weight;
-    // A dodge can buy the extra travel needed for a large ground sweep.
-    imminent ||=
-      escape >
-      MOVE_SPEED.walk *
-        (1 + 0.03 * (w.solo?.levels.move ?? 0)) *
-        Math.max(0, warning.until);
+    // HARROW's wide spin needs the 0.32s dodge protection at impact.
+    imminent ||= warning.dodgeAtImpact
+      ? warning.until <= 0.25
+      : escape >
+        MOVE_SPEED.walk *
+          (1 + 0.03 * (w.solo?.levels.move ?? 0)) *
+          Math.max(0, warning.until);
   }
   if (Math.hypot(warningX, warningZ) > 0.01) {
     // Do not pull back into an active red circle to maintain the usual lane.
