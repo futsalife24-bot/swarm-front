@@ -169,6 +169,19 @@ export async function inspectCloud(code: string): Promise<CloudSnapshot> {
 export function transferCode() {
   return readLink()?.code ?? null;
 }
+/**
+ * 接続先の保管庫と、この端末の進行が同じものだと確かめられていない。
+ * 「端末をクラウドへ保存」は、サーバーが受け付けて synced が入るまで未確認のまま。
+ */
+export function cloudLinkUnsettled() {
+  const link = readLink();
+  return !!link && (link.blocked === true || !link.synced);
+}
+/** クラウドに、この端末がまだ見ていない保存がある。 */
+export async function cloudHasNewer(code: string) {
+  const remote = await inspectCloud(code);
+  return readLink()?.version !== remote.version;
+}
 export async function createCloudSave() {
   assertSaveWriter(localStorage);
   if (readLink()) throw Error("既にクラウド保存を利用しています。");

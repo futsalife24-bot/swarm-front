@@ -222,10 +222,10 @@ try {
         };
       });
       results.push({ tag, label, ...m });
-      check(`${tag}:down-${label}:敗北を確定が押せる`, m.defeatHit && m.defeatH >= 44, m);
+      check(`${tag}:down-${label}:結果を見るが押せる`, m.defeatHit && m.defeatH >= 44, m);
       check(`${tag}:down-${label}:画面内・スクロールなし`, m.inViewport && m.scroll <= 0, m);
       check(`${tag}:down-${label}:pt-ad-note維持`, m.adNote, m.adNote);
-      check(`${tag}:down-${label}:保存済・復活を出さない`, !/保存済|復活|再挑戦/.test(m.text), m.text);
+      check(`${tag}:down-${label}:復活・再挑戦を出さない`, !/復活|再挑戦/.test(m.text), m.text);
       check(`${tag}:down-${label}:undefined/NaNなし`, !/undefined|NaN|Infinity|null/.test(m.text), m.text);
       if (m.pauseHidden !== "shown") check(`${tag}:down:pause非表示を維持`, m.pauseHidden === "none", m.pauseHidden);
       await page.screenshot({ path: `${out}/${tag}-down-${label}.png` });
@@ -251,8 +251,8 @@ try {
     await page.evaluate(() => document.querySelector("#ui .ap-down").replaceWith(window.__apOrig));
     await tap("#pt-defeat");
     await page.waitForFunction(() => document.body.dataset.screen === "result", null, { timeout: 30000 }).then(
-      () => check(`${tag}:down:敗北を確定で結果へ`, true, "result"),
-      () => check(`${tag}:down:敗北を確定で結果へ`, false, "結果へ進まない"),
+      () => check(`${tag}:down:結果を見るで結果へ`, true, "result"),
+      () => check(`${tag}:down:結果を見るで結果へ`, false, "結果へ進まない"),
     );
     check(`${tag}:ページ例外なし`, errors.length === 0, errors);
     await page.close();

@@ -60,12 +60,16 @@ export interface FirstVictoryRouteContext {
   stage: number;
   firstBuddyChosen: boolean;
   firstSupplyDone: boolean;
-  ticketsAvailable: number;
+  /** クラウド保存が未作成なら、作った時に初回の10枚が入る。 */
+  ticketsAvailable: number | "cloud-required";
 }
 
 export type FirstVictoryRoute = "buddy" | "supply" | "none";
 
-/** Direct route is shown only for an unfinished FTUE and a server balance of at least 10. */
+/**
+ * Direct route for an unfinished FTUE: a server balance of at least 10, or no cloud
+ * save yet, in which case the supply screen creates it and grants the first ten.
+ */
 export function firstVictoryRoute(context: FirstVictoryRouteContext): FirstVictoryRoute {
   if (
     !context.normalMode ||
@@ -73,7 +77,8 @@ export function firstVictoryRoute(context: FirstVictoryRouteContext): FirstVicto
     !context.firstVictory ||
     context.stage !== 1 ||
     context.firstSupplyDone ||
-    context.ticketsAvailable < 10
+    (context.ticketsAvailable !== "cloud-required" &&
+      context.ticketsAvailable < 10)
   )
     return "none";
   return context.firstBuddyChosen ? "supply" : "buddy";

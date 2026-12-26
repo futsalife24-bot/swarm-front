@@ -20,6 +20,8 @@ export interface SupplySnapshot {
   tickets: number;
   day: string;
   pending: SupplyReceipt | null;
+  /** 受け取り済みの補給。端末の進行に無いものは receipts で取り戻す。 */
+  delivered?: { requestId: string; count: 1 | 10 }[];
 }
 
 export const supplyRequestId = (value: unknown): value is string =>

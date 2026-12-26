@@ -8,6 +8,18 @@ import {
   type SupplyReceipt,
 } from "../shared/supply-contract";
 
+/** 受け取り済みなのに、この進行に入っていない補給。 */
+export function missingSupply(
+  save: ProgressSave,
+  delivered: readonly { requestId: string; count: 1 | 10 }[] = [],
+) {
+  return delivered.filter(
+    ({ requestId, count }) =>
+      !save.receipts.includes(`supply:${requestId}:${count}`) &&
+      !save.receipts.includes(`supply:${requestId}`),
+  );
+}
+
 /** 保存済み受領IDで二重付与を防ぐ。呼出元が保存成功した後だけ表示・ACKする。 */
 export function applySupplyReceipt(save: ProgressSave, receipt: SupplyReceipt) {
   if (!validSupplyReceipt(receipt))

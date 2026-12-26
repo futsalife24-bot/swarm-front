@@ -133,7 +133,8 @@ try {
   const reward = await page.evaluate(
     () => window.__playtest.save.result.weapons[0].id,
   );
-  await page.locator("#pt-result-retry").click();
+  // 初勝利の主ボタンは最初のバディへ進む。再出撃は下のボタン（以前の版では主ボタン）。
+  await page.getByRole("button", { name: "装備変更・再出撃" }).click();
   await page.locator('[data-gear-slot="1"]').click();
   await page.locator(`[data-row="${reward}"] [data-detail]`).click();
   await page.locator("#pt-home").click();

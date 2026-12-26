@@ -83,6 +83,7 @@ export function recoverUnsavedResult(
       runs: [...new Set([...history.runs, r.run])],
     };
     next.coins += coins + firstCoins;
+    if (!r.win) next.powder += r.defeatPowder ?? 0;
     if (r.win) {
       next.powder += r.powder ?? 0;
       next.missions[key] = old.map((v, i) => v || r.missions[i]);

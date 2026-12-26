@@ -2,6 +2,7 @@ import {
   validSupplyReceipt,
   validSupplyCredit,
   supplyRequestId,
+  type SupplyReceipt,
   type SupplySnapshot,
 } from "../shared/supply-contract";
 import { SCREEN_HEADER, SCREEN_VERSION } from "../shared/screen-version";
@@ -39,6 +40,8 @@ export type SupplyError = Error & {
   retired?: boolean;
   /** 補給券はクラウド保存に紐づく。未作成なら作成を案内する。 */
   cloudRequired?: boolean;
+  /** この抽選は二度と確定しない。端末の要求は消してよい。 */
+  settled?: boolean;
 };
 
 const validRequest = (request?: PendingRequest) =>
@@ -126,12 +129,17 @@ export function createSupplyService(
     const data = (await response.json()) as SupplySnapshot & {
       error?: string;
       retired?: boolean;
+      settled?: boolean;
     };
     noteOutdatedScreen(response.status);
     if (!response.ok)
       throw Object.assign(
         Error(data.error || "補給に接続できません。再試行してください"),
-        { status: response.status, retired: data.retired === true },
+        {
+          status: response.status,
+          retired: data.retired === true,
+          settled: data.settled === true,
+        },
       ) as SupplyError;
     return data;
   };
@@ -146,6 +154,16 @@ export function createSupplyService(
       throw Error("補給の確定結果を読めません。再試行してください");
     if (!validSupplyCredit(data.credited))
       throw Error("補給の付与内容を確認できません");
+    if (
+      data.delivered !== undefined &&
+      !(
+        Array.isArray(data.delivered) &&
+        data.delivered.every(
+          (r) => supplyRequestId(r?.requestId) && [1, 10].includes(r.count),
+        )
+      )
+    )
+      throw Error("受け取り済みの補給を確認できません");
     return data as SupplySnapshot;
   };
   const clearAck = (target: Account, state: SupplySnapshot) => {
@@ -203,7 +221,34 @@ export function createSupplyService(
         throw Error("先に前回の補給を再確認してください");
       link.request ??= { requestId: crypto.randomUUID(), count, phase: "draw" };
       target.save(link);
-      return call(target, "draw", { requestId: link.request.requestId, count });
+      const { requestId } = link.request;
+      try {
+        return await call(target, "draw", { requestId, count });
+      } catch (error) {
+        // 券が減らない拒否を残すと「前回の補給」が終わらず、次も引けなくなる。
+        const latest = account();
+        if (
+          (error as SupplyError).settled &&
+          latest.path === target.path &&
+          latest.link.request?.requestId === requestId
+        ) {
+          delete latest.link.request;
+          latest.save(latest.link);
+        }
+        throw error;
+      }
+    },
+    /** 受け取り済みの補給の中身。端末の進行に無い分を取り戻す時だけ読む。 */
+    async receipts(): Promise<SupplyReceipt[]> {
+      const data = (await send(account(), "receipts")) as unknown as {
+        receipts?: unknown;
+      };
+      if (
+        !Array.isArray(data.receipts) ||
+        !data.receipts.every(validSupplyReceipt)
+      )
+        throw Error("受け取り済みの補給を確認できません");
+      return data.receipts;
     },
     async acknowledge(requestId: string) {
       const target = account();

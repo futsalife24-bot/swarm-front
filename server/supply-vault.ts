@@ -54,6 +54,12 @@ interface SupplyState {
   absorbed?: string[];
   granted?: string[];
   collected?: number;
+  /**
+   * Receipts already handed to a device. An acknowledgement only proves that one
+   * device stored the rewards; its progress can still be replaced or erased before
+   * it reaches the cloud save. The device takes back what its progress lacks.
+   */
+  delivered?: SupplyReceipt[];
 }
 
 export interface SupplyTransfer {
@@ -83,6 +89,8 @@ export interface SupplyAccess {
 // Never evict old IDs and permit a previously spent draw to consume again.
 const MAX_ACKED_IDS = 10_000;
 const MAX_ABSORBED = 64;
+/** More ten-pulls than every one-time ticket can pay for; about 100 KB at most. */
+export const MAX_DELIVERED = 40;
 
 const bodyIs = (body: Record<string, unknown>, keys: string[]) =>
   !!body &&
@@ -118,6 +126,14 @@ export async function supplyVault(
     tickets: state!.tickets,
     day: state!.day,
     pending: state!.pending,
+    ...(state!.delivered?.length
+      ? {
+          delivered: state!.delivered.map(({ requestId, count }) => ({
+            requestId,
+            count,
+          })),
+        }
+      : {}),
   });
 
   if (action === "absorb" && req.method === "POST") {
@@ -231,6 +247,8 @@ export async function supplyVault(
     return cloudReply(snapshot());
   if (action === "status" && req.method === "GET")
     return cloudReply(snapshot());
+  if (action === "receipts" && req.method === "GET")
+    return cloudReply({ receipts: state.delivered ?? [] });
   if (req.method !== "POST")
     return cloudReply({ error: "操作が違います" }, 405);
   const body = await cloudBody(req);
@@ -288,13 +306,17 @@ export async function supplyVault(
       return cloudReply({ error: "前回の補給を受け取ってください" }, 409);
     }
     if (state.acked.includes(body.requestId))
-      return cloudReply({ error: "使用済みの抽選IDです" }, 409);
+      return cloudReply(
+        { error: "この補給は受け取り済みです", settled: true },
+        409,
+      );
     if (state.acked.length >= MAX_ACKED_IDS)
       return cloudReply({ error: "補給履歴の上限です" }, 409);
     const cost =
       body.count === 10 ? SUPPLY_RULES.tenCost : SUPPLY_RULES.singleCost;
     if (state.tickets < cost)
-      return cloudReply({ error: "補給券が足りません" }, 409);
+      // Nothing was drawn for this ID, so the device may forget the request.
+      return cloudReply({ error: "補給券が足りません", settled: true }, 409);
     const receipt = drawSupply(body.count, body.requestId, now, rng);
     state.tickets -= cost;
     state.pending = receipt;
@@ -309,6 +331,9 @@ export async function supplyVault(
     if (state.pending?.requestId !== body.requestId)
       return cloudReply({ error: "未受領の補給がありません" }, 409);
     state.acked.push(body.requestId);
+    state.delivered = [...(state.delivered ?? []), state.pending].slice(
+      -MAX_DELIVERED,
+    );
     state.pending = null;
     await storage.put("supply", state);
     return cloudReply(snapshot());
