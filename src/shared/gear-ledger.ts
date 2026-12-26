@@ -1,4 +1,8 @@
-import { GEAR_PIECES_ENABLED, GEAR_RULES } from "./balance-config";
+import {
+  GEAR_PIECES_ENABLED,
+  GEAR_PIECES_RELEASED,
+  GEAR_RULES,
+} from "./balance-config";
 
 /**
  * ギア片の台帳（土台）。付与・交換・支出は純粋関数で、GEAR_PIECES_ENABLED が
@@ -256,16 +260,17 @@ export function addsServerOnlyGear(
 /**
  * 端末から届いた保存が、今は受け付けないギア片の記録を新しく持ち込んでいないか。
  * サーバーの保存の入口（通常保存・初回登録）すべてで使う。初回登録では previous を {} にする。
- * 配布OFFの間は、保存済みの台帳・受領ID・完成記録と同じものだけを通す。
+ * 配布を始める前は、保存済みの台帳・受領ID・完成記録と同じものだけを通す。
+ * 配布を始めた後に止めた間（RELEASED だけ true）は、止める前に得た未同期の分を受け取る。
  * 失われた記録は preservesGearLedger が断る。
  */
 export function addsRefusedGear(
   previous: Record<string, unknown>,
   next: Record<string, unknown>,
-  enabled = GEAR_PIECES_ENABLED,
+  accepts = GEAR_PIECES_ENABLED || GEAR_PIECES_RELEASED,
 ) {
   if (addsServerOnlyGear(previous, next)) return true;
-  if (enabled) return false;
+  if (accepts) return false;
   const receipts = new Set(gearReceipts(previous));
   const done = new Set(doneRecords(previous).map(canonical));
   return (

@@ -41,15 +41,23 @@ export const BUDDY_RANKS: Record<BuddyId, BuddyRanks> = {
 };
 
 /**
- * 武器連動時だけ素の1発へ掛ける個体係数【初期値】。欄が無い個体は1.00。
+ * 武器連動の上乗せだけに掛ける個体係数【初期値】。素の1発には掛けない。
+ * 届く距離（連動中の linkedReach）と素の威力の差をならし、10mで戦った時の
+ * 「相棒の与ダメージ÷本人の与ダメージ」が全員2割前後にそろうよう模擬戦で決めた
+ * （docs/BUDDY-LINK-REDESIGN-20261226.md）。届く距離や素の威力を変えたら測り直す。
  * 配分点（BUDDY_RANKS）とは別の欄なので、追加しても合計12点の規約に触れない。
  */
-export const BUDDY_LINK_COEFFICIENTS: Partial<Record<BuddyId, number>> = {
-  tsugiho: 0.75,
-  tatara: 0.88,
+export const BUDDY_LINK_COEFFICIENTS: Record<BuddyId, number> = {
+  tatara: 0.1,
+  yosuga: 0.12,
+  tobari: 0.16,
+  oriha: 0.1,
+  hitomi: 0.12,
+  shizuku: 0.18,
+  tsugiho: 0.1,
 };
 export const buddyLinkCoefficient = (id: BuddyId) =>
-  BUDDY_LINK_COEFFICIENTS[id] ?? 1;
+  BUDDY_LINK_COEFFICIENTS[id];
 
 /** 合計12点・Sは1つまで・オールB禁止。違反理由を返し、適合なら null。 */
 export function buddyRanksProblem(ranks: BuddyRanks): string | null {

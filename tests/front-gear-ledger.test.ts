@@ -12,7 +12,11 @@ import {
   validateProgress,
   type ProgressSave,
 } from "../src/client/progression-save";
-import { GEAR_PIECES_ENABLED, GEAR_RULES } from "../src/shared/balance-config";
+import {
+  GEAR_PIECES_ENABLED,
+  GEAR_PIECES_RELEASED,
+  GEAR_RULES,
+} from "../src/shared/balance-config";
 import {
   GEAR_KINDS,
   addsServerOnlyGear,
@@ -42,6 +46,11 @@ function memory() {
 }
 
 describe("配布は止めてある", () => {
+  it("配布ONにする時は、受け取りの記録も同時にONにする", () => {
+    // 片方だけONにすると、配布を止めた時に未同期の人が保存できなくなる。
+    expect(GEAR_PIECES_RELEASED || !GEAR_PIECES_ENABLED).toBe(true);
+    expect(GEAR_PIECES_RELEASED).toBe(false);
+  });
   it("既定では付与せず、交換と強化は断る", () => {
     expect(GEAR_PIECES_ENABLED).toBe(false);
     const save = { ...freshProgress("normal"), powder: 100 };

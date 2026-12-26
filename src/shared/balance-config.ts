@@ -18,8 +18,18 @@ export const BUDDY_LINK = {
   lowWeight: 0.3,
   min: 1,
   max: 14,
-  /** 満額の1発 = 素の1発 × fullMultiplier × 連動。 */
+  /**
+   * 満額の上乗せ = 素の1発 × 個体係数 ×（fullMultiplier × 連動 − 1）。
+   * 個体係数は上乗せだけに掛かり、素の1発は連動の有無で変わらない（buddy-roster.ts）。
+   */
   fullMultiplier: 3,
+  /**
+   * 上乗せの枠が残っている間だけ、通常攻撃の届く距離を reachTarget（m）へ
+   * reachBlend の割合だけ寄せる。reachTarget 以上の個体は縮めない。
+   * 係数だけでは「届かないので当たらない」差を直せないため、距離と係数を組で決めている。
+   */
+  reachTarget: 13,
+  reachBlend: 0.85,
   /**
    * 上乗せ枠の基準となる毎秒ダメージ。現行の基礎値から、
    * 通常攻撃 12 ÷ 1.2秒 = 10 と、爆発 60 ÷ 段階3まで24秒 = 2.5 の合計。
@@ -53,6 +63,13 @@ export const ENEMY_HP_SCALING = [
 
 /** ギア片の付与・交換・支出。配布開始は本人判断のため false のままにする。 */
 export const GEAR_PIECES_ENABLED: boolean = false;
+/**
+ * サーバーがギア片の記録を受け取るか。配布を始める時に GEAR_PIECES_ENABLED と一緒に
+ * true にし、その後は配布を止めても false に戻さない。戻すと、止める前に得て
+ * まだ同期していない人のクラウド保存が 409 で行き止まりになる。
+ * 配布を止める時は GEAR_PIECES_ENABLED だけを false にする。
+ */
+export const GEAR_PIECES_RELEASED: boolean = false;
 /** 仮称。正式名は本人判断。 */
 export const GEAR_PIECE_NAME = "ギア片";
 export const GEAR_RULES = {
