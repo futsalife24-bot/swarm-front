@@ -221,31 +221,54 @@ def liger_leg(out, leg, body_t, body_q, move, paw_pitch=0.0):
 
 
 def liger_rake():
-    """Coil back on the hind legs, then rake down and forward with the right forepaw."""
-    A, I, H, F, E = 0.21, 0.31, 0.37, 0.46, 0.82
-    bz = curve((0, 0), (A, -0.065, "wind"), (I, 0.085, "in"), (H, 0.09, "lin"), (F, 0.08), (0.65, 0.015), (E, 0))
-    by = curve((0, 0), (A, -0.055, "wind"), (I, -0.075, "in"), (H, -0.077), (F, -0.09, "out"), (0.65, -0.02), (E, 0))
-    bx = curve((0, 0), (A, -6, "wind"), (I, 7, "in"), (H, 7), (F, 8), (0.65, 0), (E, 0))
-    byaw = curve((0, 0), (A, -5, "wind"), (I, 7, "in"), (H, 7), (F, 8), (0.65, 1), (E, 0))
-    broll = curve((0, 0), (A, 4, "wind"), (I, -4, "in"), (H, -4), (0.65, 0), (E, 0))
-    neck = curve((0, 0), (A, -7, "wind"), (I, 14, "in"), (H, 14), (F, 16), (0.65, 1), (E, 0))
-    head = curve((0, 0), (A, 10, "wind"), (I, 4, "in"), (H, 4), (F, 2), (0.65, -2), (E, 0))
-    ears = curve((0, 0), (A, -26, "wind"), (I, -30), (H, -30), (0.53, 8), (0.65, -3), (E, 0))
-    tail = curve((0, 0), (A, 11, "wind"), (I, -18, "in"), (H, -20), (0.50, 7), (0.63, -3), (0.72, 0))
-    # Right forepaw path relative to its rest spot.
-    px = curve((0.0, 0), (A, -0.1, "io"), (I, 0.03, "in"), (0.50, 0.03), (0.66, 0))
-    py = curve((0.0, 0), (A, 0.22, "io"), (I, 0, "in"), (0.50, 0), (0.58, 0.055), (0.67, 0, "in"))
-    pz = curve((0.0, 0), (A, 0.28, "io"), (0.265, 0.3, "lin"), (I, 0.21, "lin"), (0.50, 0.21), (0.66, 0))
-    pp = curve((0.0, 0), (0.11, 32), (A, -24), (0.265, -30), (I, 0, "in"), (0.50, 0), (0.57, 22), (0.66, 0))
+    """Selected A: two charging steps, a leap, then the original right-claw rake."""
+    A, I, H, F, E = 0.32, 0.52, 0.60, 0.70, 1.30
+    bz = curve((0, 0), (0.12, 0.06), (0.24, 0.14), (A, 0.12),
+               (0.44, 0.35, "push"), (I, 0.48, "in"), (H, 0.49),
+               (0.78, 0.28), (0.88, 0.20), (1.13, 0), (E, 0))
+    by = curve((0, 0), (0.12, -0.015), (0.24, -0.03), (A, -0.07),
+               (0.44, 0.13, "push"), (I, 0.11), (H, 0.07),
+               (0.78, -0.06), (0.88, -0.04), (1.02, -0.02), (1.15, 0), (E, 0))
+    bx = curve((0, 0), (0.12, 4), (A, -7), (0.44, 13, "push"), (I, 11),
+               (H, 9), (0.78, 3), (1.15, 0), (E, 0))
+    byaw = curve((0, 0), (A, -4), (I, 5, "in"), (H, 5), (0.78, 1), (1.15, 0), (E, 0))
+    broll = curve((0, 0), (A, 3), (I, -4, "in"), (H, -4), (0.78, 0), (E, 0))
+    neck = curve((0, 0), (A, -8), (0.44, 10, "push"), (I, 17), (H, 16), (0.78, 1), (1.15, 0), (E, 0))
+    head = curve((0, 0), (A, 10), (I, 3, "in"), (H, 2), (0.78, -2), (1.15, 0), (E, 0))
+    ears = curve((0, 0), (A, -26), (I, -30), (0.68, 8), (0.82, -3), (1.15, 0), (E, 0))
+    tail = curve((0, 0), (A, 12), (0.44, -18), (I, -22), (0.72, 8), (0.90, -3), (1.15, 0), (E, 0))
+    # Alternating forepaws make the approach read as a run. All four paws leave
+    # the floor for the leap, so none is planted for the entire clip.
+    fl_y = curve((0, 0), (0.09, 0.07), (0.19, 0), (A, 0),
+                 (0.44, 0.22), (I, 0.20), (H, 0.15), (0.78, 0),
+                 (0.90, 0.08), (1.08, 0), (E, 0))
+    fl_z = curve((0, 0), (0.14, 0.10), (A, 0.10),
+                 (0.44, 0.33), (I, 0.35), (H, 0.36), (0.78, 0.30),
+                 (0.86, 0.30), (1.08, 0), (E, 0))
+    fr_y = curve((0, 0), (0.20, 0.08), (A, 0.13),
+                 (0.44, 0.23), (I, 0.17, "in"), (H, 0.10), (0.78, 0),
+                 (0.92, 0.08), (1.10, 0), (E, 0))
+    fr_z = curve((0, 0), (0.12, 0.03), (0.25, 0.16), (A, 0.16),
+                 (0.44, 0.35), (I, 0.54, "in"), (H, 0.57), (0.72, 0.35), (0.78, 0.35),
+                 (0.90, 0.35), (1.10, 0), (E, 0))
+    hind_y = curve((0, 0), (0.16, 0.04), (0.24, 0), (A, 0),
+                   (0.44, 0.24), (I, 0.25), (H, 0.18), (0.78, 0),
+                   (0.96, 0.08), (1.15, 0), (E, 0))
+    hind_z = curve((0, 0), (0.16, 0.06), (0.24, 0.10), (A, 0.10),
+                   (0.44, 0.20), (I, 0.35),
+                   (H, 0.34), (0.78, 0.30), (0.93, 0.30), (1.15, 0), (E, 0))
+    claw = curve((0, 0), (A, -24), (0.44, -30), (I, 5, "push"),
+                 (H, 22), (0.78, 0), (E, 0))
 
     def pose(t):
         out = {}
         q = euler(x=bx(t), y=byaw(t), z=broll(t))
         b = (0.0, by(t), bz(t))
         out["body"] = (b, q, ONE)
-        for leg in ("FL", "HL", "HR"):
-            liger_leg(out, leg, b, q, ZERO)
-        liger_leg(out, "FR", b, q, (px(t), py(t), pz(t)), pp(t))
+        liger_leg(out, "FL", b, q, (0.0, fl_y(t), fl_z(t)))
+        liger_leg(out, "FR", b, q, (0.0, fr_y(t), fr_z(t)), claw(t))
+        for leg in ("HL", "HR"):
+            liger_leg(out, leg, b, q, (0.0, hind_y(t), hind_z(t)))
         out["neck"] = (ZERO, euler(x=neck(t), y=-0.5 * byaw(t)), ONE)
         out["head"] = (ZERO, euler(x=head(t), y=-0.4 * byaw(t), z=-broll(t)), ONE)
         out["earL"] = (ZERO, euler(x=ears(t)), ONE)
@@ -254,7 +277,7 @@ def liger_rake():
             out[f"tail{i}"] = (ZERO, euler(x=gain * late(tail, 0.035 * (i - 1))(t)), ONE)
         return out
 
-    return dict(times=(A, I, H, F, E), pose=pose, planted=["FL3", "HL3", "HR3"], start="bind", rate=60)
+    return dict(times=(A, I, H, F, E), pose=pose, planted=[], start="bind", rate=60)
 
 
 def nendoro_slam():
@@ -497,12 +520,12 @@ SPECS = {
     "ham": ("ham-walk.glb", "Attack_StepCross_Prototype", ham_cross),
     "liger": ("liger-walk.glb", "Attack_ClawRake_Prototype", liger_rake),
     "nendoro": ("nendoro-crawl.glb", "Attack_ClayHammer_Prototype", nendoro_slam),
-    "shinryu": ("shinryu-float.glb", "Attack_SerpentStrike_Prototype", shinryu_strike),
+    "shinryu": ("shinryu-float.glb", "Attack_RearDive_Prototype", shinryu_dive),
 }
 VARIANTS = {
     "ham": ("ham-walk.glb", "Attack_HopUppercut_Prototype", ham_uppercut),
     "liger": ("liger-walk.glb", "Attack_TwinPounce_Prototype", liger_pounce),
-    "shinryu": ("shinryu-float.glb", "Attack_RearDive_Prototype", shinryu_dive),
+    "shinryu": ("shinryu-float.glb", "Attack_SerpentStrike_Prototype", shinryu_strike),
 }
 
 

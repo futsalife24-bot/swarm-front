@@ -206,6 +206,12 @@ def check(name, clip, model, floor):
     height = float(np.ptp(pos0[:, 1]))
     ids = {model.nodes[j]["name"]: k for k, j in enumerate(model.joints)}
     lows, jumps, prev, prev_t = [], [], pos0, 0.0
+    ground_paws = {}
+    if name == "liger":
+        ground_paws = {n: thin(np.flatnonzero((model.dom == ids[n]) & (pos0[:, 1] < 0.03)), 400)
+                       for n in ("FL3", "FR3", "HL3", "HR3")}
+    grounded_step = {n: 0.0 for n in ground_paws}
+    previous_paw = {}
     planted = {}
     for n in ex["plantedNodes"]:
         v = thin(np.flatnonzero((model.dom == ids[n]) & (pos0[:, 1] < 0.012)), 400)
@@ -220,6 +226,12 @@ def check(name, clip, model, floor):
             step = np.linalg.norm(pos - prev, axis=1) / (t - prev_t) / 60 / height
             k = int(step.argmax())
             jumps.append((float(step[k]), round(t, 4), model.names[model.dom[k]]))
+        for n, vertices in ground_paws.items():
+            center = np.median(pos[vertices], axis=0)
+            prior = previous_paw.get(n)
+            if prior is not None and prior[1] < 0.015 and center[1] < 0.015:
+                grounded_step[n] = max(grounded_step[n], float(np.linalg.norm((center - prior)[[0, 2]])))
+            previous_paw[n] = center
         prev, prev_t = pos, t
         for n, (v, p0) in planted.items():
             slide[n] = max(slide[n], float(np.linalg.norm((pos[v] - p0)[:, [0, 2]], axis=1).max()))
@@ -249,6 +261,7 @@ def check(name, clip, model, floor):
         "startLowestY": round(lows[0][0], 4),
         "plantedSlide": {k: round(v, 5) for k, v in slide.items()},
         "plantedLift": {k: round(v, 5) for k, v in lift.items()},
+        "groundedPawStep": {k: round(v, 5) for k, v in grounded_step.items()},
         "maxStepInStrike": [round(fast[0], 3), *fast[1:]], "maxStepElsewhere": [round(other[0], 3), *other[1:]],
         "height": round(height, 4), "overlap": overlap,
     }
@@ -281,6 +294,7 @@ def main():
             "floor": r["lowestY"][0] >= min(r["lowestAllowed"], r["startLowestY"]) - 0.0005,
             "planted slide <= 0.01": all(v <= 0.01 for v in r["plantedSlide"].values()),
             "planted lift <= 0.005": all(v <= 0.005 for v in r["plantedLift"].values()),
+            "grounded paw step <= 0.01": all(v <= 0.01 for v in r["groundedPawStep"].values()),
             "listed parts sink <= 3% of height deeper than at the start": all(
                 v["maxDepth"] - v["startDepth"] <= OVERLAP_GAIN * r["height"] for v in r["overlap"].values()),
             "step <= 20% in the strike, 12% elsewhere": r["maxStepInStrike"][0] <= 0.2 and r["maxStepElsewhere"][0] <= 0.12,

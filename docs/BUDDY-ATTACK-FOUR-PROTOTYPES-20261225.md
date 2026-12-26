@@ -1,6 +1,19 @@
 # 攻撃モーション候補 4体（ハム・ライガー・ネンドロ・シンリュウ、2026-12-25）
 
-## 位置づけ
+## 2026-12-26 採用案の反映
+
+本人の決定は**ハムA・ライガーA（突進しながら飛びかかる）・シンリュウB・ネンドロ1案**。PRは引き続きDraftで、ゲームはこれらの攻撃クリップをまだ再生しない。今回の独立監査は未実施。マージ・公開はしていない。
+
+- ハム `Attack_StepCross_Prototype` とネンドロ `Attack_ClayHammer_Prototype` は初期AのGLBとバイト単位で同じ。
+- ライガー `Attack_ClawRake_Prototype` は初期Aを調整した。初期Aの比較動画では3脚がほぼその場に残り、胴の前進は最大0.09で、本人指定の突進と飛びかかりは読みにくかった。採用Aは助走2歩、低い溜め、全脚を浮かせた前進、右爪の振り下ろしへ変えた。着弾時の胴の前進は0.48、高さは開始時より0.11上。着地後も足を上げて元位置へ戻る。クリップは1.30秒、着弾は0.52秒。
+- シンリュウはB `Attack_RearDive_Prototype` に差し替えた。提供された比較用B GLBとSHA-256が一致。着弾で顔とたてがみが画面上で重なる既知の見え方は残る。本人のB選択を優先し、造形や画角は変更していない。
+- [採用4体の確認画像](evidence/buddy-attack-four-20261225/attack-four-selected.jpg)と[ライガーAの変更前後の比較動画](evidence/buddy-attack-four-20261225/liger-A-before-after.mp4)を作成した。数値検査は[採用版](evidence/buddy-attack-four-20261225/validation-selected.json)、ゲームと同じGLBローダー・Three.jsでの再生検査は[採用版の実測](evidence/buddy-attack-four-20261225/three-playback-selected.json)へ保存した。
+
+以下は2026-12-25の初期A/B比較の記録。現行のライガーAとシンリュウBの採用状態は上の記述を正とする。
+
+再生成の既定値は採用案。`--variants` では未採用の別案を作り、シンリュウは元のAを出す。
+
+## 初期比較時点の位置づけ
 
 ロビーバディ4体のGLBの末尾に、レビュー用の攻撃クリップを1本ずつ足した候補試作。**ゲームは追加クリップを再生しない**。戦闘判定・能力・通信・保存・ロビーの動きには触れていない。どの動きを採用するかは本人の判断で、マージも公開もしない。
 
@@ -8,7 +21,7 @@
 
 型は別モデルのFable 5.2が先に決めた。[裁定と、そこから変えた点](BUDDY-ATTACK-FOUR-RULING-20261225.md)。
 
-## 動き
+## 初期比較の動き
 
 | 体 | GLBに足したクリップ（A） | 溜め終わり / 着弾 / 終わり | 別案（B、GLBには入れていない） |
 | --- | --- | --- | --- |
@@ -51,13 +64,14 @@
 
 - 実機のスマホ、ロビーや戦闘の実画面での再生、低い性能の端末での重さ。
 - 敵や床との位置合わせ、命中の判定・効果・音との同期。
-- 別案（B）はGLBに入れていない。採用する場合は `--variants` で作って入れ替える。
+- 初期比較時点では別案（B）をGLBに入れていなかった。現在はシンリュウBを採用済み。
 
 ## 作り直し方
 
 ```powershell
-python scripts/build-lobby-buddy-attack-four.py . public/assets/lobby-buddy --base-commit ea707806
-python scripts/check-buddy-attack-four.py . public/assets/lobby-buddy ea707806 docs/evidence/buddy-attack-four-20261225/validation.json
+python scripts/build-lobby-buddy-attack-four.py . public/assets/lobby-buddy --base-commit 219fa40f
+python scripts/check-buddy-attack-four.py . public/assets/lobby-buddy 219fa40f docs/evidence/buddy-attack-four-20261225/validation-selected.json
 # 別端末で npm run dev -- --port 5190
-node scripts/verify-buddy-attack-four-three.mjs http://127.0.0.1:5190 docs/evidence/buddy-attack-four-20261225/three-playback.json
+node scripts/verify-buddy-attack-four-three.mjs http://127.0.0.1:5190 docs/evidence/buddy-attack-four-20261225/three-playback-selected.json
+node scripts/record-buddy-attack-selected.mjs http://127.0.0.1:5190 docs/evidence/buddy-attack-four-20261225 81f91f784d3f6289b11c847e592db6a0b7064094
 ```
