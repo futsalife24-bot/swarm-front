@@ -1,0 +1,377 @@
+{
+  "base": "219fa40f89f12026b55f151bac088d2b3d7136a7",
+  "allPass": true,
+  "results": {
+    "ham": {
+      "clip": "Attack_StepCross_Prototype",
+      "seconds": 0.8,
+      "anticipationEnd": 0.17,
+      "impact": 0.3,
+      "holdEnd": 0.36,
+      "tracks": 27,
+      "startEndGap": 0.0,
+      "startPoseGap": 0.0,
+      "lowestY": [
+        0.0,
+        0.0,
+        "FootL"
+      ],
+      "lowestAllowed": -0.005,
+      "startLowestY": 0.0,
+      "plantedSlide": {
+        "FootR": 0.0
+      },
+      "plantedLift": {
+        "FootR": 0.0
+      },
+      "groundedPawStep": {},
+      "maxStepInStrike": [
+        0.188,
+        0.3,
+        "FistR"
+      ],
+      "maxStepElsewhere": [
+        0.085,
+        0.4667,
+        "EarTipL"
+      ],
+      "height": 1.6755,
+      "overlap": {
+        "FistR in Head": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        },
+        "FistL in Head": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        },
+        "FistR in FistL": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        },
+        "FistR in ThighL": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        },
+        "FistR in Chest": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        },
+        "EarL in EarR": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        },
+        "FootL in FootR": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        },
+        "Head in UpperArmR": {
+          "startDepth": 0.1046,
+          "maxDepth": 0.1244,
+          "maxShare": 0.008,
+          "at": 0.65
+        },
+        "Head in UpperArmL": {
+          "startDepth": 0.1021,
+          "maxDepth": 0.1049,
+          "maxShare": 0.008,
+          "at": 0.65
+        },
+        "FistR in ThighR": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 0.8
+        }
+      },
+      "file": "ham-walk.glb",
+      "sourceSha256": "f257b16dc880b77105057d057442e1c8ae560369ad3734bd0d8598efcba40336",
+      "resultSha256": "6dc6fa1615b16d4e068f56b4d8679fd47a6b9245bf3f767cf8b55950b9ad0a03",
+      "addedBytes": 16260,
+      "pass": {
+        "source untouched": true,
+        "starts and ends in start pose": true,
+        "floor": true,
+        "planted slide <= 0.01": true,
+        "planted lift <= 0.005": true,
+        "grounded paw step <= 0.01": true,
+        "listed parts sink <= 3% of height deeper than at the start": true,
+        "step <= 20% in the strike, 12% elsewhere": true
+      }
+    },
+    "liger": {
+      "clip": "Attack_ClawRake_Prototype",
+      "seconds": 1.3,
+      "anticipationEnd": 0.32,
+      "impact": 0.52,
+      "holdEnd": 0.6,
+      "tracks": 21,
+      "startEndGap": 0.0,
+      "startPoseGap": 0.0,
+      "lowestY": [
+        -0.0,
+        0.317,
+        "FL3"
+      ],
+      "lowestAllowed": -0.005,
+      "startLowestY": -0.0,
+      "plantedSlide": {},
+      "plantedLift": {},
+      "groundedPawStep": {
+        "FL3": 0.00317,
+        "FR3": 0.00689,
+        "HL3": 0.00491,
+        "HR3": 0.00491
+      },
+      "maxStepInStrike": [
+        0.077,
+        0.4333,
+        "earL"
+      ],
+      "maxStepElsewhere": [
+        0.051,
+        0.7167,
+        "earL"
+      ],
+      "height": 1.0796,
+      "overlap": {
+        "FR3 in FL2": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.3
+        },
+        "FR3 in FL3": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.3
+        },
+        "FR3 in neck": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.3
+        },
+        "FR2 in neck": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.3
+        },
+        "FR1 in neck": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0151,
+          "maxShare": 0.036,
+          "at": 0.417
+        },
+        "FL1 in neck": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0129,
+          "maxShare": 0.004,
+          "at": 0.467
+        },
+        "head in body": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.3
+        },
+        "tail3 in body": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.3
+        },
+        "HL2 in FL2": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.3
+        }
+      },
+      "file": "liger-walk.glb",
+      "sourceSha256": "85323a835b885f1dd690b43f72f5e5fcdaa750599e35bf407685f991257c30ce",
+      "resultSha256": "bc561c196884bb787383897eec036bbec65996c24678e1bf226aa8fac4cf4266",
+      "addedBytes": 31796,
+      "pass": {
+        "source untouched": true,
+        "starts and ends in start pose": true,
+        "floor": true,
+        "planted slide <= 0.01": true,
+        "planted lift <= 0.005": true,
+        "grounded paw step <= 0.01": true,
+        "listed parts sink <= 3% of height deeper than at the start": true,
+        "step <= 20% in the strike, 12% elsewhere": true
+      }
+    },
+    "nendoro": {
+      "clip": "Attack_ClayHammer_Prototype",
+      "seconds": 1.05,
+      "anticipationEnd": 0.26,
+      "impact": 0.4,
+      "holdEnd": 0.47,
+      "tracks": 119,
+      "startEndGap": 0.0,
+      "startPoseGap": 0.0,
+      "lowestY": [
+        -0.0,
+        0.983,
+        "finL3"
+      ],
+      "lowestAllowed": -0.005,
+      "startLowestY": -0.0,
+      "plantedSlide": {
+        "b0_0": 0.00327,
+        "b0_1": 0.00331,
+        "b0_2": 0.00331,
+        "b0_3": 0.00328,
+        "b0_4": 0.0032
+      },
+      "plantedLift": {
+        "b0_0": 0.00177,
+        "b0_1": 0.00177,
+        "b0_2": 0.00177,
+        "b0_3": 0.00177,
+        "b0_4": 0.00177
+      },
+      "groundedPawStep": {},
+      "maxStepInStrike": [
+        0.142,
+        0.4,
+        "head"
+      ],
+      "maxStepElsewhere": [
+        0.095,
+        0.6667,
+        "head"
+      ],
+      "height": 1.1976,
+      "overlap": {
+        "head in b3_3": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.05
+        },
+        "head in b2_3": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.05
+        },
+        "finL4 in b1_2": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.05
+        },
+        "finR4 in b1_2": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.05
+        }
+      },
+      "file": "nendoro-crawl.glb",
+      "sourceSha256": "a18a5994c7a22a753e353a43037cf244920efcea5d53de637a51ce972de2ce43",
+      "resultSha256": "3327be12068056d91a04dcff1ddc05a0b24da9c716126799ff3d0b1a94ff0206",
+      "addedBytes": 89556,
+      "pass": {
+        "source untouched": true,
+        "starts and ends in start pose": true,
+        "floor": true,
+        "planted slide <= 0.01": true,
+        "planted lift <= 0.005": true,
+        "grounded paw step <= 0.01": true,
+        "listed parts sink <= 3% of height deeper than at the start": true,
+        "step <= 20% in the strike, 12% elsewhere": true
+      }
+    },
+    "shinryu": {
+      "clip": "Attack_RearDive_Prototype",
+      "seconds": 1.45,
+      "anticipationEnd": 0.44,
+      "impact": 0.59,
+      "holdEnd": 0.66,
+      "tracks": 29,
+      "startEndGap": 0.0,
+      "startPoseGap": 0.0,
+      "lowestY": [
+        0.6224,
+        0.733,
+        "shinryu_spine3"
+      ],
+      "lowestAllowed": 0.1,
+      "startLowestY": 0.6525,
+      "plantedSlide": {},
+      "plantedLift": {},
+      "groundedPawStep": {},
+      "maxStepInStrike": [
+        0.161,
+        0.59,
+        "shinryu_head"
+      ],
+      "maxStepElsewhere": [
+        0.09,
+        0.6,
+        "shinryu_whisker1_3"
+      ],
+      "height": 3.4641,
+      "overlap": {
+        "shinryu_head in shinryu_spine1": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.45
+        },
+        "shinryu_paw_fl in shinryu_chest": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.45
+        },
+        "shinryu_paw_fr in shinryu_paw_fl": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.45
+        },
+        "shinryu_paw_hl in shinryu_paw_hr": {
+          "startDepth": 0.0,
+          "maxDepth": 0.0,
+          "maxShare": 0.0,
+          "at": 1.45
+        }
+      },
+      "file": "shinryu-float.glb",
+      "sourceSha256": "2a6d403505a54f38e6ea969076a119145e52defd1783e009392c7b8c38361321",
+      "resultSha256": "5e4684b06f3ab5f21c594f75bb14f00e1eea01759d68593a733971163f3873e4",
+      "addedBytes": 29160,
+      "pass": {
+        "source untouched": true,
+        "starts and ends in start pose": true,
+        "floor": true,
+        "planted slide <= 0.01": true,
+        "planted lift <= 0.005": true,
+        "grounded paw step <= 0.01": true,
+        "listed parts sink <= 3% of height deeper than at the start": true,
+        "step <= 20% in the strike, 12% elsewhere": true
+      }
+    }
+  }
+}

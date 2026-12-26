@@ -1,0 +1,33 @@
+{
+  "説明": "溜めの終わりと着弾の輪郭の重なり率（1に近いほど同じ形）。az90は真横、az45はななめ",
+  "results": {
+    "Attack_StepCross_Prototype": {
+      "az90": 0.655,
+      "az45": 0.694
+    },
+    "Attack_ClawRake_Prototype": {
+      "az90": 0.521,
+      "az45": 0.501
+    },
+    "Attack_ClayHammer_Prototype": {
+      "az90": 0.337,
+      "az45": 0.457
+    },
+    "Attack_SerpentStrike_Prototype": {
+      "az90": 0.394,
+      "az45": 0.362
+    },
+    "Attack_HopUppercut_Prototype": {
+      "az90": 0.46,
+      "az45": 0.5
+    },
+    "Attack_TwinPounce_Prototype": {
+      "az90": 0.449,
+      "az45": 0.477
+    },
+    "Attack_RearDive_Prototype": {
+      "az90": 0.355,
+      "az45": 0.323
+    }
+  }
+}
