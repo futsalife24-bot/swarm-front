@@ -4,7 +4,7 @@
  * 初回はチュートリアルに入る前に、現行の兵士モデルなどを含むデータを
  * 先に保存するか選べるようにする。保存したファイルは sw.js が
  * preload キャッシュ（swarm-front-preload-v1）から返すため、保存後は
- * 読み込みを待たずに現行モデルで遊べる。選択は tutorial-flags の
+ * 読み込みを待たずに現行モデルで遊べる。完了・明示的な開始は tutorial-flags の
  * `ftue:download-choice` に残し、2回目以降は出さない。失敗しても
  * 「このまま始める」で必ず先へ進める（締め出さない）。
  *
@@ -95,15 +95,25 @@ export function openFirstLaunchDownload(onDone: () => void) {
   ];
   const choice = (name: string) =>
     choices.find((b) => b.dataset.firstChoice === name)!;
+  const revealFailure = () => {
+    const body = d.querySelector<HTMLElement>(".menu-dialog-body")!;
+    const guide = d.querySelector<HTMLElement>(".reading-guide");
+    // The guide takes space after its resize callback; reserve it before scrolling.
+    if (guide && body.scrollHeight > body.clientHeight) guide.hidden = false;
+    body.scrollTop = body.scrollHeight;
+    retry.focus({ preventScroll: true });
+  };
   const lifetime = new AbortController();
   let transfer: AbortController | undefined,
     manifest: DownloadManifest | undefined,
     store: AssetDownloadStore | undefined,
     pendingIds: ReadonlySet<string> | undefined,
     finished = false;
-  const finish = () => {
+  const finish = (record = true) => {
     if (finished) return;
     finished = true;
+    // 完了または明示的に始めた時だけ記録する。読み込み途中の再訪で再提示する。
+    if (record) markSeen(FIRST_LAUNCH_DOWNLOAD_FLAG);
     if (activeFirstLaunchSession?.dialog === d)
       activeFirstLaunchSession = undefined;
     lifetime.abort();
@@ -124,8 +134,6 @@ export function openFirstLaunchDownload(onDone: () => void) {
   const startDownload = async (ids: ReadonlySet<string>) => {
     if (!manifest || !store || transfer || finished) return;
     pendingIds = ids;
-    // 選択した時点で記録する。中断・失敗で閉じても、次回は出さない。
-    markSeen(FIRST_LAUNCH_DOWNLOAD_FLAG);
     for (const b of choices) b.disabled = true;
     progressBox.hidden = false;
     retry.hidden = true;
@@ -150,16 +158,16 @@ export function openFirstLaunchDownload(onDone: () => void) {
       );
       finish();
     } catch (error) {
-      if (control.signal.aborted || finished) {
-        finish();
-        return;
-      }
+      // Escの連打など cancel を止められない閉じ方では lifetime も中断済み。
+      // 選択済みとは記録せず、次の処理へは進める（締め出さない）。
+      if (control.signal.aborted) return finish(!lifetime.signal.aborted);
       transfer = undefined;
       status.textContent = errorText(error);
       retry.hidden = false;
       retry.textContent = "再試行";
       proceed.hidden = false;
       proceed.textContent = "このまま始める";
+      revealFailure();
     }
   };
   const loadManifest = async () => {
@@ -199,6 +207,7 @@ export function openFirstLaunchDownload(onDone: () => void) {
       retry.textContent = "サイズの確認を再試行";
       proceed.hidden = false;
       proceed.textContent = "このまま始める";
+      revealFailure();
     }
   };
   choice("recommended").onclick = () =>
@@ -207,7 +216,6 @@ export function openFirstLaunchDownload(onDone: () => void) {
     if (manifest) void startDownload(new Set(manifest.packs.map((p) => p.id)));
   };
   choice("skip").onclick = () => {
-    markSeen(FIRST_LAUNCH_DOWNLOAD_FLAG);
     finish();
   };
   retry.onclick = () => {
