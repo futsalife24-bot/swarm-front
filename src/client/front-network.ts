@@ -226,6 +226,7 @@ export class FrontNetwork {
     this.chunks = chunks;
     let welcomed = false;
     let firstState = true;
+    let rateLimited = false;
     const timeout = setTimeout(() => {
       if (!welcomed && !this.closed && this.ws === ws) {
         ws.close();
@@ -447,6 +448,7 @@ export class FrontNetwork {
         this.onChat();
       } else if (m.type === "error") {
         if (m.code === 4008 && this.token && this.rateLimitRetries < 2) {
+          rateLimited = true;
           this.inputLoop.stop();
           this.stateReceipt.configure(false);
           return; // Server close drives bounded recovery; never replay old input.
@@ -481,8 +483,11 @@ export class FrontNetwork {
       this.inputLoop.stop();
       this.stateReceipt.configure(false);
       this.diagnostics.event("close", e.code);
+      // The 4008 close frame can be lost (1006) after its error body arrived.
       const recoverRateLimit =
-        e.code === 4008 && !!this.token && this.rateLimitRetries < 2;
+        (e.code === 4008 || (rateLimited && e.code < 4000)) &&
+        !!this.token &&
+        this.rateLimitRetries < 2;
       if (recoverRateLimit) this.rateLimitRetries++;
       if (e.code >= 4000 && !recoverRateLimit) {
         this.closed = true;

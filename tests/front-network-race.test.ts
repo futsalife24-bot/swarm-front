@@ -145,3 +145,91 @@ it.each([false, true])(
     expect(Socket.all).toHaveLength(2);
   },
 );
+
+const rateLimited = { type: "error", code: 4008, reason: "送信頻度の上限" };
+
+function lobby(socket: Socket) {
+  socket.receive({
+    type: "lobby",
+    stage: 1,
+    preparationGeneration: 0,
+    members: [],
+  });
+}
+
+it.each([
+  [false, [1006, 1006]],
+  [true, [1006, 1006]],
+  [false, [4008, 1006]],
+  [true, [4008, 1006]],
+  [false, [1006, 4008]],
+  [true, [1006, 4008]],
+])(
+  "4008本文の後の切断コードが何でも復帰は合計2回まで（front=%s, 切断=%j）",
+  (front, codes) => {
+    const { network, status } = setup(front);
+    network.connect("a".repeat(32));
+    let socket = Socket.all[0];
+    for (const [index, code] of codes.entries()) {
+      welcome(socket, front);
+      lobby(socket); // 通常の再接続回数は、復帰成功のたび0へ戻る。
+      // 同じ接続で本文が重複しても1回と数える。
+      socket.receive(rateLimited);
+      socket.receive(rateLimited);
+      socket.disconnect(code);
+      vi.advanceTimersByTime(1000);
+      expect(Socket.all).toHaveLength(index + 2);
+      socket = Socket.all.at(-1)!;
+    }
+    welcome(socket, front);
+    expect(socket.sent).toContainEqual(
+      expect.objectContaining({ type: "hello", token: "a".repeat(32) }),
+    );
+    lobby(socket);
+    socket.receive(rateLimited);
+    socket.disconnect(1006);
+    vi.advanceTimersByTime(10000);
+    expect(Socket.all).toHaveLength(3);
+    expect(status).toHaveBeenLastCalledWith("送信頻度の上限", true);
+  },
+);
+
+it.each([false, true])(
+  "4008本文のない1006は送信頻度の復帰回数に数えない（front=%s）",
+  (front) => {
+    const { network, status } = setup(front);
+    network.connect("a".repeat(32));
+    const drop = (limited: boolean, wait: number) => {
+      const socket = Socket.all.at(-1)!;
+      const count = Socket.all.length;
+      welcome(socket, front);
+      lobby(socket);
+      if (limited) socket.receive(rateLimited);
+      socket.disconnect(1006);
+      vi.advanceTimersByTime(wait - 1);
+      expect(Socket.all).toHaveLength(count);
+      vi.advanceTimersByTime(1);
+      expect(Socket.all).toHaveLength(count + 1);
+    };
+    drop(true, 1000);
+    // 前の接続の4008は引き継がず、通常切断は500msで復帰し続ける。
+    for (let i = 0; i < 4; i++) drop(false, 500);
+    drop(true, 1000);
+    drop(false, 500);
+    expect(status).not.toHaveBeenCalledWith(expect.anything(), true);
+  },
+);
+
+it.each([false, true])(
+  "4008本文の後でも認証等の4001切断は復帰しない（front=%s）",
+  (front) => {
+    const { network, status } = setup(front);
+    network.connect("a".repeat(32));
+    welcome(Socket.all[0], front);
+    Socket.all[0].receive(rateLimited);
+    Socket.all[0].disconnect(4001);
+    vi.advanceTimersByTime(10000);
+    expect(Socket.all).toHaveLength(1);
+    expect(status).toHaveBeenLastCalledWith(expect.any(String), true);
+  },
+);
