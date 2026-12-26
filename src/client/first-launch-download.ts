@@ -109,11 +109,11 @@ export function openFirstLaunchDownload(onDone: () => void) {
     store: AssetDownloadStore | undefined,
     pendingIds: ReadonlySet<string> | undefined,
     finished = false;
-  const finish = () => {
+  const finish = (record = true) => {
     if (finished) return;
     finished = true;
     // 完了または明示的に始めた時だけ記録する。読み込み途中の再訪で再提示する。
-    markSeen(FIRST_LAUNCH_DOWNLOAD_FLAG);
+    if (record) markSeen(FIRST_LAUNCH_DOWNLOAD_FLAG);
     if (activeFirstLaunchSession?.dialog === d)
       activeFirstLaunchSession = undefined;
     lifetime.abort();
@@ -158,8 +158,9 @@ export function openFirstLaunchDownload(onDone: () => void) {
       );
       finish();
     } catch (error) {
-      if (finished || lifetime.signal.aborted) return;
-      if (control.signal.aborted) return finish();
+      // Escの連打など cancel を止められない閉じ方では lifetime も中断済み。
+      // 選択済みとは記録せず、次の処理へは進める（締め出さない）。
+      if (control.signal.aborted) return finish(!lifetime.signal.aborted);
       transfer = undefined;
       status.textContent = errorText(error);
       retry.hidden = false;

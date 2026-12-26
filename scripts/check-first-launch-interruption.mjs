@@ -77,6 +77,138 @@ const seen = () =>
     const raw = localStorage.getItem("swarm-front-tutorial-v1");
     return !!raw && JSON.parse(raw).seen.includes("ftue:download-choice");
   });
+// 保存の応答を止めたままにして、保存中の操作を確かめる。
+const openSavingContext = async () => {
+  const saving = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    serviceWorkers: "block",
+  });
+  await saving.route(
+    "https://project-hub.melosalife-24.workers.dev/**",
+    (route) =>
+      route.fulfill({
+        status: 204,
+        headers: { "access-control-allow-origin": "*" },
+      }),
+  );
+  await saving.route("**/asset-download-manifest.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(manifest),
+    }),
+  );
+  await saving.route(
+    /\/assets\/first-play-fixture\.wav(?:\?.*)?$/,
+    () => undefined,
+  );
+  return saving;
+};
+const startSaving = async (target) => {
+  const requested = target.waitForRequest(/first-play-fixture\.wav/);
+  await target
+    .locator('.first-download-dialog [data-first-choice="recommended"]:enabled')
+    .first()
+    .click();
+  await requested;
+};
+// Chrome は Esc の1回目だけ cancel を止められ、続けて押すと必ず閉じる。
+// evaluate は利用者操作つきで実行され、2回目も止められる状態へ戻すため、
+// 2回の間には挟まない。
+const forceClose = async (target) => {
+  await target.keyboard.press("Escape");
+  await target.waitForTimeout(300);
+  await target.keyboard.press("Escape");
+  await target.waitForTimeout(300);
+  assert.equal(
+    await target.evaluate(
+      () => !!document.querySelector(".first-download-dialog[open]"),
+    ),
+    false,
+    "repeated Escape must close the dialog",
+  );
+};
+const choiceSeen = (target) =>
+  target.evaluate(() =>
+    (localStorage.getItem("swarm-front-tutorial-v1") ?? "").includes(
+      "ftue:download-choice",
+    ),
+  );
+/** 実画面: 保存中に強制的に閉じても、基礎訓練の案内まで進む。 */
+const checkForcedClose = async () => {
+  const saving = await openSavingContext();
+  try {
+    const target = await saving.newPage();
+    await target.goto(baseUrl ?? server.resolvedUrls.local[0], {
+      waitUntil: "commit",
+      timeout: 180000,
+    });
+    await target.locator("#home-settings").waitFor({ timeout: 180000 });
+    const start = target.locator(".title-entry-start");
+    if (await start.isVisible()) await start.click();
+    await startSaving(target);
+    await forceClose(target);
+    const offer = target.locator("dialog[open] #pt-offer-later");
+    await offer
+      .first()
+      .waitFor({ timeout: 20000 })
+      .catch(() => undefined);
+    await target.waitForTimeout(1500);
+    await target.screenshot({ path: `${out}/05-forced-close.png` });
+    const offers = await target.evaluate(
+      () => document.querySelectorAll("dialog[open] #pt-offer-later").length,
+    );
+    assert.equal(offers, 1, "forced close must continue to the training offer");
+    const seenAfter = await choiceSeen(target);
+    assert.equal(seenAfter, false, "forced close is not an explicit choice");
+    return { offers, seen: seenAfter };
+  } finally {
+    await saving.close();
+  }
+};
+/** 部品単体: 完了処理はどの閉じ方でも1回だけ。開発サーバーでのみ実行する。 */
+const checkOnDoneCounts = async () => {
+  const run = async (action) => {
+    const saving = await openSavingContext();
+    try {
+      const target = await saving.newPage();
+      await target.route("**/first-launch-harness.html", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: `<!doctype html><body><script type="module">
+            import { openFirstLaunchDownload } from "/src/client/first-launch-download.ts";
+            window.doneCount = 0;
+            openFirstLaunchDownload(() => window.doneCount++);
+          </script></body>`,
+        }),
+      );
+      await target.goto(
+        new URL("first-launch-harness.html", server.resolvedUrls.local[0]).href,
+        { timeout: 180000 },
+      );
+      await startSaving(target);
+      if (action === "forcedClose") await forceClose(target);
+      else await target.locator("[data-first-proceed]").click();
+      await target.waitForTimeout(500);
+      return {
+        onDone: await target.evaluate(() => window.doneCount),
+        seen: await choiceSeen(target),
+      };
+    } finally {
+      await saving.close();
+    }
+  };
+  const [forcedClose, proceed] = await Promise.all([
+    run("forcedClose"),
+    run("proceed"),
+  ]);
+  const counts = { forcedClose, proceed };
+  assert.deepEqual(counts, {
+    forcedClose: { onDone: 1, seen: false },
+    proceed: { onDone: 1, seen: true },
+  });
+  return counts;
+};
 try {
   const start = Date.now();
   await page.goto(baseUrl ?? server.resolvedUrls.local[0], {
@@ -242,6 +374,10 @@ try {
   );
   await manifestPage.screenshot({ path: `${out}/04-after-success.png` });
   assert.equal(result.dialogsAfterSuccessfulDownload, 0);
+  [result.forcedClose, result.onDoneCounts] = await Promise.all([
+    checkForcedClose(),
+    server ? checkOnDoneCounts() : undefined,
+  ]);
   result.passed = true;
   console.log(JSON.stringify(result));
 } catch (error) {
