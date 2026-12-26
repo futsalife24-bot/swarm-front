@@ -1,0 +1,38 @@
+{
+  "base": "ea707806c020c9deebfa3ddd298e5a5b4a2e0607",
+  "results": [
+    {
+      "file": "golem-walk.glb",
+      "sourceSha256": "cde598714a1ce6c1d4870dc81dd986b8e430c92f7ad1f925dc9171b27f10e7a0",
+      "resultSha256": "fe33f494bc31f399e2221f497889a330b6d64ac0ae1e206ee8dc514d2dacecbe",
+      "sourceBytes": 7136556,
+      "resultBytes": 7185460,
+      "addedBytes": 48904,
+      "attackTracks": 162,
+      "movingTracks": 5,
+      "impactSeconds": 0.3
+    },
+    {
+      "file": "henger-float.glb",
+      "sourceSha256": "1b3c3b92e612e8b75b62f563291b9eb10e1aa6ea1d0dec2b005cc47abd8bbd8c",
+      "resultSha256": "0301755949395b1539eff3bea44b047d6bd2818454446e87fd3df2178b848bda",
+      "sourceBytes": 4735144,
+      "resultBytes": 4743676,
+      "addedBytes": 8532,
+      "attackTracks": 27,
+      "movingTracks": 7,
+      "impactSeconds": 0.3
+    },
+    {
+      "file": "worm-crawl.glb",
+      "sourceSha256": "2dcd371e6cf9962953cf5548838df50699c8c71c522c60357e4923cbf07cf485",
+      "resultSha256": "2bdbc9f132d56113464fed1f4e627971aa7a28d5edf1cc6bf084068d10160aa0",
+      "sourceBytes": 4889072,
+      "resultBytes": 4923704,
+      "addedBytes": 34632,
+      "attackTracks": 112,
+      "movingTracks": 9,
+      "impactSeconds": 0.3
+    }
+  ]
+}
