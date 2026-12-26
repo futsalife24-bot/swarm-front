@@ -9,9 +9,12 @@ import {
 import type { World, Input } from "../shared/game";
 import type { Weapon } from "../shared/defs";
 import {
+  dropUnplayableBuddies,
   validBuddyEquipment,
   type BuddyEquipment,
 } from "../shared/buddy-combat";
+import { isBuddyId } from "../shared/buddy-progression";
+import { RELOAD_CLOSE, SCREEN_VERSION } from "../shared/screen-version";
 import { validStage } from "../shared/stages";
 import { EquipmentCache } from "../shared/state-wire";
 import { restoreStateTuples } from "../shared/state-tuples";
@@ -89,6 +92,17 @@ export function loadNetworkSession(
     return null;
   }
 }
+/**
+ * この画面が戦わせられない相棒を、受け取った時に外す。1人分の知らない名前で
+ * 部屋の表示や戦闘の画面を丸ごと止めない。能力と判定はサーバー側にある。
+ */
+function withoutUnplayableBuddies(m: any) {
+  if (Array.isArray(m.members))
+    for (const p of m.members)
+      if (typeof p?.buddy?.id === "string" && !isBuddyId(p.buddy.id))
+        delete p.buddy;
+  if (m.world && typeof m.world === "object") dropUnplayableBuddies(m.world);
+}
 export class Network {
   ws: WebSocket | undefined;
   id = "";
@@ -99,6 +113,8 @@ export class Network {
   roomListed: boolean | undefined;
   retry = 0;
   closed = false;
+  /** サーバーが、この画面は古いと判断して切断した。 */
+  outdated = false;
   last = 0;
   members: Member[] = [];
   stage = 1;
@@ -206,6 +222,7 @@ export class Network {
       if (this.closed || this.ws !== ws) return;
       this.send({
         type: "hello",
+        screen: SCREEN_VERSION,
         equipmentCache: 1,
         stateOmissions: 1,
         stateTuples: 2,
@@ -242,6 +259,8 @@ export class Network {
           (typeof m.id !== "string" || typeof m.token !== "string")
         )
           return;
+        if (m.type === "state" || m.type === "lobby")
+          withoutUnplayableBuddies(m);
         if (
           (m.type === "state" || m.type === "lobby") &&
           (!Number.isSafeInteger(m.preparationGeneration) ||
@@ -408,6 +427,7 @@ export class Network {
       this.stateReceipt.configure(false);
       if (e.code >= 4000) {
         this.closed = true;
+        this.outdated = e.code === RELOAD_CLOSE;
         this.onStatus(
           e.reason || "復帰できません。装備画面へ戻ってください",
           true,

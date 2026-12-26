@@ -1,3 +1,4 @@
+import { dropUnplayableBuddies } from "../shared/buddy-combat";
 import type { World } from "../shared/game";
 import type { ProgressSave } from "./progression-save";
 import { assertSaveWriter } from "./save-writer";
@@ -173,6 +174,7 @@ export function readBattleCheckpoint(
   }
   if (value.version < 4) migrateHarrowSpinCheckpoint(w);
   value.version = 4;
+  dropUnplayableBuddies(w);
   return value;
 }
 export function clearBattleCheckpoint(storage: Store = localStorage) {

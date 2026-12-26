@@ -102,6 +102,15 @@ import {
   type BuddyEquipment,
 } from "../src/shared/buddy-combat";
 import { buddyWeaponLink } from "../src/shared/buddy-link";
+import { isBuddyId, namesNextBuddy } from "../src/shared/buddy-progression";
+import {
+  NEXT_BUDDY_SCREEN,
+  RELOAD_CLOSE,
+  RELOAD_MESSAGE,
+  SCREEN_HEADER,
+  SCREEN_VERSION,
+  screenVersion,
+} from "../src/shared/screen-version";
 import { encodeState, prepareState } from "../src/shared/state-wire";
 import { encodeStateChunks } from "../src/shared/state-chunks";
 import {
@@ -283,7 +292,7 @@ export default {
             origin ?? allowedOrigins[0] ?? u.origin,
           "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
           "Access-Control-Allow-Headers": u.pathname.startsWith("/api/supply/")
-            ? "Content-Type,Authorization"
+            ? `Content-Type,Authorization,${SCREEN_HEADER}`
             : "Content-Type,X-Room-Creation-Key,X-Turnstile-Token",
           Vary: "Origin",
         },
@@ -336,6 +345,7 @@ export default {
                 Authorization: req.headers.get("Authorization") ?? "",
                 "Content-Type": "application/json",
                 "CF-Connecting-IP": clientIp(req),
+                [SCREEN_HEADER]: req.headers.get(SCREEN_HEADER) ?? "",
               },
               ...(payload === undefined ? {} : { body: payload }),
             },
@@ -409,6 +419,7 @@ export default {
             headers: {
               Authorization: req.headers.get("Authorization") ?? "",
               "Content-Type": "application/json",
+              [SCREEN_HEADER]: req.headers.get(SCREEN_HEADER) ?? "",
             },
             ...(payload === undefined ? {} : { body: payload }),
           }),
@@ -543,6 +554,7 @@ export default {
         ok: true,
         transport: "websocket",
         authority: "durable-object",
+        screen: SCREEN_VERSION,
       });
     else if (path === "/turnstile-config")
       res = env.TURNSTILE_SITE_KEY
@@ -1196,6 +1208,8 @@ export class Room extends DurableObject<Env> {
       window: number;
       seq: number;
       buddySkillHeld?: boolean;
+      /** 画面の世代。名乗らない以前の画面は0。 */
+      screen?: number;
       inputReceivedAt?: number;
       inputReceipt?: boolean;
       receiptAt?: number;
@@ -1242,6 +1256,7 @@ export class Room extends DurableObject<Env> {
       for (const ws of ctx.getWebSockets()) {
         const a = ws.deserializeAttachment() as {
           id: string;
+          screen?: number;
           stateOmissions?: boolean;
           stateTuples?: boolean;
           stateTupleVersion?: 1 | 2;
@@ -1262,6 +1277,7 @@ export class Room extends DurableObject<Env> {
           count: 0,
           window: Date.now(),
           seq: -1,
+          screen: screenVersion(a.screen),
           stateOmissions: a.stateOmissions === true,
           stateTuples: a.stateTuples === true,
           stateTupleVersion: a.stateTupleVersion === 2 ? 2 : 1,
@@ -1524,6 +1540,10 @@ export class Room extends DurableObject<Env> {
         ws.close(4000, "画面を再読み込みして復帰してください");
         return;
       }
+      if (this.screenTooOld(screenVersion(m.screen))) {
+        this.requireReload(ws);
+        return;
+      }
       if (
         m.clearedStage !== undefined &&
         !validFrontClearedStage(m.clearedStage)
@@ -1591,6 +1611,7 @@ export class Room extends DurableObject<Env> {
       member.last = now;
       member.gone = 0;
       s.id = member.id;
+      s.screen = screenVersion(m.screen);
       s.equipmentCache = m.equipmentCache === 1;
       s.stateOmissions = m.stateOmissions === 1;
       s.stateTuples = m.stateTuples === 1 || m.stateTuples === 2;
@@ -2179,16 +2200,18 @@ export class Room extends DurableObject<Env> {
           this.saved.stage ?? m.stage ?? 1,
         );
         for (const p of present) addPlayer(world, p.id, p.weapons);
-        if (present.some((p) => p.buddy)) {
+        // 名前だけ受け付ける新しい子は、まだ能力も技も無い。同行なしとして出撃する。
+        if (present.some((p) => isBuddyId(p.buddy?.id))) {
           world.buddies = createBuddyBattleState(world);
           for (const member of present) {
             const player = world.players.find((p) => p.id === member.id)!;
-            if (member.buddy)
+            const buddyId = member.buddy?.id;
+            if (isBuddyId(buddyId))
               equipBattleBuddy(
                 world.buddies,
                 player,
-                member.buddy.id,
-                member.buddy.level,
+                buddyId,
+                member.buddy!.level,
                 // 連動値は通信で受け取らず、検証済みの装備から求める。
                 { link: buddyWeaponLink(player.weapons) },
               );
@@ -2229,6 +2252,7 @@ export class Room extends DurableObject<Env> {
     // This bounded attachment is not part of Saved or the user's save schema.
     ws.serializeAttachment({
       id: s.id,
+      screen: s.screen,
       stateOmissions: s.stateOmissions,
       stateTuples: s.stateTuples,
       stateTupleVersion: s.stateTupleVersion,
@@ -2260,7 +2284,28 @@ export class Room extends DurableObject<Env> {
       ? 1
       : 2;
   }
+  /** 部屋に新しいバディを連れた人がいると、以前の画面は届く状態を1つも読めずに止まる。 */
+  private screenTooOld(screen: number) {
+    return (
+      screen < NEXT_BUDDY_SCREEN &&
+      namesNextBuddy(this.saved.members.map((p) => p.buddy?.id))
+    );
+  }
+  /** 復帰に使う情報を消さないよう、error ではなく notice と切断で知らせる。 */
+  private requireReload(ws: WebSocket) {
+    this.send(ws, { type: "notice", reason: RELOAD_MESSAGE });
+    ws.close(RELOAD_CLOSE, RELOAD_MESSAGE);
+    this.disconnected(ws);
+  }
   broadcast(target?: WebSocket) {
+    const outdated = [...this.sockets].find(
+      ([, s]) => s.id && this.screenTooOld(s.screen ?? 0),
+    );
+    if (outdated) {
+      // 切断の処理がもう一度ここへ来て、残りの人へ配る。
+      this.requireReload(outdated[0]);
+      return;
+    }
     const active = this.saved.world;
     if (active && roomHasCatena(active)) {
       const old = [...this.sockets].find(
