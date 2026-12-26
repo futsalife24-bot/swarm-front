@@ -112,6 +112,7 @@ export class Network {
   roomName = "";
   roomListed: boolean | undefined;
   retry = 0;
+  private rateLimitRetries = 0;
   closed = false;
   /** サーバーが、この画面は古いと判断して切断した。 */
   outdated = false;
@@ -175,10 +176,19 @@ export class Network {
     return (await res.json()).code as string;
   }
   connect(code: string, token = "") {
+    const previousSocket = this.ws;
+    this.ws = undefined;
     this.diagnostics.reset();
+    if (this.code !== code || !token) this.rateLimitRetries = 0;
     this.chunks?.close();
     this.inputLoop.stop();
     this.stateReceipt.configure(false);
+    try {
+      if (previousSocket && previousSocket.readyState < 2)
+        previousSocket.close(1000, "接続先を切り替えます");
+    } catch {
+      // The replacement connection must still be allowed to start.
+    }
     this.roomListed = undefined;
     if (this.code !== code) {
       this.messages = [];
@@ -213,7 +223,7 @@ export class Network {
     let welcomed = false;
     let firstState = true;
     const timeout = setTimeout(() => {
-      if (!welcomed) {
+      if (!welcomed && !this.closed && this.ws === ws) {
         ws.close();
         this.onStatus("接続がタイムアウトしました。装備画面に戻れます", false);
       }
@@ -396,6 +406,11 @@ export class Network {
           );
         this.onChat();
       } else if (m.type === "error") {
+        if (m.code === 4008 && this.token && this.rateLimitRetries < 2) {
+          this.inputLoop.stop();
+          this.stateReceipt.configure(false);
+          return; // The close event starts bounded recovery without replaying input.
+        }
         chunks.close();
         this.inputLoop.stop();
         this.stateReceipt.configure(false);
@@ -425,7 +440,10 @@ export class Network {
       if (this.closed || this.ws !== ws) return;
       this.inputLoop.stop();
       this.stateReceipt.configure(false);
-      if (e.code >= 4000) {
+      const recoverRateLimit =
+        e.code === 4008 && !!this.token && this.rateLimitRetries < 2;
+      if (recoverRateLimit) this.rateLimitRetries++;
+      if (e.code >= 4000 && !recoverRateLimit) {
         this.closed = true;
         this.outdated = e.code === RELOAD_CLOSE;
         this.onStatus(
@@ -439,7 +457,10 @@ export class Network {
         this.onStatus("復帰できませんでした。装備画面へ戻ってください", true);
         return;
       }
-      const wait = [500, 1000, 2000, 4000, 6000][this.retry++];
+      const wait = Math.max(
+        recoverRateLimit ? 1000 : 0,
+        [500, 1000, 2000, 4000, 6000][this.retry++],
+      );
       this.onStatus(
         `通信切断 · 再接続 ${this.retry}/5（未確定品は勝利まで保存されません）`,
         false,

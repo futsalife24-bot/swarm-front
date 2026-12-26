@@ -180,11 +180,19 @@ export class FrontNetwork {
     return (await res.json()).code as string;
   }
   connect(code: string, token = "") {
+    const previousSocket = this.ws;
+    this.ws = undefined;
     this.diagnostics.reset();
     if (this.code !== code || !token) this.rateLimitRetries = 0;
     this.chunks?.close();
     this.inputLoop.stop();
     this.stateReceipt.configure(false);
+    try {
+      if (previousSocket && previousSocket.readyState < 2)
+        previousSocket.close(1000, "接続先を切り替えます");
+    } catch {
+      // The replacement connection must still be allowed to start.
+    }
     this.roomListed = undefined;
     if (this.code !== code) {
       this.messages = [];
@@ -219,7 +227,7 @@ export class FrontNetwork {
     let welcomed = false;
     let firstState = true;
     const timeout = setTimeout(() => {
-      if (!welcomed) {
+      if (!welcomed && !this.closed && this.ws === ws) {
         ws.close();
         this.onStatus("接続がタイムアウトしました。装備画面に戻れます", false);
       }
