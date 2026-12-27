@@ -1,3 +1,9 @@
+## 2026-12-26　全体Vitestを隔離2 workerで短縮（ドラフトPR #620、未マージ・未公開）
+
+- main `219fa40f` から `codex/ci-parallel2-20261226`、[PR #620](https://github.com/futsalife24-bot/swarm-front/pull/620)。既定forkプールでファイル間を最大2 workerに並列化し、隔離は維持。テストの対象・件数・期待値・30秒制限は変えない。
+- 同じMelosoPC SSD・素材・コマンドでmainの全体575.688秒に対し候補329.220秒、再実行316.707秒。3回とも250ファイル・2,838件全成功、前後でテスト名が完全一致。型検査とビルドも両版で成功。GitHub Actionsのworkflowは現行repoに0件で、クラウドCI時間は未測定。
+- 実測原本・戻し方・並行ジョブの状況は `D:/bibi-bridge/work/sf-sol-ci-20261226/metrics.md` と同所の `STATUS.md`。独立監査は未実施。マージ・公開はしない。問題が出る場合は変更コミットを通常のrevertで戻す。
+
 ## 2026-12-26　面20・mediumの通しプレイ検査botの回避時機を修正（ドラフトPR #616、未マージ・未公開）
 
 - main `219fa40f` から `codex/test-bot-spin-20261226`、[PR #616](https://github.com/futsalife24-bot/swarm-front/pull/616)。`tests/bot.ts` のHarrow Spin警告だけ、合法な回避入力を着弾直前へ寄せる。製品コード、HP、敵、報酬、テスト期待値・件数・制限時間は変更しない。
