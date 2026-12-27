@@ -1,3 +1,15 @@
+## 2026-12-26　全体Vitestを隔離2 workerで短縮（ドラフトPR #620、未マージ・未公開）
+
+- main `219fa40f` から `codex/ci-parallel2-20261226`、[PR #620](https://github.com/futsalife24-bot/swarm-front/pull/620)。既定forkプールでファイル間を最大2 workerに並列化し、隔離は維持。テストの対象・件数・期待値・30秒制限は変えない。
+- 同じMelosoPC SSD・素材・コマンドでmainの全体575.688秒に対し候補329.220秒、再実行316.707秒。3回とも250ファイル・2,838件全成功、前後でテスト名が完全一致。型検査とビルドも両版で成功。GitHub Actionsのworkflowは現行repoに0件で、クラウドCI時間は未測定。
+- 実測原本・戻し方・並行ジョブの状況は `D:/bibi-bridge/work/sf-sol-ci-20261226/metrics.md` と同所の `STATUS.md`。独立監査は未実施。マージ・公開はしない。問題が出る場合は変更コミットを通常のrevertで戻す。
+
+## 2026-12-26　面20・mediumの通しプレイ検査botの回避時機を修正（ドラフトPR #616、未マージ・未公開）
+
+- main `219fa40f` から `codex/test-bot-spin-20261226`、[PR #616](https://github.com/futsalife24-bot/swarm-front/pull/616)。`tests/bot.ts` のHarrow Spin警告だけ、合法な回避入力を着弾直前へ寄せる。製品コード、HP、敵、報酬、テスト期待値・件数・制限時間は変更しない。
+- 現行mainの既定通しプレイ14件は13成功・面20 mediumの1件失敗。変更後は14件全成功。現行の通しプレイ設定全体はmainの156件中155成功・同1件失敗から、変更後156件全成功へ。両方で12ファイル・156件の名前が完全一致。変更後の型検査も成功。通常の全体 `npm test` も250ファイル・2,838件全成功でmainと名前・件数が一致。独立監査は未実施。
+- 検証原本と経過は `D:/bibi-bridge/work/sf-sol-ci-20261226/STATUS.md` と同じ場所の `failure-analysis.md`。マージ・公開はしない。戻す場合は変更コミットを通常のrevertで戻す。
+
 ## 2026-12-26　初見導線の計測と初回データ保存の復旧（[ドラフトPR #619](https://github.com/futsalife24-bot/swarm-front/pull/619)、未マージ・未公開）
 
 - 起点main `219fa40f`、ブランチ [`codex/first-run-flow-20261226`](https://github.com/futsalife24-bot/swarm-front/tree/codex/first-run-flow-20261226)、作業場所 `D:/bibi-bridge/work/sf-firstrun-20261226/working`。既存チェックアウトを触らず新規clone。マージ・公開・報酬量の変更はしない。
