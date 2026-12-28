@@ -1,3 +1,10 @@
+## 2026-12-29　生存カード表示修正を本番公開（#622）
+
+- [#622](https://github.com/futsalife24-bot/swarm-front/pull/622) を通常マージし、ソース `42d2fd4f2a564d91069e260d3c52605f4c4aba6f` の本番ビルドを公開。Worker version `d3d6ee52-e036-411f-820b-ce6417bbbd0e`。旧版 `3882ff81-e4d7-4067-8a92-92bf4faf6975`。12ファイルの変更のみ。
+- 生存戦カードのパララックス、宝箱の強化・代償カード表示、中断時所持カードの最新絵柄を統一。前後関係・動き軽減・操作、宝箱両分岐、取得後の所持・再開を実Chromeで検証。ローカルTEST宝箱強制発生を利用したため自然発生・実スマホは未確認。
+- 型検査・本番ビルド・Worker dry-run成功、Vitest 250/250ファイル・2838/2838件、Opus5.6独立コード監査P0/P1=0、Chrome 159全手順合格。実配信の対象13ファイルは二回目の照合で13/13一致、health 200/ok。初回に一部の配信伝播差があり、再照合で解消。周回第7稿・#618・他PRは含まない。
+- ローカル検証原本: bibi-swarm-cards-main-rebase-20261229/browser-prep-astra63/run-all-1798497067528-TFx2h5、および release-622。公開承認は12/29 06:43 JST。戻す必要時は本番版の記録を照合し通常のrevert・公開手順を使用する。
+
 ## 2026-12-28　ロビー兵士M1の現行本番を再確認（#576の再配信なし）
 
 - [#576](https://github.com/futsalife24-bot/swarm-front/pull/576) は12月21日にWranglerで公開済み（[公開記録](https://github.com/futsalife24-bot/swarm-front/commit/b833c3af547c2fa9e8fe903b67e10c384c260798)、版 95b3c1b5-9316-44d6-94d0-afda5c23096a）。[基準から確認時のmainまで](https://github.com/futsalife24-bot/swarm-front/compare/e53f608e05990859d5e85c6e2ad09d49ca596e6d...4ef1b6d4228dca1ea697bfaa548527ff9ca868e1)にM1原本とロビー処理が変わったため、旧版の再配信を見送った。撮影前後とも[本番](https://swarm-front.melosalife-24.workers.dev/)は12月27日の後続版 3882ff81-e4d7-4067-8a92-92bf4faf6975 が100%。稼働正常。
