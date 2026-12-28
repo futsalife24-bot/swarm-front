@@ -79,17 +79,58 @@ function treasureChoiceMarkup(view: FrontRunView, base: string) {
           )
         : treasureBonusMarkup(choice.randomReward);
     options.push(
-      `<div class="front-treasure-option">${body}<button id="front-treasure-random" class="primary">ランダム強化を受け取る</button></div>`,
+      `<div class="front-treasure-option"><div class="front-treasure-items">${body}</div><button id="front-treasure-random" class="primary">ランダム強化を受け取る</button></div>`,
     );
   }
   if (choice?.tradeoffCardId) {
     options.push(
-      `<div class="front-treasure-option front-treasure-option-tradeoff">${renderSurvivalCardL(frontTradeoffCardView(choice.tradeoffCardId, base), false)}<button id="front-treasure-tradeoff">代償カードを受け取る</button></div>`,
+      `<div class="front-treasure-option front-treasure-option-tradeoff"><div class="front-treasure-items">${renderSurvivalCardL(frontTradeoffCardView(choice.tradeoffCardId, base), false, true)}</div><button id="front-treasure-tradeoff">代償カードを受け取る</button></div>`,
     );
   }
   if (!options.length)
     return '<p class="front-treasure-wait">部隊の宝箱を開封中…</p>';
   return `<div class="front-treasure-choice"><p>報酬を選んでください。選ばなかった方は受け取れません。</p>${choice?.introductory ? `<p class="front-treasure-intro">${FRONT_TRADEOFF_INTRO}</p>` : ""}<div class="front-treasure-options">${options.join("")}</div></div>`;
+}
+
+/** ボタンと説明に重ならない見出し内に、続きのある側と方向だけを示す。 */
+export function bindTreasureScrollHints(root: HTMLElement) {
+  const header = root.querySelector(".front-treasure > header");
+  const panes = [
+    ...root.querySelectorAll<HTMLElement>(
+      ".front-treasure-items, .front-treasure-content:has(> .sc-card)",
+    ),
+  ];
+  if (!header || !panes.length) return;
+  const hint = document.createElement("span");
+  hint.className = "front-treasure-scroll";
+  hint.setAttribute("aria-hidden", "true");
+  header.append(hint);
+  const update = () => {
+    const arrows = panes.map((pane, i) => {
+      const max = pane.scrollHeight - pane.clientHeight;
+      pane.tabIndex = max > 0 ? 0 : -1;
+      if (max <= 0) return "";
+      const side = panes.length === 1 ? "" : i === 0 ? "左" : "右";
+      return side + (pane.scrollTop >= max - 0.5 ? "↑" : "↓");
+    });
+    const sides = arrows.filter(Boolean).join(" ");
+    const text = sides ? `${sides} スクロール` : "";
+    if (hint.textContent !== text) hint.textContent = text;
+  };
+  const observer = new ResizeObserver(update);
+  for (const pane of panes) {
+    observer.observe(pane);
+    for (const card of pane.children) observer.observe(card);
+    pane.addEventListener("scroll", update, { passive: true });
+    pane.addEventListener("animationend", update);
+  }
+  return () => {
+    observer.disconnect();
+    for (const pane of panes) {
+      pane.removeEventListener("scroll", update);
+      pane.removeEventListener("animationend", update);
+    }
+  };
 }
 
 export function frontTreasureMarkup(
@@ -106,6 +147,7 @@ export function frontTreasureMarkup(
       ? renderSurvivalCardL(
           frontTradeoffCardView(view.treasure.tradeoffCardId, base),
           false,
+          true,
         )
       : '<p class="front-treasure-wait">代償カードを取得しました</p>';
   } else if (revealed && reward?.kind === "upgrade") {

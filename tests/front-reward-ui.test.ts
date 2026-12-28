@@ -78,6 +78,10 @@ it("宝箱の2択は両候補の中身を見せ、代償を選んだ後は取得
   expect(choice).toContain("選ばなかった方は受け取れません");
   // 両候補の名前と効果が見えている。
   expect(choice).toContain("三叉銃身");
+  expect(choice).toContain('src="/rebuild/tradeoffs/trident.png"');
+  expect(choice).toContain('src="/rebuild/card-art/real34/armor-mid.png"');
+  expect(choice.match(/<button\b/g)).toHaveLength(2);
+  expect(choice).not.toContain("data-card=");
   expect(choice).toContain("正面と左右12°に発射");
   expect(choice).toContain("装甲補強");
   expect(choice).toContain("弱点をひとつ引き受けて");
@@ -94,5 +98,6 @@ it("宝箱の2択は両候補の中身を見せ、代償を選んだ後は取得
   v.treasure = { id: 1, endsAt: 2.4, reward: null, tradeoffCardId: "trident" };
   const chosen = frontTreasureMarkup(v, "/", true);
   expect(chosen).toContain("三叉銃身");
+  expect(chosen).toContain('src="/rebuild/tradeoffs/trident.png"');
   expect(chosen).not.toContain("<button");
 });
