@@ -97,10 +97,11 @@ const acquisition = {
 export function renderSurvivalCardL(
   view: SurvivalCardView,
   interactive = true,
+  showTradeoffArt = false,
 ): string {
   if (view.kind === "tradeoff") {
     const label = `代償・${view.name}。弱点 ${view.drawback}。得意 ${view.description}。`;
-    return `<div class="sc-card" ${attrs(view, "L")} role="img" aria-label="${esc(label)}">${shell(`<span class="sc-top">${tag(view)}</span><strong class="sc-name">${esc(view.name)}</strong>${tradeoffDescription(view)}`)}</div>`;
+    return `<div class="sc-card" ${attrs(view, "L")} role="img" aria-label="${esc(label)}">${shell(`<span class="sc-top">${tag(view)}</span>${showTradeoffArt ? art(view) : ""}<strong class="sc-name">${esc(view.name)}</strong>${tradeoffDescription(view)}`)}</div>`;
   }
   const action = acquisition[view.acquisition ?? "new"];
   const materials = view.materials
@@ -156,5 +157,5 @@ export function renderSurvivalCardRow(view: SurvivalCardView): string {
     view.kind === "tradeoff"
       ? tradeoffDescription(view)
       : `${pips(view.level)}<small class="sc-lv">${esc(levelText(view.level))}</small><span class="sc-desc">${esc(view.description)}</span>`;
-  return `<li class="sc-card" ${attrs(view, "row")} data-upgrade="${view.id}">${shell(`${art(view)}<span class="sc-text">${tag(view)}<strong class="sc-name">${esc(view.name)}</strong>${detail}</span>`)}</li>`;
+  return `<li class="sc-card" ${attrs(view, "row")} data-upgrade="${view.id}">${shell(`${art(view, true)}<span class="sc-text">${tag(view)}<strong class="sc-name">${esc(view.name)}</strong>${detail}</span>`)}</li>`;
 }

@@ -1,4 +1,5 @@
-const layerShift = [-14, 6, 24] as const;
+// 原画の順は背景・主役・粒。粒は主役より奥で小さく動かす。
+const layerShift = [-6, 12, 2] as const;
 
 // The original 2.1 s motion at 0.7x speed takes 3.0 s per round trip.
 export const SURVIVAL_CARD_AUTO_PERIOD_MS = 3000;

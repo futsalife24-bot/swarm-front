@@ -343,26 +343,31 @@ button.sc-card {
   max-width: none;
   object-fit: contain;
 }
-.sc-card[data-size="L"] .sc-art .sc-parallax-viewport {
+/* 352×320の中央312×308。左右20pxを残し、主役が±12px動いても収める。 */
+.sc-card:is([data-size="L"], [data-size="row"]) .sc-art .sc-parallax-viewport {
   display: block;
   position: relative;
   height: 100%;
   width: auto;
   max-width: 100%;
-  aspect-ratio: 300 / 308;
+  aspect-ratio: 312 / 308;
   overflow: hidden;
   pointer-events: none;
 }
-.sc-card[data-size="L"] .sc-art .sc-parallax {
+.sc-card .sc-parallax {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   transform-origin: center;
 }
-.sc-card[data-size="L"] .sc-art img.sc-parallax-layer {
+.sc-parallax-layer[data-layer="mid"] {
+  z-index: 1;
+}
+.sc-card:is([data-size="L"], [data-size="row"]) .sc-art img.sc-parallax-layer {
   position: absolute;
-  left: -8.666667%;
+  left: -6.410256%;
   top: -1.948052%;
-  width: 117.333333%;
+  width: 112.820513%;
   height: auto;
   max-width: none;
   aspect-ratio: 352 / 320;

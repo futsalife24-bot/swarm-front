@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { frontUpgradeCardMarkup } from "../src/client/front-upgrade-ui";
+import {
+  frontUpgradeCardMarkup,
+  frontUpgradeDetails,
+} from "../src/client/front-upgrade-ui";
 import { SURVIVAL_CARD_LAYER_IDS } from "../src/client/survival-card-art";
 import { createFrontRun, getFrontRunView } from "../src/shared/front-run";
 import {
@@ -44,9 +47,15 @@ describe("採用済み三択カード34種", () => {
       const markup = frontUpgradeCardMarkup(view, id, "/game/");
       expect(markup).toContain(`data-card="${id}"`);
       expect(markup).toContain(card.name);
+      view.levels[id] = 1;
+      const owned = frontUpgradeDetails(view, "/game/");
+      view.levels[id] = 0;
+      expect(owned).toContain(`data-upgrade="${id}"`);
+      expect(owned).not.toContain("data-card=");
       for (const layer of ["bg", "mid", "fg"]) {
         const path = `rebuild/card-art/real34/${id}-${layer}.png`;
         expect(markup).toContain(`data-layer="${layer}" src="/game/${path}"`);
+        expect(owned).toContain(`data-layer="${layer}" src="/game/${path}"`);
         const png = readFileSync(new URL(`../public/${path}`, import.meta.url));
         expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
         expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([

@@ -81,16 +81,10 @@ try {
             document.getElementById("ui").innerHTML =
               reward.frontLevelUpMarkup();
           },
-          owned() {
+          owned(ownedIds) {
             for (const id of FRONT_UPGRADE_IDS) view.levels[id] = 0;
-            for (const id of [
-              "fire-rounds",
-              "frost-rounds",
-              "chain-lightning",
-              "fusion-reactor",
-            ])
-              view.levels[id] = 2;
-            view.picks = 4;
+            for (const id of ownedIds) view.levels[id] = 2;
+            view.picks = ownedIds.length;
             document.getElementById("ui").innerHTML =
               `<div style="display:flex;gap:12px;align-items:flex-start">${card.frontUpgradeStrip(view, "/")}${card.frontUpgradeDetails(view, "/")}</div>`;
           },
@@ -205,22 +199,57 @@ try {
       await page.screenshot({
         path: `${out}/${width}x${height}-${reducedMotion}-choices.png`,
       });
-      await page.evaluate(() => window.cardFixture.owned());
+      const ownedIds = [
+        "fire-rounds",
+        "frost-rounds",
+        "chain-lightning",
+        "fusion-reactor",
+      ];
+      await page.evaluate((ids) => window.cardFixture.owned(ids), ownedIds);
       await page
         .locator(".sc-card img")
         .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
-      const smallArt = await page.locator(".sc-card img").evaluateAll((imgs) =>
-        imgs.map((img) => ({
-          width: img.naturalWidth,
-          file: img.getAttribute("src"),
-        })),
-      );
-      expect(smallArt).toHaveLength(8);
-      expect(
-        smallArt.every(
-          (img) => img.width === 128 && img.file.endsWith("-thumb.webp"),
+      // HUD は従来の縮小画像を各1枚、所持一覧は大判と同じ3層を各1組。
+      await expect(page.locator(".sc-card img")).toHaveCount(16);
+      const art = (cards) =>
+        cards.locator("img").evaluateAll((imgs) =>
+          imgs.map((img) => ({
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+            file: img.getAttribute("src"),
+            layer: img.getAttribute("data-layer"),
+          })),
+        );
+      const hud = page.locator('.sc-card[data-size="S"]');
+      const rows = page.locator('.sc-card[data-size="row"]');
+      await expect(hud).toHaveCount(4);
+      await expect(rows).toHaveCount(4);
+      const thumbs = await art(hud);
+      expect(thumbs).toHaveLength(4);
+      expect(thumbs).toEqual(
+        expect.arrayContaining(
+          ownedIds.map((id) => ({
+            width: 128,
+            height: 128,
+            file: `/rebuild/card-art/${id}-v1-thumb.webp`,
+            layer: null,
+          })),
         ),
-      ).toBe(true);
+      );
+      for (const id of ownedIds) {
+        const row = page.locator(
+          `.sc-card[data-size="row"][data-upgrade="${id}"]`,
+        );
+        await expect(row).toHaveCount(1);
+        expect(await art(row)).toEqual(
+          ["bg", "mid", "fg"].map((layer) => ({
+            width: 352,
+            height: 320,
+            file: `/rebuild/card-art/real34/${id}-${layer}.png`,
+            layer,
+          })),
+        );
+      }
       await page.screenshot({
         path: `${out}/${width}x${height}-${reducedMotion}-owned.png`,
         animations: "disabled",

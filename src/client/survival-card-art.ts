@@ -9,7 +9,7 @@ export const SURVIVAL_CARD_ART: Partial<Record<FrontUpgradeId, string>> = {
   "fusion-reactor": "rebuild/card-art/fusion-reactor-v1.webp",
 };
 
-// 採用済み34種の3層原画。小さな一覧は従来のアイコンを使う。
+// 採用済み34種の3層原画。大判と所持一覧で共用し、HUD・基地は従来のアイコン。
 export const SURVIVAL_CARD_LAYER_IDS = [
   "fire-rounds",
   "frost-rounds",

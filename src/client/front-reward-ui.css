@@ -70,9 +70,15 @@
     transform: translateX(var(--level-exit));
   }
 }
+/* 短画面の固定余白も含め、宝箱だけは上下左右の安全領域を親で一度引く。 */
+body.front-game #ui:has(> .front-treasure) {
+  padding: max(8px, var(--safe-top, 0px)) max(12px, var(--safe-right, 0px))
+    max(8px, var(--safe-bottom, 0px)) max(12px, var(--safe-left, 0px));
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
 .front-treasure {
-  width: min(340px, calc(100vw - 32px));
-  height: min(330px, calc(100dvh - 24px));
+  width: min(340px, 100%);
+  height: min(330px, 100%);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -96,9 +102,45 @@
   display: grid;
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
 }
-.front-treasure-content > .sc-card {
-  height: 100%;
+.front-treasure:has(.sc-card, .front-treasure-choice) {
+  width: min(700px, 100%);
+  height: min(440px, 100%);
+  gap: 4px;
+}
+.front-treasure:has(.sc-card, .front-treasure-choice) > header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.front-treasure-scroll {
+  font-size: 12px;
+  font-weight: 800;
+}
+.front-treasure-scroll:empty {
+  display: none;
+}
+.front-treasure .sc-card[data-size="L"] {
+  /* 絵を残し、説明が長いときは枠ごと伸ばす。 */
+  --reward-height: min(310px, 100%);
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 221.93px);
+  min-height: var(--reward-height);
+  aspect-ratio: auto;
+  align-self: start;
+}
+.front-treasure .sc-card[data-size="L"] .sc-face {
+  flex: 1 0 auto;
+  height: auto;
+}
+.front-treasure .sc-card[data-size="L"] .sc-art {
+  min-height: 64px;
+}
+.front-treasure .sc-card[data-kind="tradeoff"] .sc-art img {
+  image-rendering: pixelated;
 }
 .front-treasure-content .sc-desc {
   font-size: 11.5px;
@@ -117,56 +159,161 @@
     inset 0 0 0 4px #e7bc6266;
 }
 .front-treasure-choice {
-  gap: 12px;
-  padding: 12px;
+  min-height: 0;
+  gap: 4px;
+  padding: 6px;
 }
 .front-game .front-treasure-choice p {
   font-size: 12px;
   margin: 0;
 }
-/* 2択のときだけ宝箱パネルを広げ、両候補のカードを横に並べる。 */
-.front-treasure:has(.front-treasure-choice) {
-  width: min(700px, calc(100vw - 32px));
-  height: min(440px, calc(100dvh - 24px));
-}
 .front-treasure-intro {
   color: var(--field-amber);
 }
-/* グリッド/フレックスの子は既定で内容より縮まないため、選択画面では明示的に縮小を許可する。 */
-.front-treasure-choice {
-  min-height: 0;
-}
 .front-treasure-options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   flex: 1;
   min-height: 0;
 }
-.front-treasure-choice .sc-card[data-size="L"] .sc-art {
-  max-height: 72px;
+.front-treasure-option:only-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 540px) {
+  .front-treasure-options:has(.sc-card + .sc-card) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
 }
 .front-treasure-option {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
   min-height: 0;
 }
-.front-treasure-option > .sc-card {
-  flex: 1;
+/* 背の低い画面でも受取ボタンを残し、長文や追加報酬は候補内で縦に読む。 */
+.front-treasure-items {
+  /* 説明が折り返しても、受取ボタンを除いた実際の残り高さを子へ渡す。 */
+  container: rewards / size;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
   min-height: 0;
-}
-.front-treasure-option > .front-treasure-bonus {
   flex: 1;
+  gap: 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.front-treasure-items .sc-card[data-size="L"] {
+  /* 通常は63:88基準。短画面では横の余白を改行の削減に使う。 */
+  --reward-height: min(310px, 100cqh);
+  width: min(100%, max(166px, var(--reward-height) * 0.715909));
+}
+/* 受取前後ともカード本体を動かさず、既存の240msで表示する。 */
+.front-treasure-content .sc-card[data-size="L"] {
+  animation-name: treasure-card-enter;
+}
+/* 宝箱の占有枠と当たり判定は固定。内側の同心の4面だけを一緒に傾ける。 */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-menu-reduced-motion="true"])
+    .front-treasure-content
+    .sc-card[data-size="L"]:has(.sc-parallax-viewport) {
+    container-type: inline-size;
+    transform: none;
+  }
+  html:not([data-menu-reduced-motion="true"])
+    .front-treasure-content
+    .sc-card[data-size="L"]:has(.sc-parallax-viewport)
+    > :is(.sc-ring, .sc-frame, .sc-face, .sc-ornament) {
+    /* 内容幅の半分＋枠の2pxが回転半径。手前の端が元の面を越えない分だけ奥へ。 */
+    --chest-angle: var(--sc-tilt-angle, 0deg);
+    --chest-sin: sin(var(--chest-angle));
+    --chest-z: calc((50cqw + 2px) * min(var(--chest-sin), -1 * var(--chest-sin)));
+    transform: perspective(550px) translateZ(var(--chest-z))
+      rotateY(var(--chest-angle));
+  }
+}
+@keyframes treasure-card-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.front-treasure-content .sc-card .sc-ring {
+  inset: 0;
+}
+/* 融合の光は装飾枠の手前、内側2pxだけ。明滅と操作透過は共通設定を使う。 */
+.front-treasure-content .sc-card[data-kind="fusion"] .sc-ring {
+  z-index: 4;
+  background: none;
+  filter: none;
+  box-shadow: inset 0 0 0 2px var(--field-amber);
+}
+.front-treasure-items :is(.sc-top, .sc-level) {
+  flex-wrap: wrap;
+}
+/* 狭い縦寸法では系統と名前を同じ段に。絵の高さと全文を確保する。 */
+@container rewards (max-height: 222px) {
+  .front-treasure-items .sc-card[data-size="L"] {
+    width: min(100%, 200px);
+  }
+  .front-treasure-items
+    .sc-card[data-size="L"]:not([data-kind="tradeoff"])
+    .sc-face {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(64px, 1fr) auto auto auto;
+    align-items: center;
+  }
+  .front-treasure-items
+    .sc-card[data-size="L"]
+    :is(.sc-top, .sc-art, .sc-level, .sc-desc) {
+    grid-column: 1 / -1;
+  }
+  .front-treasure-items .sc-card[data-size="L"] .sc-art {
+    contain: size;
+    align-self: stretch;
+  }
 }
 .front-treasure-option > button {
   flex: none;
-  min-height: 40px;
+  min-height: 44px;
+  padding: 4px;
+  font-size: 14px;
 }
-@media (max-width: 560px) {
-  .front-treasure-options {
-    grid-template-columns: 1fr;
+@media (max-height: 420px) {
+  .front-treasure-items .sc-card[data-size="L"] .sc-face {
+    padding: 8px 9px;
+    gap: 2px 5px;
+  }
+}
+@media (max-height: 360px) {
+  .front-treasure:has(.front-treasure-choice) {
+    gap: 2px;
+  }
+  .front-game .front-treasure h1 {
+    font-size: 18px;
+  }
+  .front-treasure-choice {
+    padding-block: 3px;
+    gap: 2px;
+  }
+  .front-game .front-treasure-choice p {
+    line-height: 1.25;
+  }
+  .front-treasure-items .sc-kind-tag {
+    padding-inline: 4px;
+  }
+}
+@container rewards (max-height: 195px) {
+  /* 568×320の初回は文字の大きさを維持し、縦の余白で3行目を確保する。 */
+  .front-treasure-items .sc-card[data-size="L"] .sc-face {
+    padding-block: 6px;
+    row-gap: 1px;
   }
 }
 .front-treasure-bonus > b {

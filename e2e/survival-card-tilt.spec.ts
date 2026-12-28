@@ -69,6 +69,7 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
     cards.first().evaluate((card) => {
       const viewport = card.querySelector(".sc-parallax-viewport")!;
       const bg = card.querySelector('.sc-parallax-layer[data-layer="bg"]')!;
+      const mid = card.querySelector('.sc-parallax-layer[data-layer="mid"]')!;
       const fg = card.querySelector('.sc-parallax-layer[data-layer="fg"]')!;
       const rect = viewport.getBoundingClientRect();
       const matrix = new DOMMatrixReadOnly(getComputedStyle(card).transform);
@@ -76,7 +77,12 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
         new DOMMatrixReadOnly(getComputedStyle(layer).transform).m41;
       return {
         angleSign: matrix.m13,
-        layerGap: shift(fg) - shift(bg),
+        // 表示倍率を除いた原画上の距離で、主役・粒・背景の順を確認する。
+        layerGap: ((shift(fg) - shift(bg)) * 352) / fg.clientWidth,
+        subjectGap: ((shift(mid) - shift(fg)) * 352) / mid.clientWidth,
+        subjectAbove:
+          Number(getComputedStyle(mid).zIndex) >
+          (Number(getComputedStyle(fg).zIndex) || 0),
         viewport: {
           x: rect.x,
           y: rect.y,
@@ -126,8 +132,11 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
     const right = await read();
     expect(left.angleSign).toBeGreaterThan(0.15);
     expect(right.angleSign).toBeLessThan(-0.15);
-    expect(left.layerGap).toBeLessThan(-10);
-    expect(right.layerGap).toBeGreaterThan(10);
+    expect(left.subjectAbove).toBe(true);
+    expect(left.layerGap).toBeLessThan(-5);
+    expect(right.layerGap).toBeGreaterThan(5);
+    expect(left.subjectGap).toBeLessThan(-7);
+    expect(right.subjectGap).toBeGreaterThan(7);
   }
 
   await page.setViewportSize({ width: 844, height: 390 });
@@ -139,6 +148,7 @@ test("三択カードの比率・左右傾き・指入力・選択", async ({ pa
   const reduced = await read();
   expect(reduced.transform).toBe("none");
   expect(reduced.layerGap).toBe(0);
+  expect(reduced.subjectGap).toBe(0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   const cdp = await context.newCDPSession(page);
