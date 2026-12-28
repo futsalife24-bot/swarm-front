@@ -1,3 +1,10 @@
+## 2026-12-28　ロビー兵士M1の現行本番を再確認（#576の再配信なし）
+
+- [#576](https://github.com/futsalife24-bot/swarm-front/pull/576) は12月21日にWranglerで公開済み（[公開記録](https://github.com/futsalife24-bot/swarm-front/commit/b833c3af547c2fa9e8fe903b67e10c384c260798)、版 95b3c1b5-9316-44d6-94d0-afda5c23096a）。[基準から確認時のmainまで](https://github.com/futsalife24-bot/swarm-front/compare/e53f608e05990859d5e85c6e2ad09d49ca596e6d...4ef1b6d4228dca1ea697bfaa548527ff9ca868e1)にM1原本とロビー処理が変わったため、旧版の再配信を見送った。撮影前後とも[本番](https://swarm-front.melosalife-24.workers.dev/)は12月27日の後続版 3882ff81-e4d7-4067-8a92-92bf4faf6975 が100%。稼働正常。
+- PCのEdge（1280×720）で登録確定からロビー0.652秒、再読込後のタイトル操作から1.630秒、メニュー入力から展開まで37ミリ秒。M1は屈伸2回、着座・起立、デッキ移動を含む19区間を一周。手動ポーズとF1要求は0件。M1の .glb.bin は200でContent-Encodingなし。
+- #576のE2Eは6/6が2回。途中の登録後の準備待ち20秒超過は再開時に初回89ミリ秒・再読込27ミリ秒で通過し、原因は未確定。今回のE2E・型・単体の再実行はなし。標準展開機能のない環境は後続の [#585](https://github.com/futsalife24-bot/swarm-front/pull/585) で代替処理の記録あり。今回はその環境とスマホ実機を未確認。
+- 作業記録と画像8枚は D:/bibi-bridge/work/lobby-v20b-integration-20261221/out-integration/ の status-m1-deploy.md、deploy-evidence-index.json、fast-20261228-live-browser.json を参照。
+
 ## 2026-12-26　全体Vitestを隔離2 workerで短縮（ドラフトPR #620、未マージ・未公開）
 
 - main `219fa40f` から `codex/ci-parallel2-20261226`、[PR #620](https://github.com/futsalife24-bot/swarm-front/pull/620)。既定forkプールでファイル間を最大2 workerに並列化し、隔離は維持。テストの対象・件数・期待値・30秒制限は変えない。
