@@ -1,3 +1,4 @@
+import { homeReady } from "./save-regression-ui.mjs";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -50,7 +51,7 @@ try {
   for (const fixture of fixtures) {
     const { context, page } = await open({ [fixture.sourceKey]: fixture.raw });
     try {
-      await page.locator("#solo").waitFor();
+      await homeReady(page);
       const migrated = JSON.parse(await read(page));
       assertMigration(migrated, fixture);
       let expected = migrated;
@@ -66,7 +67,7 @@ try {
         assert.equal(expected.coins, migrated.coins + round);
         assert.equal(expected.revision, round + 1);
         await page.reload();
-        await page.locator("#solo").waitFor();
+        await homeReady(page);
         assert.deepEqual(JSON.parse(await read(page)), expected);
         assert.deepEqual(expected.inventory, migrated.inventory);
         assert.deepEqual(expected.soldiers, migrated.soldiers);
@@ -123,22 +124,13 @@ try {
   {
     const { context, page } = await open();
     try {
-      await page.locator("#solo").waitFor();
+      await homeReady(page);
       assert.equal(await read(page), null);
       await page.locator("dialog.title-entry[open] .title-entry-start").click();
       await page.locator("dialog.title-entry").waitFor({ state: "detached" });
-      await page.locator("#solo").click();
-      const shutter = page.locator(".split-shutter");
-      await shutter
-        .waitFor({ state: "visible", timeout: 1500 })
-        .catch(() => {});
-      await shutter.waitFor({ state: "detached" });
-      const operation = page.locator("dialog.operation-picker-dialog[open]");
-      assert.equal(await operation.count(), 1);
-      await operation
-        .locator('[data-operation="advance"]')
-        .click({ noWaitAfter: true });
-      await page.locator("#pt-confirm").waitFor();
+      await page.locator(".first-download-dialog").waitFor();
+      await page.locator('[data-first-choice="skip"]').click();
+      await page.locator("#pt-offer-training").waitFor();
       assert.equal(await read(page), null);
       results.cases.push({ name: "absent-progress-onboarding", passed: true });
     } finally {

@@ -17,6 +17,7 @@ function sourceHashes() {
     "scripts/check-save-fixtures.mjs",
     "scripts/check-recovery-receipts.mjs",
     "scripts/run-save-regression.mjs",
+    "scripts/save-regression-ui.mjs",
   );
   for (const file of fs.readdirSync("tests/fixtures/save-regression"))
     files.push(`tests/fixtures/save-regression/${file}`);
@@ -41,6 +42,7 @@ let server;
 try {
   // Allocate an isolated loopback port; never reuse another task's dev server.
   server = await createServer({
+    optimizeDeps: { entries: ["index.html", "front.html", "lobby.html"] },
     cacheDir: `${out}/vite-cache`,
     server: {
       host: "127.0.0.1",

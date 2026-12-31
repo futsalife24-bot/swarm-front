@@ -1,4 +1,5 @@
 import { navigateMenu } from "./menu-route";
+import type { BattleCheckpoint } from "./battle-checkpoint";
 import {
   captureMenuCard,
   menuCardForDestination,
@@ -29,6 +30,17 @@ export function readMenuDestination(
 ): MenuDestination | undefined {
   if (value && Object.hasOwn(destinations, value))
     return value as MenuDestination;
+}
+
+/** 前回の画面を指すURLは、中断した作戦の選択に割り込ませない。 */
+export function campaignEntry(search: string, checkpoint?: BattleCheckpoint) {
+  if (checkpoint) return { resume: true };
+  const query = new URLSearchParams(search);
+  return {
+    menu: readMenuDestination(query.get("menu")),
+    base: query.get("base") === "1",
+    solo: query.get("solo") === "1",
+  };
 }
 
 export function visitCampaignMenu(

@@ -3,13 +3,14 @@ import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
 import { generateChangelog } from "./scripts/automatic-changelog.mjs";
 import { assetDownloadManifestPlugin } from "./scripts/asset-download-manifest.mjs";
+import { buildIdentityPlugin } from "./scripts/build-identity.mjs";
 import { prepareLobbySoldier } from "./scripts/lobby-soldier-models.mjs";
 
 // 公開ディレクトリには配信用の可逆圧縮データだけを生成する。
 prepareLobbySoldier(fileURLToPath(new URL(".", import.meta.url)));
 
 export default defineConfig({
-  plugins: [assetDownloadManifestPlugin()],
+  plugins: [assetDownloadManifestPlugin(), buildIdentityPlugin()],
   define: {
     __SWARM_BUILD__: JSON.stringify(
       execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),

@@ -27,6 +27,7 @@ import {
   readBattleCheckpoint,
   writeBattleCheckpoint,
 } from "../src/client/battle-checkpoint";
+import { issuedBy } from "./supply-harness";
 
 const storage = () => {
   const values = new Map<string, string>();
@@ -104,6 +105,10 @@ it.each([normalSaveId(21), normalSaveId(25), BRANCH_15])(
   (stage) => {
     const base = freshProgress("normal");
     base.points = 120;
+    // その面へ出撃できる保存。
+    for (const cleared of [15, normalSaveId(20), normalSaveId(24)])
+      base.missions[`${cleared}:normal`] = [true, false, false];
+    expect(canSortie(base, stage, "normal")).toBe(true);
     const store = storage();
     persistProgress(base, store);
     const pending = grantResult(
@@ -121,11 +126,14 @@ it.each([normalSaveId(21), normalSaveId(25), BRANCH_15])(
       },
       () => 0.5,
     );
-    const recovered = recoverUnsavedResult(base, pending, store);
+    const issued = issuedBy(store);
+    const recovered = recoverUnsavedResult(base, pending, store, issued);
     expect(recovered.coins).toBe(base.coins + victoryCoins(stage, "normal"));
     expect(recovered.points).toBe(120);
     expect(recovered.missions[`${stage}:normal`]).toEqual([true, true, true]);
-    expect(recoverUnsavedResult(base, pending, store)).toEqual(recovered);
+    expect(recoverUnsavedResult(base, pending, store, issued)).toEqual(
+      recovered,
+    );
     expect(validateProgress(recovered)).toEqual(recovered);
   },
 );

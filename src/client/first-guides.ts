@@ -42,7 +42,7 @@ export const FIRST_GUIDES: Readonly<Record<GuideKey, FirstGuide>> = {
   "buddy-battle": {
     id: "G3",
     line: "tut-buddy-battle",
-    text: "バディスキル｜タップで発動 · 長押しでチャージ（PC：G）",
+    text: "バディスキル｜タップで発動（PC：G）",
     completion: "complete",
   },
   result: {
@@ -54,7 +54,7 @@ export const FIRST_GUIDES: Readonly<Record<GuideKey, FirstGuide>> = {
   base: {
     id: "G6",
     line: "tut-base",
-    text: "武器・アクセサリ・育成・バディ・補給ポッド・生存カード",
+    text: "武器・アクセサリ・育成・バディ・補給・生存カード",
     completion: "display",
   },
   supply: {

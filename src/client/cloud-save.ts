@@ -5,6 +5,11 @@ import {
   newSaveKey,
   type ProgressSave,
 } from "./progression-save";
+import {
+  currentSaveEpoch,
+  ensureSaveEpoch,
+  SAVE_EPOCH_KEY,
+} from "./save-epoch";
 import { assertSaveWriter } from "./save-writer";
 import { clearBattleCheckpoint } from "./battle-checkpoint";
 import {
@@ -36,6 +41,11 @@ interface Link {
   synced: string;
   blocked?: boolean;
   pending?: Pending;
+  /**
+   * この接続と対応することを確かめた、端末の保存の履歴の印。作成・採用・同期が済んだ時に
+   * 書く。前版の接続には無く、その場合は停止中でなければ従来どおり使う。
+   */
+  epoch?: string;
 }
 export interface CloudSnapshot {
   version: number;
@@ -50,6 +60,8 @@ export type CloudState =
   "unlinked" | "saved" | "pending" | "saving" | "offline" | "conflict";
 let status: CloudState = "unlinked",
   busy = false,
+  /** クラウド保存の作成を待っている間。応答が届くまで、保存と接続の対応は決まらない。 */
+  creating = false,
   installed = false;
 let syncPromise: Promise<void> | undefined;
 let updatedAt = 0;
@@ -69,7 +81,15 @@ function parseCode(code: string) {
 function readLink(): Link | null {
   const raw = localStorage.getItem(KEY);
   if (!raw) return null;
-  const link = JSON.parse(raw) as Link;
+  let link: Link;
+  try {
+    link = JSON.parse(raw) as Link;
+  } catch {
+    // JSON.parse の例外文には元の文字列（引き継ぎコード）の一部が入るため、そのまま投げない。
+    throw Error("クラウド接続情報を読めません。");
+  }
+  if (typeof link?.code !== "string")
+    throw Error("クラウド接続情報を読めません。");
   parseCode(link.code);
   if (
     !Number.isSafeInteger(link.version) ||
@@ -104,11 +124,26 @@ function remember(keys: string[]) {
 function writeLink(link: Link) {
   putItem(KEY, JSON.stringify(link));
 }
+/** 今の端末の保存の印。無ければ付ける。確かめられなければ undefined。 */
+const markedEpoch = () =>
+  ensureSaveEpoch(localStorage, newSaveKey("normal")) ?? undefined;
+/** 通信を待つ間に、接続先も端末の進行も、別のものへ替わっていないか。 */
+const unmoved = (code: string | undefined, epoch: string | undefined) =>
+  readLink()?.code === code &&
+  (currentSaveEpoch(localStorage, newSaveKey("normal")) ?? undefined) === epoch;
+/** 接続を確かめた後に、端末の保存が別の進行へ替わったか、同じだと確かめられない。 */
+const replaced = (link: Link) =>
+  link.epoch !== undefined &&
+  link.epoch !== currentSaveEpoch(localStorage, newSaveKey("normal"));
+/** 本人が比較画面で選ぶまで、端末の保存をクラウドへ送ってはいけない接続。 */
+const stopped = (link: Link) => !!link.blocked || replaced(link);
 /**
  * The cloud version this device's progress was really based on. The server uses
  * it to refuse uploads which would erase a reward the device never took in.
  */
 function basisOf(link: Link) {
+  // 別の進行は、このクラウド保存のどの版も元にしていない。
+  if (replaced(link)) return 0;
   if (link.basisVersion !== undefined) return link.basisVersion;
   // Older builds left this shape when a restore failed: `version` names a cloud
   // save that was never applied here, so the real basis is unknown.
@@ -169,11 +204,39 @@ export async function inspectCloud(code: string): Promise<CloudSnapshot> {
 export function transferCode() {
   return readLink()?.code ?? null;
 }
+/**
+ * 補給が使ってよい接続先。補給券はクラウド保存ごとの財布なので、端末の保存と接続の対応が
+ * 確かな時だけ返す。作成中・採用の途中終了・別の進行への置き換えでは、券を使わせない。
+ */
+export function supplyCode() {
+  const link = readLink();
+  if (!link) return null;
+  if (creating || stopped(link))
+    throw Error(
+      "保存とクラウド保存の対応を確認中です。クラウド保存の比較を済ませてから補給を開いてください。",
+    );
+  return link.code;
+}
 export async function createCloudSave() {
   assertSaveWriter(localStorage);
+  if (creating) throw Error("クラウド保存を作成しています。");
   if (readLink()) throw Error("既にクラウド保存を利用しています。");
+  creating = true;
+  try {
+    return await performCreate();
+  } finally {
+    creating = false;
+  }
+}
+async function performCreate() {
   const save = loadProgress("normal");
   if (!save) throw Error("先に通常プレイを開始してください。");
+  const epoch = markedEpoch();
+  // 印が無いと、応答を待つ間に別の進行へ替わったことを見分けられない。
+  if (!epoch)
+    throw Error(
+      "端末の保存を確かめられないため、クラウド保存を作成できません。空き容量を確認してください。",
+    );
   const response = await fetch("/api/cloud/create", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -185,10 +248,17 @@ export async function createCloudSave() {
   if (!response.ok) throw Error(data.error ?? "クラウド保存を作成できません。");
   parseCode(data.code);
   validateProgress(data.save);
+  assertSaveWriter(localStorage);
+  // 待つ間に別のクラウド保存を選んだなら、そちらを残す。作られた写しへは接続しない。
+  if (!unmoved(undefined, epoch))
+    throw Error(
+      "クラウド保存の作成中に、端末の進行か接続先が替わりました。今の保存と接続は変えていません。",
+    );
   writeLink({
     code: data.code,
     version: data.version,
     synced: JSON.stringify(save),
+    epoch,
   });
   // Initialize credits queued wins on server time. Merge only that acknowledgement
   // so progress made while the create request was in flight is not overwritten.
@@ -242,8 +312,21 @@ async function performCloudSync() {
     const save = loadProgress("normal");
     if (!save) return;
     const snapshot = JSON.stringify(save);
+    const epoch = markedEpoch();
     if (!link.pending && snapshot === link.synced) {
+      // 中身がクラウドと同じと確かめられた。印が壊れて付け直された後は、ここで揃う。
+      try {
+        writeLink({ ...link, epoch });
+      } catch {
+        /* 空きが無くても同期は済んでいる。印は次の同期でもう一度書く。 */
+      }
       announce("saved");
+      return;
+    }
+    // 端末の保存が別の進行に替わっている。前の進行の未確定の要求も含めて何も送らず、
+    // 接続も書き換えない。どちらを残すかは、比較画面で本人が選ぶ。
+    if (replaced(link)) {
+      announce("conflict");
       return;
     }
     link.pending ??= {
@@ -259,11 +342,16 @@ async function performCloudSync() {
       data = await call(link.code, "save", link.pending);
     } catch (error) {
       if ((error as { status?: number }).status === 409) {
-        link.blocked = true;
-        writeLink(link);
+        if (unmoved(link.code, epoch)) {
+          link.blocked = true;
+          writeLink(link);
+        } else announce("pending");
       }
       throw error;
     }
+    // 送った時の接続か進行ではなくなった。古い接続情報を書き戻さない。
+    if (!unmoved(link.code, epoch))
+      throw Error("同期の間に、端末の進行か接続先が替わりました。");
     const acknowledged = new Set(link.pending.save.weeklyPending ?? []);
     const latest = loadProgress("normal");
     const unchanged =
@@ -285,6 +373,7 @@ async function performCloudSync() {
     link.version = data.version;
     link.basisVersion = undefined;
     link.pending = undefined;
+    link.epoch = epoch;
     writeLink(link);
     updatedAt = data.updatedAt;
     announce(
@@ -315,6 +404,8 @@ function applyCloud(
 ) {
   assertSaveWriter(localStorage);
   if (busy) throw Error("同期が終わってから再試行してください。");
+  if (creating)
+    throw Error("クラウド保存の作成が終わってから再試行してください。");
   const localKey = newSaveKey("normal");
   if (localStorage.getItem(localKey) !== expectedLocal)
     throw Error("端末の進行が更新されました。比較し直してください。");
@@ -329,7 +420,7 @@ function applyCloud(
     expectedLocal === null ? null : (JSON.parse(expectedLocal) as ProgressSave);
   const uploaded = same && JSON.stringify(local) === previous.synced;
   // Without a conflict the device is simply ahead: the cloud save is an old one.
-  if (same && local && !uploaded && !previous.blocked)
+  if (same && local && !uploaded && !stopped(previous))
     throw Error(
       "この端末に、まだクラウドへ送っていない新しい進行があります。「今すぐ同期」のあとで比較し直してください。",
     );
@@ -342,7 +433,14 @@ function applyCloud(
   const next = structuredClone(remote.save);
   next.revision = local?.revision ?? 0;
   // Restored in this order: the link may only be released after the progress.
-  const undo = remember([localKey, KEY, BACKUP, older(BACKUP), SYNCED_BACKUP]);
+  const undo = remember([
+    localKey,
+    SAVE_EPOCH_KEY,
+    KEY,
+    BACKUP,
+    older(BACKUP),
+    SYNCED_BACKUP,
+  ]);
   try {
     if (adoption && local && !sameProgress(local, remote.save)) {
       // Switching devices every day must not push out progress that exists nowhere else.
@@ -362,6 +460,7 @@ function applyCloud(
       code,
       version: remote.version,
       synced: JSON.stringify(next),
+      epoch: markedEpoch(),
     });
   } catch (error) {
     try {
@@ -429,6 +528,8 @@ export async function keepLocalAfterConflict(expectedVersion: number) {
     blocked: false,
     pending: undefined,
     synced: "",
+    // 本人がこの端末の進行を選んだ。ここからは今の進行の接続として扱う。
+    epoch: markedEpoch(),
   });
   // Leave the old conflict behind, or a failure before sending would look like one.
   announce("pending");
@@ -474,7 +575,9 @@ export function installCloudSync() {
           ? "conflict"
           : JSON.stringify(loadProgress("normal")) === link.synced
             ? "saved"
-            : "pending",
+            : stopped(link)
+              ? "conflict"
+              : "pending",
     );
   } catch {
     announce("offline");
@@ -484,7 +587,7 @@ export function installCloudSync() {
   window.addEventListener("swarm-progress-saved", () => {
     try {
       const link = readLink();
-      if (!link || link.blocked) return;
+      if (!link || stopped(link)) return;
       announce("pending");
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void syncCloud(), 1500);

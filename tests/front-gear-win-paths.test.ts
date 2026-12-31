@@ -19,6 +19,7 @@ import {
   loadSharedCoopSave,
   persistSharedCoopSave,
 } from "../src/client/shared-armory";
+import { issuedBy } from "./supply-harness";
 
 let storage: ReturnType<typeof memory>;
 function memory() {
@@ -83,10 +84,11 @@ it("未保存戦果の回復で1回だけ付き、保存済みの勝利には重
   const base = freshProgress("normal");
   persistProgress(base, storage);
   const pending = win(base, "lost-save");
-  expect(recoverUnsavedResult(base, pending, storage).gear).toEqual({
+  const issued = issuedBy(storage);
+  expect(recoverUnsavedResult(base, pending, storage, issued).gear).toEqual({
     earned: 18,
   });
-  recoverUnsavedResult(base, pending, storage);
+  recoverUnsavedResult(base, pending, storage, issued);
   expect(loadProgress("normal", storage)!.gear).toEqual({ earned: 18 });
 
   storage = memory();

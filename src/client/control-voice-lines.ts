@@ -56,8 +56,10 @@ export type ControlVoiceScene =
  * - abolished: 機能ごと廃止（brief-*）
  * - on-hold: 本人判断で保留（anomaly-* の識別名は全10種採用済みのため対象外）
  * - unimplemented: 鳴らす仕組みが未実装（G18 など）
+ * - outdated: 収録済みの台詞が現行の操作と違う（素材は残し、再生だけ止める）
  */
-export type ControlVoiceBlock = "abolished" | "on-hold" | "unimplemented";
+export type ControlVoiceBlock =
+  "abolished" | "on-hold" | "unimplemented" | "outdated";
 
 export interface ControlVoiceLine {
   /** クリップ名（拡張子なし）。台詞IDとして使う。 */
@@ -411,7 +413,13 @@ const GUIDE = rows(
   ],
   {
     adopted: TUTORIAL_ADOPTED,
-    blocked: (id) => (id === "tut-enemy-info" ? "unimplemented" : undefined),
+    // tut-buddy-battle は廃止した長押し操作を説明しているため、画面の1行案内だけを出す。
+    blocked: (id) =>
+      id === "tut-enemy-info"
+        ? "unimplemented"
+        : id === "tut-buddy-battle"
+          ? "outdated"
+          : undefined,
   },
 );
 

@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test";
+import { homeReady } from "./save-regression-ui.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const out = process.argv[3] ?? "dist-validation/battle-checkpoint";
@@ -25,27 +26,14 @@ try {
   await p.goto(origin);
   if (await p.locator("#landscape-start").isVisible())
     await p.locator("#landscape-start").click();
-  await p.locator(":light(#solo)").waitFor();
-  await p.locator("dialog.title-entry[open] .title-entry-start").click();
-  await p.locator("dialog.title-entry").waitFor({ state: "detached" });
-  await p.locator(":light(#solo)").click();
-  await waitMenuReady();
+  await p.locator(".title-entry-start").click({ timeout: 180000 });
+  await p.locator('[data-first-choice="skip"]').click();
+  await p.locator("#pt-offer-later").click();
   await p.locator("#player-name").fill("復帰検証");
   await p.locator("#player-name-form button[type=submit]").click();
-  await waitMenuReady();
-  await p.locator(":light(#solo)").waitFor();
-  if ((await p.locator("dialog.operation-picker-dialog[open]").count()) === 0) {
-    await p.locator(":light(#solo)").click();
-    await waitMenuReady();
-  }
-  await p.locator("dialog.operation-picker-dialog[open]").waitFor();
-  await p
-    .locator('dialog.operation-picker-dialog[open] [data-operation="advance"]')
-    .click({ noWaitAfter: true });
-  await p.locator(":light(#pt-confirm)").waitFor();
-  await waitMenuReady();
-  await p.locator(":light(#pt-confirm)").click();
-  await waitMenuReady();
+  await p.locator('.menu-guide[data-step="lobby-sortie"] .mg-panel').waitFor();
+  await p.frameLocator("#live-lobby").locator(".next-op").click();
+  await p.locator('.menu-guide[data-step="gear"] .mg-panel').waitFor();
   await p.locator(":light(#pt-start)").click();
   await waitMenuReady();
   await p.locator(":light(#pt-enter)").click();
@@ -208,7 +196,7 @@ try {
     };
   });
   await p.reload();
-  await p.locator(":light(#solo)").waitFor();
+  await homeReady(p);
   const after = await p.evaluate(async (input) => {
     const { loadProgress, grantResult } =
       await import("/src/client/progression-save.ts");

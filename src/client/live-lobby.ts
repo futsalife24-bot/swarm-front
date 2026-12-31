@@ -3,7 +3,7 @@ import { menuDialog } from "./menu-ui";
 import { playerName, editPlayerName } from "./player-profile";
 import { returnToTitle } from "./title-entry";
 import { titleActionBlocked, titleDialogPresent } from "./title-motion";
-import type { UnlockState } from "./unlock-stage";
+import { STAGE_REQUIREMENTS, type UnlockState } from "./unlock-stage";
 import { lastTicketCount } from "./supply-menu";
 
 const routes: Record<string, string> = {
@@ -41,6 +41,16 @@ type Options = {
   coins: number;
   powder: number;
   unlock: UnlockState;
+  /** 最初の一周ガイドの次の一手。案内中だけ「次の作戦」の枠を押せるようにする。 */
+  guide?: {
+    heading: string;
+    label: string;
+    note: string;
+    run: () => void;
+    ready: (card: HTMLElement) => void;
+  };
+  /** 進撃へ同行する相棒の名前。未選択・同行なしは null。 */
+  sortieBuddy: string | null;
   supply: () => void;
   missions: () => void;
   workshop: () => void;
@@ -131,7 +141,27 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     set(".no-sub", MAPS[stage.map].name);
     const waves = doc.createElement("b");
     waves.textContent = stage.waves.length + " WAVES";
-    doc.querySelector(".no-sub")!.append(waves);
+    doc.querySelector(".no-sub")?.append(waves);
+    set("#buddy-sortie", "出撃の相棒：" + (options.sortieBuddy ?? "なし"));
+    const { guide } = options;
+    const card = doc.querySelector<HTMLElement>(".next-op");
+    if (guide && card) {
+      set(".no-en", guide.heading);
+      set(".no-name", guide.label);
+      set(".no-sub", guide.note);
+      card.setAttribute("role", "button");
+      card.tabIndex = 0;
+      card.style.cursor = "pointer";
+      const run = () => {
+        if (home.isConnected && !titleActionBlocked(root)) guide.run();
+      };
+      card.onclick = run;
+      card.onkeydown = (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        run();
+      };
+    }
     const refreshBalance = () => {
       set('[data-cur="coins"]', options.coins.toLocaleString("ja-JP"));
       set('[data-cur="shards"]', options.powder.toLocaleString("ja-JP"));
@@ -182,6 +212,24 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
       if (b.disabled) b.title = target?.title || "未解放";
       b.onclick = () => target?.click();
     }
+    // ロビーとメニューの両方で、閉じた施設の英字欄を解放条件に使う。
+    for (const [route, entry] of [
+      ["scr-formation", "base"],
+      ["scr-supply", "supply"],
+      ["scr-workshop", "workshop"],
+    ] as const) {
+      if (entries[entry].open) continue;
+      for (const button of doc.querySelectorAll<HTMLButtonElement>(
+        `[data-open="${route}"]:disabled`,
+      )) {
+        const hint = button.querySelector(".z5c-en, .sup-en, .mi-en");
+        if (!hint) continue;
+        button.title = entries[entry].reason;
+        button.classList.add("facility-locked");
+        hint.className = "unlock-note";
+        hint.textContent = `ST${STAGE_REQUIREMENTS[entry]}クリア後`;
+      }
+    }
     // Native dialog focus restoration stops at the iframe. Remember its control
     // before the parent dialog hides it and use the menu toggle for closed items.
     const burger = doc.getElementById("btn-burger")!;
@@ -225,6 +273,7 @@ export function mountLiveLobby(root: HTMLElement, options: Options) {
     };
     frame.style.visibility = "visible";
     frame.dataset.ready = "true";
+    if (card) guide?.ready(card);
   };
   frame.src = import.meta.env.BASE_URL + "lobby.html";
   frame.onerror = failed;

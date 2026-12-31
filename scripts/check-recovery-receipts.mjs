@@ -1,3 +1,4 @@
+import { homeReady, openSavedGear } from "./save-regression-ui.mjs";
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -43,36 +44,11 @@ async function saved() {
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
 }
 async function ready() {
-  await page.locator("#solo").waitFor();
+  await homeReady(page);
   assert.equal(
     await page.evaluate((key) => sessionStorage.getItem(key), journalKey),
     null,
   );
-}
-async function waitMenuReady() {
-  const transition = page.locator(".split-shutter, .menu-route-shutter");
-  await transition.waitFor({ state: "visible", timeout: 1500 }).catch(() => {});
-  await transition.waitFor({ state: "detached" });
-}
-async function openGear() {
-  await page.locator("#solo").waitFor();
-  await waitMenuReady();
-  const titleStart = page.locator(
-    "dialog.title-entry[open] .title-entry-start",
-  );
-  if (await titleStart.count()) {
-    await titleStart.click();
-    await page.locator("dialog.title-entry").waitFor({ state: "detached" });
-  }
-  await page.locator("#solo").click();
-  await waitMenuReady();
-  const operation = page.locator("dialog.operation-picker-dialog[open]");
-  assert.equal(await operation.count(), 1);
-  await operation
-    .locator('[data-operation="advance"]')
-    .click({ noWaitAfter: true });
-  await page.locator("#pt-start").waitFor();
-  await waitMenuReady();
 }
 async function replay(journal) {
   await page.evaluate(
@@ -84,7 +60,13 @@ async function replay(journal) {
   return saved();
 }
 try {
-  for (const scenario of ["same-run", "later-run", "unreceived-once"]) {
+  // later-* は、次の戦闘の戦果に表示が替わった後。追加の回収分は表示中の間だけ足す。
+  for (const scenario of [
+    "same-run",
+    "later-run",
+    "unreceived-once",
+    "later-unreceived",
+  ]) {
     const context = await browser.newContext({
       viewport: { width: 844, height: 390 },
       serviceWorkers: "block",
@@ -138,7 +120,7 @@ try {
           y = make(yId, base.serial + 1);
         const pending = p.appendCollected(
           base,
-          scenario === "unreceived-once" ? [x, y] : [x],
+          scenario.endsWith("run") ? [x] : [x, y],
         );
         const accepted = p.chooseReward(
           p.prepareChoice(p.appendCollected(base, [x]), () => 0.5),
@@ -146,7 +128,7 @@ try {
         );
         let latest = p.dismantle(accepted, [xId]);
         const powderAfterX = latest.powder;
-        if (scenario !== "same-run") {
+        if (scenario.startsWith("later-")) {
           latest = p.chooseReward(
             p.prepareChoice(
               p.grantResult(
@@ -198,25 +180,57 @@ try {
     // 既存仕様: 勝利ごとに武装片2+ST番号。後続ST2勝利では4増える。
     assert.equal(
       fixture.latest.powder,
-      fixture.powderAfterX + (scenario === "same-run" ? 0 : 4),
+      fixture.powderAfterX + (scenario.startsWith("later-") ? 4 : 0),
     );
     assert.ok(!ids(fixture.latest).includes(fixture.xId));
     await page.goto(origin);
     await ready();
     const recovered = await saved();
+    if (scenario === "later-unreceived") {
+      // 受け取り済みか確かめられない。保存は変えず、控えを端末に残して知らせる。
+      for (const field of [
+        "coins",
+        "powder",
+        "points",
+        "materials",
+        "inventory",
+        "pending",
+        "missions",
+        "receipts",
+        "buddies",
+        "result",
+      ])
+        assert.deepEqual(recovered[field], fixture.latest[field], field);
+      const held = await page.evaluate(() =>
+        JSON.parse(localStorage.getItem("swarm-front-held-result-v1-1")),
+      );
+      assert.deepEqual(JSON.parse(held.journal), fixture.journal);
+      assert.match(held.reason, /古い受領履歴/);
+      await page.screenshot({ path: `${out}/${scenario}-held.png` });
+      results.cases.push({
+        scenario,
+        passed: true,
+        y: fixture.yId,
+        saveUnchanged: true,
+        journalHeld: true,
+        fixture: `${scenario}-fixture.json`,
+        screenshot: `${scenario}-held.png`,
+      });
+      await context.close();
+      continue;
+    }
     assert.ok(
       !ids(recovered).includes(fixture.xId),
       "Already accepted and dismantled X must not be recreated.",
     );
     assert.equal(recovered.powder, fixture.latest.powder);
     assert.equal(recovered.coins, fixture.latest.coins);
-    if (scenario !== "same-run")
-      assert.equal(recovered.result.run, fixture.latest.result.run);
+    assert.equal(recovered.result.run, fixture.latest.result.run);
     assert.equal(
       ids(recovered).filter((id) => id === fixture.yId).length,
       scenario === "unreceived-once" ? 1 : 0,
     );
-    await openGear();
+    await openSavedGear(page);
     await page.screenshot({ path: `${out}/${scenario}-recovered.png` });
     const repeated = await replay(fixture.journal);
     assert.deepEqual(
@@ -261,7 +275,7 @@ try {
       assert.equal(afterChangedReplay.coins, settled.coins);
       const again = await replay(changedJournal);
       assert.deepEqual(again, afterChangedReplay);
-      await openGear();
+      await openSavedGear(page);
       await page.screenshot({
         path: `${out}/${scenario}-after-dismantle-replay.png`,
       });
@@ -298,7 +312,7 @@ try {
   );
   results.passed = true;
   console.log(
-    "PASS: receipt recovery does not resurrect accepted/dismantled X in same or later run; unreceived Y recovers once and stays dismantled after changed-fingerprint replay; powder and coins preserved.",
+    "PASS: receipt recovery does not resurrect accepted/dismantled X in same or later run; unreceived Y recovers once while its result is shown and stays dismantled after changed-fingerprint replay; after a later run it is held with the save unchanged; powder and coins preserved.",
   );
 } catch (error) {
   results.passed = false;

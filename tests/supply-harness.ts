@@ -7,7 +7,8 @@ import {
   vaultSupplyProgress,
 } from "../server/player-vault";
 import { supplyVault, type SupplyAccess } from "../server/supply-vault";
-import { freshProgress } from "../src/client/progression-save";
+import { freshProgress, newSaveKey } from "../src/client/progression-save";
+import { ensureSaveEpoch } from "../src/client/save-epoch";
 
 const hex = () => crypto.randomUUID().replaceAll("-", "");
 
@@ -150,6 +151,12 @@ export function supplyWorld(
     },
   };
 }
+
+/** 画面が保存を読んだ時に控えへ添える、保存の名前と履歴の印。 */
+export const issuedBy = (storage: Pick<Storage, "getItem" | "setItem">) => ({
+  key: newSaveKey("normal"),
+  epoch: ensureSaveEpoch(storage, newSaveKey("normal")),
+});
 
 export function memoryLocal() {
   const values = new Map<string, string>();

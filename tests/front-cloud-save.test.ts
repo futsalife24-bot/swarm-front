@@ -47,6 +47,10 @@ let online: boolean;
 let loseResponse: boolean;
 /** 次の読み出しの応答を、処理の後でこの約束が済むまで届けない。 */
 let holdRead: Promise<void> | undefined;
+/** 作成の応答を、サーバーが作った後でこの約束が済むまで届けない。 */
+let holdCreate: Promise<void> | undefined;
+/** サーバーが新しく発行する引き継ぎコード。 */
+const created = codeFor("d");
 
 function vaultStorage(id: string) {
   return {
@@ -61,6 +65,18 @@ function vaultStorage(id: string) {
 }
 async function api(path: string, init: RequestInit = {}) {
   if (!online) throw TypeError("offline");
+  if (path === "/api/cloud/create") {
+    const snapshot = await createVault(
+      created,
+      JSON.parse(String(init.body)).save,
+    );
+    if (holdCreate) {
+      const gate = holdCreate;
+      holdCreate = undefined;
+      await gate;
+    }
+    return Response.json({ code: created, ...snapshot });
+  }
   const [, id, action] = /^\/api\/cloud\/([a-f0-9]{32})\/(\w+)$/.exec(path)!;
   const response = await playerVault(
     new Request(`https://internal/cloud/${action}`, {
@@ -98,6 +114,7 @@ async function createVault(code: string, save: ProgressSave) {
     now,
   );
   expect(response.status).toBe(200);
+  return (await response.json()) as Record<string, unknown>;
 }
 const vaultSave = (code: string): ProgressSave => vaults.get(idOf(code)).save;
 
@@ -224,6 +241,7 @@ beforeEach(() => {
   online = true;
   loseResponse = false;
   holdRead = undefined;
+  holdCreate = undefined;
   writer.owned = true;
   vi.stubGlobal("fetch", api);
 });
@@ -921,6 +939,255 @@ it("確認の通信中に保存権限を失ったら、端末の保存に何も�
     writer.owned = true;
     expect(a.data).toEqual(before);
   }
+  expect(vaultSave(code)).toEqual(rewarded);
+});
+
+const EPOCH = "swarm-front-save-epoch-v1";
+/** 999コインを持つ、別のクラウド保存。 */
+async function richVault() {
+  const guest = await newDevice();
+  guest.progress.initializeProgress("normal");
+  guest.edit((save) => {
+    save.coins = 999;
+  });
+  const other = codeFor("c");
+  await createVault(other, guest.load());
+  return other;
+}
+/** クラウド保存の作成を始め、サーバーが作った後で応答を止めている端末。 */
+async function creating() {
+  const other = await richVault();
+  const a = await newDevice();
+  a.progress.initializeProgress("normal");
+  let release!: () => void;
+  holdCreate = new Promise<void>((resolve) => (release = resolve));
+  const making = a.cloud.createCloudSave();
+  // 応答より先に失敗しても、未処理の例外にしない。
+  making.catch(() => {});
+  await vi.waitFor(() => expect(holdCreate).toBeUndefined());
+  return { a, other, making, release };
+}
+/** 同じ端末保存を使う、別の画面。モジュールの状態は共有しない。 */
+async function anotherScreen(device: Device) {
+  const screen = await newDevice();
+  screen.data = device.data;
+  use(screen);
+  return screen;
+}
+
+it("クラウド保存を作成すると、その保存と接続の対応が記録され、補給に使える", async () => {
+  const { a, making, release } = await creating();
+  release();
+  expect(await making).toBe(created);
+  expect(a.cloud.supplyCode()).toBe(created);
+  expect(a.link().epoch).toBe(JSON.parse(a.data.get(EPOCH)!).epoch);
+  expect(await sync(a)).toBe("saved");
+});
+
+it.each([
+  ["採用したまま", false],
+  ["採用した後に接続を外して", true],
+])(
+  "C1 作成の応答を待つ間に別の画面が別の保存を%sいたら、応答で接続先も進行も変えない",
+  async (_label, unlink) => {
+    const { a, other, making, release } = await creating();
+    const b = await anotherScreen(a);
+    await adopt(b, other);
+    if (unlink) await b.cloud.deleteCloudSave();
+    const before = new Map(a.data);
+    release();
+    await expect(making).rejects.toThrow("替わりました");
+    expect(a.data).toEqual(before);
+    expect(a.load().coins).toBe(999);
+    // 補給は、今の進行と対応する接続だけを使う。作られた写しの券は使わない。
+    expect(a.cloud.supplyCode()).toBe(unlink ? null : other);
+  },
+);
+
+it("C1 同じ画面では、作成の応答が届くまで別の保存を採用しない", async () => {
+  const { a, other, making, release } = await creating();
+  const before = new Map(a.data);
+  await expect(adopt(a, other)).rejects.toThrow("作成が終わってから");
+  await expect(a.cloud.createCloudSave()).rejects.toThrow("作成しています");
+  expect(a.data).toEqual(before);
+  release();
+  expect(await making).toBe(created);
+  await adopt(a, other);
+  expect(a.cloud.supplyCode()).toBe(other);
+});
+
+it("C2 採用の途中で終了して再起動しても、比較を済ませるまで補給に接続先を渡さない", async () => {
+  const other = await richVault();
+  const { a } = await pair();
+  use(a);
+  let links = 0,
+    stopped = false;
+  a.refuse = (key) => (stopped ||= key === LINK && ++links === 2);
+  await expect(adopt(a, other)).rejects.toThrow();
+  a.refuse = () => false;
+  await open(a);
+  // 進行は新しい保存、接続は前の保存のまま残っている。
+  expect(a.load().coins).toBe(999);
+  expect(a.link()).toMatchObject({ code, blocked: true });
+  expect(() => a.cloud.supplyCode()).toThrow("対応を確認中");
+  await adopt(a, other);
+  expect(a.cloud.supplyCode()).toBe(other);
+});
+
+it("端末の進行だけが別のものに替わったら、補給に接続先を渡さない", async () => {
+  const { a } = await pair();
+  use(a);
+  expect(a.cloud.supplyCode()).toBe(code);
+  a.progress.persistProgress(a.load(), localStorage, true);
+  expect(() => a.cloud.supplyCode()).toThrow("対応を確認中");
+});
+
+it("前版の接続には印が無くても補給を止めず、次の同期で印を付ける", async () => {
+  const { a } = await pair();
+  use(a);
+  const { epoch, ...old } = a.link();
+  expect(epoch).toBeTruthy();
+  a.data.set(LINK, JSON.stringify(old));
+  expect(a.cloud.supplyCode()).toBe(code);
+  expect(await sync(a)).toBe("saved");
+  expect(a.link().epoch).toBe(epoch);
+  // 普通に遊んで同期しても、対応は切れない。
+  a.battle("after-upgrade");
+  expect(a.cloud.supplyCode()).toBe(code);
+  expect(await sync(a)).toBe("saved");
+  expect(a.cloud.supplyCode()).toBe(code);
+});
+
+it("履歴の印が壊れても、クラウドと同じ内容だと確かめた同期で補給へ戻れる", async () => {
+  const { a } = await pair();
+  use(a);
+  a.data.set(EPOCH, "{");
+  expect(() => a.cloud.supplyCode()).toThrow("対応を確認中");
+  expect(await sync(a)).toBe("saved");
+  expect(a.cloud.supplyCode()).toBe(code);
+});
+
+/** クラウドに125コインを送った後、端末の保存本文だけを失い、始めからやり直した端末。 */
+async function restarted(coins = 0) {
+  const { a } = await pair();
+  use(a);
+  a.edit((save) => {
+    save.coins = 125;
+  });
+  expect(await sync(a)).toBe("saved");
+  a.data.delete(LOCAL);
+  a.progress.initializeProgress("normal");
+  if (coins)
+    a.edit((save) => {
+      save.coins = coins;
+    });
+  return { a, ...watchSends() };
+}
+/** 以後にクラウドへ送った書込みを数える。 */
+function watchSends() {
+  const sent: string[] = [];
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+    if (init?.method === "POST") sent.push(path);
+    return api(path, init);
+  });
+  return { sent };
+}
+
+it("C4 保存本文を失って作り直した進行を、再起動しても旧クラウドへ送らない", async () => {
+  const { a, sent } = await restarted();
+  const cloud = structuredClone(vaults.get(idOf(code))),
+    link = a.data.get(LINK);
+  expect(await sync(a)).toBe("conflict");
+  await open(a);
+  expect(await sync(a)).toBe("conflict");
+  a.battle("after-restart");
+  expect(await sync(a)).toBe("conflict");
+  expect(sent).toEqual([]);
+  expect(vaults.get(idOf(code))).toEqual(cloud);
+  expect(vaultSave(code).coins).toBe(125);
+  expect(a.data.get(LINK)).toBe(link);
+  expect(() => a.cloud.supplyCode()).toThrow("対応を確認中");
+});
+
+it("C5 旧クラウドが空に近くても、別の進行を送らない", async () => {
+  const { a } = await pair();
+  use(a);
+  const { sent } = watchSends();
+  a.progress.persistProgress(
+    { ...a.load(), coins: 77 },
+    localStorage,
+    true,
+  );
+  expect(await sync(a)).toBe("conflict");
+  expect(sent).toEqual([]);
+  expect(vaultSave(code).coins).toBe(0);
+  expect(a.load().coins).toBe(77);
+});
+
+it("C5 進行が替わる前の、結果の判らない送信も繰り返さない", async () => {
+  const { a } = await pair();
+  use(a);
+  a.edit((save) => {
+    save.coins = 5;
+  });
+  online = false;
+  expect(await sync(a)).toBe("offline");
+  online = true;
+  const link = a.data.get(LINK);
+  expect(JSON.parse(link!).pending).toBeTruthy();
+  a.data.delete(LOCAL);
+  a.progress.initializeProgress("normal");
+  const { sent } = watchSends();
+  expect(await sync(a)).toBe("conflict");
+  expect(sent).toEqual([]);
+  expect(vaultSave(code).coins).toBe(0);
+  expect(a.data.get(LINK)).toBe(link);
+});
+
+it("C6 進行が替わって止まった後も、比較画面からクラウドを採用できる", async () => {
+  const { a } = await restarted(77);
+  expect(await sync(a)).toBe("conflict");
+  await adopt(a);
+  expect(a.load().coins).toBe(125);
+  expect(JSON.parse(a.data.get(BACKUP)!).coins).toBe(77);
+  expect(a.cloud.supplyCode()).toBe(code);
+  a.battle("after-adoption");
+  expect(await sync(a)).toBe("saved");
+});
+
+it("C6 端末の進行を残す時は、置き換えるクラウドの写しを先に残し、以後は普通に送れる", async () => {
+  const { a } = await restarted(77);
+  expect(await sync(a)).toBe("conflict");
+  await a.cloud.keepLocalAfterConflict(
+    (await a.cloud.inspectCloud(code)).version,
+  );
+  expect(a.cloud.cloudStatus().status).toBe("saved");
+  expect(vaultSave(code).coins).toBe(77);
+  expect(JSON.parse(a.data.get(REPLACED)!).coins).toBe(125);
+  expect(a.cloud.supplyCode()).toBe(code);
+  a.battle("after-choice");
+  expect(await sync(a)).toBe("saved");
+});
+
+it("C6 クラウドに報酬がある時は、別の進行を選んでも消さずに断る", async () => {
+  const { a, b } = await pair();
+  use(b);
+  b.edit((save) => win(save, "b-1", "b-2", "b-3"));
+  await b.cloud.claimCloudWeekly("campaign-3");
+  // aは報酬の版まで取り込んでから、保存本文を失って作り直した。
+  await adopt(a);
+  a.data.delete(LOCAL);
+  a.progress.initializeProgress("normal");
+  a.edit((save) => {
+    save.coins = 999;
+  });
+  const rewarded = structuredClone(vaultSave(code));
+  expect(await sync(a)).toBe("conflict");
+  await expect(
+    a.cloud.keepLocalAfterConflict(
+      (await a.cloud.inspectCloud(code)).version,
+    ),
+  ).rejects.toThrow("報酬を守る");
   expect(vaultSave(code)).toEqual(rewarded);
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { freshProgress, type ProgressSave } from "../src/client/progression-save";
 import { freshBuddyProgress } from "../src/shared/buddy-progression";
+import { BRANCH_15, BRANCH_3, SOLO_STAGE_IDS } from "../src/shared/campaign";
 import { firstVictoryRoute, nextFtueStep, type FtueNextStep } from "../src/client/ftue";
 import {
   unlockState,
@@ -179,23 +180,46 @@ describe("firstVictoryRoute (C-6 F6)", () => {
     firstVictory: true,
     stage: 1,
     firstBuddyChosen: false,
-    firstSupplyDone: false,
-    ticketsAvailable: 10,
+    hasNextStage: true,
+    workshopNext: false,
   };
 
-  it("routes first victory to buddy, then to the first 10-pull", () => {
+  it("routes first victory to buddy, then to the next operation", () => {
     expect(firstVictoryRoute(base)).toBe("buddy");
-    expect(firstVictoryRoute({ ...base, firstBuddyChosen: true })).toBe("supply");
+    expect(firstVictoryRoute({ ...base, firstBuddyChosen: true })).toBe("next");
+    // ST1で選ばずに進んだ人にも、ST3までは選択を先に出す。
+    expect(firstVictoryRoute({ ...base, stage: 3 })).toBe("buddy");
   });
 
-  it("does not show the route without 10 tickets or after FTUE completion", () => {
+  it("leaves ST4 and later, 3-A and the 15 branch on the ordinary retry button", () => {
+    const targets = SOLO_STAGE_IDS.filter((id) => id > 3);
+    expect(targets).toEqual(expect.arrayContaining([4, BRANCH_3, BRANCH_15]));
+    for (const stage of targets)
+      for (const firstBuddyChosen of [false, true])
+        for (const workshopNext of [false, true])
+          expect(
+            firstVictoryRoute({ ...base, stage, firstBuddyChosen, workshopNext }),
+            `save id ${stage}`,
+          ).toBe("none");
+  });
+
+  it("opens the workshop once when the loop guide asks for it", () => {
+    expect(
+      firstVictoryRoute({
+        ...base,
+        stage: 3,
+        firstBuddyChosen: true,
+        workshopNext: true,
+      }),
+    ).toBe("workshop");
+  });
+
+  it("keeps the ordinary retry button outside a first normal victory", () => {
     for (const override of [
-      { ticketsAvailable: 9 },
-      { firstSupplyDone: true },
       { firstVictory: false },
-      { stage: 2 },
       { normalMode: false },
       { developerMode: true },
+      { firstBuddyChosen: true, hasNextStage: false },
     ])
       expect(firstVictoryRoute({ ...base, ...override })).toBe("none");
   });
