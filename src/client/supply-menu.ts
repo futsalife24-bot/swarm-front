@@ -7,6 +7,8 @@ import {
   type ProgressSave,
 } from "./progression-save";
 import {
+  legacySupplyReceiptKey,
+  supplyReceiptKey,
   validSupplyReceipt,
   type SupplyReceipt,
   type SupplySnapshot,
@@ -41,26 +43,41 @@ export function mountSupplyMenu(
   getVolume: () => number = () => 1,
   options: {
     firstTime?: boolean;
+    /** 補給券を確認できた後の演出素材の先読み。口座への照会はしない。 */
     prefetch?: () => void;
     onDraw?: () => void;
     onFirstTenAcknowledged?: () => void;
+    /** 補給は任意。どの状態でも押せる「出撃準備へ」の行き先。 */
+    onContinue?: () => void;
   } = {},
 ) {
   let releaseTriage = () => {};
-  const service = createSupplyService();
+  let closed = false;
+  // 通信・保存・接続先は既定のまま、画面が残っているかだけを渡す。
+  const service = createSupplyService(
+    undefined,
+    undefined,
+    undefined,
+    () => !closed,
+  );
   let snapshot: SupplySnapshot | null = null;
   let busy = false,
-    closed = false,
     needsCloud = false,
     reveal: Reveal | null = null;
   host.innerHTML = `<div data-supply-triage></div><div class="supply-menu">
-    <section><p class="supply-wallet">${resourceFrame("tickets", 0).replace('class="resource-amount"', 'class="resource-amount supply-count" data-supply-count')}<span class="supply-short" data-supply-short role="status"></span></p>
+    <section>
+      <div class="supply-route">
+        <p><strong>補給は任意です。</strong>${options.onContinue ? '<span class="supply-skip-cloud">クラウド保存なしで出撃準備へ。</span>' : ""}
+          <span${options.firstTime ? " data-supply-ftue-note" : ""}>開くだけでは抽選品を受け取りません。</span></p>
+        ${options.onContinue ? '<button type="button" data-supply-continue>出撃準備へ</button>' : ""}
+      </div>
+      <p class="supply-wallet">${resourceFrame("tickets", 0).replace('class="resource-amount"', 'class="resource-amount supply-count" data-supply-count')}<span class="supply-short" data-supply-short role="status"></span>
+        <button type="button" data-supply-starter hidden>先にバディを1体選ぶ</button>
+      </p>
       <div class="supply-actions"><button type="button" data-supply-draw="1" disabled>1回 · 1枚</button><button type="button" data-supply-draw="10"${options.firstTime ? ' class="primary"' : ""} disabled>10連 · 10枚</button><button type="button" data-supply-recover hidden>前回の補給を再開</button><button type="button" data-supply-cloud hidden>クラウド保存を作成</button><button type="button" data-supply-refresh>再確認</button></div>
       <p class="supply-guarantee">10連は最後の1個がSR以上確定</p>
-      ${options.firstTime ? `<p data-supply-ftue-note>ST1 初回クリアの補給です。10連は最後の1個がSR以上確定</p>` : ""}
       <p data-supply-credit role="status" hidden></p>
       <p class="supply-feedback" data-supply-feedback role="status" aria-live="polite"></p>
-      <button type="button" data-supply-starter hidden>初回バディを選ぶ</button>
       <small>無料の補給券です。初回${SUPPLY_RULES.initialTickets}枚（クラウド保存1つに1回）。以後は初回クリア${SUPPLY_GRANTS.firstClear}枚・星②③各${SUPPLY_GRANTS.star}枚・最高到達各${SUPPLY_GRANTS.frontStage}枚・週${SUPPLY_GRANTS.weeklyClearCap}回までのクリア各${SUPPLY_GRANTS.weeklyClear}枚・その日の最初のクリア${SUPPLY_GRANTS.dailyFirstClear}枚・週間ミッションで入手。日次配布はありません。バディ招集券とは別です。</small>
       <small>補給券はクラウド保存（引き継ぎコード）に紐づき、初回10枚はクラウド保存1つにつき1回です。通信できるときに利用できます。クラウド保存を削除すると補給券も引き継げません。</small>
     </section>
@@ -148,6 +165,8 @@ export function mountSupplyMenu(
     const panel = host.querySelector<HTMLElement>("[data-supply-triage]")!;
     releaseTriage();
     panel.replaceChildren();
+    // 待つ間に保存か口座が替わっていれば書かない。結果はサーバーに未受領のまま残る。
+    service.assertOwner(receipt.requestId);
     const current = loadProgress("normal") ?? getSave();
     const next = applySupplyReceipt(current, receipt);
     if (next !== current) persistProgress(next);
@@ -163,7 +182,24 @@ export function mountSupplyMenu(
       if (finished || reveal?.state().waiting !== "final") return;
       finished = true;
       try {
-        snapshot = await service.acknowledge(receipt.requestId);
+        // 受領確認を送ると、サーバーの未受領は消える。演出の間に進行が替わり、今の保存に
+        // 受領の記録が無ければ送らない。
+        const received = loadProgress("normal")?.receipts ?? [];
+        if (
+          !received.includes(supplyReceiptKey(receipt)) &&
+          !received.includes(legacySupplyReceiptKey(receipt))
+        ) {
+          feedback(
+            "端末の進行が替わったため、受領の確認を送りませんでした。補給を開き直して確認してください。",
+          );
+          busy = false;
+          update();
+          return;
+        }
+        const acknowledged = await service.acknowledge(receipt.requestId);
+        // 受領は最後まで済ませる。離れた後に届いた応答では、画面も行き先も変えない。
+        if (closed) return;
+        snapshot = acknowledged;
         if (
           shouldAdvanceAfterFirstSupply(
             options.firstTime === true,
@@ -172,7 +208,7 @@ export function mountSupplyMenu(
           )
         )
           options.onFirstTenAcknowledged?.();
-        else if (!closed) {
+        else {
           const weapons = receipt.rewards.flatMap((r) =>
             r.type === "weapon" ? [r.weapon] : [],
           );
@@ -247,6 +283,7 @@ export function mountSupplyMenu(
     update();
     try {
       snapshot = await service.status();
+      if (closed) return;
       needsCloud = false;
       feedback(
         snapshot.pending
@@ -269,8 +306,8 @@ export function mountSupplyMenu(
     update();
     try {
       snapshot = await service.draw(count);
-      if (count === 10) trackOnce("first_supply10", "ftue:first-supply10");
       if (!snapshot.pending) throw Error("確定結果を再確認してください");
+      if (count === 10) trackOnce("first_supply10", "ftue:first-supply10");
       await present(snapshot.pending);
     } catch (error) {
       busy = false;
@@ -284,12 +321,26 @@ export function mountSupplyMenu(
     update();
     try {
       snapshot = await service.status();
+      // 離れた画面からは、新しい抽選を送らない。次に開いた時に再開できる。
+      if (closed) return;
       if (snapshot.pending) await present(snapshot.pending);
       else {
         const pending = service.pendingRequest();
         if (pending?.phase === "draw") {
           snapshot = await service.draw(pending.count);
           if (snapshot.pending) await present(snapshot.pending);
+          else {
+            // 続ける補給はもう無い。残っていた要求は片付いているため、次を引ける。
+            busy = false;
+            feedback(
+              `受け取っていない補給はありません。前回の補給は、受取り済みか、行われていません。補給券は残り${snapshot.tickets}枚です。${
+                snapshot.tickets < pending.count
+                  ? "同じ回数を引くには足りません。"
+                  : ""
+              }`,
+            );
+            update();
+          }
         } else {
           busy = false;
           feedback("受領状況を確認しました。");
@@ -326,8 +377,13 @@ export function mountSupplyMenu(
     }
   };
   $("[data-supply-starter]").onclick = chooseStarter;
-  options.prefetch?.();
-  void refresh();
+  // 離れても受領IDは端末とサーバーに残り、次に開いた時に「前回の補給を再開」できる。
+  if (options.onContinue)
+    $("[data-supply-continue]").onclick = options.onContinue;
+  // 先読みは最初の照会が済んでから。照会を二重に走らせない。
+  void refresh().then(() => {
+    if (!closed && snapshot) options.prefetch?.();
+  });
   return {
     destroy() {
       closed = true;

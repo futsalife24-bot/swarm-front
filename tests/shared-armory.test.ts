@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { transformSync } from "esbuild";
 import { recoverUnsavedResult } from "../src/client/save-recovery";
+import { heldResults, settleJournal } from "../src/client/pending-result";
+import { issuedBy } from "./supply-harness";
 import { describe, expect, it } from "vitest";
 import { stats } from "../src/shared/defs";
 import { makeWeapon, validNewWeapon } from "../src/shared/progression";
@@ -339,19 +341,22 @@ it("recovers only unsaved run rewards onto current equipment and does not double
   latest.coins = 100;
   persistProgress(latest, storage);
   expect(() => persistProgress(pending, storage)).toThrow(SaveConflictError);
-  const recovered = recoverUnsavedResult(base, pending, storage);
+  const issued = issuedBy(storage);
+  const recovered = recoverUnsavedResult(base, pending, storage, issued);
   expect(recovered.locks).toEqual(latest.locks);
   expect(recovered.coins).toBe(100 + pending.result!.coins);
   expect(recovered.result!.choice).toBe("normal");
   const saved = storage.getItem(normalKey);
-  expect(recoverUnsavedResult(base, pending, storage)).toEqual(recovered);
+  expect(recoverUnsavedResult(base, pending, storage, issued)).toEqual(
+    recovered,
+  );
   expect(storage.getItem(normalKey)).toBe(saved);
   recovered.inventory = recovered.inventory.filter(
     (w) => w.id !== "unsaved-win",
   );
   persistProgress(recovered, storage);
   expect(
-    allWeapons(recoverUnsavedResult(base, pending, storage)).some(
+    allWeapons(recoverUnsavedResult(base, pending, storage, issued)).some(
       (w) => w.id === "unsaved-win",
     ),
   ).toBe(false);
@@ -422,7 +427,12 @@ it("recomputes first-clear rewards and preserves another pending run during reco
     () => 0.5,
   );
   persistProgress(latest, storage);
-  const recovered = recoverUnsavedResult(base, pending, storage);
+  const recovered = recoverUnsavedResult(
+    base,
+    pending,
+    storage,
+    issuedBy(storage),
+  );
   expect(recovered.points).toBe(latest.points);
   expect(recovered.materials).toBe(latest.materials);
   expect(recovered.result).toEqual(latest.result);
@@ -433,7 +443,7 @@ it("recomputes first-clear rewards and preserves another pending run during reco
   );
 });
 
-it("recovers proportional defeat coins exactly once", () => {
+function oldFirstDefeat() {
   const storage = memory();
   loadSharedCoopSave(storage);
   const base = loadProgress("normal", storage)!;
@@ -441,27 +451,50 @@ it("recovers proportional defeat coins exactly once", () => {
     base,
     {
       run: "defeat-recovery",
-      stage: 2,
+      stage: 1,
       difficulty: "normal",
       win: false,
       time: 20,
-      kills: 4,
+      // 公開版の式: floor(勝利額100 × 撃破11 ÷ ST1の編成32 × 0.5) = 17。
+      kills: 11,
       missions: [false, false, false],
       weapons: [],
       collected: 0,
     },
     () => 0.5,
   );
-  // The actual defeat() path adds proportional coins after grantResult.
+  // 旧版の控えとの互換だけの例。今の敗北・リタイアは報酬0で、この額は生まれない。
   pending.coins += 17;
   pending.result!.coins = 17;
   const latest = structuredClone(base);
   latest.coins = 100;
   persistProgress(latest, storage);
-  const recovered = recoverUnsavedResult(base, pending, storage);
+  return { storage, base, pending };
+}
+
+it("旧形式の初戦敗北で進行を識別できないとき、17コインを含む控えをそのまま保管する", () => {
+  const { storage, base, pending } = oldFirstDefeat();
+  expect(base.receipts).toEqual([]);
+  const raw = storage.getItem(normalKey);
+  const journal = JSON.stringify({ base, pending });
+  expect(settleJournal(journal, storage)).toMatchObject({
+    kind: "held",
+    stored: true,
+    reason: expect.stringContaining("旧形式の初戦"),
+  });
+  expect(storage.getItem(normalKey)).toBe(raw);
+  expect(JSON.parse(heldResults(storage)[0]).journal).toBe(journal);
+});
+
+it("進行の印を照合できる場合に旧敗北額の17コインを1回だけ復旧する", () => {
+  const { storage, base, pending } = oldFirstDefeat();
+  const issued = issuedBy(storage);
+  const recovered = recoverUnsavedResult(base, pending, storage, issued);
   expect(recovered.coins).toBe(117);
   expect(recovered.result!.coins).toBe(17);
   expect(recovered.result!.firstCoins).toBe(0);
+  expect(recoverUnsavedResult(base, pending, storage, issued).coins).toBe(117);
+  // 受領後は同じ出撃の記録で旧形式の控えも判別できる。
   expect(recoverUnsavedResult(base, pending, storage).coins).toBe(117);
 });
 
@@ -469,6 +502,9 @@ it("recovers the ST3 branch unlock made by victory", () => {
   const storage = memory();
   loadSharedCoopSave(storage);
   const base = loadProgress("normal", storage)!;
+  // ST3へ出撃できる保存。
+  for (const stage of [1, 2]) base.missions[`${stage}:normal`] = [true, false, false];
+  persistProgress(base, storage);
   const pending = grantResult(
     base,
     {
@@ -485,7 +521,9 @@ it("recovers the ST3 branch unlock made by victory", () => {
     () => 0.5,
   );
   pending.branch = true;
-  expect(recoverUnsavedResult(base, pending, storage).branch).toBe(true);
+  expect(
+    recoverUnsavedResult(base, pending, storage, issuedBy(storage)).branch,
+  ).toBe(true);
 });
 
 it("keeps concurrent collection weapons in the recovered result record", () => {
@@ -523,6 +561,9 @@ it("does not display or credit a duplicate ST21 first-clear bonus", () => {
   const storage = memory();
   loadSharedCoopSave(storage);
   const base = loadProgress("normal", storage)!;
+  // 3-Aへ出撃できる保存。
+  base.branch = true;
+  persistProgress(base, storage);
   const pending = grantResult(
     base,
     {
@@ -543,7 +584,12 @@ it("does not display or credit a duplicate ST21 first-clear bonus", () => {
   latest.missions["21:normal"] = [true, false, false];
   latest.coins = 900;
   persistProgress(latest, storage);
-  const recovered = recoverUnsavedResult(base, pending, storage);
+  const recovered = recoverUnsavedResult(
+    base,
+    pending,
+    storage,
+    issuedBy(storage),
+  );
   expect(recovered.coins).toBe(900 + pending.result!.coins);
   expect(recovered.result!.coins).toBe(pending.result!.coins);
   expect(recovered.result!.firstCoins).toBe(0);
@@ -625,69 +671,41 @@ function collectionRecoveryFixture() {
   return { storage, base, pending, latest, x, y };
 }
 
-it.each([false, true])(
-  "does not resurrect normally received and dismantled collection rewards (later run: %s)",
-  (laterRun) => {
-    const fixture = collectionRecoveryFixture();
-    const { storage, base, pending, x, y } = fixture;
-    let { latest } = fixture;
-    if (laterRun)
-      latest = grantResult(
-        latest,
-        {
-          run: "later-run",
-          stage: 1,
-          difficulty: "normal",
-          win: false,
-          time: 1,
-          kills: 0,
-          missions: [false, false, false],
-          weapons: [],
-          collected: 0,
-        },
-        () => 0.5,
-      );
-    persistProgress(latest, storage);
-    const powder = latest.powder,
-      coins = latest.coins;
-    expect(latest.weaponReceipts!.ids).toContain(x.id);
-    let recovered = recoverUnsavedResult(base, pending, storage);
-    expect(allWeapons(recovered).some((w) => w.id === x.id)).toBe(false);
-    expect(allWeapons(recovered).filter((w) => w.id === y.id)).toHaveLength(1);
-    expect(recovered.powder).toBe(powder);
-    expect(recovered.coins).toBe(coins);
-    recovered = dismantle(recovered, [y.id]);
-    persistProgress(recovered, storage);
-    const dismantledPowder = recovered.powder;
-    const replay = chooseReward(
-      prepareChoice(pending, () => 0.5),
-      false,
-    );
-    // Different recovery identity: receipt history, not just exact replay detection, protects Y.
-    const again = recoverUnsavedResult(base, replay, storage);
-    expect(allWeapons(again).some((w) => [x.id, y.id].includes(w.id))).toBe(
-      false,
-    );
-    expect(again.powder).toBe(dismantledPowder);
-    const raw = storage.getItem(normalKey);
-    recoverUnsavedResult(base, replay, storage);
-    expect(storage.getItem(normalKey)).toBe(raw);
-  },
-);
-
-it("keeps weapon receipt history across co-op dismantling and a later result", () => {
-  const { storage, base, pending, x } = collectionRecoveryFixture();
-  const accepted = chooseReward(
-    prepareChoice(appendCollected(base, [x]), () => 0.5),
+it("does not resurrect normally received and dismantled collection rewards", () => {
+  const { storage, base, pending, latest, x, y } = collectionRecoveryFixture();
+  persistProgress(latest, storage);
+  const powder = latest.powder,
+    coins = latest.coins;
+  expect(latest.weaponReceipts!.ids).toContain(x.id);
+  let recovered = recoverUnsavedResult(base, pending, storage);
+  expect(allWeapons(recovered).some((w) => w.id === x.id)).toBe(false);
+  expect(allWeapons(recovered).filter((w) => w.id === y.id)).toHaveLength(1);
+  expect(recovered.powder).toBe(powder);
+  expect(recovered.coins).toBe(coins);
+  recovered = dismantle(recovered, [y.id]);
+  persistProgress(recovered, storage);
+  const dismantledPowder = recovered.powder;
+  const replay = chooseReward(
+    prepareChoice(pending, () => 0.5),
     false,
   );
-  persistProgress(accepted, storage);
-  const coop = dismantleWeapons(loadSharedCoopSave(storage), [x.id]);
-  persistSharedCoopSave(coop, storage);
-  const latest = grantResult(
-    loadProgress("normal", storage)!,
+  // Different recovery identity: receipt history, not just exact replay detection, protects Y.
+  const again = recoverUnsavedResult(base, replay, storage);
+  expect(allWeapons(again).some((w) => [x.id, y.id].includes(w.id))).toBe(
+    false,
+  );
+  expect(again.powder).toBe(dismantledPowder);
+  const raw = storage.getItem(normalKey);
+  recoverUnsavedResult(base, replay, storage);
+  expect(storage.getItem(normalKey)).toBe(raw);
+});
+
+/** 受け取った戦果の表示を、次の出撃の記録に替える。 */
+const laterDefeat = (save: ReturnType<typeof freshProgress>, run: string) =>
+  grantResult(
+    save,
     {
-      run: "after-coop",
+      run,
       stage: 1,
       difficulty: "normal",
       win: false,
@@ -699,7 +717,32 @@ it("keeps weapon receipt history across co-op dismantling and a later result", (
     },
     () => 0.5,
   );
-  persistProgress(latest, storage);
+
+it("holds a collection delta once a later run has replaced the shown result", () => {
+  const { storage, base, pending, latest } = collectionRecoveryFixture();
+  persistProgress(laterDefeat(latest, "later-run"), storage);
+  const raw = storage.getItem(normalKey);
+  // 台帳にYの記録が無いことは、Yを受け取っていない証明にならない。
+  expect(() => recoverUnsavedResult(base, pending, storage)).toThrow(
+    "古い受領履歴",
+  );
+  expect(storage.getItem(normalKey)).toBe(raw);
+});
+
+it("keeps weapon receipt history across co-op dismantling and a later result", () => {
+  const { storage, base, x } = collectionRecoveryFixture();
+  const pending = appendCollected(base, [x]);
+  const accepted = chooseReward(
+    prepareChoice(appendCollected(base, [x]), () => 0.5),
+    false,
+  );
+  persistProgress(accepted, storage);
+  const coop = dismantleWeapons(loadSharedCoopSave(storage), [x.id]);
+  persistSharedCoopSave(coop, storage);
+  persistProgress(
+    laterDefeat(loadProgress("normal", storage)!, "after-coop"),
+    storage,
+  );
   const recovered = recoverUnsavedResult(base, pending, storage);
   expect(allWeapons(recovered).some((w) => w.id === x.id)).toBe(false);
   expect(recovered.powder).toBe(coop.powder);

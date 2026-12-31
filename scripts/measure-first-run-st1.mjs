@@ -7,9 +7,15 @@ import { build as bundle } from "esbuild";
 import { createServer } from "vite";
 
 const baseUrl = process.argv.find((arg) => arg.startsWith("--url="))?.slice(6);
-const out = baseUrl
-  ? "dist-validation/first-run-st1-preview"
-  : "dist-validation/first-run-st1";
+const loop = process.argv.includes("--guide-loop");
+const guided = loop || process.argv.includes("--guided");
+if (loop && baseUrl)
+  throw new Error("一周の操作試験にはローカルの開発ビルドを使用してください。");
+const out = loop
+  ? "dist-validation/guide-loop-" + Date.now()
+  : baseUrl
+    ? "dist-validation/first-run-st1-preview"
+    : "dist-validation/first-run-st1";
 mkdirSync(out, { recursive: true });
 let started = Date.now();
 const result = {
@@ -50,6 +56,14 @@ const context = await browser.newContext({
   viewport: { width: 844, height: 390 },
   serviceWorkers: "block",
 });
+if (loop) {
+  const local = new URL(server.resolvedUrls.local[0]).origin;
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === local
+      ? route.continue()
+      : route.abort(),
+  );
+}
 // Local checks must not count as player visits in the production analytics service.
 await context.route(
   "https://project-hub.melosalife-24.workers.dev/**",
@@ -109,13 +123,23 @@ try {
     timeout: 180000,
   });
   mark("lobbyReady");
+  await page
+    .locator('.menu-guide[data-step="lobby-sortie"] .mg-panel')
+    .waitFor();
   await page.screenshot({ path: `${out}/02-lobby.png` });
-  await page.frameLocator("#live-lobby").locator("#btn-sortie").click();
+  if (guided) {
+    await page.frameLocator("#live-lobby").locator(".next-op").click();
+    await page.locator('.menu-guide[data-step="gear"] .mg-panel').waitFor();
+    result.guided = true;
+  } else {
+    await page.locator(".mg-skip").click();
+    await page.frameLocator("#live-lobby").locator("#btn-sortie").click();
+  }
   // The visual shutter intentionally swallows clicks while it covers the menu.
   await page
     .locator(".split-shutter")
     .waitFor({ state: "detached", timeout: 15000 });
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; !guided && attempt <= 3; attempt++) {
     await page
       .locator(
         'dialog.operation-picker-dialog[open] [data-operation="advance"]',
@@ -140,7 +164,9 @@ try {
     if (!state.pickerOpen) break;
   }
   assert.equal(
-    result.operationClicks.at(-1).pickerOpen,
+    guided
+      ? await page.locator("dialog.operation-picker-dialog[open]").isVisible()
+      : result.operationClicks.at(-1).pickerOpen,
     false,
     "Operation picker stayed open",
   );
@@ -167,120 +193,186 @@ try {
       }),
     );
   } else {
-    await page.locator("#pt-start:visible").first().click();
-    result.loading = await page.evaluate(() => ({
-      url: location.href,
-      screen: window.__playtest?.screen ?? null,
-      text: document.querySelector("#ui")?.textContent?.trim().slice(0, 180),
-    }));
-    await page.locator("#pt-enter:visible").first().click({ timeout: 180000 });
-    mark("battleEntered");
-    await page.addScriptTag({ content: outputFiles[0].text });
-    await page.evaluate(() => {
-      const { pilot } = window.FirstRunBot;
-      window.firstRunPilot = setInterval(() => {
-        const state = window.__playtest;
-        if (
-          state.screen !== "battle" ||
-          state.modalCount ||
-          state.encounterActive
-        )
-          return;
-        const input = pilot(state.world, "solo");
-        const yaw = Math.atan2(
-          Math.sin(input.yaw - state.input.yaw),
-          Math.cos(input.yaw - state.input.yaw),
-        );
-        window.dispatchEvent(
-          new PointerEvent("pointermove", {
-            pointerType: "mouse",
-            buttons: 2,
-            movementX: yaw / 0.003,
-            movementY: -(input.pitch - state.input.pitch) / 0.0025,
-          }),
-        );
-        for (const [code, on] of [
-          ["KeyW", input.mz > 0.2],
-          ["KeyS", input.mz < -0.2],
-          ["KeyD", input.mx > 0.2],
-          ["KeyA", input.mx < -0.2],
-          ["Space", input.dodge],
-        ])
-          window.dispatchEvent(
-            new KeyboardEvent(on ? "keydown" : "keyup", { code }),
-          );
-        document.querySelector("#world").dispatchEvent(
-          new PointerEvent(input.fire ? "pointerdown" : "pointerup", {
-            bubbles: true,
-            pointerType: "mouse",
-            button: 0,
-          }),
-        );
-      }, 50);
-    });
-    const deadline = Date.now() + 600000;
-    let lastTime = -1;
-    let lastAdvance = Date.now();
-    let nextSample = 0;
-    while (Date.now() < deadline) {
-      for (const selector of ["#pt-tutorial-skip", "#pt-intro-skip"])
-        if (await page.locator(selector).isVisible())
-          await page.locator(selector).click();
-      const state = await page.evaluate(() => {
-        const s = window.__playtest;
-        return {
-          screen: s.screen,
-          time: s.world?.time,
-          wave: s.world?.wave,
-          kills: s.world?.totalKills,
-          hp: s.world?.players[0].hp,
-          modalCount: s.modalCount,
-          encounter: s.encounterActive,
-        };
-      });
-      if (Date.now() >= nextSample) {
-        result.samples.push({ ms: Date.now() - started, ...state });
-        nextSample = Date.now() + 15000;
-      }
-      if (state.screen === "collection") {
-        mark("stageClear");
-        break;
-      }
-      assert.notEqual(
-        state.screen,
-        "down",
-        `ST1 defeat: ${JSON.stringify(state)}`,
+    const action = async (step, target) => {
+      await page
+        .locator(`.menu-guide[data-step="${step}"] .mg-panel`)
+        .waitFor();
+      assert.equal(
+        await page.locator(".split-shutter,.menu-card-transition").count(),
+        0,
       );
-      if (state.time !== lastTime) {
-        lastTime = state.time;
-        lastAdvance = Date.now();
+      await page.screenshot({ path: `${out}/guide-${step}.png` });
+      await target.click();
+    };
+    for (let stage = 1; stage <= (loop ? 3 : 1); stage++) {
+      const label = (name) => (stage === 1 ? name : `st${stage}-${name}`);
+      if (loop)
+        await page
+          .locator('.menu-guide[data-step="gear"] .mg-panel')
+          .waitFor({ timeout: 15000 });
+      assert.equal(await page.locator("#pt-stage").inputValue(), String(stage));
+      await page.locator("#pt-start:visible").first().click();
+      result.loading = await page.evaluate(() => ({
+        url: location.href,
+        screen: window.__playtest?.screen ?? null,
+        text: document.querySelector("#ui")?.textContent?.trim().slice(0, 180),
+      }));
+      await page
+        .locator("#pt-enter:visible")
+        .first()
+        .click({ timeout: 180000 });
+      mark(label("battleEntered"));
+      if (stage === 1)
+        await page.addScriptTag({ content: outputFiles[0].text });
+      await page.evaluate(() => {
+        const { pilot } = window.FirstRunBot;
+        window.firstRunPilot = setInterval(() => {
+          const state = window.__playtest;
+          if (
+            state.screen !== "battle" ||
+            state.modalCount ||
+            state.encounterActive
+          )
+            return;
+          const input = pilot(state.world, "solo");
+          const yaw = Math.atan2(
+            Math.sin(input.yaw - state.input.yaw),
+            Math.cos(input.yaw - state.input.yaw),
+          );
+          window.dispatchEvent(
+            new PointerEvent("pointermove", {
+              pointerType: "mouse",
+              buttons: 2,
+              movementX: yaw / 0.003,
+              movementY: -(input.pitch - state.input.pitch) / 0.0025,
+            }),
+          );
+          for (const [code, on] of [
+            ["KeyW", input.mz > 0.2],
+            ["KeyS", input.mz < -0.2],
+            ["KeyD", input.mx > 0.2],
+            ["KeyA", input.mx < -0.2],
+            ["Space", input.dodge],
+          ])
+            window.dispatchEvent(
+              new KeyboardEvent(on ? "keydown" : "keyup", { code }),
+            );
+          document.querySelector("#world").dispatchEvent(
+            new PointerEvent(input.fire ? "pointerdown" : "pointerup", {
+              bubbles: true,
+              pointerType: "mouse",
+              button: 0,
+            }),
+          );
+        }, 50);
+      });
+      const deadline = Date.now() + 600000;
+      let lastTime = -1;
+      let lastAdvance = Date.now();
+      let nextSample = 0;
+      while (Date.now() < deadline) {
+        for (const selector of ["#pt-tutorial-skip", "#pt-intro-skip"])
+          if (await page.locator(selector).isVisible())
+            await page.locator(selector).click();
+        const state = await page.evaluate(() => {
+          const s = window.__playtest;
+          return {
+            screen: s.screen,
+            time: s.world?.time,
+            wave: s.world?.wave,
+            kills: s.world?.totalKills,
+            hp: s.world?.players[0].hp,
+            modalCount: s.modalCount,
+            encounter: s.encounterActive,
+          };
+        });
+        if (Date.now() >= nextSample) {
+          result.samples.push({ stage, ms: Date.now() - started, ...state });
+          nextSample = Date.now() + 15000;
+        }
+        if (state.screen === "collection") {
+          mark(label("stageClear"));
+          break;
+        }
+        assert.notEqual(
+          state.screen,
+          "down",
+          `ST${stage} defeat: ${JSON.stringify(state)}`,
+        );
+        if (state.time !== lastTime) {
+          lastTime = state.time;
+          lastAdvance = Date.now();
+        }
+        assert(
+          Date.now() - lastAdvance < 30000,
+          `Combat stalled: ${JSON.stringify(state)}`,
+        );
+        await page.waitForTimeout(250);
       }
       assert(
-        Date.now() - lastAdvance < 30000,
-        `Combat stalled: ${JSON.stringify(state)}`,
+        result.milestonesMs[label("stageClear")],
+        `ST${stage} clear was not reached`,
       );
-      await page.waitForTimeout(250);
+      await page.evaluate(() => clearInterval(window.firstRunPilot));
+      await page.screenshot({ path: `${out}/${label("04-stage-clear.png")}` });
+      await page.locator("#pt-end-collection:visible").first().click();
+      if (await page.locator("#pt-confirm").isVisible())
+        await page.locator("#pt-confirm").click();
+      await page.locator("#pt-result-retry:visible").first().waitFor();
+      if (guided && stage === 1)
+        await page
+          .locator('.menu-guide[data-step="result-buddy"] .mg-panel')
+          .waitFor();
+      mark(label("resultReady"));
+      await page.screenshot({ path: `${out}/${label("05-result.png")}` });
+      const reward = await page.evaluate(() => window.__playtest.save.result);
+      assert.equal(reward.win, true);
+      assert.equal(reward.stage, stage);
+      assert.deepEqual(errors, []);
+      result[label("reward")] = {
+        coins: reward.coins,
+        firstCoins: reward.firstCoins,
+        kills: reward.kills,
+      };
+      if (!loop) break;
+      console.log("ST" + stage + " クリア");
+      const primary = page.locator("#pt-result-retry");
+      if (stage === 1) {
+        await action("result-buddy", primary);
+        await action("buddy-pick", page.locator(".bd-starter-card").first());
+        await action(
+          "buddy-confirm",
+          page.locator("[data-bd=starter-confirm]"),
+        );
+        await action("gear-supply", page.locator("#pt-loop-option"));
+        await action("supply", page.locator("[data-supply-continue]"));
+      } else if (stage === 2) {
+        await action("result-next", primary);
+        await action("gear-growth", page.locator(".mg-alt"));
+      } else {
+        if (await page.locator("#pt-result-loop-later").count()) {
+          await action("result-workshop", page.locator(".mg-alt"));
+          await action("result-later", page.locator("#pt-result-loop-later"));
+        } else await action("result-next", primary);
+        await action("return-lobby", page.locator("#ui [data-menu-back]"));
+        const card = page.frameLocator("#live-lobby").locator(".next-op");
+        await page.locator(".mg-panel").waitFor();
+        if (await page.locator('[data-step="lobby-workshop"]').count()) {
+          await action("lobby-workshop", card);
+          await page.locator("#pt-loop-later").click();
+        }
+        await action("lobby-survival", card);
+        await page.locator("#pt-loop-later").click();
+        await action("lobby-complete", card);
+        await page.locator(".menu-guide-finish").waitFor();
+        await page.screenshot({ path: out + "/guide-finished.png" });
+        assert.equal(await page.locator("#pt-stage").inputValue(), "4");
+        mark("guideFinished");
+      }
     }
-    assert(result.milestonesMs.stageClear, "ST1 clear was not reached");
-    await page.evaluate(() => clearInterval(window.firstRunPilot));
-    await page.screenshot({ path: `${out}/04-stage-clear.png` });
-    await page.locator("#pt-end-collection:visible").first().click();
-    if (await page.locator("#pt-confirm").isVisible())
-      await page.locator("#pt-confirm").click();
-    await page.locator("#pt-result-retry:visible").first().waitFor();
-    mark("resultReady");
-    await page.screenshot({ path: `${out}/05-result.png` });
-    const reward = await page.evaluate(() => window.__playtest.save.result);
-    assert.equal(reward.win, true);
-    assert.equal(reward.stage, 1);
     assert.deepEqual(errors, []);
-    result.reward = {
-      coins: reward.coins,
-      firstCoins: reward.firstCoins,
-      kills: reward.kills,
-    };
     result.passed = true;
-    result.scope = "title-to-st1-clear-dev";
+    result.scope = loop ? "title-to-st4-gear-dev" : "title-to-st1-clear-dev";
     console.log(
       JSON.stringify({
         passed: true,

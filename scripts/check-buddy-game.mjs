@@ -1,6 +1,20 @@
 import { chromium, expect } from "@playwright/test";
 import fs from "node:fs";
-const origin = process.env.ORIGIN ?? "http://127.0.0.1:5196";
+import {
+  expectVoiceGuidedStart,
+  openGear,
+  startNew,
+} from "./first-loop-helpers.mjs";
+import {
+  devTarget,
+  failureNote,
+  guardPage,
+  keepFailureScreen,
+  localOnlyArgs,
+  redact,
+} from "./local-test-guard.mjs";
+// 開発専用の確認画面を使うため、開発サーバー（5196）だけを受け付ける。
+const target = devTarget(process.env.ORIGIN);
 const lifecycleOnly = process.env.BUDDY_LIFECYCLE_ONLY === "1";
 const out = lifecycleOnly
   ? "dist-validation/buddy-lifecycle"
@@ -8,7 +22,7 @@ const out = lifecycleOnly
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
   channel: "msedge",
-  args: ["--use-angle=d3d11"],
+  args: ["--use-angle=d3d11", ...localOnlyArgs(target)],
 });
 const page = await browser.newPage({
   viewport: { width: 844, height: 390 },
@@ -17,7 +31,8 @@ const page = await browser.newPage({
 page.setDefaultTimeout(60000);
 const errors = [];
 const results = [];
-page.on("pageerror", (e) => errors.push(e.message));
+page.on("pageerror", (e) => errors.push(redact(e.message)));
+let guard;
 const tap = async (selector) => {
   await page.waitForFunction(
     () => !document.querySelector(".split-shutter,.menu-route-shutter"),
@@ -39,23 +54,20 @@ try {
   await page.addInitScript(() =>
     localStorage.setItem("swarm-front-player-name-v1", "バディ検証"),
   );
-  await page.goto(`${origin}/?buddyReview=1`, { timeout: 120000 });
-  await page.locator(".title-entry-start").waitFor();
-  await tap(".title-entry-start");
-  await page.waitForFunction(() => !!window.swarmBuddyReview, {
+  guard = await guardPage(page, target);
+  await page.goto(`${target.origin}/?buddyReview=1`, { timeout: 120000 });
+  await startNew(page);
+  await page.waitForFunction(() => !!window.swarmBuddyReview, null, {
     timeout: 120000,
   });
-  await tap("#solo");
-  await tap('[data-operation="advance"]');
-  await tap("#pt-confirm");
-  await page.locator("#pt-start").waitFor();
+  await openGear(page);
   await tap("#pt-start");
   await page
     .getByRole("button", { name: "タップで戦場へ" })
     .waitFor({ timeout: 120000 });
   await page.getByRole("button", { name: "タップで戦場へ" }).click();
-  await page.locator("#pt-tutorial-skip").waitFor();
-  await tap("#pt-tutorial-skip");
+  // 新規開始なので音声案内。停止ダイアログは旧保存の検査で確かめる。
+  await expectVoiceGuidedStart(page);
   await expect(page.locator("#controls")).toBeVisible({ timeout: 120000 });
   await page.locator(".operation-cue").waitFor({ state: "detached" });
   await page.clock.pauseAt(new Date(Date.now() + 200));
@@ -134,6 +146,8 @@ try {
   if (lifecycleOnly) {
     if (await page.locator("#pt-normal-reward").count())
       await tap("#pt-normal-reward");
+    // リタイアは初クリアではないため、主ボタンは「装備変更・再出撃」のまま。
+    await expect(page.locator("#pt-result-retry")).toContainText("再出撃");
     await tap("#pt-result-retry");
     await tap("#pt-start");
     await page.locator("#pt-enter").waitFor({ timeout: 120000 });
@@ -152,15 +166,27 @@ try {
     results.push({ type: "second-retire-clear", snapshot: await snapshot() });
   }
   expect(errors).toEqual([]);
+  await guard.finish();
   console.log(JSON.stringify({ conditions: results.length, errors }));
 } catch (e) {
-  await page.screenshot({ path: `${out}/failure.png` }).catch(() => {});
-  console.log((await page.locator("body").innerText()).slice(0, 1200));
-  throw e;
+  errors.push(failureNote(e));
+  if (keepFailureScreen())
+    await page.screenshot({ path: `${out}/failure.png` }).catch(() => {});
+  process.exitCode = 1;
+  console.error(errors.at(-1));
 } finally {
   fs.writeFileSync(
     `${out}/results.json`,
-    JSON.stringify({ browser: browser.version(), results, errors }, null, 2),
+    JSON.stringify(
+      {
+        browser: browser.version(),
+        network: guard?.summary(),
+        results,
+        errors,
+      },
+      null,
+      2,
+    ),
   );
   fs.writeFileSync(`${out}/errors.json`, JSON.stringify(errors, null, 2));
   await browser.close();
