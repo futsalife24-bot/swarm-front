@@ -1183,6 +1183,7 @@ function buddy() {
     },
     () => world?.phase === "battle",
     sound,
+    { weapons: equipped },
   );
 }
 function selectedBattleBuddy() {

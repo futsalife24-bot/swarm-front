@@ -7,6 +7,7 @@ import {
   BUDDY_COMBAT,
   activateBuddySkill,
   buddyDamageMultiplier,
+  buddyLinkStatus,
   buddySkillNumbers,
   createBuddyBattleState,
   creditAllyHeal,
@@ -17,10 +18,16 @@ import {
 import {
   buddyWeaponLink,
   linkBonusPerSecond,
+  linkBonusRatio,
+  linkedReach,
   weaponLinkIndex,
 } from "../src/shared/buddy-link";
 import { BUDDY_IDS, type BuddyId } from "../src/shared/buddy-progression";
-import { buddyLinkCoefficient } from "../src/shared/buddy-roster";
+import {
+  buddyAttackDamage,
+  buddyLinkCoefficient,
+  buddyReactionRange,
+} from "../src/shared/buddy-roster";
 import { SOLO_STAGE_IDS } from "../src/shared/campaign";
 import { STARTERS, stats, type Weapon } from "../src/shared/defs";
 import {
@@ -66,6 +73,10 @@ const N1 = () => weapon("n", 0, 1);
 const SSR40 = (id = "s") => weapon(id, 3, 40);
 /** P6: 本来Lv40、ギア純増8%、SSR40を2丁。 */
 const P6 = { level: 40, power: { link: 7.73, gearBonus: 0.08 } };
+/** P6 のオリハ。素 12×1.195×1.08、満額は個体係数0.10を上乗せだけに掛けた値。 */
+const P6_BASE = 15.4872;
+const P6_FULL = P6_BASE * (1 + 0.1 * (3 * 7.73 - 1));
+const P6_CAP = 10 * 12.5 * 1.195 * 1.08 * 0.1 * (3 * 7.73 - 1);
 
 function setup(
   ids: BuddyId[] = ["oriha"],
@@ -180,65 +191,140 @@ describe("武器連動の式", () => {
     };
     expect(weaponLinkIndex(other)).toBe(base);
   });
-  it("枠の基準12.5は現行の基礎値から求まり、P6の上限は3,580", () => {
+  it("枠の基準12.5は現行の基礎値から求まり、上限は満額の上乗せ10秒分", () => {
     const normal = BUDDY_COMBAT.attackDamage / BUDDY_COMBAT.attackInterval;
     const blast =
       BUDDY_COMBAT.blastDamage /
       (BUDDY_COMBAT.stageSeconds * BUDDY_COMBAT.maxStage);
     expect(normal + blast).toBeCloseTo(BUDDY_LINK.baseDps);
     expect(
-      BUDDY_LINK.capSeconds * linkBonusPerSecond(1.195, 0.08, 7.73),
-    ).toBeCloseTo(3580, -0.5);
+      BUDDY_LINK.capSeconds * linkBonusPerSecond(1.195, 0.08, 7.73, 0.1),
+    ).toBeCloseTo(358, 0);
   });
-  it("個体係数はツギホとタタラだけ1.00未満", () => {
+  it("上乗せの個体係数を全員分持つ", () => {
     expect(
       Object.fromEntries(BUDDY_IDS.map((id) => [id, buddyLinkCoefficient(id)])),
     ).toEqual({
-      tatara: 0.88,
-      yosuga: 1,
-      tobari: 1,
-      oriha: 1,
-      hitomi: 1,
-      shizuku: 1,
-      tsugiho: 0.75,
+      tatara: 0.1,
+      yosuga: 0.12,
+      tobari: 0.16,
+      oriha: 0.1,
+      hitomi: 0.12,
+      shizuku: 0.18,
+      tsugiho: 0.1,
     });
-    expect(buddyLinkCoefficient("future" as BuddyId)).toBe(1);
   });
 });
 
 describe("相棒の1発と上乗せ枠", () => {
-  it("開始時は枠ありで36.0、枠なしは素の12.0", () => {
+  it.each(BUDDY_IDS)(
+    "%s は枠が空でも、連動していない時の1発を下回らない",
+    (id) => {
+      for (const level of [1, 40])
+        for (const link of [1, 7.73, 14]) {
+          const plain = setup([id], { level, power: undefined });
+          const before = strikeOnce(plain.w, enemy(plain.w));
+          const { w } = setup([id], { level, power: { link } });
+          const e = enemy(w);
+          expect(strikeOnce(w, e)).toBe(before);
+          budget(w, "p0", 1e5);
+          expect(strikeOnce(w, e)).toBeCloseTo(
+            before * (1 + linkBonusRatio(link, buddyLinkCoefficient(id))),
+            6,
+          );
+        }
+    },
+  );
+  it("満額の差は、素の威力の差（2倍）より小さい", () => {
+    const full = BUDDY_IDS.map(
+      (id) =>
+        buddyAttackDamage(id) *
+        (1 + linkBonusRatio(7.73, buddyLinkCoefficient(id))),
+    );
+    expect(Math.max(...full) / Math.min(...full)).toBeLessThan(1.5);
+  });
+  it.each(BUDDY_IDS)(
+    "%s は枠がある間だけ遠くまで届き、切れると従来の距離に戻る",
+    (id) => {
+      const reach = buddyReactionRange(id, BUDDY_COMBAT.attackRange);
+      const far = linkedReach(reach);
+      expect(far).toBeGreaterThanOrEqual(reach);
+      expect(far).toBeLessThanOrEqual(
+        Math.max(reach, BUDDY_LINK.reachTarget) + 1e-9,
+      );
+      expect(far).toBeGreaterThan(11);
+      if (id === "oriha") return expect(far).toBe(reach);
+      // 従来の距離と連動中の距離の中間に置く。
+      const at = () => {
+        const { w } = setup([id], { power: { link: 1 } });
+        const e = enemy(w);
+        const middle = (reach + far) / 2;
+        e.z = -Math.sqrt(middle ** 2 - eye(e) ** 2);
+        return { w, e };
+      };
+      const empty = at();
+      expect(strikeOnce(empty.w, empty.e)).toBe(0);
+      const linked = at();
+      budget(linked.w);
+      expect(strikeOnce(linked.w, linked.e)).toBeGreaterThan(0);
+      const expired = at();
+      budget(expired.w).lastHitAt = expired.w.time - 10.1;
+      expect(strikeOnce(expired.w, expired.e)).toBe(0);
+    },
+  );
+  it("表示用の強さと有無は、実際の1発と一致し状態を書き換えない", () => {
+    const { w, state } = setup(["shizuku"], { power: { link: 7.73 } });
+    const e = enemy(w);
+    const plain = strikeOnce(w, e);
+    expect(buddyLinkStatus(state, "p0", w.time)).toMatchObject({
+      active: false,
+    });
+    budget(w);
+    const before = structuredClone(state);
+    const status = buddyLinkStatus(state, "p0", w.time)!;
+    expect(state).toEqual(before);
+    expect(status.active).toBe(true);
+    expect(strikeOnce(w, e) / plain).toBeCloseTo(status.multiplier, 6);
+    expect(buddyLinkStatus(state, "p0", w.time + 10.1)!.active).toBe(false);
+    // 回復由来だけの枠は、作戦全体の残りが無ければ「切れている」。
+    budget(w, "p0", 0, 100);
+    expect(buddyLinkStatus(state, "p0", w.time)!.active).toBe(false);
+    Object.assign(state, { medicCap: 100, medicSpent: 0 });
+    expect(buddyLinkStatus(state, "p0", w.time)!.active).toBe(true);
+    expect(buddyLinkStatus(state, "nobody", w.time)).toBeNull();
+  });
+  it("開始時は枠なしで素の12.0、枠ありは係数0.10で14.4", () => {
     const { w } = setup();
     const e = enemy(w);
     expect(strikeOnce(w, e)).toBeCloseTo(12);
     budget(w);
-    expect(strikeOnce(w, e)).toBeCloseTo(36);
+    expect(strikeOnce(w, e)).toBeCloseTo(14.4);
   });
   it.each([
-    [0, 1e6, 15.49, 0],
-    [100, 1e6, 115.5, 0],
-    [1000, 1e6, 359.1, 656.3],
-    [1000, 200, 200, 815.5],
+    [0, 1e6, P6_BASE, 0],
+    [20, 1e6, P6_BASE + 20, 0],
+    [100, 1e6, P6_FULL, 100 - (P6_FULL - P6_BASE)],
+    [100, 30, 30, 100 - (30 - P6_BASE)],
   ])("P6 枠%d・敵残り%d → %d減、残り%d", (link, hp, damage, left) => {
     const { w } = setup(["oriha"], P6);
     const e = enemy(w, hp);
     const p = budget(w, "p0", link);
     expect(Math.min(hp, strikeOnce(w, e))).toBeCloseTo(damage, 1);
     expect(p.linkBudget).toBeCloseTo(left, 1);
-    if (hp === 200) expect(e.hp).toBeLessThanOrEqual(0);
+    if (hp === 30) expect(e.hp).toBeLessThanOrEqual(0);
   });
   it("最後の有効打から10秒を超えると素に戻り、次の1発でその分だけ戻る", () => {
     const { w } = setup(["oriha"], P6);
     const e = enemy(w);
     budget(w).lastHitAt = w.time - 9.9;
-    expect(strikeOnce(w, e)).toBeCloseTo(359.1, 1);
+    expect(strikeOnce(w, e)).toBeCloseTo(P6_FULL, 1);
     budget(w).lastHitAt = w.time - 10.1;
     expect(strikeOnce(w, e)).toBeCloseTo(15.49, 1);
     const before = e.hp;
     expect(shoot(w, 0, { x: e.x, y: eye(e), z: e.z })).toBe(true);
     expect(before - e.hp).toBeCloseTo(121.9, 1);
     expect(w.buddies!.entries.p0.power!.linkBudget).toBeCloseTo(121.9, 1);
-    expect(strikeOnce(w, e)).toBeCloseTo(137.4, 1);
+    expect(strikeOnce(w, e)).toBeCloseTo(P6_FULL, 1);
   });
   it("相棒だけが当て続けても枠は増えず、素の威力のまま", () => {
     const { w } = setup(["oriha"], P6);
@@ -257,12 +343,12 @@ describe("相棒の1発と上乗せ枠", () => {
     const dead = w.enemies[0];
     expect(hurtEnemy(w, dead, 10, "p0")).toBe(0);
     hurtEnemy(w, enemy(w), 9e5, "p0");
-    expect(p.linkBudget).toBeCloseTo(3580, -0.5);
+    expect(p.linkBudget).toBeCloseTo(P6_CAP, 6);
   });
   it("持ち主ごとに独立し、撃っていない参加者の枠は0のまま", () => {
     const { w } = setup(["oriha", "oriha"], P6);
-    hurtEnemy(w, enemy(w), 500, "p0");
-    expect(w.buddies!.entries.p0.power!.linkBudget).toBe(500);
+    hurtEnemy(w, enemy(w), 300, "p0");
+    expect(w.buddies!.entries.p0.power!.linkBudget).toBe(300);
     expect(w.buddies!.entries.p1.power!.linkBudget).toBe(0);
   });
   it("倒れた時と切断時に枠を失い、復帰しても0から始まる", () => {
@@ -299,8 +385,8 @@ describe("相棒の1発と上乗せ枠", () => {
     b.chargeCycleStartedAt = w.time - 24;
     b.attackReadyAt = Infinity;
     expect(activateBuddySkill(w, state, "p0")).toBe(true);
-    const base = 60 * 1.195 * 0.88 * 1.08,
-      bonus = base * (3 * 7.73 - 1);
+    const base = 60 * 1.195 * 1.08,
+      bonus = base * 0.1 * (3 * 7.73 - 1);
     w.time += 0.65;
     budget(w, "p0", bonus * 1.5);
     tickBuddyCombat(w, state, {}, 0.05);
@@ -315,14 +401,14 @@ describe("相棒の1発と上乗せ枠", () => {
     e.weakUntil = w.time + 5;
     budget(w, "p0", 0);
     expect(strikeOnce(w, e)).toBeCloseTo(15.487 * ENEMY_WEAK_MULTIPLIER, 2);
-    const p = budget(w, "p0", 100);
+    const p = budget(w, "p0", 20);
     expect(strikeOnce(w, e)).toBeCloseTo(
-      15.487 * ENEMY_WEAK_MULTIPLIER + 100,
+      15.487 * ENEMY_WEAK_MULTIPLIER + 20,
       2,
     );
     expect(p.linkBudget).toBeCloseTo(0);
   });
-  it("連動を渡さない呼び出しは現行と同じ威力で、個体係数も掛からない", () => {
+  it("連動を渡さない呼び出しは現行と同じ威力", () => {
     const { w } = setup(["tsugiho"], { level: 11, power: undefined });
     const e = enemy(w);
     hurtEnemy(w, e, 500, "p0");
@@ -365,7 +451,7 @@ describe("相棒の1発と上乗せ枠", () => {
     w.players[0].slot = 1;
     w.players[0].weapons = [N1(), N1()];
     budget(w);
-    expect(strikeOnce(w, e)).toBeCloseTo(359.1, 1);
+    expect(strikeOnce(w, e)).toBeCloseTo(P6_FULL, 1);
   });
   it("武器を強化した後の値が、実際の1発に比例して現れる（kh-cdd98280）", () => {
     const bonus = (weapons: Weapon[]) => {
@@ -380,13 +466,14 @@ describe("相棒の1発と上乗せ枠", () => {
       weapon("a", 3, 40, { damage: 10 }),
       weapon("b", 3, 40, { damage: 10 }),
     ]);
-    expect(weak).toBeCloseTo(36 * 2.31, 5);
-    expect(strong).toBeCloseTo(36 * 11.59, 5);
+    expect(weak).toBeCloseTo(12 * (1 + 0.1 * (3 * 2.31 - 1)), 5);
+    expect(strong).toBeCloseTo(12 * (1 + 0.1 * (3 * 11.59 - 1)), 5);
   });
 });
 
 describe("MD-4 と回復由来の共有上限", () => {
-  const bonusPerSecond = linkBonusPerSecond(1.195, 0.08, 7.73);
+  const bonusPerSecond = linkBonusPerSecond(1.195, 0.08, 7.73, 0.1);
+  const bonus = P6_FULL - P6_BASE;
   it("実際に増えた体力だけを数え、満タンの相手では増えない", () => {
     const { w } = setup(["oriha", "oriha"], P6);
     w.buddies!.medicCap = 1e9;
@@ -427,11 +514,11 @@ describe("MD-4 と回復由来の共有上限", () => {
   it("自分の枠を先に使い、残りだけ回復由来から払う。合計は枠上限を超えない", () => {
     const { w } = setup(["oriha"], P6);
     Object.assign(w.buddies!, { medicCap: 1e6, medicSpent: 0 });
-    const p = budget(w, "p0", 100, 1000);
-    expect(strikeOnce(w, enemy(w))).toBeCloseTo(359.1, 1);
+    const p = budget(w, "p0", 10, 100);
+    expect(strikeOnce(w, enemy(w))).toBeCloseTo(P6_FULL, 1);
     expect(p.linkBudget).toBeCloseTo(0);
-    expect(p.medicBudget).toBeCloseTo(1000 - 243.65, 1);
-    expect(w.buddies!.medicSpent).toBeCloseTo(243.65, 1);
+    expect(p.medicBudget).toBeCloseTo(100 - (bonus - 10), 1);
+    expect(w.buddies!.medicSpent).toBeCloseTo(bonus - 10, 1);
     creditAllyHeal(w, "p0", 160, 160);
     expect(p.linkBudget + p.medicBudget).toBeCloseTo(10 * bonusPerSecond, 3);
   });
@@ -442,15 +529,15 @@ describe("MD-4 と回復由来の共有上限", () => {
       state.entries = Object.fromEntries(
         order.map((i) => [`p${i}`, entries[`p${i}`]]),
       );
-      Object.assign(state, { medicCap: 500, medicSpent: 0 });
+      Object.assign(state, { medicCap: 50, medicSpent: 0 });
       order.forEach((i) => budget(w, `p${i}`, 0, 1000));
       const e = enemy(w);
       if (weak) e.weakUntil = w.time + 9;
       const lost = strikeOnce(w, e);
       const base = 4 * 15.4872 * (weak ? ENEMY_WEAK_MULTIPLIER : 1);
-      expect(lost - base).toBeCloseTo(500, 2);
-      expect(state.medicSpent).toBeCloseTo(500, 6);
-      expect(state.medicSpent).toBeLessThanOrEqual(500 + 1e-9);
+      expect(lost - base).toBeCloseTo(50, 2);
+      expect(state.medicSpent).toBeCloseTo(50, 6);
+      expect(state.medicSpent).toBeLessThanOrEqual(50 + 1e-9);
       return lost;
     };
     for (const weak of [false, true])
@@ -461,11 +548,11 @@ describe("MD-4 と回復由来の共有上限", () => {
   });
   it("保存・復元と切断で medicSpent は戻らず、項目が欠けた戦闘では上乗せ0", () => {
     const { w } = setup(["oriha"], P6);
-    Object.assign(w.buddies!, { medicCap: 300, medicSpent: 0 });
+    Object.assign(w.buddies!, { medicCap: 30, medicSpent: 0 });
     budget(w, "p0", 0, 1000);
     strikeOnce(w, enemy(w));
     const spent = w.buddies!.medicSpent!;
-    expect(spent).toBe(300);
+    expect(spent).toBeCloseTo(30, 9);
     const restored = JSON.parse(JSON.stringify(w)) as World;
     restored.players[0].connected = false;
     tickBuddyCombat(restored, restored.buddies!, {}, 0.05);

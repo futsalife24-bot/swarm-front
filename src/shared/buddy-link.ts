@@ -28,16 +28,28 @@ export function buddyWeaponLink(weapons: readonly Weapon[]) {
   return Math.round(clamped * 100) / 100;
 }
 
+/** 素の1発を1とした、満額の上乗せの割合。coefficient は個体係数。 */
+export const linkBonusRatio = (link: number, coefficient: number) =>
+  coefficient * (BUDDY_LINK.fullMultiplier * link - 1);
+
 /** 満額の上乗せ1秒分。 */
 export function linkBonusPerSecond(
   growth: number,
   gearBonus: number,
   link: number,
+  coefficient: number,
 ) {
   return (
     BUDDY_LINK.baseDps *
     growth *
     (1 + gearBonus) *
-    (BUDDY_LINK.fullMultiplier * link - 1)
+    linkBonusRatio(link, coefficient)
   );
 }
+
+/** 連動の倍率の表記。戦闘・停止・編成の3画面で共用する。 */
+export const linkLabel = (multiplier: number) => `×${multiplier.toFixed(1)}`;
+
+/** 上乗せの枠が残っている間の、通常攻撃の届く距離（m）。元の距離より縮まない。 */
+export const linkedReach = (reach: number) =>
+  reach + BUDDY_LINK.reachBlend * Math.max(0, BUDDY_LINK.reachTarget - reach);

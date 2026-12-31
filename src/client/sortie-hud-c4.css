@@ -770,7 +770,7 @@ body.hud-settling:is(.front-game, .playtest)
 body.hud-settling:is(.front-game, .playtest)
   #controls
   #buddy:not([hidden])
-  > :is(.bd-skill-name, .bd-skill-key) {
+  > :is(.bd-skill-name, .bd-skill-key, .bd-skill-link) {
   animation: c4-buddy-label 900ms 480ms both;
 }
 @keyframes c4-page-y {

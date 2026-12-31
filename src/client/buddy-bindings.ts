@@ -16,6 +16,7 @@ import { persistProgress, type ProgressSave } from "./progression-save";
 import type { Controls } from "./input";
 import type { Sound } from "./audio";
 import type { World } from "../shared/game";
+import type { Weapon } from "../shared/defs";
 import "./buddy-bindings.css";
 
 /** Claudeの表示契約を既存保存へ接続。保存成功後だけ呼出元の状態を差し替える。 */
@@ -28,8 +29,15 @@ export function mountGameBuddyMenu(
   {
     tab,
     persist = persistProgress,
-  }: { tab?: BuddyTab; persist?: (save: ProgressSave) => void } = {},
+    weapons,
+  }: {
+    tab?: BuddyTab;
+    persist?: (save: ProgressSave) => void;
+    /** 進撃の装備と違う武器で出撃する画面（協力）だけが渡す。 */
+    weapons?: () => readonly Weapon[];
+  } = {},
 ) {
+  const view = (save: ProgressSave) => getBuddyUiState(save, weapons?.());
   const act = (action: BuddyAction) => {
     const result = applyBuddyAction(getSave(), action, {
       inBattle: inBattle(),
@@ -45,23 +53,19 @@ export function mountGameBuddyMenu(
   };
   return mountBuddyMenu(
     host,
-    getBuddyUiState(getSave()),
+    view(getSave()),
     {
       requestId: () => crypto.randomUUID(),
       chooseStarter: (id) =>
-        getBuddyUiState(act({ kind: "starter", buddyId: id as BuddyId }).save),
+        view(act({ kind: "starter", buddyId: id as BuddyId }).save),
       equip: (id) =>
-        getBuddyUiState(
-          act({ kind: "equip", buddyId: id as BuddyId | null }).save,
-        ),
+        view(act({ kind: "equip", buddyId: id as BuddyId | null }).save),
       breakthrough: (id) =>
-        getBuddyUiState(
-          act({ kind: "breakthrough", buddyId: id as BuddyId }).save,
-        ),
+        view(act({ kind: "breakthrough", buddyId: id as BuddyId }).save),
       draw: (requestId) => {
         const result = act({ kind: "draw", requestId });
         return {
-          state: getBuddyUiState(result.save),
+          state: view(result.save),
           outcome: {
             ...result.receipt!,
             fragmentsGained: result.receipt!.duplicate

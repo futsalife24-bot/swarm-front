@@ -1,4 +1,8 @@
 import { BUDDY_ASSETS } from "./buddy-assets";
+import { BUDDY_LINK_ENABLED } from "../shared/balance-config";
+import { buddyWeaponLink, linkBonusRatio } from "../shared/buddy-link";
+import { buddyLinkCoefficient } from "../shared/buddy-roster";
+import type { Weapon } from "../shared/defs";
 import type { ProgressSave } from "./progression-save";
 import type {
   BuddyCatalogItem,
@@ -9,6 +13,7 @@ import {
   BUDDY_COMBAT,
   BUDDY_SKILL_KIND,
   buddyChargeState,
+  buddyLinkStatus,
   buddyMode,
   buddySealed,
   buddySkillNumbers,
@@ -45,6 +50,8 @@ export interface AdvanceBuddyView {
   stageProgress?: number | null;
   activeRemaining?: number | null;
   unavailable?: string | null;
+  /** 武器連動の強さと、今かかっているか。連動しない戦闘では null。 */
+  link?: { multiplier: number; active: boolean } | null;
 }
 
 /** 停止画面は出撃中の実体だけを読む。保存中の選択や育成値へ置換しない。 */
@@ -103,6 +110,7 @@ export function getAdvanceBuddyView(
     maxStage: item.maxStage,
     stage: charge?.stage ?? null,
     stageProgress: charge?.progress ?? null,
+    link: buddyLinkStatus(state, ownerId, world.time),
     activeRemaining:
       !owner.connected || owner.hp <= 0 ? 0 : until === 0 ? 0 : seconds(until),
     unavailable: !owner.connected
@@ -160,8 +168,20 @@ function catalogItem(id: BuddyId): BuddyCatalogItem {
     maxStage: c.maxStage,
   };
 }
-/** 表示専用。旧保存へ書き込まず、壊れたデータを空の所持に見せない。 */
-export function getBuddyUiState(save: ProgressSave): BuddyUiState {
+/** 進撃で選択中の兵士が装備している武器。 */
+function sortieWeapons(save: ProgressSave): Weapon[] {
+  const ids =
+    save.soldiers.find((s) => s.id === save.selectedSoldier)?.equipped ?? [];
+  return ids.flatMap((id) => save.inventory.find((w) => w.id === id) ?? []);
+}
+/**
+ * 表示専用。旧保存へ書き込まず、壊れたデータを空の所持に見せない。
+ * weapons は出撃に使う2丁。協力は共有武器庫の装備を渡す。
+ */
+export function getBuddyUiState(
+  save: ProgressSave,
+  weapons: readonly Weapon[] = sortieWeapons(save),
+): BuddyUiState {
   const progress = save.buddies ?? freshBuddyProgress();
   if (!validBuddyProgress(progress)) throw Error("バディ保存を表示できません");
   const missing = BUDDY_IDS.filter((id) => !progress.owned[id]);
@@ -170,6 +190,7 @@ export function getBuddyUiState(save: ProgressSave): BuddyUiState {
     progress.pity >= BUDDY_RECRUIT_RULES.pityDuplicateLimit;
   const pool: readonly BuddyId[] = guaranteedNext ? missing : BUDDY_IDS;
   const owned: BuddyUiState["owned"] = {};
+  const link = BUDDY_LINK_ENABLED ? buddyWeaponLink(weapons) : null;
   for (const id of BUDDY_IDS) {
     const growth = progress.owned[id];
     if (!growth) continue;
@@ -187,6 +208,11 @@ export function getBuddyUiState(save: ProgressSave): BuddyUiState {
       breakthroughMax: BUDDY_BREAKTHROUGH_COSTS.length,
       nextLevelCap: BUDDY_LEVEL_CAPS[growth.breakthrough + 1] ?? null,
       breakthroughCost: BUDDY_BREAKTHROUGH_COSTS[growth.breakthrough] ?? null,
+      ...(link === null
+        ? {}
+        : {
+            linkMultiplier: 1 + linkBonusRatio(link, buddyLinkCoefficient(id)),
+          }),
     };
   }
   return {
@@ -270,6 +296,7 @@ export function getBuddySkillView(
     stageProgress: progress,
     activeRemaining,
     unavailable,
+    link: buddyLinkStatus(world.buddies, ownerId, world.time),
     casting: !unavailable && entry.skillPending === true,
   };
 }
