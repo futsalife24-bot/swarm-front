@@ -5,7 +5,7 @@
   font:
     600 clamp(13px, 1.75vw, 16px)/1.42 system-ui,
     sans-serif;
-  color: #eef9fc;
+  color: var(--field-guide-text);
   pointer-events: none;
 }
 .menu-guide {
@@ -20,7 +20,7 @@
 .mg-shade {
   position: absolute;
   inset: 0;
-  background: #020910ba;
+  background: var(--field-guide-shade);
   pointer-events: auto;
   touch-action: none;
   clip-path: polygon(
@@ -44,8 +44,8 @@
   width: calc(var(--mg-r) - var(--mg-l));
   height: calc(var(--mg-b) - var(--mg-t));
   border-radius: 5px;
-  outline: 2px solid #ffd47c;
-  box-shadow: 0 0 13px #ffa73a8c;
+  outline: 2px solid var(--field-guide-target);
+  box-shadow: 0 0 13px var(--field-guide-glow);
 }
 .playtest:has(.menu-guide:not(.mg-paused):not([hidden])) #pt-loop-option {
   min-height: 44px;
@@ -63,10 +63,10 @@
   padding: 0 10px;
   min-width: 44px;
   min-height: 44px;
-  background: #142f3d;
-  border: 1px solid #52828a;
+  background: var(--field-guide-button);
+  border: 1px solid var(--field-guide-button-edge);
   border-radius: 4px;
-  color: #e5f7fc;
+  color: var(--field-guide-button-text);
   font:
     700 13px/1.1 system-ui,
     sans-serif;
@@ -77,19 +77,19 @@
 }
 .menu-guide button:active,
 .menu-guide button[aria-pressed="true"] {
-  background: #a4f9ea;
-  color: #042026;
+  background: var(--field-guide-active);
+  color: var(--field-guide-active-text);
 }
 .menu-guide button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid white;
 }
 .menu-guide .mg-skip {
   position: absolute;
   top: max(7px, env(safe-area-inset-top));
   right: max(9px, env(safe-area-inset-right));
-  background: #0d1b26f5;
-  border-color: #f5c273;
-  color: #ffdc95;
+  background: var(--field-guide-skip);
+  border-color: var(--field-guide-skip-edge);
+  color: var(--field-guide-option);
   min-width: 96px;
   z-index: 2;
 }
@@ -99,17 +99,21 @@
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  background: #0b2130f7;
-  border-color: #69f7e4;
+  background: var(--field-guide-resume);
+  border-color: var(--field-guide-resume-edge);
 }
 .menu-guide-finish,
 .mg-panel {
   box-sizing: border-box;
-  background: linear-gradient(105deg, #11303e 0, #081725 70%);
-  border: 1px solid #6aadae;
-  border-left: 3px solid #75ffe6;
+  background: linear-gradient(
+    105deg,
+    var(--field-guide-surface) 0,
+    var(--field-guide-deep) 70%
+  );
+  border: 1px solid var(--field-guide-edge);
+  border-left: 3px solid var(--field-guide-accent);
   border-radius: 6px;
-  box-shadow: 0 5px 22px #0008;
+  box-shadow: 0 5px 22px var(--field-shadow);
   padding: 10px 13px;
 }
 .mg-panel {
@@ -123,30 +127,30 @@
   width: 12px;
   height: 12px;
   transform: rotate(45deg);
-  background: #0a1b28;
+  background: var(--field-guide-arrow);
 }
 .mg-panel[data-arrow="right"]::after {
   top: 45%;
   right: -7px;
-  border-top: 1px solid #6aadae;
-  border-right: 1px solid #6aadae;
+  border-top: 1px solid var(--field-guide-edge);
+  border-right: 1px solid var(--field-guide-edge);
 }
 .mg-panel[data-arrow="left"]::after {
   top: 45%;
   left: -8px;
-  background: #75ffe6;
+  background: var(--field-guide-accent);
 }
 .mg-panel[data-arrow="top"]::after {
   top: -7px;
   left: 45%;
-  border-left: 1px solid #6aadae;
-  border-top: 1px solid #6aadae;
+  border-left: 1px solid var(--field-guide-edge);
+  border-top: 1px solid var(--field-guide-edge);
 }
 .mg-panel[data-arrow="bottom"]::after {
   bottom: -7px;
   left: 45%;
-  border-bottom: 1px solid #6aadae;
-  border-right: 1px solid #6aadae;
+  border-bottom: 1px solid var(--field-guide-edge);
+  border-right: 1px solid var(--field-guide-edge);
 }
 .mg-panel:is([data-arrow="left"], [data-arrow="right"])::after {
   top: var(--tip);
@@ -165,12 +169,12 @@
   letter-spacing: 0.045em;
 }
 .mg-panel strong {
-  color: #88ffe6;
+  color: var(--field-guide-speaker);
 }
 .mg-heading span {
-  color: #ffd484;
+  color: var(--field-guide-step);
   padding-left: 7px;
-  border-left: 1px solid #4b7180;
+  border-left: 1px solid var(--field-guide-separator);
 }
 .mg-panel p {
   margin: 5px 0 7px;
@@ -179,13 +183,13 @@
 .mg-panel small:not(:empty) {
   display: block;
   font-size: 12px;
-  color: #c2e0eb;
+  color: var(--field-guide-caption);
   margin-bottom: 6px;
 }
 .mg-panel .mg-alt {
   margin-left: auto;
-  color: #ffdc95;
-  border-color: #b19762;
+  color: var(--field-guide-option);
+  border-color: var(--field-guide-option-edge);
 }
 /* 加入先はどの1体でもよい。カード列の上に、操作を横並びで収める。 */
 .menu-guide[data-step="buddy-pick"] .mg-panel {
@@ -220,17 +224,17 @@ dialog.menu-guide-finish {
   pointer-events: auto;
   text-align: center;
   border-left-width: 1px;
-  border-top: 3px solid #75ffe6;
+  border-top: 3px solid var(--field-guide-accent);
 }
 .menu-guide-finish::backdrop {
-  background: #020910ba;
+  background: var(--field-guide-shade);
 }
 .menu-guide-finish div {
-  color: #87f9e7;
+  color: var(--field-guide-finish);
   letter-spacing: 0.07em;
 }
 .menu-guide-finish h2 {
-  color: #fff;
+  color: white;
   font:
     800 clamp(24px, 4vw, 32px)/1.3 system-ui,
     sans-serif;
@@ -246,9 +250,9 @@ dialog.menu-guide-finish {
   font:
     750 16px/1.35 system-ui,
     sans-serif;
-  background: #a4f9ea;
-  border: 1px solid #d2fff8;
-  color: #08222a;
+  background: var(--field-guide-active);
+  border: 1px solid var(--field-guide-finish-edge);
+  color: var(--field-guide-finish-text);
   border-radius: 5px;
   cursor: pointer;
 }
