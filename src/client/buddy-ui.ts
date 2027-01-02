@@ -364,6 +364,7 @@ export function mountBuddyMenu(
 
   function starterView() {
     const pick = item(starterPick);
+    const notes = new Set(state.catalog.map(chargeNote));
     return `<section class="bd-starter" aria-labelledby="bd-starter-title">
       <header class="bd-starter-head">
         <div><h2 id="bd-starter-title">最初のバディを<wbr>1体選ぶ</h2><p>進撃に1体同行し、自動で攻撃します。固有スキルはボタンで使えます。ほかの${state.catalog.length - 1}体は招集で仲間にできます。</p></div>
@@ -372,12 +373,15 @@ export function mountBuddyMenu(
           <button type="button" class="primary" data-bd="starter-confirm" ${pick && !busy && !state.locked ? "" : "disabled"} ${busy?.kind === "starter" ? 'aria-busy="true"' : ""}>${busy?.kind === "starter" ? "保存中…" : "このバディで始める"}</button>
         </div>
       </header>
+      <div class="bd-starter-options">
       <div class="bd-starter-grid" role="radiogroup" aria-label="初回のバディ">${state.catalog
         .map(
           (c) =>
             `<button type="button" class="bd-starter-card" role="radio" aria-checked="${starterPick === c.id}" data-bd="starter-pick" data-id="${esc(c.id)}" data-element="${esc(c.element)}">${portrait(c, "m")}<span class="bd-starter-name"><strong>${esc(c.name)}</strong>${elementChip(c)}</span><span class="bd-role">${esc(c.role)}</span><span class="bd-skill-line"><b>${esc(c.skillName)}</b>${esc(c.skillText)}</span><small class="bd-cooldown">${chargeNote(c)}</small></button>`,
         )
         .join("")}</div>
+      ${notes.size === 1 ? `<small class="bd-starter-charge">全${state.catalog.length}体共通　${chargeNote(state.catalog[0])}</small>` : ""}
+      </div>
       ${failureBox()}${lockedNote()}
     </section>`;
   }
