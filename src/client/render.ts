@@ -65,7 +65,7 @@ import {
   zoomOf,
   type Block,
 } from "../shared/defs";
-import { fieldDefeatShot, occludesDefeatShot } from "./field-defeat-shot";
+import { fieldDefeatShot, occludesDefeatShot, unitOccludesDefeatShot } from "./field-defeat-shot";
 import { NORMAL_FOV, SCOPE_FOV, scopeFov } from "../shared/aim";
 import { lodDistanceScale } from "./enemy-lod";
 import { aimCamera, cameraShot } from "../shared/game";
@@ -1333,6 +1333,8 @@ export class Renderer {
     this.defenseVisual.update(w, dt);
     this.calyxEffects.update(w);
     this.bastion.begin(w, activeMap.blocks, animate ? dt : 0);
+    // 所有するGLBだけはインスタンス数とは別に描画するため、対象フレームの間だけ隠す。
+    const fieldBlockers = defeatShot ? new Set<T.Object3D>() : undefined;
     const active = new Set(w?.players.map((p) => p.id));
     for (const [key, m] of this.players)
       if (!active.has(key)) {
@@ -1511,7 +1513,12 @@ export class Renderer {
         bodyCount = 0;
       // 近接で倒れたとき、兵士とカメラの間だけを描画から除く。World/当たり判定に書かない。
       const visibleEnemies = w.tutorialStage ? [] : defeatShot
-        ? w.enemies.filter(e => !occludesDefeatShot(defeatShot, e, 1.25 + 1.9 * enemySize(e)))
+        ? w.enemies.filter(e => {
+            if (!unitOccludesDefeatShot(defeatShot, e, 1.25 + 1.9 * enemySize(e))) return true;
+            const root = e.segments && this.foundryWorms.get(e.id)?.view?.root;
+            if (root?.visible) fieldBlockers?.add(root);
+            return false;
+          })
         : w.enemies;
       this.gait.beginFrame();
       for (const [kind, mesh] of this.enemies) {
@@ -2354,14 +2361,14 @@ export class Renderer {
     if (draw && visualTimeScale > 0) {
       const began = this.buddyReview ? performance.now() : 0;
       // 大きな相棒も手前を覆う場合だけこの1枚の描画から外し、直後に元へ戻す。
-      const blockers: T.Object3D[] = [];
-      if (defeatShot && this.buddies) for (const { root } of this.buddies.entries.values()) {
-        if (root.visible && occludesDefeatShot(defeatShot, root.position, 3.4)) {
-          root.visible = false; blockers.push(root);
+      if (defeatShot && fieldBlockers) {
+        if (this.buddies) for (const { root } of this.buddies.entries.values()) {
+          if (root.visible && occludesDefeatShot(defeatShot, root.position, 3.4)) fieldBlockers.add(root);
         }
-      }
-      try { this.renderer.render(this.scene, this.camera); }
-      finally { for (const root of blockers) root.visible = true; }
+        for (const root of fieldBlockers) root.visible = false;
+        try { this.renderer.render(this.scene, this.camera); }
+        finally { for (const root of fieldBlockers) root.visible = true; }
+      } else this.renderer.render(this.scene, this.camera);
       this.buddyReview?.afterRender(performance.now() - began);
     }
     this.drawCalls = this.renderer.info.render.calls;

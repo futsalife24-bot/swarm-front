@@ -21,3 +21,9 @@ export function occludesDefeatShot(s: ReturnType<typeof fieldDefeatShot>, p: P, 
   return Math.abs((p.y ?? 0)+0.75*radius-lineY)<radius+2
     && Math.hypot(p.x-s.target.x-t*x,p.z-s.target.z-t*z)<radius;
 }
+/** 分節個体の頭が遠くても、生きている胴体だけが視線を横切ることがある。 */
+export function unitOccludesDefeatShot(s: ReturnType<typeof fieldDefeatShot>,
+  unit: P & {segments?: readonly (P & {partHp?: number})[]}, radius: number) {
+  return occludesDefeatShot(s,unit,radius) ||
+    (unit.segments?.some(part => part.partHp !== 0 && occludesDefeatShot(s,part,radius)) ?? false);
+}
