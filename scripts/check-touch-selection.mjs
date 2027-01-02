@@ -4,6 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
+// --battle-surfaces runs the current shell/state CSS contract, without touching a live site.
+if (process.argv[2] === '--battle-surfaces') {
+  const { checkBattleSurfaces } = await import('./check-battle-touch-surfaces.mjs');
+  await checkBattleSurfaces();
+} else {
 const remote = process.argv[2];
 const server = remote ? null : await preview({ preview: { host: '127.0.0.1', port: 4192, strictPort: true } });
 const base = remote || 'http://127.0.0.1:4192';
@@ -62,4 +67,5 @@ try {
 } finally {
   await browser.close();
   if (server) await new Promise(resolve => server.httpServer.close(resolve));
+}
 }

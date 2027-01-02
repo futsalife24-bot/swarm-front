@@ -61,6 +61,14 @@ button *,
   user-select: text;
   -webkit-touch-callout: default;
 }
+/* 戦闘・戦場での回収に重なる表示専用レイヤー。#ui、ダイアログ、編集欄、
+   部屋コードは対象外。操作、読み上げ属性、OSの編集ジェスチャには触れない。 */
+body:is([data-screen="battle"], [data-screen="stage-clear"])
+  > :where(#radar-hinge, #scope-overlay, #rebuild-notice, .operation-cue) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .primary {
   background: var(--mint);
   border-color: var(--mint);
