@@ -8,6 +8,8 @@ import { createFrontExit } from "./front-exit";
 import "./boot-screen";
 import { installExitConfirmation } from "./exit-confirmation";
 installExitConfirmation();
+import { installScreenUpdateNotice } from "./screen-update";
+installScreenUpdateNotice();
 import {
   downloadNetworkDiagnostics,
   diagnosticBuild,
@@ -54,6 +56,7 @@ import { setResultWeaponLock } from "./result-weapon-lock";
 import { bindResultWeaponActions } from "./result-weapon-actions";
 import { frontResultRewards } from "./front-result-rewards";
 import {
+  bindTreasureScrollHints,
   frontLevelUpActive,
   frontLevelUpMarkup,
   frontTreasureMarkup,
@@ -312,6 +315,8 @@ function setView() {
 const { leave, leaveToHome, leaveForMenu } = createFrontExit(clearRun, home);
 function clearRun() {
   resetSortieHudSettle();
+  releaseTreasureHints?.();
+  releaseTreasureHints = undefined;
   releaseResultWeaponActions();
   loadSerial++;
   pendingSortieRun = "";
@@ -1315,6 +1320,7 @@ function pause() {
 let triageRun = "",
   triageState = new TriageState();
 let releaseResultWeaponActions = () => {};
+let releaseTreasureHints: (() => void) | undefined;
 function paintOverlay() {
   if (screen !== "battle" || !ready || !info || !world) return;
   if (settings.opened) return;
@@ -1347,6 +1353,8 @@ function paintOverlay() {
       rewardText,
     ].join(":");
   if (key === overlayKey) return;
+  releaseTreasureHints?.();
+  releaseTreasureHints = undefined;
   releaseResultWeaponActions();
   overlayKey = key;
   const ui = $("ui");
@@ -1412,6 +1420,7 @@ function paintOverlay() {
       import.meta.env.BASE_URL,
       treasureRevealed,
     );
+    releaseTreasureHints = bindTreasureScrollHints(ui);
     if (info.treasureBranch === "pending" && info.treasure) {
       const treasureId = info.treasure.id;
       const runId = world.run;

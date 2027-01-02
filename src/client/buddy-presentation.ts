@@ -192,7 +192,8 @@ export function getBuddyUiState(save: ProgressSave): BuddyUiState {
   return {
     catalog: BUDDY_IDS.map(catalogItem),
     owned,
-    selected: progress.selected,
+    // この版で戦えない子は一覧に無いので、同行なしとして見せる（保存は変えない）。
+    selected: isBuddyId(progress.selected) ? progress.selected : null,
     starterChosen: progress.starterChosen,
     tickets: progress.tickets,
     fragments: progress.fragments,

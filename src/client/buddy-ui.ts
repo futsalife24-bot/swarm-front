@@ -365,7 +365,13 @@ export function mountBuddyMenu(
   function starterView() {
     const pick = item(starterPick);
     return `<section class="bd-starter" aria-labelledby="bd-starter-title">
-      <header class="bd-starter-head"><div><h2 id="bd-starter-title">最初のバディを1体選ぶ</h2><p>進撃に1体同行し、自動で攻撃します。固有スキルはボタンで使えます。ほかの${state.catalog.length - 1}体は招集で仲間にできます。</p></div><div class="bd-starter-confirm"><p aria-live="polite">${pick ? `<strong>${esc(pick.name)}</strong>で始めます。あとから変更はできません。` : "1体を選んでください。"}</p><button type="button" class="primary" data-bd="starter-confirm" ${pick && !busy && !state.locked ? "" : "disabled"} ${busy?.kind === "starter" ? 'aria-busy="true"' : ""}>${busy?.kind === "starter" ? "保存中…" : "このバディで始める"}</button></div></header>
+      <header class="bd-starter-head">
+        <div><h2 id="bd-starter-title">最初のバディを<wbr>1体選ぶ</h2><p>進撃に1体同行し、自動で攻撃します。固有スキルはボタンで使えます。ほかの${state.catalog.length - 1}体は招集で仲間にできます。</p></div>
+        <div class="bd-starter-confirm">
+          <p aria-live="polite"><strong>${pick ? `${esc(pick.name)}を選択中` : `加入候補${state.catalog.length}体からタップで選択`}</strong><br>最初の1体は確定後に選び直せません。<br>同行はあとで変更できます。</p>
+          <button type="button" class="primary" data-bd="starter-confirm" ${pick && !busy && !state.locked ? "" : "disabled"} ${busy?.kind === "starter" ? 'aria-busy="true"' : ""}>${busy?.kind === "starter" ? "保存中…" : "このバディで始める"}</button>
+        </div>
+      </header>
       <div class="bd-starter-grid" role="radiogroup" aria-label="初回のバディ">${state.catalog
         .map(
           (c) =>

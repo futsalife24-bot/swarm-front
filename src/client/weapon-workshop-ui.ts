@@ -34,11 +34,15 @@ const esc = (s: string) =>
         c
       ]!,
   );
+/** 強化結果の数字が動き終わる（0.6秒）まで、次の強化を受け付けない。 */
+export const LEVEL_REPEAT_MS = 700;
 export function openWeaponWorkshop(
   root: HTMLElement,
   storage: StorageAccess,
   back: () => void,
   initialId?: string,
+  /** レベル強化の保存に成功した後だけ呼ぶ。開いただけ・保存失敗では呼ばない。 */
+  onLevelUp?: () => void,
 ) {
   let save =
     loadProgress("normal", storage) ?? initializeProgress("normal", storage);
@@ -46,6 +50,8 @@ export function openWeaponWorkshop(
   let target: Kind = "smg",
     key: WeaponMod = "damage";
   let goal: number | undefined;
+  /** 強化の保存直後は、同じ位置に次の強化ボタンが出る。連打で続けて消費させない。 */
+  let nextLevelAt = 0;
   let busy = false,
     notice = "武装片を使い、武器個体の基礎性能を恒久的に変更します。";
   function draw() {
@@ -204,12 +210,14 @@ export function openWeaponWorkshop(
         };
       });
     $("#workshop-level").onclick = () => {
-      if (busy || !canRaise) return;
+      if (busy || !canRaise || Date.now() < nextLevelAt) return;
       busy = true;
       try {
         const candidate = levelUpWeapon(save, w.id, plan.target);
         persistProgress(candidate, storage);
         save = candidate;
+        nextLevelAt = Date.now() + LEVEL_REPEAT_MS;
+        onLevelUp?.();
         goal = undefined;
         notice = `レベル強化を保存しました。Lv${plan.target} · 威力 ${damageAt(plan.target)}`;
         draw();

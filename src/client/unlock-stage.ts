@@ -65,7 +65,7 @@ export interface UnlockState {
 
 type FlagInput = UnlockFlags | readonly string[] | null | undefined;
 
-const STAGE_REQUIREMENTS: Record<UnlockEntry, number> = {
+export const STAGE_REQUIREMENTS: Record<UnlockEntry, number> = {
   solo: 0,
   coop: 0,
   base: 1,

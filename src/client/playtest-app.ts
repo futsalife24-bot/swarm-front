@@ -2,7 +2,7 @@ import { navigateGameMenu, retryGameDocument } from "./exit-confirmation";
 import {
   destinationLabel,
   installMenuNavigation,
-  readMenuDestination,
+  campaignEntry,
   type MenuDestination,
 } from "./menu-navigation";
 import { nextStageDropChange } from "../shared/drop-progression";
@@ -12,7 +12,8 @@ import {
   createBuddyBattleState,
   equipBattleBuddy,
 } from "../shared/buddy-combat";
-import { BUDDY_IDS, buddyLevel } from "../shared/buddy-progression";
+import { buddyWeaponLink } from "../shared/buddy-link";
+import { BUDDY_IDS, battleBuddy } from "../shared/buddy-progression";
 import { getAdvanceBuddyView } from "./buddy-presentation";
 import {
   advancePauseMarkup,
@@ -100,6 +101,7 @@ import {
 } from "./first-launch-download";
 import { TutorialStage } from "./tutorial-stage";
 import { TutorialVoice } from "./tutorial-voice";
+import { MenuGuide } from "./menu-guide";
 import {
   ensureTutorialFlags,
   hasClearedNormalStage,
@@ -160,6 +162,38 @@ import { openBestiary } from "./bestiary";
 import { highestClearedStage, nextCampaignStage } from "./front-campaign";
 import { readFrontProgress } from "./front-progress";
 import { firstVictoryRoute, nextFtueStep } from "./ftue";
+import { grantDefeat } from "./defeat-result";
+import {
+  bootStageId,
+  fallbackOperation,
+  knownOperation,
+  nextOpenStageId,
+  resultOperation,
+} from "./next-operation";
+import { recordMenuHistory } from "./menu-history";
+import {
+  confirmUnlockNotice,
+  oweRecoveredUnlocks,
+  oweUnlockNotice,
+  pendingUnlockNotice,
+  UNLOCK_NOTICES,
+} from "./unlock-notice";
+import { resultCloudNote } from "./result-cloud-note";
+import { buddyName } from "./buddy-names";
+import {
+  finishLoopGuide,
+  loopGuideActive,
+  loopOption,
+  loopStep,
+  loopUpgrade,
+  markLoopAct,
+  markLoopVisit,
+  readLoopActs,
+  readLoopVisits,
+  startLoopGuide,
+  toggleLoopGuide,
+  type LoopAct,
+} from "./loop-guide";
 import { hasFirstSupplyTen } from "../shared/supply-contract";
 import { currentCampaignUnlock } from "./unlock-wiring";
 import {
@@ -167,7 +201,6 @@ import {
   campaignMenuUnlocked,
   type BaseCardEntry,
 } from "./unlock-wiring";
-import { createSupplyService } from "./supply-service";
 import { loadSupplyReveal } from "./supply-presentation";
 import { ENEMY_REPORT_NAMES, enemyReportId } from "../shared/enemy-identity";
 import { developerProgress } from "./developer-mode";
@@ -180,7 +213,7 @@ import {
   checkDeveloperSession,
   returnToNormal,
 } from "./developer-access";
-import { STAGES, stageFor, mapFor, troopCount } from "../shared/stages";
+import { STAGES, stageFor, mapFor } from "../shared/stages";
 import {
   WEAPONS,
   FAMILY_NAMES,
@@ -266,7 +299,17 @@ import {
   type ProgressSave,
   type SaveMode,
 } from "./progression-save";
-import { recoverUnsavedResult } from "./save-recovery";
+import {
+  forgetPendingResult,
+  heldResults,
+  pendingJournal,
+  settleJournal,
+  settlePendingResult,
+  stashPendingResult,
+  type PendingOutcome,
+  type PendingResult,
+} from "./pending-result";
+import { ensureSaveEpoch } from "./save-epoch";
 import {
   readBattleCheckpoint,
   writeBattleCheckpoint,
@@ -338,14 +381,15 @@ async function launch(resume?: BattleCheckpoint, daily?: { day: string }) {
     p.equipped.map((id) => save.inventory.find((w) => w.id === id)!),
   );
   actor.hp = maxHp(world);
-  const selectedBuddy = save.buddies?.selected;
-  if (!daily && selectedBuddy && save.buddies?.owned[selectedBuddy]) {
+  const selectedBuddy = battleBuddy(save.buddies);
+  if (!daily && selectedBuddy) {
     world.buddies = createBuddyBattleState(world);
     equipBattleBuddy(
       world.buddies,
       actor,
-      selectedBuddy,
-      buddyLevel(save.buddies.owned[selectedBuddy]!),
+      selectedBuddy.id,
+      selectedBuddy.level,
+      { link: buddyWeaponLink(actor.weapons) },
     );
   }
   if (daily) initDailyDefense(world, daily.day);
@@ -822,7 +866,9 @@ function pause() {
       "リタイア",
       screen === "collection"
         ? "<p>未回収の戦利品を自動回収して結果へ進みます。</p>"
-        : "<p>敗北として進捗コインを受け取ります。未確定武器は失います。</p>",
+        : world?.defense
+          ? "<p>防衛作戦を終了します。今日の再挑戦はできません。保証武器と回収済みの戦利品は残ります。</p>"
+          : "<p>敗北になります。コイン・武装片は入りません。未確定武器は失います。</p>",
       () => {
         d.close();
         screen === "collection" ? endCollection() : defeat();
@@ -838,8 +884,16 @@ function pause() {
 }
 function defeatChoice() {
   if (screen === "down") return;
-  discardCheckpoint();
   setScreen("down");
+  // 倒れた時点で敗北を1回だけ保存し、画面を閉じても再開・再受領できないようにする。
+  if (!SHOW_AD_UI && world?.solo && !world.defense) {
+    settleDefeat(downScreen);
+    return;
+  }
+  discardCheckpoint();
+  downScreen();
+}
+function downScreen() {
   header(
     "ダウン",
     !SHOW_AD_UI && world?.solo && !world.defense
@@ -853,7 +907,10 @@ function defeatChoice() {
       : `<div class="pt-intro">${SHOW_AD_UI ? `<p>復活成功時はHP50%・2秒無敵。戦況・残弾・救急箱は維持されます。ミッション③は復活後も未達成です。</p><button id="pt-revive" ${mode === "test" && !world!.solo!.revived ? "" : "disabled"}>${mode === "test" ? "テスト広告で復活" : "広告は準備中"}</button>` : ""}<button id="pt-defeat">敗北を確定</button><p id="pt-ad-note"></p></div>`,
     false,
   );
-  bind("pt-defeat", defeat);
+  bind(
+    "pt-defeat",
+    world && save.receipts.includes(world.run) ? result : defeat,
+  );
   bind("pt-revive", () => void requestAd("revive"));
 }
 async function requestAd(benefit: "revive" | "reward") {
@@ -905,46 +962,21 @@ function defeat() {
     finishDaily(true);
     return;
   }
-  discardCheckpoint();
-  recordRaisingResult(world, {
+  settleDefeat(result);
+}
+/** 敗北・リタイアを確定する。コイン・武装片は渡さず、同じ出撃は1回だけ記録する。 */
+function settleDefeat(after: () => void) {
+  const w = world!;
+  recordRaisingResult(w, {
     mode: "campaign",
-    outcome: world.players[0].hp > 0 ? "retire" : "defeat",
-    stage: world.solo!.stage,
-    difficulty: world.solo!.difficulty,
+    outcome: w.players[0].hp > 0 ? "retire" : "defeat",
+    stage: w.solo!.stage,
+    difficulty: w.solo!.difficulty,
     test: mode === "test",
   });
-  finish(world, false, "リタイア／敗北確定");
-  const s = world.solo!,
-    planned = stageFor(world).waves.reduce(
-      (n, w) => n + troopCount(w) + w.bosses.length,
-      0,
-    ),
-    kills = Math.min(planned, s.plannedKills),
-    n = grantResult(
-      save,
-      {
-        run: world.run,
-        buddyId: world.buddies?.entries.solo?.buddyId ?? null,
-        stage: s.stage,
-        difficulty: s.difficulty,
-        win: false,
-        time: world.time,
-        kills,
-        missions: [false, false, false],
-        weapons: [],
-        collected: 0,
-      },
-      () => random(world!),
-    );
-  if (n !== save) {
-    const coins = Math.floor(
-      ((victoryCoins(s.stage, s.difficulty) * kills) / Math.max(1, planned)) *
-        0.5,
-    );
-    n.coins += coins;
-    n.result!.coins = coins;
-  }
-  commit(n, result);
+  finish(w, false, "リタイア／敗北確定");
+  // 中断保存は、敗北の保存が済んだ後に commit が消す。
+  commit(grantDefeat(save, w), after);
 }
 function victory() {
   if (!world || screen !== "battle") return;
@@ -988,6 +1020,15 @@ function victory() {
   );
   n.serial = Math.max(n.serial, ...items.map((w) => w.acquired + 1));
   if (s.stage === 3 && s.branchReached) n.branch = true;
+  const before = battleBuddy(save.buddies),
+    grown = battleBuddy(n.buddies);
+  buddyGrowthNote =
+    before && grown && before.id === grown.id && grown.level > before.level
+      ? {
+          run: w.run,
+          text: `${buddyName(grown.id)} Lv${before.level}→${grown.level}`,
+        }
+      : undefined;
   commit(n, () => {
     setScreen("collection");
     ui.classList.add("pt-clear");
@@ -1089,22 +1130,25 @@ function finishDaily(interrupted = false) {
     },
   );
 }
+/** 勝利後に残った自分のドロップを、その戦果へ加える。回収済みの戦果はそのまま返す。 */
+function withRemainingDrops(owner: ProgressSave) {
+  const r = owner.result;
+  if (!r?.win || r.collectionDone || !world?.solo || world.run !== r.run)
+    return owner;
+  collectRemainingSolo(world);
+  const known = new Set(r.weapons.map((w) => w.id));
+  const items = (world.pending.solo as NewWeapon[]).filter(
+    (w) => !known.has(w.id),
+  );
+  const powder = Math.max(
+    0,
+    (world.solo.powderCollected ?? 0) - (r.powderCollected ?? 0),
+  );
+  return items.length || powder ? appendCollected(owner, items, powder) : owner;
+}
 function endCollection() {
   if (!save.result) return;
-  let collected = save;
-  if (world?.solo) {
-    collectRemainingSolo(world);
-    const known = new Set(save.result.weapons.map((w) => w.id));
-    const items = (world.pending.solo as NewWeapon[]).filter(
-      (w) => !known.has(w.id),
-    );
-    const powder = Math.max(
-      0,
-      (world.solo.powderCollected ?? 0) - (save.result.powderCollected ?? 0),
-    );
-    if (items.length || powder)
-      collected = appendCollected(save, items, powder);
-  }
+  const collected = withRemainingDrops(save);
   commit(
     prepareChoice(collected, () => (world ? random(world) : Math.random())),
     choice,
@@ -1128,20 +1172,17 @@ function choice() {
   bind("pt-normal-reward", () => commit(chooseReward(save, false), result));
   bind("pt-ad-reward", () => void requestAd("reward"));
 }
-function announceUnlockStage(stage: number, first: boolean) {
-  if (developerMode || mode !== "normal" || !first) return;
-  if (stage !== 2 && stage !== 3) return;
-  if (stage === 2 && hasSeen("ftue:unlock:3")) return;
-  const flag = stage === 2 ? "ftue:unlock:2" : "ftue:unlock:3";
-  if (hasSeen(flag)) return;
-  markSeen(flag);
+function announceUnlockStage() {
+  if (developerMode) return;
+  const stage = oweUnlockNotice(save);
+  if (!stage) return;
+  markSeen(`ftue:unlock:${stage}`);
   const status = ui.querySelector<HTMLElement>(".pt-status");
+  // 別の知らせが出ている時は譲る。予約は残るため、次の出撃準備で見せる。
   if (notice || !status || status.textContent?.trim()) return;
-  const text =
-    stage === 2
-      ? "育成・週間ミッションが開きました"
-      : "アクセサリ・工房・日替わり防衛・生存カードが開きました";
+  const text = UNLOCK_NOTICES[stage];
   status.textContent = text;
+  confirmUnlockNotice(status, stage);
   const clear = () => {
     if (status.textContent === text) status.textContent = "";
   };
@@ -1198,7 +1239,7 @@ function result() {
   world = null;
   header(
     r.win ? "戦果" : "敗北",
-    `<div class="pt-result"><aside><div class="pt-summary"><span>${Math.floor(r.time)}秒</span><span>${r.kills}撃破</span>${resourceFrame("coins", r.coins * (r.choice === "ad" ? 2 : 1) + r.firstCoins, "gain")}${resourceFrame("powder", r.powder ?? 0, "gain")}</div><p>${stageLabel(r.stage)} ${r.difficulty === "normal" ? "通常" : "中難易度"}</p><p>${r.missions.map((v, i) => `${i + 1}${v ? "✓" : "○"}`).join("　")}</p>${r.first ? `<p>初達成 ${r.stage === 21 ? `${resourceFrame("coins", 500, "gain")}＋武器3個` : `${resourceFrame("points", 3, "gain")}${r.stage <= 4 && r.difficulty === "normal" ? resourceFrame("materials", 1, "gain") : ""}`}</p>` : ""}<button id="pt-result-retry" class="primary">装備変更・再出撃</button></aside><section><div data-result-triage></div></section></div>`,
+    `<div class="pt-result"><aside><div class="pt-summary"><span>${Math.floor(r.time)}秒</span><span>${r.kills}撃破</span>${resourceFrame("coins", r.coins * (r.choice === "ad" ? 2 : 1) + r.firstCoins, "gain")}${resourceFrame("powder", r.powder ?? 0, "gain")}</div><p>${knownOperation(r) ? `${stageLabel(r.stage)} ${r.difficulty === "normal" ? "通常" : "中難易度"}` : "作戦の記録を確認できません"}</p><p>${r.missions.map((v, i) => `${i + 1}${v ? "✓" : "○"}`).join("　")}</p>${r.first ? `<p>初達成 ${r.stage === 21 ? `${resourceFrame("coins", 500, "gain")}＋武器3個` : `${resourceFrame("points", 3, "gain")}${r.stage <= 4 && r.difficulty === "normal" ? resourceFrame("materials", 1, "gain") : ""}`}</p>` : ""}<button id="pt-result-retry" class="primary">装備変更・再出撃</button></aside><section><div data-result-triage></div></section></div>`,
     false,
   );
   const triage = new TriageState();
@@ -1209,74 +1250,113 @@ function result() {
     const fixed = estimate
       ? estimate.first + estimate.stars + estimate.front
       : 0;
-    const change = r.first ? nextStageDropChange(r.stage, r.difficulty) : null;
+    const change = r.first && knownOperation(r) ? nextStageDropChange(r.stage, r.difficulty) : null;
     ui.querySelector(".pt-summary")!.insertAdjacentHTML(
       "beforeend",
       `<span class="pt-ticket-estimate">補給券 最大+${fixed + SUPPLY_GRANTS.weeklyClear + SUPPLY_GRANTS.dailyFirstClear}枚（見込み）</span>`,
     );
     ui.querySelector(".pt-result > section")!.insertAdjacentHTML(
       "afterbegin",
-      `<p class="pt-reward-notes">${estimate ? `初回 ${estimate.first}／星 ${estimate.stars}／最高到達 ${estimate.front}／` : ""}週${SUPPLY_GRANTS.weeklyClearCap}回までのクリア +${SUPPLY_GRANTS.weeklyClear}／当日の初クリア +${SUPPLY_GRANTS.dailyFirstClear}（当日未受領時）<br>${transferCode() ? "クラウド同期後に補給へ反映" : "クラウド保存を作ると受け取れます"}${change ? `<br>${esc(change)}` : ""}</p>${survivalBreakthroughRewardMarkup(save, r)}`,
+      `<p class="pt-reward-notes">${estimate ? `初回 ${estimate.first}／星 ${estimate.stars}／最高到達 ${estimate.front}／` : ""}週${SUPPLY_GRANTS.weeklyClearCap}回までのクリア +${SUPPLY_GRANTS.weeklyClear}／当日の初クリア +${SUPPLY_GRANTS.dailyFirstClear}（当日未受領時）<br>${resultCloudNote(transferCode)}${change ? `<br>${esc(change)}` : ""}</p>${survivalBreakthroughRewardMarkup(save, r)}`,
     );
   }
-  bind("pt-result-retry", gear);
-  if (
-    r.win &&
-    !developerMode &&
-    mode === "normal" &&
-    r.first &&
-    r.stage === 1
-  ) {
-    void createSupplyService()
-      .status()
-      .then((snapshot) => {
-        const route = firstVictoryRoute({
-          normalMode: mode === "normal",
-          developerMode,
-          firstVictory: r.first,
-          stage: r.stage,
-          firstBuddyChosen: save.buddies?.starterChosen === true,
-          firstSupplyDone: hasFirstSupplyTen(save.receipts),
-          ticketsAvailable: snapshot.tickets,
-        });
-        if (
-          route === "none" ||
-          screen !== "result" ||
-          save.result?.run !== r.run
-        )
-          return;
-        ftueRouteToSupply = save.buddies?.starterChosen === true;
-        const primary = $("pt-result-retry");
-        primary.textContent =
-          route === "buddy" ? "最初のバディを選ぶ" : "初回補給を受け取る";
-        primary.onclick = () => {
-          if (route === "buddy") {
-            ftueRouteToSupply = true;
-            buddy();
-          } else {
-            supplyFirstTime = true;
-            supply();
-          }
-        };
-        primary.insertAdjacentHTML(
-          "afterend",
-          '<button id="pt-result-ftue-original">装備変更・再出撃</button>',
-        );
-        bind("pt-result-ftue-original", gear);
-      })
-      .catch(() => {
-        /* Connection/cloud-save failures leave the existing main button in place. */
+  if (buddyGrowthNote?.run === r.run)
+    ui.querySelector(".pt-summary")!.insertAdjacentHTML(
+      "beforeend",
+      `<span>${esc(buddyGrowthNote.text)}</span>`,
+    );
+  // 再起動で起動時の「次の面」が選ばれていても、この戦果と同じ面・難易度へ戻す。
+  const retry = () => {
+    const operation = resultOperation(r, save);
+    if (!operation)
+      gearNotice = "前回の作戦を確認できません。出撃先を選び直してください";
+    ({ stage, difficulty } = operation ?? fallbackOperation(save));
+    gear();
+  };
+  bind("pt-result-retry", retry);
+  // 次の行動は保存データだけで決める。補給券・クラウド保存・通信の結果を待たない。
+  const nextStage = nextOpenStageId(save);
+  const guideStep = loopGuideActive()
+    ? loopStep(save, readLoopActs(save))
+    : null;
+  const route = firstVictoryRoute({
+    normalMode: mode === "normal",
+    developerMode,
+    firstVictory: r.win && r.first && r.difficulty === "normal",
+    stage: r.stage,
+    firstBuddyChosen: save.buddies?.starterChosen === true,
+    hasNextStage: nextStage !== null,
+    // 武装片が足りない時は工房へ送らず、次の作戦を主ボタンにする。
+    workshopNext: guideStep?.kind === "workshop" && !guideStep.upgrade.short,
+  });
+  if (route !== "none") {
+    const primary = $("pt-result-retry");
+    primary.textContent =
+      route === "buddy"
+        ? "最初のバディを選ぶ"
+        : route === "workshop"
+          ? "工房で武器を強化"
+          : `次の作戦へ｜${stageLabel(nextStage!)}`;
+    bind(
+      "pt-result-retry",
+      route === "buddy"
+        ? chooseFirstBuddy
+        : route === "workshop"
+          ? openBaseWorkshop
+          : goToNextOperation,
+    );
+    // 同じ面をもう一度遊ぶ道は常に残す。これを選んでも「あとで」とは記録しない。
+    primary.insertAdjacentHTML(
+      "afterend",
+      '<button id="pt-result-ftue-original">装備変更・再出撃</button>',
+    );
+    bind("pt-result-ftue-original", retry);
+    if (route === "workshop" && nextStage !== null) {
+      // 工房を後回しにすると本人が選んだ時だけ記録する。
+      primary.insertAdjacentHTML(
+        "afterend",
+        `<button id="pt-result-loop-later">あとで｜次の作戦 ${stageLabel(nextStage)}</button>`,
+      );
+      bind("pt-result-loop-later", () => {
+        markLoopAct("workshop-later", save);
+        goToNextOperation();
       });
+    }
   }
   // 敗北は作戦キュー adv-failed の声が先に鳴るため、勝利の時だけ案内する。
-  if (r.win && hasSeen(`ftue:tutorial-run:${r.run}`)) {
+  const guidedResult = route !== "none" && menuGuided();
+  if (guidedResult) {
+    const primary = $("pt-result-retry");
+    const later = document.getElementById("pt-result-loop-later");
+    const explain = (postpone: boolean) => {
+      const target = postpone ? later : primary;
+      const first = r.stage === 1 && route === "buddy";
+      menuGuide.show({
+        id: "result-" + (postpone ? "later" : route),
+        title: `ST${r.stage} クリア`,
+        target,
+        text: first
+          ? "基地と補給が開きました。「最初のバディを選ぶ」に進みましょう。"
+          : `「${target?.textContent}」をタップ。${r.stage === 2 ? "育成は任意です。" : r.stage === 3 ? "工房はあとでも大丈夫です。" : ""}`,
+        line: first ? "cleared" : undefined,
+        alternative: later
+          ? {
+              label: postpone ? "工房を見る" : "あとで進む",
+              show: () => explain(!postpone),
+            }
+          : undefined,
+      });
+    };
+    explain(false);
+    if (menuGuide.active) completeFirstGuide("result");
+  } else if (r.win && hasSeen(`ftue:tutorial-run:${r.run}`)) {
     if (!hasSeen("ftue:tutorial-result")) {
       markSeen("ftue:tutorial-result");
       tutorialVoice.replace("tut2-first-clear", "tut-enemy-info");
     }
   } else if (r.win) sound.announce("result-win", `${r.run}:result`);
-  if (r.win) guide("result");
-  if (r.win) announceUnlockStage(r.stage, r.first);
+  if (r.win && !guidedResult) guide("result");
+  announceUnlockStage();
 }
 function report() {
   modalCount++;
@@ -1499,6 +1579,18 @@ function settingsUI(resume?: VoiceSettingsReturn) {
       editControlLayout(returnTo);
     },
   });
+  const held = developerMode ? [] : heldResults(localStorage);
+  if (held.length) {
+    const button = document.createElement("button");
+    button.id = "pt-held-export";
+    button.textContent = `保管中の戦果（${held.length}件）を書き出す`;
+    button.onclick = () =>
+      download(
+        new Blob([JSON.stringify(held)], { type: "application/json" }),
+        "swarm-front-held-results.json",
+      );
+    d.querySelector("#pt-save-export")?.after(button);
+  }
   const developerEntry = d.querySelector<HTMLButtonElement>(
     "#pt-developer-entry",
   );
@@ -1925,6 +2017,16 @@ const ui = $("ui"),
   sound = new Sound(undefined, voiceStorage),
   minimap = new Minimap();
 const tutorialVoice = new TutorialVoice(sound);
+const menuGuide = new MenuGuide(sound, tutorialVoice);
+function menuGuided() {
+  return (
+    mode === "normal" &&
+    !developerMode &&
+    !sampleMenus &&
+    menuGuide.available &&
+    loopGuideActive()
+  );
+}
 let firstTitleOpening = false;
 let tutorialStage: TutorialStage | undefined;
 let firstBattleVoice:
@@ -1934,7 +2036,9 @@ const buddySkill = attachBuddySkill(controls, sound, () =>
 );
 let activeBuddyMenu: ReturnType<typeof mountGameBuddyMenu> | undefined;
 let activeSupplyMenu: ReturnType<typeof mountSupplyMenu> | undefined;
-let ftueRouteToSupply = false;
+/** 最初のバディを選んだ後、次の作戦の出撃準備へ進むか。バディ画面を離れたら解除する。 */
+let ftueRouteToNext = false;
+let buddyGrowthNote: { run: string; text: string } | undefined;
 document.body.classList.add("playtest");
 void document.fonts.load('700 32px "Rajdhani"').catch(() => {});
 let mode: SaveMode = "normal",
@@ -2111,15 +2215,49 @@ function confirmAction(
   };
   return d;
 }
-const PENDING_RESULT_KEY = "swarm-front-pending-result-v3";
-function forgetPendingResult() {
-  try {
-    sessionStorage.removeItem(PENDING_RESULT_KEY);
-  } catch {
-    /* Replay is idempotent. */
-  }
+/** 読み込んだ保存が属する履歴の印。未保存の戦果を、別の進行へ合流させないために控えへ添える。 */
+let saveEpoch: string | null = null;
+function captureSaveEpoch(loaded: ProgressSave | null) {
+  if (developerMode || mode !== "normal" || !loaded) return null;
+  const epoch = ensureSaveEpoch(localStorage, newSaveKey("normal"));
+  // 読んだ後に置き換わった保存の印を、読んだ保存のものとして覚えない。
+  return loadProgress("normal")?.revision === loaded.revision ? epoch : null;
+}
+const exportUnsaved = (journal: string) =>
+  download(
+    new Blob([journal], { type: "application/json" }),
+    "swarm-front-unsaved-result.json",
+  );
+/** 起動時に反映できなかった控えを知らせる。今の保存での続行は止めない。 */
+function showPendingOutcome(
+  outcome: PendingOutcome,
+  resume?: HTMLDialogElement,
+) {
+  if (outcome.kind !== "held" && outcome.kind !== "failed") return;
+  const failed = outcome.kind === "failed";
+  const kept = outcome.kind === "held" && outcome.stored;
+  const content = `<div id="pt-pending-outcome"><p role="status">${esc(outcome.reason)}</p><p>${
+    failed
+      ? "戦果はまだ反映していません。控えはこのタブに残っています。"
+      : `この戦果は反映していません。今の保存は変えていません。${kept ? "控えはこの端末に保管しました。設定からも書き出せます。" : "控えを端末へ保管できなかったため、このタブに残しています。"}`
+  }${kept ? "" : "タブを閉じる前に書き出してください。"}</p><button id="pt-export-unsaved">未保存データの控えを書き出す</button>${failed && !resume ? '<button id="pt-retry-recovery">復元を再試行</button>' : ""}</div>`;
+  // 再開後に別のダイアログが残って操作を塞がないよう、同じ案内にまとめる。
+  const d = resume ?? dialog("未保存の戦果", content);
+  if (resume)
+    resume
+      .querySelector(".menu-dialog-body")!
+      .insertAdjacentHTML("beforeend", content);
+  d.querySelector<HTMLButtonElement>("#pt-export-unsaved")!.onclick = () =>
+    exportUnsaved(outcome.journal);
+  if (failed && !resume)
+    d.querySelector<HTMLButtonElement>("#pt-retry-recovery")!.onclick = () => {
+      d.close();
+      loadMode("normal");
+    };
 }
 function showSaveConflict(base: ProgressSave, pending: ProgressSave) {
+  // 勝利の保存が重なった時は回収時間を開けないため、残ったドロップも控えに含める。
+  pending = withRemainingDrops(pending);
   saving = pending;
   paused = true;
   controls.enabled = false;
@@ -2127,55 +2265,92 @@ function showSaveConflict(base: ProgressSave, pending: ProgressSave) {
   const hasResult =
     !!pending.result &&
     JSON.stringify(base.result) !== JSON.stringify(pending.result);
-  const recovery = {
-    base: structuredClone(base),
-    pending: structuredClone(pending),
+  const recovery: PendingResult = {
+    base,
+    pending,
+    issued: { key: newSaveKey("normal"), epoch: saveEpoch },
   };
-  let retained = false;
-  if (hasResult) {
-    try {
-      sessionStorage.setItem(PENDING_RESULT_KEY, JSON.stringify(recovery));
-      retained = true;
-    } catch {
-      /* Keep the in-memory battle result and offer a downloadable copy. */
-    }
-  }
+  const journal = JSON.stringify(recovery);
+  // 置けなければ戦果はこの画面にだけある。前の控えは消さずに残っている。
+  const retained =
+    hasResult && stashPendingResult(recovery, sessionStorage, localStorage);
   const d = dialog(
     "保存データが更新されています",
     `<div id="pt-save-conflict"><p role="status">${hasResult ? "未保存の戦果を、最新の武器庫へ重複しないよう反映します。" : "別の保存更新を検出しました。最新のデータを読み込み、操作をやり直せます。"}</p>${hasResult ? '<button id="pt-recover-result">戦果を最新の保存へ反映</button>' : '<button id="pt-reload-save">最新の保存で再開</button>'}<button id="pt-export-unsaved">未保存データの控えを書き出す</button>${hasResult && !retained ? "<p>このタブの控えを保存できませんでした。反映が済むまで画面を閉じず、先に控えを書き出してください。</p>" : ""}</div>`,
   );
   let completed = false;
-  d.querySelector<HTMLButtonElement>("#pt-export-unsaved")!.onclick = () =>
-    download(
-      new Blob([JSON.stringify(recovery)], { type: "application/json" }),
-      "swarm-front-unsaved-result.json",
-    );
-  const resume = () => {
+  const status = d.querySelector('[role="status"]')!;
+  const main = d.querySelector<HTMLButtonElement>(
+    hasResult ? "#pt-recover-result" : "#pt-reload-save",
+  )!;
+  /** 最新の保存で画面を開き直す。開けた後にだけ、この案内を閉じる。 */
+  const resumeWith = (latest: ProgressSave | null, text: string) => {
+    if (!latest) throw new Error("最新の保存が見つかりません。");
+    save = latest;
+    saveEpoch = captureSaveEpoch(latest);
+    saving = undefined;
+    retryAfter = undefined;
+    paused = false;
+    notice = text;
     try {
-      const latest = hasResult
-        ? recoverUnsavedResult(recovery.base, recovery.pending)
-        : loadProgress("normal");
-      if (!latest) throw new Error("最新の保存が見つかりません。");
-      if (hasResult) forgetPendingResult();
-      save = latest;
-      saving = undefined;
-      retryAfter = undefined;
-      paused = false;
-      completed = true;
-      d.close();
-      notice = hasResult
-        ? "未保存の戦果を反映しました。"
-        : "最新の保存を読み込みました。操作をやり直してください。";
       home();
     } catch (error) {
-      d.querySelector('[role="status"]')!.textContent = (
-        error as Error
-      ).message;
+      saving = pending;
+      paused = true;
+      throw error;
+    }
+    completed = true;
+    d.close();
+  };
+  const attempt = (action: () => void) => () => {
+    try {
+      action();
+    } catch (error) {
+      status.textContent = (error as Error).message;
     }
   };
-  d.querySelector<HTMLButtonElement>(
-    hasResult ? "#pt-recover-result" : "#pt-reload-save",
-  )!.onclick = resume;
+  /** 適用しなかった戦果。保管か書き出しが済むまで、続行で失わせない。 */
+  const continueWithout = (reason: string, kept: boolean) => {
+    status.textContent = `${reason}この戦果は反映せず、今の保存は変えていません。${kept ? "控えはこの端末に残しました。" : "控えを端末へ保管できません。先に書き出してください。"}`;
+    main.textContent = "最新の保存で続ける";
+    main.disabled = !kept;
+    main.onclick = attempt(() =>
+      resumeWith(
+        loadProgress("normal"),
+        "最新の保存を読み込みました。未保存の戦果は反映していません。",
+      ),
+    );
+  };
+  d.querySelector<HTMLButtonElement>("#pt-export-unsaved")!.onclick = () => {
+    exportUnsaved(journal);
+    main.disabled = false;
+  };
+  const resume = attempt(() => {
+    if (!hasResult) {
+      resumeWith(
+        loadProgress("normal"),
+        "最新の保存を読み込みました。操作をやり直してください。",
+      );
+      return;
+    }
+    const outcome = settleJournal(journal, localStorage);
+    if (outcome.kind === "failed") throw new Error(outcome.reason);
+    // 復旧の後は戦果画面を通らないため、解放の説明は次の出撃準備で見せる。
+    if (outcome.kind === "recovered")
+      oweRecoveredUnlocks(outcome.save, outcome.base);
+    // 前の戦果の控えが残っている時は、それを消さない。
+    if (
+      (outcome.kind === "recovered" ||
+        (outcome.kind === "held" && outcome.stored)) &&
+      pendingJournal(sessionStorage) === journal
+    )
+      forgetPendingResult(sessionStorage);
+    if (outcome.kind === "recovered")
+      resumeWith(outcome.save, "未保存の戦果を反映しました。");
+    else if (outcome.kind === "held")
+      continueWithout(outcome.reason, outcome.stored || retained);
+  });
+  main.onclick = resume;
   if (hasResult) {
     d.querySelector(".dialog-close")?.remove();
     d.addEventListener("cancel", (event) => event.preventDefault());
@@ -2218,6 +2393,8 @@ function commit(next: ProgressSave, after: () => void = () => {}) {
     return false;
   }
   save = next;
+  // 印の初回書込みに失敗していても、保存できた時に付け直す。以後の控えを履歴不明にしない。
+  saveEpoch ??= captureSaveEpoch(save);
   if (world && next.receipts.includes(world.run)) discardCheckpoint();
   after();
   checkpointNow();
@@ -2279,6 +2456,7 @@ function backToMenu() {
   if (voiceSettings) settingsUI(voiceSettings);
 }
 function setScreen(next: string) {
+  menuGuide.leave();
   clearTimeout(buddyCareDayTimer);
   if (tutorialStage && next !== "tutorial-stage") {
     tutorialStage.dispose();
@@ -2312,7 +2490,7 @@ function setScreen(next: string) {
         "accessories",
       ].includes(screen)
     )
-      previousMenus.push({ screen, family: armoryKind });
+      recordMenuHistory(previousMenus, { screen, family: armoryKind }, next);
     cancelOperationCue();
     if (next === "battle") {
       showOperationCue("adv-sortie", { key: `${world?.run}:sortie` });
@@ -2338,6 +2516,7 @@ function setScreen(next: string) {
     );
   });
   if (document.pointerLockElement) document.exitPointerLock();
+  if (next !== "buddy") ftueRouteToNext = false;
   if (next !== "gear") gearOrganizing = false;
   if (next !== "battle") battleCaption.clear();
   if (screen === "buddy" && save?.buddies?.starterChosen)
@@ -2415,20 +2594,22 @@ function loadMode(next: SaveMode) {
   try {
     sessionStorage.setItem("swarm-front-playtest-mode", mode);
     let found = loadProgress(mode);
-    const journal =
-      mode === "normal" ? sessionStorage.getItem(PENDING_RESULT_KEY) : null;
-    if (journal) {
-      const { base, pending } = JSON.parse(journal) as {
-        base: ProgressSave;
-        pending: ProgressSave;
-      };
-      found = recoverUnsavedResult(base, pending);
-      forgetPendingResult();
-      notice = "未保存だった戦果を復元しました。";
-    }
+    saveEpoch = captureSaveEpoch(found);
+    let unsaved: PendingOutcome = { kind: "none" };
     // 既存のプレイヤーには訓練の誘いと初回ガイドを自動で出さない（判断点5）。
     if (mode === "normal") {
       ensureTutorialFlags(!!found);
+      // 控えで何が起きても、読めている保存での起動は止めない。
+      unsaved = settlePendingResult(
+        sessionStorage,
+        localStorage,
+        // 復元した戦果は戦果画面を通らない。解放の説明は次の出撃準備で見せる。
+        oweRecoveredUnlocks,
+      );
+      if (unsaved.kind === "recovered") {
+        found = unsaved.save;
+        notice = "未保存だった戦果を復元しました。";
+      }
       migrateTutorialFlags(hasClearedNormalStage(found));
       let frontRuns = 0;
       try {
@@ -2448,9 +2629,25 @@ function loadMode(next: SaveMode) {
     }
     if (!found) {
       onboard();
+      showPendingOutcome(unsaved);
       return;
     }
-    save = promoteWaiting(found, localStorage);
+    // 武器の繰り上げでも進行の版が変わるので、中断が有効な間は先に保存しない。
+    let checkpoint: BattleCheckpoint | null = null;
+    let checkpointError = "";
+    if (
+      found.result?.choice !== "pending" &&
+      found.dailyDefense?.state !== "active"
+    ) {
+      try {
+        checkpoint = readBattleCheckpoint(found);
+      } catch (error) {
+        checkpointError = (error as Error).message;
+      }
+    }
+    save = checkpoint ? found : promoteWaiting(found, localStorage);
+    // 通常起動の出撃先はロビーの「次の作戦」と揃える。中断再開・再試行は後で上書きする。
+    stage = bootStageId(save);
     if (save.dailyDefense?.state === "active") {
       const interrupted = settleDefense(
         save,
@@ -2468,35 +2665,26 @@ function loadMode(next: SaveMode) {
       )
         return;
     }
-    if (save.result?.choice === "pending") {
-      if (!save.result.collectionDone) {
-        commit(prepareChoice(save, Math.random), choice);
-        return;
-      }
-      choice();
-    } else home();
+    if (checkpoint) {
+      home();
+      offerBattleResume(checkpoint, unsaved);
+      return checkpoint;
+    }
+    home();
+    showPendingOutcome(unsaved);
+    if (checkpointError) message(checkpointError);
   } catch (e) {
     setScreen("blocked");
-    let pendingJournal: string | null = null;
-    try {
-      pendingJournal = sessionStorage.getItem(PENDING_RESULT_KEY);
-    } catch {
-      /* Storage can be unavailable; keep the original error visible. */
-    }
-    ui.innerHTML = `<section class="pt-screen"><h1>保存を読めません</h1><p>${esc((e as Error).message)}</p><p>上書きは停止しています。</p><button id="pt-export">保存を書き出す</button>${pendingJournal ? '<p>未保存の戦果の控えが残っています。書き出して保管できます。保存できる状態になったら再試行してください。</p><button id="pt-export-unsaved">未保存の戦果を書き出す</button><button id="pt-retry-recovery">復元を再試行</button>' : ""}</section>`;
+    const unsavedJournal = pendingJournal(sessionStorage);
+    ui.innerHTML = `<section class="pt-screen"><h1>保存を読めません</h1><p>${esc((e as Error).message)}</p><p>上書きは停止しています。</p><button id="pt-export">保存を書き出す</button>${unsavedJournal ? '<p>未保存の戦果の控えが残っています。書き出して保管できます。保存できる状態になったら再試行してください。</p><button id="pt-export-unsaved">未保存の戦果を書き出す</button><button id="pt-retry-recovery">復元を再試行</button>' : ""}</section>`;
     bind("pt-export", () =>
       download(
         new Blob([localStorage.getItem(newSaveKey(mode)) ?? ""]),
         `progression-${mode}.json`,
       ),
     );
-    if (pendingJournal) {
-      bind("pt-export-unsaved", () =>
-        download(
-          new Blob([pendingJournal!], { type: "application/json" }),
-          "unsaved-result.json",
-        ),
-      );
+    if (unsavedJournal) {
+      bind("pt-export-unsaved", () => exportUnsaved(unsavedJournal));
       bind("pt-retry-recovery", () => loadMode(mode));
     }
   }
@@ -2504,9 +2692,14 @@ function loadMode(next: SaveMode) {
 function onboard() {
   showHome(false);
 }
+/**
+ * 進行の続きへ戻る共通の入口。受け取り途中の戦果があれば、回収の途中でもその続きから開く。
+ * 起動と、保存の重なりからの復帰の両方が使う。
+ */
 function home() {
   if (save.result?.choice === "pending") {
-    choice();
+    if (save.result.collectionDone) choice();
+    else commit(prepareChoice(save, Math.random), choice);
     return;
   }
   showHome(true);
@@ -2519,7 +2712,14 @@ function beginProgress() {
     !hasSeen("ftue:unlock:all") &&
     (!hasSeen("training") || hasSeen("ftue:opening"));
   save = initializeProgress(mode);
-  if (newTutorialCampaign) markSeen("ftue:tutorial-campaign");
+  saveEpoch = captureSaveEpoch(save);
+  stage = bootStageId(save);
+  if (mode === "normal" && nextCampaignStage(save) === 1) startLoopGuide();
+  if (newTutorialCampaign) {
+    markSeen("ftue:tutorial-campaign");
+    if (!developerMode && hasSeen("ftue:opening") && loopGuideActive())
+      menuGuide.startNew();
+  }
   if (mode === "normal") trackOnce("ftue_start", "ftue:start");
 }
 /**
@@ -2552,6 +2752,185 @@ function enterMenu(after: () => void) {
         },
         "開始する",
       );
+}
+
+/** 本人が「次の作戦」を選んだ時だけ出撃先を進める。再描画・再出撃・中断再開では呼ばない。 */
+function goToNextOperation() {
+  const next = nextOpenStageId(save);
+  if (next !== null) {
+    stage = next;
+    difficulty = "normal";
+  }
+  gear();
+}
+/** 相棒選択は端末の保存だけで進める。選んだ後は次の作戦の出撃準備へ。 */
+function chooseFirstBuddy() {
+  ftueRouteToNext = true;
+  buddy();
+}
+/** 最初の一周の次の行動。案内していない時は undefined。 */
+function currentLoopGuide(initialized: boolean) {
+  if (!initialized || developerMode || mode !== "normal" || !loopGuideActive())
+    return undefined;
+  const step = loopStep(save, readLoopActs(save));
+  if (step.kind === "done") {
+    finishLoopGuide();
+    return undefined;
+  }
+  const run = {
+    sortie: () => offerTraining(goToNextOperation),
+    buddy: chooseFirstBuddy,
+    workshop: () =>
+      offerLoopTask(
+        "工房で武器を強化",
+        step.kind === "workshop" && step.upgrade.short
+          ? `強化には武装片があと${step.upgrade.short}個必要です。進撃の勝利や武器の解体で集まります。`
+          : `武装片${step.kind === "workshop" ? step.upgrade.cost : 0}個で武器のLvを1上げられます。強化した武器は次の出撃から使えます。`,
+        "工房を開く",
+        openBaseWorkshop,
+        "workshop-later",
+      ),
+    survival: () =>
+      offerLoopTask(
+        "生存に挑戦",
+        "進撃とは別の、任意のモードです。行わなくても次の作戦へ進めます。",
+        "生存を開く",
+        () => {
+          markLoopVisit("survival");
+          navigateMenu(import.meta.env.BASE_URL + "front?solo=1");
+        },
+        "survival-later",
+      ),
+    complete: () => {
+      // 完了の台詞と出撃準備の初回説明を重ねない。
+      if (menuGuide.active) completeFirstGuide("gear");
+      finishLoopGuide();
+      goToNextOperation();
+      menuGuide.finish();
+    },
+  }[step.kind];
+  return {
+    heading: step.kind === "complete" ? "一周の案内を完了" : "最初の一周・次へ",
+    label: step.label,
+    note: step.note,
+    run,
+    ready: (card: HTMLElement) => {
+      if (!menuGuided()) return;
+      const title =
+        step.kind === "complete" ? "一周の案内を完了" : "最初の一周";
+      const text = {
+        sortie: `「${step.label}」をタップして出撃準備へ。`,
+        buddy: "「バディを選ぶ」をタップ。中央の34体は展示用です。",
+        workshop: "「工房で武器強化」をタップ。強化はあとでも大丈夫です。",
+        survival: "「生存に挑戦」をタップ。試すか「あとで」を選べます。",
+        complete: "「進撃 ST4へ」で案内を終え、次の出撃準備に進めます。",
+      }[step.kind];
+      menuGuide.show({
+        id: "lobby-" + step.kind,
+        target: card,
+        title,
+        text,
+        line:
+          step.kind === "sortie" && step.stage === 1 ? "welcome" : undefined,
+      });
+    },
+  };
+}
+/** 工房と生存は、開くか「あとで」かを本人が選ぶ。Escで閉じただけなら何も記録しない。 */
+function offerLoopTask(
+  title: string,
+  body: string,
+  openLabel: string,
+  open: () => void,
+  later: LoopAct,
+) {
+  const d = dialog(title, `<p>${body}</p>`, "riser");
+  const actions = mountConfirmActions(d, {
+    confirmLabel: openLabel,
+    cancelLabel: "あとで",
+    confirmId: "pt-loop-open",
+    cancelId: "pt-loop-later",
+  });
+  actions.confirm.onclick = () => {
+    d.close();
+    open();
+  };
+  actions.cancel.onclick = () => {
+    markLoopAct(later, save);
+    d.close();
+    home();
+  };
+  // Enterの連打で「あとで」を選ばせない。
+  actions.confirm.focus({ preventScroll: true });
+}
+/** 出撃準備の下部帯に、一周ガイド中だけ任意ボタンを1個添える。 */
+function mountLoopOption() {
+  if (developerMode || mode !== "normal" || !loopGuideActive()) return;
+  const option = loopOption(save, stage, readLoopVisits(), currentUnlock());
+  if (!option) return;
+  const button = document.createElement("button");
+  button.id = "pt-loop-option";
+  button.textContent = option.label;
+  $("pt-start").before(button);
+  bind(
+    "pt-loop-option",
+    {
+      next: goToNextOperation,
+      buddy: chooseFirstBuddy,
+      growth: () => growth(),
+      supply: () => supply(),
+    }[option.kind],
+  );
+  return option;
+}
+
+function guideGear(option: ReturnType<typeof mountLoopOption>) {
+  if (!menuGuided()) return guide("gear");
+  const start = $("pt-start") as HTMLButtonElement;
+  if (start.disabled) return;
+  const step = loopStep(save, readLoopActs(save));
+  if (step.kind === "done") return;
+  if (
+    step.kind === "complete" ||
+    step.kind === "survival" ||
+    step.kind === "workshop"
+  ) {
+    // 戦果から直接ST4準備へ進んだときも、ロビーの既存の選択肢に戻れる。
+    queueMicrotask(() => {
+      if (screen !== "gear" || !start.isConnected) return;
+      menuGuide.show({
+        id: "return-lobby",
+        title: "ST3 クリア",
+        target: ui.querySelector("[data-menu-back]"),
+        text: "「戻る」でロビーへ。工房と生存はどちらも後回しにできます。",
+      });
+    });
+    return;
+  }
+  const extra = document.getElementById("pt-loop-option");
+  const showStart = () =>
+    menuGuide.show({
+      id: "gear",
+      title: `出撃準備　ST${stage}`,
+      target: start,
+      text: "準備ができたら「ソロ出撃」をタップ。装備を変えるときは案内を中断できます。",
+    });
+  if (extra && option) {
+    const optional = option.kind === "supply" || option.kind === "growth";
+    menuGuide.show({
+      id: "gear-" + option.kind,
+      title: optional ? "任意の準備" : "出撃準備",
+      target: extra,
+      text:
+        option.kind === "supply"
+          ? "「補給（任意）」で内容を確認できます。抽選せずに進めます。"
+          : option.kind === "growth"
+            ? `「${option.label}」で能力を確認できます。ポイントは使わずに進めます。`
+            : `「${option.label}」から続けましょう。`,
+      alternative: optional ? { label: "あとで", show: showStart } : undefined,
+    });
+  } else showStart();
+  if (menuGuide.active) completeFirstGuide("gear");
 }
 
 function showHome(initialized: boolean) {
@@ -2664,6 +3043,29 @@ function showHome(initialized: boolean) {
         resetGuides();
         forgetShownGuides();
       },
+      // ST4をクリアした後は案内する内容が無いため出さない。
+      loop:
+        initialized &&
+        !developerMode &&
+        mode === "normal" &&
+        loopStep(save, {}).kind !== "done"
+          ? {
+              active: loopGuideActive(),
+              toggle: () => {
+                if (toggleLoopGuide(save)) menuGuide.start();
+                else menuGuide.skip();
+                home();
+              },
+              paused: menuGuide.paused,
+              resume:
+                loopGuideActive() && !menuGuide.active
+                  ? () => {
+                      menuGuide.start();
+                      home();
+                    }
+                  : undefined,
+            }
+          : undefined,
     }),
   );
   bind("coop", () => {
@@ -2744,6 +3146,11 @@ function showHome(initialized: boolean) {
         return initialized ? save.powder ?? 0 : 0;
       },
       unlock,
+      guide: currentLoopGuide(initialized),
+      sortieBuddy: (() => {
+        const selected = initialized ? battleBuddy(save.buddies) : null;
+        return selected ? buddyName(selected.id) : null;
+      })(),
       supply: () => enter(supply),
       missions: () => enter(weeklyMissionsUI),
       workshop: () => enter(openBaseWorkshop),
@@ -2824,7 +3231,8 @@ function gear() {
   const cfg = settings(stage, difficulty),
     m = save.missions[missionKey(stage, difficulty)] ?? [false, false, false];
   const ready = canSortie(save, stage, difficulty),
-    p = soldier(save);
+    p = soldier(save),
+    ally = battleBuddy(save.buddies);
   header(
     "出撃準備",
     `<div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 出撃先</span></div><select id="pt-stage" aria-label="ステージ">${SOLO_STAGE_IDS.map((id) => `<option value="${id}" ${id === stage ? "selected" : ""}>${esc(stagePickerLabel(save, id))}</option>`).join("")}</select><div class="pt-difficulty"><select id="pt-difficulty" aria-label="難易度"><option value="normal">通常</option><option value="medium">ハード</option><option value="expert" disabled>EXPERT（未解放）</option></select><small title="クリア報酬">${resourceFrame("coins", victoryCoins(stage, difficulty), "gain")}</small></div></section><section class="equipment-select"><div class="section-label"><span>02 入替先</span><small>一覧タップで変更</small></div><div class="loadout-slots">${p.equipped
@@ -2834,7 +3242,7 @@ function gear() {
       })
       .join(
         "",
-      )}</div>${setButtons(save)}</section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? "通常ステージのクリアで解放されます。" : save.pending.length ? `整理待ち ${save.pending.length}丁（出撃できます）${save.pending.length >= 60 ? " 武器一覧でまとめて整理できます" : ""}` : `装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
+      )}</div>${setButtons(save)}</section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? "通常ステージのクリアで解放されます。" : save.pending.length ? `整理待ち ${save.pending.length}丁（出撃できます）${save.pending.length >= 60 ? " 武器一覧でまとめて整理できます" : ""}` : `${ally ? `相棒 ${esc(buddyName(ally.id))} Lv${ally.level} · ` : ""}装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
   );
   ui.querySelectorAll<HTMLButtonElement>("[data-set-save]").forEach(button => {
     const slot = Number(button.dataset.setSave);
@@ -2848,11 +3256,20 @@ function gear() {
   ui.querySelectorAll<HTMLButtonElement>("[data-set-load]").forEach(button => {
     button.onclick = () => commit(equipSet(save, Number(button.dataset.setLoad)), gear);
   });
-  if (firstSupplyGearNotice) {
-    firstSupplyGearNotice = false;
+  if (gearNotice) {
     const status = ui.querySelector(".gear-footer .status")!;
-    status.firstChild!.textContent = FIRST_SUPPLY_GEAR_NOTICE;
+    status.firstChild!.textContent = gearNotice;
+    gearNotice = "";
+  } else if (ready && mode === "normal" && !developerMode) {
+    // 戦果で見せ終わらなかった解放の説明を、見せ終わるまでここで出す。
+    const unlocked = pendingUnlockNotice();
+    if (unlocked) {
+      const text = ui.querySelector(".gear-footer .status")!.firstChild!;
+      text.textContent = UNLOCK_NOTICES[unlocked];
+      confirmUnlockNotice(text, unlocked);
+    }
   }
+  const option = mountLoopOption();
   // Use the existing header toolbar slot; keep the arsenal available for rows.
   const toolbar = ui.querySelector(".pt-list-tools")!;
   const headerNode = ui.querySelector(".menu-header")!;
@@ -2868,7 +3285,7 @@ function gear() {
     gear();
   };
   bind("pt-start", () => void launch());
-  guide("gear");
+  guideGear(option);
   if (sampleMenus) {
     ($("pt-start") as HTMLButtonElement).disabled = true;
     $("pt-start").textContent = "サンプル表示中";
@@ -3152,11 +3569,19 @@ function toggleLock(id: string, after: () => void) {
 }
 function openBaseWorkshop() {
   if (mode !== "normal") return;
+  markLoopVisit("workshop");
   setScreen("workshop");
-  openWeaponWorkshop(ui, localStorage, () => {
-    save = loadProgress("normal") ?? save;
-    backToMenu();
-  });
+  openWeaponWorkshop(
+    ui,
+    localStorage,
+    () => {
+      save = loadProgress("normal") ?? save;
+      backToMenu();
+    },
+    // 案内中は、強化がそのまま次の出撃に出る装備中の武器から見せる。
+    loopGuideActive() ? loopUpgrade(save)?.id : undefined,
+    () => markLoopAct("upgraded", save),
+  );
 }
 function openVoiceShopScreen(target?: VoiceTarget, back?: VoiceSettingsReturn) {
   if (!developerMode && mode !== "normal") return;
@@ -3216,7 +3641,7 @@ function base(tab?: "care") {
       ${card("pt-base-weapons", "weapons", destinationLabel("armory"), "一覧・比較・整理", ftueStatus && pendingCount ? `整理待ち ${pendingCount}丁` : `${allWeapons(save).length}丁を所持`)}
       ${card("pt-base-accessories", "accessories", "アクセサリ", "作成・装備・合成", `${save.accessories.length}個を所持`)}
       ${card("pt-base-growth", "growth", "育成", "兵士の能力を強化", `育成ポイント ${save.points.toLocaleString("ja-JP")}`)}
-      ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", buddyUnchosen ? "最初の1体 未選択" : `所持 ${Object.keys(save.buddies?.owned ?? {}).length}/${BUDDY_IDS.length}体`)}
+      ${card("pt-base-buddy", "buddy", "バディ", "編成・育成・招集", buddyUnchosen ? "最初の1体 未選択" : `所持 ${BUDDY_IDS.filter((id) => save!.buddies?.owned[id]).length}/${BUDDY_IDS.length}体`)}
       ${card("pt-base-supply", "supply", destinationLabel("supply"), developerMode ? "10連の演出確認" : "補給券で1回・10連", developerMode ? "確認用・取得なし" : mode === "normal" ? (firstSupplyDone ? "初回10連 実施済み" : "初回10連 未実施") : "通常プレイで利用できます", !(developerMode || mode === "normal"))}
       ${card("pt-base-voice-shop", "voiceShop", destinationLabel("voiceShop"), "管制AI・兵士の声を購入", mode === "normal" || developerMode ? voiceShopOwnedSummary(voiceShopHost.voiceStorage) : "通常プレイで利用できます", !developerMode && mode !== "normal")}
       ${card("pt-base-survival", "survivalCards", "生存カード", "強化候補・デッキ設定", (save.survival?.runs ?? 0) > 0 ? `${save.survival!.runs}回挑戦` : "未挑戦")}
@@ -3246,10 +3671,22 @@ function base(tab?: "care") {
       picture: captureMenuCard(findMenuCard(ui, "menu-survival")),
     }),
   );
-  guide("base");
+  if (menuGuided() && !save.buddies?.starterChosen && !tab) {
+    menuGuide.show({
+      id: "base-buddy",
+      title: "基地",
+      target: $("pt-base-buddy"),
+      text: "「バディ」から最初の1体を選べます。",
+    });
+    if (menuGuide.active) completeFirstGuide("base");
+  } else guide("base");
 }
-let supplyFirstTime = false;
-let firstSupplyGearNotice = false;
+/** 次に開く出撃準備で1回だけ出す案内。 */
+let gearNotice = "";
+/** 補給から出撃準備へ戻る。履歴の扱いは setScreen が共通メニューと同じ規則で決める。 */
+function returnFromSupply() {
+  gear();
+}
 function supply() {
   if (!developerMode && mode !== "normal") return;
   setScreen("supply");
@@ -3261,7 +3698,8 @@ function supply() {
   );
   void sound.prepareControlScene("supply");
   releaseSupplyVoice = watchSupplyVoice((id) => sound.announce(id));
-  const supplyGuide = guide("supply");
+  const guided = menuGuided();
+  const supplyGuide = !guided && guide("supply");
   if (developerMode) {
     activeSupplyMenu = mountSupplyPreview(
       ui.querySelector(".pt-supply")!,
@@ -3269,8 +3707,8 @@ function supply() {
     );
     return;
   }
-  const firstTimeSupply = supplyFirstTime;
-  supplyFirstTime = false;
+  const firstTimeSupply = loopGuideActive() && !hasFirstSupplyTen(save.receipts);
+  markLoopVisit("supply");
   if (
     hasSeen("ftue:tutorial-campaign") &&
     highestClearedStage(save) >= 1 &&
@@ -3279,10 +3717,16 @@ function supply() {
     !(save.receipts ?? []).some((receipt) => receipt.startsWith("supply:"))
   ) {
     markSeen("ftue:tutorial-supply");
-    if (!supplyGuide) tutorialVoice.say("tut-supply");
-    tutorialVoice.say("tut2-first-supply");
+    if (!guided) {
+      if (!supplyGuide) tutorialVoice.say("tut-supply");
+      tutorialVoice.say("tut2-first-supply");
+    }
   }
-  activeSupplyMenu = mountSupplyMenu(
+  let mounted: typeof activeSupplyMenu;
+  /** この補給画面がまだ表示中か。離れた後や入り直した後の応答には、画面を動かさせない。 */
+  const showing = () =>
+    screen === "supply" && !!mounted && activeSupplyMenu === mounted;
+  mounted = activeSupplyMenu = mountSupplyMenu(
     ui.querySelector(".pt-supply")!,
     () => save,
     (next) => {
@@ -3294,18 +3738,29 @@ function supply() {
       firstTime: firstTimeSupply,
       onDraw: () => tutorialVoice.stop(),
       onFirstTenAcknowledged: () => {
-        if (!firstTimeSupply) return;
-        firstSupplyGearNotice = true;
-        queueMicrotask(() => gear());
+        if (!firstTimeSupply || !showing()) return;
+        queueMicrotask(() => {
+          if (!showing()) return;
+          gearNotice = FIRST_SUPPLY_GEAR_NOTICE;
+          returnFromSupply();
+        });
       },
+      // 未作成・通信断・上限・受領待ちのどれでも、進撃へ戻る道を閉じない。
+      onContinue: returnFromSupply,
       prefetch: () => {
-        void createSupplyService()
-          .status()
-          .then(() => void loadSupplyReveal())
-          .catch(() => undefined);
+        void loadSupplyReveal().catch(() => undefined);
       },
     },
   );
+  if (guided) {
+    menuGuide.show({
+      id: "supply",
+      title: "補給は任意",
+      target: ui.querySelector("[data-supply-continue]"),
+      text: "補給券を使わず「出撃準備へ」。補給はあとから基地でも開けます。",
+    });
+    if (menuGuide.active) completeFirstGuide("supply");
+  }
 }
 function buddy(tab: BuddyTab = "roster") {
   setScreen("buddy");
@@ -3319,10 +3774,12 @@ function buddy(tab: BuddyTab = "roster") {
         save.buddies?.starterChosen !== true &&
         next.buddies?.starterChosen === true;
       save = next;
-      if (firstStarter && ftueRouteToSupply) {
-        supplyFirstTime = true;
-        ftueRouteToSupply = false;
-        queueMicrotask(() => supply());
+      if (firstStarter && ftueRouteToNext) {
+        ftueRouteToNext = false;
+        const chosen = battleBuddy(next.buddies);
+        if (chosen)
+          gearNotice = `${buddyName(chosen.id)}が同行 · 武器は一覧タップで装備`;
+        queueMicrotask(goToNextOperation);
       }
     },
     () => screen === "battle",
@@ -3331,7 +3788,35 @@ function buddy(tab: BuddyTab = "roster") {
   );
   // G10: 最初の1体が未選択のときだけ。最初の1体を選んだら既読。
   if (save.buddies?.starterChosen) completeFirstGuide("buddy-menu");
-  else guide("buddy-menu");
+  else if (menuGuided()) {
+    const root = ui.querySelector<HTMLElement>(".pt-buddy")!;
+    const pick = () =>
+      menuGuide.show({
+        id: "buddy-pick",
+        title: "最初のバディ",
+        target: root.querySelector(".bd-starter-grid"),
+        text: "7体から好きな1体をタップ。ほかの6体も招集で仲間にできます。",
+        line: "buddy",
+      });
+    pick();
+    root.addEventListener("click", (event) => {
+      if (
+        !menuGuided() ||
+        !(event.target as Element).closest("[data-bd=starter-pick]")
+      )
+        return;
+      const name = root.querySelector(
+        "[aria-checked=true] .bd-starter-name strong",
+      )?.textContent;
+      menuGuide.show({
+        id: "buddy-confirm",
+        title: `${name ?? "バディ"}を選択中`,
+        target: root.querySelector("[data-bd=starter-confirm]"),
+        text: "「このバディで始める」で確定。初回の選び直しはできません。同行はあとで変更できます。",
+        alternative: { label: "選び直す", show: pick },
+      });
+    });
+  } else guide("buddy-menu");
 }
 function armory() {
   if (screen !== "armory") listScroll = perfScroll = 0;
@@ -3483,6 +3968,7 @@ function detail(
           refresh();
         },
         w.id,
+        () => markLoopAct("upgraded", save),
       );
     };
     actions.append(workshop);
@@ -3495,6 +3981,7 @@ function growth() {
     "兵士の育成",
     "通常ST1〜4の初クリアで解放素材、各面・難易度の初クリアでポイントを獲得します。兵士ごとに配分でき、割当を戻す確定には500コイン必要です。",
   );
+  markLoopVisit("growth");
   setScreen("growth");
   const p = soldier(save);
   header(
@@ -3719,14 +4206,12 @@ installMenuNavigation(ui, {
     (destination !== "supply" || developerMode || mode === "normal") &&
     (destination !== "voiceShop" || developerMode || mode === "normal"),
 });
-loadMode("normal");
-const requestedMenu = readMenuDestination(
-  new URLSearchParams(location.search).get("menu"),
-);
+const entry = campaignEntry(location.search, loadMode("normal"));
+const requestedMenu = entry.menu;
 if (requestedMenu && (screen === "intro" || screen === "home")) {
   navigateCampaignMenu(requestedMenu);
 } else if (
-  new URLSearchParams(location.search).get("base") === "1" &&
+  entry.base &&
   (screen === "intro" || screen === "home")
 ) {
   // Use the ordinary entry so new saves still require confirmation, while
@@ -3736,7 +4221,7 @@ if (requestedMenu && (screen === "intro" || screen === "home")) {
   else $("open-armory").click();
 }
 if (
-  new URLSearchParams(location.search).get("solo") === "1" &&
+  entry.solo &&
   (screen === "intro" ||
     (save && save.result?.choice !== "pending" && screen === "home"))
 ) {
@@ -3759,6 +4244,7 @@ if (!developerMode) {
       const latest = loadProgress("normal");
       if (latest) {
         save = latest;
+        saveEpoch = captureSaveEpoch(latest);
         checkpointNow();
       }
     } catch {
@@ -3768,12 +4254,14 @@ if (!developerMode) {
 }
 let checkpointAt = 0;
 let checkpointErrorShown = false;
-function discardCheckpoint() {
-  if (developerMode || mode !== "normal") return;
+/** 中断データを消せたかを返す。戦果の保存後は受領記録も再開を防ぐため、失敗しても進める。 */
+function discardCheckpoint(previousRun?: string) {
+  if (developerMode || mode !== "normal") return true;
   try {
-    clearBattleCheckpoint();
+    clearBattleCheckpoint(localStorage, previousRun);
+    return true;
   } catch {
-    /* A result receipt also prevents replay. */
+    return false;
   }
 }
 function checkpointNow() {
@@ -3801,31 +4289,34 @@ setInterval(() => {
   if (performance.now() - checkpointAt >= 5000) checkpointNow();
 }, 5000);
 window.addEventListener("pagehide", checkpointNow, { capture: true });
-if (!developerMode && save && screen === "home") {
-  try {
-    const checkpoint = readBattleCheckpoint(save);
-    if (checkpoint) {
-      const d = dialog(
-        "中断した作戦",
-        `<p>${stageLabel(checkpoint.world.solo!.stage)}・${Math.floor(checkpoint.world.time)}秒時点から再開できます。直前の最大約5秒は戻る場合があります。</p><button id="pt-resume-battle">作戦を再開</button><button id="pt-discard-battle">中断した作戦を終了</button>`,
+function offerBattleResume(
+  checkpoint: BattleCheckpoint,
+  unsaved: PendingOutcome,
+) {
+  const d = dialog(
+    "中断した作戦",
+    `<p>${stageLabel(checkpoint.world.solo!.stage)}・${Math.floor(checkpoint.world.time)}秒時点から再開できます。直前の最大約5秒は戻る場合があります。終了するとコイン・武装片は入りません。</p><button id="pt-resume-battle">作戦を再開</button><button id="pt-discard-battle">中断した作戦を終了</button>`,
+  );
+  d.querySelector(".dialog-close")?.remove();
+  d.addEventListener("cancel", (e) => e.preventDefault());
+  d.querySelector<HTMLButtonElement>("#pt-resume-battle")!.onclick = () => {
+    stage = checkpoint.world.solo!.stage;
+    difficulty = checkpoint.world.solo!.difficulty;
+    d.close();
+    void launch(checkpoint);
+  };
+  d.querySelector<HTMLButtonElement>("#pt-discard-battle")!.onclick = () => {
+    const discarded = discardCheckpoint(
+      checkpoint.world.training === true ? undefined : save.result?.run,
+    );
+    d.close();
+    if (discarded && unsaved.kind === "failed") loadMode("normal");
+    if (!discarded)
+      message(
+        "中断した作戦を端末から消せませんでした。次に起動した時、もう一度表示されることがあります。進行の保存はそのままです。",
       );
-      d.querySelector(".dialog-close")?.remove();
-      d.addEventListener("cancel", (e) => e.preventDefault());
-      d.querySelector<HTMLButtonElement>("#pt-resume-battle")!.onclick = () => {
-        stage = checkpoint.world.solo!.stage;
-        difficulty = checkpoint.world.solo!.difficulty;
-        d.close();
-        void launch(checkpoint);
-      };
-      d.querySelector<HTMLButtonElement>("#pt-discard-battle")!.onclick =
-        () => {
-          discardCheckpoint();
-          d.close();
-        };
-    }
-  } catch (error) {
-    message((error as Error).message);
-  }
+  };
+  showPendingOutcome(unsaved, d);
 }
 const unauthorizedDeveloper = developerRequested && !developerMode;
 const retryLaunch =
@@ -3833,7 +4324,7 @@ const retryLaunch =
     ? null
     : sessionStorage.getItem(retryKey);
 if (!sampleMenus && !unauthorizedDeveloper) sessionStorage.removeItem(retryKey);
-if (retryLaunch && save && save.result?.choice !== "pending") {
+if (!entry.resume && retryLaunch && save && save.result?.choice !== "pending") {
   try {
     const retry = JSON.parse(retryLaunch);
     if (

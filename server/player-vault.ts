@@ -4,7 +4,20 @@ import {
 } from "../src/shared/supply-grants";
 import { japanDay, japanWeek } from "../src/shared/calendar";
 import { preservesGrowthSave } from "../src/shared/growth-save-guard";
-import { validBuddyProgress } from "../src/shared/buddy-progression";
+import { addsRefusedGear, gearLedgerProblem } from "../src/shared/gear-ledger";
+import { validGoalProgress } from "../src/shared/sortie-set";
+import {
+  namesNextBuddy,
+  validBuddyProgress,
+  type BuddyProgress,
+} from "../src/shared/buddy-progression";
+import {
+  NEXT_BUDDY_SCREEN,
+  RELOAD_MESSAGE,
+  RELOAD_STATUS,
+  SCREEN_HEADER,
+  screenVersion,
+} from "../src/shared/screen-version";
 import { validWeaponGrowth } from "../src/shared/weapon-growth";
 import type { Weapon } from "../src/shared/defs";
 import { beginDefense, type DefenseSave } from "../src/shared/daily-rewards";
@@ -17,6 +30,21 @@ import {
 
 export const cloudReply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+/** 新しいバディの名前を読めない古い画面からの要求か。 */
+export const outdatedScreen = (req: Request) =>
+  screenVersion(req.headers.get(SCREEN_HEADER)) < NEXT_BUDDY_SCREEN;
+export const reloadReply = () =>
+  cloudReply({ error: RELOAD_MESSAGE, reload: true }, RELOAD_STATUS);
+/** 保存のどこかに新しいバディの名前があるか。以前の画面はこの保存を「形式が不正」と読む。 */
+function holdsNextBuddy(save: Record<string, unknown>) {
+  const buddies = save.buddies as BuddyProgress | undefined;
+  const goal = save.goal as { buddy?: unknown } | undefined;
+  return namesNextBuddy([
+    ...Object.keys(buddies?.owned ?? {}),
+    ...(buddies?.draws ?? []).map((draw) => draw.buddyId),
+    goal?.buddy,
+  ]);
+}
 export async function cloudHash(value: string) {
   return Array.from(
     new Uint8Array(
@@ -57,6 +85,8 @@ export function validCloudSave(
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const s = value as Record<string, unknown>;
   if (s.buddies !== undefined && !validBuddyProgress(s.buddies)) return false;
+  if (s.goal !== undefined && !validGoalProgress(s.goal)) return false;
+  if (gearLedgerProblem(s)) return false;
   const growth = s.survival as Record<string, number> | undefined;
   if (
     growth &&
@@ -159,6 +189,12 @@ export async function playerVault(
     const body = await cloudBody(req);
     if (!validCloudSave(body.save))
       return cloudReply({ error: "通常プレイの保存が必要です" }, 400);
+    // 比べる現行保存が無いので、受け付けない記録は1件でもあれば断る。
+    if (addsRefusedGear({}, body.save))
+      return cloudReply(
+        { error: "端末からは追加できない受領記録が含まれています" },
+        400,
+      );
     const pending = body.save.weeklyPending;
     if (
       pending !== undefined &&
@@ -234,6 +270,14 @@ export async function playerVault(
     return cloudReply({ error: "引き継ぎコードを確認してください" }, 401);
   }
   if (!state) return cloudReply({ error: "保存がありません" }, 404);
+  // 何も変えずに断る。古い画面は「未送信」のまま待ち、再読み込みのあとで続きから同期する。
+  if (
+    !initialize &&
+    action !== "delete" &&
+    outdatedScreen(req) &&
+    holdsNextBuddy(state.save)
+  )
+    return reloadReply();
   const result = () =>
     cloudReply({
       version: state!.version,
@@ -377,6 +421,14 @@ export async function playerVault(
       {
         error:
           "武器成長・生存戦果が新しい端末で更新されています。クラウドを採用してください。",
+        conflict: true,
+      },
+      409,
+    );
+  if (addsRefusedGear(state.save, body.save))
+    return cloudReply(
+      {
+        error: "端末からは追加できない受領記録が含まれています",
         conflict: true,
       },
       409,

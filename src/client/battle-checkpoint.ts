@@ -1,3 +1,4 @@
+import { dropUnplayableBuddies } from "../shared/buddy-combat";
 import type { World } from "../shared/game";
 import type { ProgressSave } from "./progression-save";
 import { assertSaveWriter } from "./save-writer";
@@ -9,6 +10,18 @@ import {
 } from "./harrow-checkpoint-migration";
 
 export const BATTLE_CHECKPOINT_KEY = "swarm-front-battle-checkpoint-v1";
+// 中断を本人が終了しても、前戦の追加回収を再び開かない。進行の本文は変えない。
+const STARTED_AFTER_KEY = "swarm-front-battle-started-after-v1";
+export const startedAfter = (storage: Pick<Storage, "getItem">) =>
+  storage.getItem(STARTED_AFTER_KEY);
+function rememberPreviousRun(storage: Store, run?: string) {
+  try {
+    if (run && startedAfter(storage) !== run)
+      storage.setItem(STARTED_AFTER_KEY, run);
+  } catch {
+    // 印を残せないときも、有効な中断保存自体から次戦を判定できる。
+  }
+}
 const LIMIT = 2_000_000;
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export interface BattleCheckpoint {
@@ -88,16 +101,21 @@ export function writeBattleCheckpoint(
 ) {
   assertSaveWriter(storage);
   if (
-    world.defense ||
     progress.mode !== "normal" ||
-    world.solo?.test ||
     !world.solo ||
+    world.solo.test ||
+    world.front ||
+    world.rebuild ||
+    world.anomalyTest ||
     world.phase !== "battle" ||
     world.players.length !== 1 ||
     world.players[0].hp <= 0 ||
     progress.receipts.includes(world.run)
   )
     return false;
+  // 訓練の中断は保存するが、前戦の追加回収を締め切るのは進撃・防衛の開始時だけ。
+  if (!world.training) rememberPreviousRun(storage, progress.result?.run);
+  if (world.defense) return false;
   if (!finiteTree(world)) throw Error("戦闘の中断保存に不正な数値があります。");
   world.campaignPlan = JSON.parse(JSON.stringify(stageFor(world))) as StagePlan;
   const checkpoint: BattleCheckpoint = {
@@ -117,10 +135,17 @@ export function writeBattleCheckpoint(
 
 export function readBattleCheckpoint(
   progress: ProgressSave,
-  storage: Store = localStorage,
+  storage: Pick<Storage, "getItem"> = localStorage,
 ): BattleCheckpoint | null {
-  const raw = storage.getItem(BATTLE_CHECKPOINT_KEY);
-  if (!raw || progress.mode !== "normal") return null;
+  return decodeBattleCheckpoint(progress, storage.getItem(BATTLE_CHECKPOINT_KEY));
+}
+
+/** 端末を読めない場合と、読み取った中断だけが壊れている場合を区別する。 */
+export function decodeBattleCheckpoint(
+  progress: ProgressSave,
+  raw: string | null,
+): BattleCheckpoint | null {
+  if (raw === null || progress.mode !== "normal") return null;
   if (raw.length > LIMIT * 2) throw Error("中断保存を読めません。");
   const envelope = JSON.parse(raw);
   if (
@@ -173,9 +198,15 @@ export function readBattleCheckpoint(
   }
   if (value.version < 4) migrateHarrowSpinCheckpoint(w);
   value.version = 4;
+  dropUnplayableBuddies(w);
   return value;
 }
-export function clearBattleCheckpoint(storage: Store = localStorage) {
+export function clearBattleCheckpoint(
+  storage: Store = localStorage,
+  previousRun?: string,
+) {
   assertSaveWriter(storage);
   storage.removeItem(BATTLE_CHECKPOINT_KEY);
+  // 旧版の中断を再開せず終了した場合も、次戦が始まった事実は残す。
+  rememberPreviousRun(storage, previousRun);
 }

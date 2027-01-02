@@ -65,7 +65,7 @@ try {
     await b.evaluate(async (code) => {
       const cloud = await import("/src/client/cloud-save.ts");
       const remote = await cloud.inspectCloud(code);
-      cloud.restoreCloud(code, remote, null);
+      await cloud.restoreCloud(code, remote, null);
       return remote.save.coins;
     }, code),
     coins,
@@ -97,7 +97,7 @@ try {
     const save = await import("/src/client/progression-save.ts"),
       cloud = await import("/src/client/cloud-save.ts");
     const remote = await cloud.inspectCloud(code);
-    cloud.restoreCloud(
+    await cloud.restoreCloud(
       code,
       remote,
       localStorage.getItem(save.newSaveKey("normal")),
@@ -139,7 +139,7 @@ try {
   await b.evaluate(async (code) => {
     const c = await import("/src/client/cloud-save.ts"),
       s = await import("/src/client/progression-save.ts");
-    c.restoreCloud(
+    await c.restoreCloud(
       code,
       await c.inspectCloud(code),
       localStorage.getItem(s.newSaveKey("normal")),
@@ -165,7 +165,7 @@ try {
   await b.evaluate(async (code) => {
     const c = await import("/src/client/cloud-save.ts"),
       s = await import("/src/client/progression-save.ts");
-    c.restoreCloud(
+    await c.restoreCloud(
       code,
       await c.inspectCloud(code),
       localStorage.getItem(s.newSaveKey("normal")),

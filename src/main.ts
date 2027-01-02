@@ -11,7 +11,8 @@ import { setResultWeaponLock } from "./client/result-weapon-lock";
 import { dismantle, persistProgress } from "./client/progression-save";
 import { lockMarkup } from "./client/gear-weapon-list";
 import type { StoredWeapon } from "./shared/progression";
-import { buddyLevel } from "./shared/buddy-progression";
+import { battleBuddy, isBuddyId } from "./shared/buddy-progression";
+import { reloadAuthorizedGameDocument } from "./client/exit-confirmation";
 import { mountGameBuddyMenu, attachBuddySkill } from "./client/buddy-bindings";
 import {
   createBuddyBattleState,
@@ -292,12 +293,13 @@ async function prepareLobby() {
     lobbyPreview.buddies = createBuddyBattleState(lobbyPreview);
   for (const member of members) {
     const player = addPlayer(lobbyPreview, member.id, member.weapons!);
-    if (member.buddy && lobbyPreview.buddies)
+    const buddyId = member.buddy?.id;
+    if (isBuddyId(buddyId) && lobbyPreview.buddies)
       equipBattleBuddy(
         lobbyPreview.buddies,
         player,
-        member.buddy.id,
-        member.buddy.level,
+        buddyId,
+        member.buddy!.level,
       );
   }
   const cancelled = () =>
@@ -1184,9 +1186,7 @@ function buddy() {
   );
 }
 function selectedBattleBuddy() {
-  const b = loadProgress("normal")?.buddies;
-  const id = b?.selected;
-  return id && b?.owned[id] ? { id, level: buddyLevel(b.owned[id]!) } : null;
+  return battleBuddy(loadProgress("normal")?.buddies);
 }
 function solo() {
   mode = "solo";
@@ -1262,7 +1262,10 @@ async function connect(create: boolean, restore = false, joinCode?: string) {
       if (fatal) {
         controls.reset();
         setScreen("error");
-        ui.innerHTML = `<section class="panel"><h1>通信が終了しました</h1><p>${esc(s)}</p><p>未確定戦利品は保存されません。確定済み武器は保持されます。</p><button id="back">装備画面へ</button></section>`;
+        ui.innerHTML = `<section class="panel"><h1>通信が終了しました</h1><p>${esc(s)}</p><p>未確定戦利品は保存されません。確定済み武器は保持されます。</p>${network!.outdated ? '<button id="reload" class="primary">再読み込みして復帰</button>' : ""}<button id="back">装備画面へ</button></section>`;
+        // 復帰に使う情報を消さずに読み込み直すと、同じ部屋へ戻る。
+        if (network!.outdated)
+          $("reload").onclick = () => reloadAuthorizedGameDocument();
         $("back").onclick = () => {
           network?.close();
           network = undefined;

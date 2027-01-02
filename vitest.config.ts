@@ -75,6 +75,7 @@ export default defineConfig({
       "tests/media-dialog.test.ts",
       "tests/asset-download.test.ts",
       "tests/lobby-buddy-cast.test.ts",
+      "tests/lobby-buddy-idle.test.ts",
       "tests/lobby-gzip.test.ts",
       "tests/asset-download-manifest.test.ts",
       "tests/first-launch-download.test.ts",
@@ -114,7 +115,9 @@ export default defineConfig({
       "tests/css-hex-baseline.test.ts",
     ],
     testTimeout: 30000,
-    // Full mission simulations compete for CPU and can exhaust the wall-clock timeout.
-    fileParallelism: false,
+    // Limit simultaneous mission simulations to two workers.
+    fileParallelism: true,
+    maxWorkers: 2,
+    isolate: true,
   },
 });

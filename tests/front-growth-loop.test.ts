@@ -31,6 +31,7 @@ import { bankRewards } from "../src/client/save";
 import { preservesGrowthSave } from "../src/shared/growth-save-guard";
 import { frontResultTitle } from "../src/client/front-result-title";
 import { recoverUnsavedResult } from "../src/client/save-recovery";
+import { issuedBy } from "./supply-harness";
 import { validCloudSave } from "../server/player-vault";
 import {
   createFrontRun,
@@ -370,6 +371,9 @@ describe("permanent growth loop", () => {
     const store = storage(),
       base = freshProgress("normal");
     base.armoryMigration = 1;
+    // ST3へ出撃できる保存。
+    for (const stage of [1, 2])
+      base.missions[`${stage}:normal`] = [true, false, false];
     persistProgress(base, store);
     const pending = grantResult(
       base,
@@ -386,10 +390,11 @@ describe("permanent growth loop", () => {
       },
       () => 0.5,
     );
-    const result = recoverUnsavedResult(base, pending, store);
+    const issued = issuedBy(store);
+    const result = recoverUnsavedResult(base, pending, store, issued);
     expect(result.powder).toBe(5);
     expect(result.inventory).toEqual(base.inventory);
-    expect(recoverUnsavedResult(base, pending, store).powder).toBe(5);
+    expect(recoverUnsavedResult(base, pending, store, issued).powder).toBe(5);
   });
   it("saves cooperative campaign weapons, currency and unlocks through one shared commit", () => {
     const s = storage();

@@ -255,6 +255,15 @@ describe("control voice line table", () => {
     expect(controlVoiceIdsForScene("menu")).toContain("anomaly-calyx");
     expect(playableLine(controlVoiceLine("anomaly-new")!)).toBe(true);
     expect(controlVoiceLine("tut-enemy-info")?.blocked).toBe("unimplemented");
+    // 廃止した長押しを説明する1行だけを止める。素材と採用記録は残す。
+    expect(controlVoiceLine("tut-buddy-battle")?.blocked).toBe("outdated");
+    expect(controlVoiceLine("tut-buddy-battle")?.adopted).toBe(true);
+    expect(queue().q.request("tut-buddy-battle")).toBe("disabled");
+    expect(
+      CONTROL_VOICE_LINES.filter((l) => l.blocked === "outdated").map(
+        (l) => l.id,
+      ),
+    ).toEqual(["tut-buddy-battle"]);
     expect(controlVoiceIdsForScene("battle")).not.toContain("anomaly-harrow");
   });
   it("loads only the training lines for the basic training", () => {

@@ -1,4 +1,11 @@
 import { describe, expect, it } from "vitest";
+import {
+  freshProgress,
+  loadProgress,
+  newSaveKey,
+  persistProgress,
+} from "../src/client/progression-save";
+import { currentSaveEpoch } from "../src/client/save-epoch";
 import { createSupplyService } from "../src/client/supply-service";
 import { memoryLocal, supplyWorld } from "./supply-harness";
 
@@ -216,6 +223,125 @@ describe("初回10枚はクラウド保存1つにつき1回（F-17 H-1）", () =
     await p.world.deleteVault(p.code);
     const next = await p.world.createVault();
     expect((await p.restart(next).status()).tickets).toBe(10);
+  });
+});
+
+describe("第7稿: 旧補給口座と端末の進行の対応", () => {
+  const LEGACY = "swarm-front-supply-link-v1";
+  const SAVE = newSaveKey("normal");
+  async function device() {
+    const world = supplyWorld();
+    const local = memoryLocal();
+    persistProgress(freshProgress("normal"), local);
+    const account = await world.legacyAccount(5);
+    local.setItem(LEGACY, JSON.stringify(account));
+    const sent: string[] = [];
+    /** サーバーの処理が済み、応答が届く直前に1回だけ起こすこと。 */
+    const before: { action: string; run: () => void } = {
+      action: "",
+      run: () => {},
+    };
+    const request = (async (url: string, init: RequestInit) => {
+      const action = String(url).split("/").at(-1)!;
+      sent.push(action);
+      const response = await world.request(url, init);
+      if (before.action === action) {
+        before.action = "";
+        before.run();
+      }
+      return response;
+    }) as typeof fetch;
+    let cloud: string | null = null;
+    return {
+      world,
+      local,
+      account,
+      sent,
+      before,
+      open: () => createSupplyService(local, request, () => cloud),
+      link: () => JSON.parse(local.getItem(LEGACY)!),
+      epoch: () => currentSaveEpoch(local, SAVE),
+      setCloud(code: string) {
+        cloud = code;
+      },
+      /** 本人が別の進行を選んだ。 */
+      switchProgress: () =>
+        persistProgress(loadProgress("normal", local)!, local, true),
+    };
+  }
+
+  it("印の無い接続を、最初に開いた進行へ対応付け、同じ進行なら再読込後も続ける", async () => {
+    const p = await device();
+    expect(p.link().epoch).toBeUndefined();
+    const service = p.open();
+    expect((await service.status()).tickets).toBe(5);
+    expect(p.link()).toEqual({ ...p.account, epoch: p.epoch() });
+    const id = (await service.draw(1)).pending!.requestId;
+    const again = p.open();
+    expect((await again.status()).pending!.requestId).toBe(id);
+    expect(() => again.assertOwner(id)).not.toThrow();
+    await again.acknowledge(id);
+    expect((await again.status()).tickets).toBe(4);
+    expect(p.link().request).toBeUndefined();
+  });
+
+  it("進行が替わったら、照会・抽選・受領確認のどれも送らず、接続と未受領を残す", async () => {
+    const p = await device();
+    const service = p.open();
+    await service.status();
+    const id = (await service.draw(1)).pending!.requestId;
+    p.switchProgress();
+    const link = p.local.getItem(LEGACY),
+      save = p.local.getItem(SAVE),
+      sent = p.sent.length;
+    expect(() => service.assertOwner(id)).toThrow("前の進行");
+    await expect(service.acknowledge(id)).rejects.toThrow("前の進行");
+    const again = p.open();
+    await expect(again.status()).rejects.toThrow("前の進行");
+    await expect(again.draw(1)).rejects.toThrow("前の進行");
+    expect(() => again.pendingRequest()).toThrow("前の進行");
+    expect(p.sent).toHaveLength(sent);
+    expect(p.local.getItem(LEGACY)).toBe(link);
+    expect(p.local.getItem(SAVE)).toBe(save);
+    // 券と未受領は、サーバーの元の口座に残っている。
+    const other = memoryLocal();
+    other.setItem(LEGACY, JSON.stringify(p.account));
+    const state = await createSupplyService(
+      other,
+      p.world.request,
+      () => null,
+    ).status();
+    expect([state.tickets, state.pending!.requestId]).toEqual([4, id]);
+  });
+
+  it("照会を待つ間に進行が替わったら、旧口座の残高を移さない", async () => {
+    const p = await device();
+    p.setCloud(await p.world.createVault());
+    p.before.action = "initialize";
+    p.before.run = p.switchProgress;
+    await expect(p.open().status()).rejects.toThrow("前の進行");
+    expect(p.sent).toEqual(["initialize"]);
+    expect(p.link()).toMatchObject(p.account);
+  });
+
+  it("端末の保存を確かめられなければ、通信の前に止める", async () => {
+    const p = await device();
+    const write = p.local.setItem;
+    p.local.values.delete("swarm-front-save-epoch-v1");
+    p.local.setItem = () => {
+      throw Error("QuotaExceededError");
+    };
+    await expect(p.open().status()).rejects.toThrow("確かめられない");
+    expect(p.sent).toEqual([]);
+    p.local.setItem = write;
+    expect((await p.open().status()).tickets).toBe(5);
+  });
+
+  it.each([1, "", null])("接続の印が不正（%s）なら、読めない接続として止める", async (epoch) => {
+    const p = await device();
+    p.local.setItem(LEGACY, JSON.stringify({ ...p.account, epoch }));
+    await expect(p.open().status()).rejects.toThrow("読めません");
+    expect(p.sent).toEqual([]);
   });
 });
 

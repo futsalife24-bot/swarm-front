@@ -14,7 +14,7 @@ const sections = [
       ],
       [
         "協力プレイ",
-        "部屋を作るか、招待から参加して仲間と出撃します。協力プレイには通信が必要です。",
+        "部屋を作るか、招待から参加して仲間と出撃します。協力プレイには通信が必要です。現在は調整中・試遊対象外です。",
       ],
       [
         "基地",
@@ -51,8 +51,12 @@ const sections = [
     label: "進め方",
     entries: [
       [
+        "最初の一周",
+        "進撃ST1 → バディを選ぶ → ST2 → ST3 → 工房で武器強化 → 生存（任意）の順に案内します。任意の準備は、ST1クリア後に装備と補給、ST2クリア後に兵士の育成を案内します。工房はST3クリア後に開きます。工房と生存は「あとで」を選べ、どれも行わずに次の作戦へ進めます。",
+      ],
+      [
         "1. 出撃を準備",
-        "タイトルの「ソロ：進撃 または 生存」から作戦を選び、ステージと装備を選びます。操作が気になるときは「設定・操作」を確認しましょう。",
+        "ロビーの「ソロ」から「進撃」を選び、ステージと装備を確認します。一周の案内中は「最初の一周・次へ」から直接進めます。",
       ],
       [
         "2. 戦場に挑戦",
@@ -60,11 +64,11 @@ const sections = [
       ],
       [
         "3. 報酬を確認",
-        "戦闘が終わったら戦果を確認します。手に入れた武器を比べて、次の出撃に使う装備を選びましょう。",
+        "戦闘が終わったら戦果を確認します。手に入れた武器を比べて、次の出撃に使う装備を選びましょう。ソロの進撃では、敗北・リタイア・中断した作戦の終了でコインと武装片は入りません。生存は別のルールで、生存時間に応じた報酬があります。",
       ],
       [
         "4. 基地で準備を整える",
-        "武器の整理や育成をして、次のステージや難易度へ挑戦します。仲間と遊ぶときはタイトルの「協力：進撃 または 生存」へ進みましょう。",
+        "ST1クリア後は「基地」から「バディ」や「補給」を開けます。補給が不要なら「出撃準備へ」を選べます。",
       ],
     ],
   },
@@ -74,8 +78,15 @@ export interface TutorialGuideActions {
   armoryTour?: () => void;
   /** 基礎訓練を受け直す。修了は解放・報酬に影響しない。 */
   training: () => void;
-  /** 「初回ガイドをもう一度表示」。 */
+  /** 各画面の初回説明を再表示。一周の進行とは独立。 */
   replayGuides: () => void;
+  /** 最初の一周の案内。本人が止める・再開する（既存のプレイヤーは再開した時だけ）。 */
+  loop?: {
+    active: boolean;
+    toggle: () => void;
+    resume?: () => void;
+    paused?: boolean;
+  };
 }
 
 /** Read-only title guide; opening it never initializes or changes progression. */
@@ -91,7 +102,13 @@ export function openTutorialGuide(
         (actions.armoryTour
           ? '<button type="button" id="tutorial-armory">武器強化の実画面案内</button>'
           : "") +
-        '<button type="button" id="tutorial-replay">初回ガイドをもう一度表示</button><small id="tutorial-replay-status" role="status"></small></div>'
+        (actions.loop
+          ? `<button type="button" id="tutorial-loop">最初の一周の案内を${actions.loop.active ? "止める" : "表示"}</button>`
+          : "") +
+        (actions.loop?.resume
+          ? `<button type="button" id="tutorial-menu-resume">吹き出し案内を${actions.loop.paused ? "再開" : "再表示"}</button>`
+          : "") +
+        '<button type="button" id="tutorial-replay">各画面の初回説明を再表示</button><small id="tutorial-replay-status" role="status"></small></div>'
       : "") +
       sections
         .map(
@@ -107,6 +124,18 @@ export function openTutorialGuide(
       armory.onclick = () => {
         d.close();
         actions.armoryTour?.();
+      };
+    const loop = d.querySelector<HTMLButtonElement>("#tutorial-loop");
+    const resume = d.querySelector<HTMLButtonElement>("#tutorial-menu-resume");
+    if (resume)
+      resume.onclick = () => {
+        d.close();
+        actions.loop?.resume?.();
+      };
+    if (loop)
+      loop.onclick = () => {
+        d.close();
+        actions.loop?.toggle();
       };
     d.querySelector<HTMLButtonElement>("#tutorial-training")!.onclick = () => {
       d.close();

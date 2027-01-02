@@ -440,7 +440,7 @@
       /* バディ選択（名前と姿の切り替えだけの最小UI） */
       .buddy-pick{
         position:absolute; z-index:11; display:flex; align-items:center; gap:6px;
-        left:calc(626px + var(--lobby-center-offset,0px)); bottom:calc(14px + var(--touch));
+        left:calc(568px + var(--lobby-center-offset,0px)); bottom:calc(14px + var(--touch));
         transform:translateX(-50%); white-space:nowrap;
       }
       .buddy-pick button{
@@ -450,13 +450,14 @@
         clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 6px);
       }
       .buddy-pick .bp-label{
-        min-width:150px; text-align:center; padding:4px 10px;
-        background:rgba(9,21,42,.72); border:1px solid #529ac574;
+        width:clamp(234px,calc(14 * var(--jp) + 18px),340px); text-align:center; padding:5px 8px; white-space:normal;
+        background:rgba(9,21,42,.9); border:1px solid #529ac574;
       }
-      .buddy-pick .bp-name{ font-size:17px; font-weight:900; line-height:1.15; }
-      .buddy-pick .bp-meta{ font-size:10.5px; color:var(--teal); letter-spacing:.08em; }
-      #stage.small .buddy-pick{ left:calc(510px + var(--lobby-center-offset,0px)); }
-      #stage.tight .buddy-pick{ left:calc(409px + var(--lobby-center-offset,0px)); }
+      .buddy-pick .bp-name{ display:inline-block; font-size:max(18px,var(--jp)); font-weight:900; line-height:1.2; }
+      .buddy-pick .bp-meta{ display:inline-block; font-size:var(--jp); color:var(--teal); word-break:keep-all; text-wrap:balance; }
+      .buddy-pick .bp-note{ font-size:var(--jp); font-weight:700; line-height:1.25; }
+      .buddy-pick #buddy-sortie{ color:#ffe0a2; }
+      #stage.small .buddy-pick{ left:calc(532px + var(--lobby-center-offset,0px)); }
       #stage.no-3d .buddy-pick{ display:none !important; }
 
       .z8{
@@ -1248,7 +1249,19 @@
 
   <style>
 #lobby [data-open][disabled],#menu-overlay button[disabled]{opacity:.58}
-#lobby [data-open][disabled]::after{content:"🔒";position:absolute;right:4px;top:3px;font-size:16px}
+#lobby [data-open][disabled]:where(:not(.facility-locked))::after{content:"🔒";position:absolute;right:4px;top:3px;font-size:16px}
+/* 鍵を側面の ::after から見出しへ。小画面でも施設名と条件を同じ面に残す。 */
+#lobby [data-open].facility-locked,#menu-overlay button.facility-locked{
+  opacity:1; cursor:default; --edge:#a8bbc7; --rim:#8297aa; --near:#15283b;
+}
+.facility-locked :is(.z5c-name,.sup-name,.mi-name)::before{ content:"🔒"; font-size:.8em; margin-right:.2em; }
+.facility-locked .unlock-note{
+  color:#ffe0a2; font:700 clamp(18px,var(--jp),21px)/1.15 var(--fj); letter-spacing:0; white-space:nowrap;
+}
+#menu-overlay .facility-locked .unlock-note{ display:inline-block; margin-top:3px; }
+#lobby .facility-locked .sup-arrow,#lobby .z5card.facility-locked .panel-icon{ display:none; }
+#lobby .facility-locked .unlock-note{ order:2; grid-row:2; grid-column:1/-1; }
+#stage.small #lobby .z5card .unlock-note{ letter-spacing:-.035em; }
 #mission-dot[hidden]{display:none}
 #menu-overlay{padding:6px 22px 10px}
 #menu-overlay .menu-head,#menu-overlay .menu-theme{
@@ -1327,7 +1340,7 @@
             <button class="z-form" data-open="scr-coop">
               <span class="panel-face">
                 <svg class="panel-icon" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M16 2l6 6-6 6-6-6zM6 10l4 4-4 4-4-4zM26 10l4 4-4 4-4-4zM1 24v-3l5-2 3 1-4 6zM31 24l-4 2-4-6 3-1 5 2zM6 28l4-9 6-3 6 3 4 9-10-4z"/></svg>
-                <span><span class="zf-en en">MULTI</span><br /><span class="zf-name">マルチ</span></span>
+                <span><span class="zf-en">調整中・試遊対象外</span><br /><span class="zf-name">マルチ</span></span>
               </span>
             </button>
             </div>
@@ -1407,11 +1420,17 @@
         <!-- Z8 カメラ情報（下部中央）：TGT は CAM-A の位置→注視点の直線距離をコードで算出して差し込む -->
         <div class="z8 lobby-ui" id="cam-info">CAM-A DECK WIDE ｜ FL 40mm ｜ TGT — ｜ MANUAL</div>
 
-        <!-- バディ選択：前後ボタンで名前と姿を切り替える -->
-        <div class="buddy-pick lobby-ui" role="group" aria-label="ロビーのバディ選択">
-          <button type="button" id="buddy-prev" aria-label="前のバディ">‹</button>
-          <div class="bp-label"><div class="bp-name" id="buddy-name">バディ</div><div class="bp-meta" id="buddy-meta">読み込み中</div></div>
-          <button type="button" id="buddy-next" aria-label="次のバディ">›</button>
+        <!-- 矢印は展示だけを切り替える。同行中の相棒は別に表示する。 -->
+        <div class="buddy-pick lobby-ui" role="group" aria-label="ロビー展示の切り替え">
+          <button type="button" id="buddy-prev" aria-label="前の展示を見る">‹</button>
+          <div class="bp-label">
+            <div class="bp-name" id="buddy-name">バディ</div>
+            <div class="bp-meta" id="buddy-meta">読み込み中</div>
+            <div class="bp-note">ロビー展示・出撃不可 <b>34体</b></div>
+            <div class="bp-note">加入候補7体｜基地→バディ</div>
+            <div class="bp-note" id="buddy-sortie"></div>
+          </div>
+          <button type="button" id="buddy-next" aria-label="次の展示を見る">›</button>
         </div>
 
         <!-- Z10 右下アイコン（工程2で配線）：#28 自動カメラ切替（状態表示つき）／UI非表示 -->
@@ -1450,7 +1469,7 @@
         </div>
         <div class="menu-grid">
           <button class="menu-item" data-open="scr-solo"><span class="mi-name">ソロ</span><br /><span class="mi-en">SOLO</span></button>
-          <button class="menu-item" data-open="scr-coop"><span class="mi-name">マルチ</span><br /><span class="mi-en">MULTI</span></button>
+          <button class="menu-item" data-open="scr-coop"><span class="mi-name">マルチ</span><br /><span class="mi-en">調整中・試遊対象外</span></button>
           <button class="menu-item" data-open="scr-formation"><span class="mi-name">基地</span><br /><span class="mi-en">BASE</span></button>
           <button class="menu-item" data-open="scr-archive"><span class="mi-name">エネミーレポート</span><br /><span class="mi-en">FIELD INTELLIGENCE</span></button>
           <button class="menu-item" data-open="scr-tutorial"><span class="mi-name">チュートリアル</span><br /><span class="mi-en">TUTORIAL</span></button>

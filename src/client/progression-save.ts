@@ -1,10 +1,15 @@
 import { assertSaveWriter } from "./save-writer";
 import {
+  beginEpochChange,
+  hasSaveEpoch,
+  settleEpochChange,
+} from "./save-epoch";
+import {
   freshBuddyProgress,
   validBuddyProgress,
   settleBuddyRun,
   type BuddyProgress,
-  type BuddyId,
+  type KnownBuddyId,
 } from "../shared/buddy-progression";
 import { readFrontProgress } from "./front-progress";
 import {
@@ -16,6 +21,18 @@ import type { FrontUpgradeId } from "../shared/front-upgrades";
 import { campaignNumber } from "../shared/campaign";
 import { supplyMilestones } from "../shared/supply-grants";
 import { preservesGrowthSave } from "../shared/growth-save-guard";
+import {
+  gearLedgerProblem,
+  grantGearWin,
+  type GearLedger,
+} from "../shared/gear-ledger";
+import {
+  isGoalWeapon,
+  recordSortieSet,
+  validGoalProgress,
+  type BuddyMastery,
+  type GoalProgress,
+} from "../shared/sortie-set";
 import {
   CAMPAIGN_COUNT,
   validSoloStage,
@@ -73,7 +90,7 @@ export interface Soldier {
 }
 export interface Receipt {
   /** 作戦開始時の同行者。旧戦果では未指定。 */
-  buddyId?: BuddyId | null;
+  buddyId?: KnownBuddyId | null;
   powder?: number;
   powderCollected?: number;
   supplyEstimate?: { first: number; stars: number; front: number };
@@ -94,6 +111,12 @@ export interface Receipt {
   collectionDone: boolean;
 }
 export interface ProgressSave {
+  /** ギア片の台帳。配布開始前は保存に現れない。 */
+  gear?: GearLedger;
+  /** 出撃セットの登録と完成記録。 */
+  goal?: GoalProgress;
+  /** バディごとの熟練。まだ書き込む処理は無い。 */
+  mastery?: BuddyMastery;
   /** 追加フィールド。旧保存は初回操作/進撃報酬時に初期化する。 */
   buddies?: BuddyProgress;
   /** 未指定の既存保存は旧カード所持を維持。新規作成だけ新しい解放順を使う。 */
@@ -207,12 +230,44 @@ export function weaponReceiptSnapshot(s: ProgressSave) {
     ],
   };
 }
+const POWDER_LEDGER = /^recovery-powder:(\d+):([^]+)$/;
+/**
+ * この戦果の回収武装片を、どこまで受け取り済みか。戦果表示が次の出撃で置き換わった後も
+ * 台帳で判る。記録が無ければ undefined（受取り済みか判断できないため、足さない）。
+ * 武装片の内訳を持たない旧い戦果も、0個とはみなさず undefined にする。
+ */
+export function creditedPowder(s: ProgressSave, run: string) {
+  const known = s.receipts.flatMap((id) => {
+    const match = POWDER_LEDGER.exec(id);
+    return match?.[2] === run ? [Number(match[1])] : [];
+  });
+  const r = s.result;
+  // powder は「基礎＋回収数」で検証済み。powder だけが残る戦果の回収数は0。
+  if (r?.run === run && (r.powderCollected ?? r.powder) !== undefined)
+    known.push(r.powderCollected ?? 0);
+  return known.length ? Math.max(...known) : undefined;
+}
+/** 受取り済みの累計を残す。同じ累計を二度書かない。 */
+export function recordCollectedPowder(
+  s: ProgressSave,
+  run: string,
+  total: number,
+) {
+  const id = `recovery-powder:${total}:${run}`;
+  if (!s.receipts.includes(id)) s.receipts.push(id);
+}
+/** 置き換わる戦果の累計を残す。判らない累計を0として書かない。 */
+export function keepCollectedPowder(s: ProgressSave, run: string) {
+  const credited = creditedPowder(s, run);
+  if (credited !== undefined) recordCollectedPowder(s, run, credited);
+}
 export const soldier = (s: ProgressSave) =>
   s.soldiers.find((x) => x.id === s.selectedSoldier)!;
 export const spent = (levels: Record<Skill, number>) =>
   SKILLS.reduce((n, k) => n + COSTS[levels[k]], 0);
 export const weaponProtected = (s: ProgressSave, id: string) =>
   s.locks.includes(id) ||
+  isGoalWeapon(s, id) ||
   s.soldiers.some(
     (p) =>
       p.equipped.includes(id) || p.sets?.some((set) => set?.ids.includes(id)),
@@ -248,6 +303,10 @@ export const accessoryProtected = (s: ProgressSave, id: string) =>
 export function validateProgress(s: ProgressSave) {
   if (s?.buddies !== undefined && !validBuddyProgress(s.buddies))
     throw Error("バディ保存の形式が不正です。上書きを停止しました。");
+  if (s?.goal !== undefined && !validGoalProgress(s.goal))
+    throw Error("出撃セットの保存形式が不正です。上書きを停止しました。");
+  if (s && gearLedgerProblem(s))
+    throw Error("ギア片の記録が一致しません。上書きを停止しました。");
   const integer = (v: number) => Number.isSafeInteger(v) && v >= 0;
   if (s?.survivalCardVersion !== undefined && s.survivalCardVersion !== 1)
     throw Error("生存カードの保存形式が不正です。上書きを停止しました。");
@@ -597,6 +656,8 @@ export function persistProgress(
   s: ProgressSave,
   storage: Pick<Storage, "setItem"> &
     Partial<Pick<Storage, "getItem">> = localStorage,
+  /** Only for a cloud save the player chose after seeing what it replaces. */
+  replacesGrowth = false,
 ) {
   assertSaveWriter(storage);
   validateProgress(s);
@@ -616,6 +677,7 @@ export function persistProgress(
     if ((current.revision ?? 0) !== (s.revision ?? 0))
       throw new SaveConflictError();
     if (
+      !replacesGrowth &&
       !preservesGrowthSave(
         current as unknown as Record<string, unknown>,
         s as unknown as Record<string, unknown>,
@@ -634,13 +696,27 @@ export function persistProgress(
     ids: [...new Set([...previousReceipts.ids, ...incomingReceipts.ids])],
     runs: [...new Set([...previousReceipts.runs, ...incomingReceipts.runs])],
   };
+  const body = JSON.stringify(next);
+  // 保存の履歴の印。getItem の無い書込み専用の相手には付けない。
+  const marked =
+    s.mode === "normal" && storage.getItem
+      ? (storage as Pick<Storage, "getItem" | "setItem">)
+      : null;
+  const before = raw ?? null;
   try {
-    storage.setItem(newSaveKey(s.mode), JSON.stringify(next));
+    if (marked) {
+      settleEpochChange(marked, before);
+      // 別の進行での置き換えと、消えた保存の作り直しだけが新しい履歴になる。
+      if (replacesGrowth || (before === null && hasSaveEpoch(marked)))
+        beginEpochChange(marked, before, body);
+    }
+    storage.setItem(newSaveKey(s.mode), body);
   } catch {
     throw new Error(
       "端末へ保存できません。「保存を再試行」してください。保存成功前に終了すると復元できない場合があります。",
     );
   }
+  if (marked) settleEpochChange(marked, body);
   s.revision = next.revision;
   s.weaponReceipts = next.weaponReceipts;
   if (typeof window !== "undefined" && storage === window.localStorage)
@@ -670,6 +746,8 @@ export function initializeProgress(
 export function canSortie(s: ProgressSave, stage: number, d: Difficulty) {
   if (s.result?.choice === "pending") return false;
   if (!validSoloStage(stage)) return false;
+  // 保存から読んだ難易度は型だけでは保証されない。
+  if (d !== "normal" && d !== "medium") return false;
   if (s.mode === "test") return true;
   if (d === "medium") return !!s.missions[missionKey(stage, "normal")]?.[0];
   return soloUnlocked(s, stage);
@@ -842,6 +920,8 @@ export function grantResult(
     n.weeklyPending = [
       ...new Set([...(n.weeklyPending ?? []), input.run]),
     ].slice(-128);
+  // 前の戦果はここで消えるため、遅れて届く追加回収と照合できる累計だけを残す。
+  if (n.result?.win) keepCollectedPowder(n, n.result.run);
   n.result = r;
   n.buddies = settleBuddyRun(n.buddies ?? freshBuddyProgress(), {
     run: input.run,
@@ -852,7 +932,8 @@ export function grantResult(
     repeatUnits: 1,
   });
   n.weaponReceipts = weaponReceiptSnapshot(n);
-  return n;
+  if (!input.win || n.mode !== "normal") return n;
+  return recordSortieSet(grantGearWin(n, input.run), "win", Date.now());
 }
 export function appendCollected(
   s: ProgressSave,

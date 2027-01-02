@@ -9,6 +9,35 @@
   --field-button-edge: #68807c80;
   --field-button-top: #2a3c41;
   --field-button-bottom: #1a2a31;
+  /* 管制AIの承認色。ロビー、戦果、加入、補給、完了で共用する。 */
+  --field-guide-text: #eef9fc;
+  --field-guide-shade: #020910ba;
+  --field-guide-target: #ffd47c;
+  --field-guide-glow: #ffa73a8c;
+  --field-guide-button: #142f3d;
+  --field-guide-button-edge: #52828a;
+  --field-guide-button-text: #e5f7fc;
+  --field-guide-active: #a4f9ea;
+  --field-guide-active-text: #042026;
+  --field-guide-skip: #0d1b26f5;
+  --field-guide-skip-edge: #f5c273;
+  --field-guide-option: #ffdc95;
+  --field-guide-resume: #0b2130f7;
+  --field-guide-resume-edge: #69f7e4;
+  --field-guide-surface: #11303e;
+  --field-guide-deep: #081725;
+  --field-guide-edge: #6aadae;
+  --field-guide-accent: #75ffe6;
+  --field-shadow: #0008;
+  --field-guide-arrow: #0a1b28;
+  --field-guide-speaker: #88ffe6;
+  --field-guide-step: #ffd484;
+  --field-guide-separator: #4b7180;
+  --field-guide-caption: #c2e0eb;
+  --field-guide-option-edge: #b19762;
+  --field-guide-finish: #87f9e7;
+  --field-guide-finish-edge: #d2fff8;
+  --field-guide-finish-text: #08222a;
   /* 「選択中」の唯一の表し方（R1-2）。新しい16進色は使わず既存トークンから作る。所持・購入済みには使わない。 */
   --state-selected-surface: color-mix(in srgb, var(--field-light) 24%, var(--field-metal));
   --state-selected-edge: var(--field-light);
@@ -55,7 +84,7 @@ body #ui .panel.field-panel {
     linear-gradient(135deg, #2a3b414a, transparent 42%),
     linear-gradient(110deg, #16242bf7, #0e1b23fa);
   box-shadow:
-    0 22px 70px #0008,
+    0 22px 70px var(--field-shadow),
     inset 0 0 0 4px #0b151aaa,
     inset 0 0 0 5px #829b9714;
 }
@@ -123,7 +152,7 @@ body:not([data-screen="battle"]) #ui button:active:not(:disabled),
 body dialog button:active:not(:disabled),
 body .pause-card button:active:not(:disabled) {
   background: #152a30;
-  box-shadow: inset 0 2px 5px #0008;
+  box-shadow: inset 0 2px 5px var(--field-shadow);
 }
 body:not([data-screen="battle"]) #ui button.primary,
 body dialog button.primary,
@@ -245,7 +274,7 @@ body[data-screen="title"] .title h1 {
   color: #e0e4d6;
   text-shadow:
     2px 2px #58756b,
-    0 12px 42px #0008;
+    0 12px 42px var(--field-shadow);
 }
 body[data-screen="title"] .home-operation {
   border-left-color: var(--field-amber);

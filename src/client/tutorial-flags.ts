@@ -215,6 +215,20 @@ export function markSeen(flag: TutorialFlag, store = defaultStore()) {
   return write(store, flags);
 }
 
+/** 本人が案内を再開した時だけ、指定した記録を外す。 */
+export function forgetSeen(
+  forgotten: readonly TutorialFlag[],
+  store = defaultStore(),
+) {
+  for (const flag of forgotten) session.delete(flag);
+  const flags = read(store);
+  if (!flags) return false;
+  flags.seen = flags.seen.filter(
+    (v) => !(forgotten as readonly string[]).includes(v),
+  );
+  return write(store, flags);
+}
+
 /** 初回導線の「別の日本時間の日に再訪」だけを同じ記録の中で管理する。 */
 export function markReturnVisit(date: string, store = defaultStore()) {
   const marker = `ftue:return:${date}`;

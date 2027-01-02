@@ -3,8 +3,31 @@ import { createServer } from "vite";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import {
+  expectStoppingGuide,
+  expectVoiceGuidedStart,
+  openFromMenu,
+  openGear,
+  passTitle,
+  PROGRESS_KEY,
+  REAL_AUDIO,
+  settle,
+  sortie,
+  sourceHead,
+  stage1ClearedSave,
+  startNew,
+} from "./first-loop-helpers.mjs";
+import {
+  failureNote,
+  guardPage,
+  keepFailureScreen,
+  localOnlyArgs,
+  ownServer,
+  redact,
+} from "./local-test-guard.mjs";
+
+const press = (locator, options) => locator.tap(options);
 
 const baseline = process.argv.includes("--baseline");
 const narrow = process.argv.includes("--narrow");
@@ -15,13 +38,14 @@ const source = "src/client/playtest-app.ts";
 const results = {
   phase,
   startedAt: new Date().toISOString(),
-  head: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  head: sourceHead(),
   sourceHash: createHash("sha256")
     .update(fs.readFileSync(source))
     .digest("hex"),
   humanParticipants: 0,
   victory:
     "Synthetic result through real persistence; not a combat or human comprehension test.",
+  realAudio: REAL_AUDIO,
   cases: [],
   passed: false,
 };
@@ -29,11 +53,13 @@ const server = await createServer({
   server: { host: "127.0.0.1", port: 0, strictPort: true },
 });
 await server.listen();
+const target = ownServer(server);
+const oldSave = await stage1ClearedSave();
 const browser = await chromium.launch({
   channel: "chrome",
-  args: ["--use-angle=d3d11"],
+  args: ["--use-angle=d3d11", ...localOnlyArgs(target)],
 });
-let page;
+let page, guard;
 try {
   for (const [width, height] of narrow
     ? [[640, 360]]
@@ -50,43 +76,23 @@ try {
     page.setDefaultTimeout(60000);
     const errors = [],
       screens = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => errors.push(redact(e.message)));
+    // 決めた場面の画像だけを残す。本文の全文は保存しない。
     const capture = async (name) => {
       await page.screenshot({ path: `${out}/${width}-${name}.png` });
-      const item = { name, text: await page.locator("body").innerText() };
-      screens.push(item);
-      fs.writeFileSync(
-        `${out}/${width}-screens.json`,
-        JSON.stringify(screens, null, 2),
-      );
+      screens.push(name);
     };
     const state = () => page.evaluate(() => window.__playtest);
     const dismissEncounters = async () => {
       const skip = page.locator("#pt-intro-skip");
       if (await skip.isVisible()) await skip.click({ timeout: 2000 });
     };
-    await page.goto(server.resolvedUrls.local[0]);
-    await page.locator("#solo").waitFor();
-    assert.equal(
-      await page.evaluate(() =>
-        localStorage.getItem("swarm-front-shared-progress-v3"),
-      ),
-      null,
-    );
-    await capture("title");
-    await page.locator("#solo").tap();
-    await page.locator("#player-name").fill("初回検証");
-    await page.locator("#player-name-form button[type=submit]").tap();
-    await capture("initialize");
-    await page.locator("#pt-cancel").tap();
-    assert.equal(
-      await page.evaluate(() =>
-        localStorage.getItem("swarm-front-shared-progress-v3"),
-      ),
-      null,
-    );
-    await page.locator("#solo").tap();
-    await page.locator("#pt-confirm").tap();
+    guard = await guardPage(page, target);
+    await page.goto(target.origin);
+    // 開始を選ぶ前に進行を作らないことは startNew の中で確かめる。
+    await startNew(page, { name: "初回検証", press });
+    await capture("lobby");
+    await openGear(page, press);
     const initial = (await state()).save;
     await capture("gear");
     if (!baseline)
@@ -94,31 +100,16 @@ try {
         await page.locator(".gear-footer .status").innerText(),
         /装備1.*一覧タップで入替/,
       );
-    await page.locator("#pt-home").tap();
-    await page.locator("#solo").tap();
+    await openFromMenu(page, "title", press);
+    await openGear(page, press);
     assert.deepEqual(
       (await state()).save,
       initial,
       "Back navigation must not change equipment/progress",
     );
-    await page.locator("#pt-start").tap();
-    await page.locator("#pt-enter").tap();
-    await page.locator("#pt-tutorial-skip").waitFor();
-    await capture("combat-guide");
-    if (!baseline) {
-      const text = await page.locator("dialog").innerText();
-      assert.match(text, /全WAVE.*クリア/);
-      assert.match(text, /タッチ.*左スティック.*右側.*射撃/);
-      assert.match(text, /PC.*WASD.*右ドラッグ.*左クリック/);
-    }
-    const held = (await state()).world.time;
-    await page.waitForTimeout(350);
-    assert.equal(
-      (await state()).world.time,
-      held,
-      "Reading the guide pauses combat",
-    );
-    await page.locator("#pt-tutorial-skip").tap();
+    await sortie(page, press);
+    // 新規開始は音声案内。旧保存の停止ダイアログは、最後に別のページで確かめる。
+    const voiceGuided = await expectVoiceGuidedStart(page, { press });
     const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {
       await dismissEncounters();
@@ -215,6 +206,7 @@ try {
       return { id, input };
     });
     await page.reload();
+    await passTitle(page, press);
     if (baseline) {
       await page.locator("#pt-normal-reward").waitFor();
       await capture("reward");
@@ -222,18 +214,32 @@ try {
     }
     await page.locator('body[data-screen="result"]').waitFor();
     await capture("result");
+    await settle(page);
     if (!baseline) {
+      // 主ボタンは次の行動、再出撃は隣のボタンに残る。ここでは再出撃の道を確かめる。
       assert.match(
         await page.locator("#pt-result-retry").innerText(),
-        /装備.*再出撃/,
+        /最初のバディを選ぶ/,
       );
       assert.match(
         await page.locator("#pt-result-retry").getAttribute("class"),
         /primary/,
       );
+      assert.match(
+        await page.locator("#pt-result-ftue-original").innerText(),
+        /装備.*再出撃/,
+      );
     }
     const won = (await state()).save;
-    await page.locator("#pt-result-retry").tap();
+    await page
+      .locator(baseline ? "#pt-result-retry" : "#pt-result-ftue-original")
+      .tap();
+    await settle(page);
+    // 起動時に次の面が選ばれていても、復元した戦果からは同じ面・難易度へ戻る。
+    if (!baseline) {
+      assert.equal(await page.locator("#pt-stage").inputValue(), "1");
+      assert.equal(await page.locator("#pt-difficulty").inputValue(), "normal");
+    }
     await page.locator('[data-gear-slot="1"]').tap();
     if (!baseline)
       assert.match(
@@ -305,20 +311,59 @@ try {
     await capture("safe-insets");
     const safe = await page.locator(".panel").boundingBox();
     assert(safe.x >= 24 && safe.x + safe.width <= width - 24);
-    await page.locator("#pt-home").tap();
+    await openFromMenu(page, "title", press);
     await page.reload();
-    await page.locator("#solo").tap();
+    await passTitle(page, press);
+    await openGear(page, press);
     assert.equal((await state()).save.soldiers[0].equipped[1], reward.id);
-    await page.locator("#pt-start").tap();
-    await page.locator("#pt-enter").tap();
+    // 再起動後は次の未クリア作戦が選ばれる。
+    if (!baseline)
+      assert.equal(await page.locator("#pt-stage").inputValue(), "2");
+    await sortie(page, press);
+    await page.waitForFunction(() => window.__playtest.screen === "battle");
     assert.equal((await state()).world.players[0].weapons[1].id, reward.id);
     assert.equal(await page.locator("#pt-tutorial-skip").count(), 0);
     await capture("redeployed");
+    const network = [await guard.finish()];
+    await page.close();
+
+    // 案内の記録を持たない旧保存。停止ダイアログの経路だけを確かめる。
+    page = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: true,
+      isMobile: true,
+      serviceWorkers: "block",
+    });
+    page.setDefaultTimeout(60000);
+    page.on("pageerror", (e) => errors.push(redact(e.message)));
+    await page.addInitScript(
+      ([key, save]) => {
+        localStorage.setItem("swarm-front-player-name-v1", "旧保存検証");
+        if (!localStorage.getItem(key)) localStorage.setItem(key, save);
+      },
+      [PROGRESS_KEY, oldSave],
+    );
+    guard = await guardPage(page, target);
+    await page.goto(target.origin);
+    await passTitle(page, press);
+    await openGear(page, press);
+    await sortie(page, press);
+    const stoppingGuide = await expectStoppingGuide(page, press);
+    assert.equal(
+      stoppingGuide.source,
+      "world",
+      "旧保存では、案内を読む間の停止と閉じた後の再開を戦闘時間で確かめる",
+    );
+    await capture("old-save-after-guide");
+    network.push(await guard.finish());
     assert.deepEqual(errors, []);
     results.cases.push({
       width,
       height,
-      screens: screens.map((s) => s.name),
+      screens,
+      voiceGuidedNewStart: voiceGuided,
+      stoppingGuideOldSave: stoppingGuide,
+      network,
       touch: true,
       back: true,
       safeInsetEmulation: true,
@@ -332,11 +377,12 @@ try {
   }
   results.passed = true;
 } catch (e) {
-  results.failure = String(e.stack || e);
-  if (page && !page.isClosed())
+  results.failure = failureNote(e);
+  results.networkAtFailure = guard?.summary();
+  if (keepFailureScreen() && page && !page.isClosed())
     await page.screenshot({ path: `${out}/failure.png` }).catch(() => {});
   process.exitCode = 1;
-  console.error(e);
+  console.error(results.failure);
 } finally {
   results.finishedAt = new Date().toISOString();
   fs.writeFileSync(`${out}/checks.json`, JSON.stringify(results, null, 2));

@@ -1,3 +1,4 @@
+import { homeReady, openSavedGear as solo } from "./save-regression-ui.mjs";
 import { chromium } from "@playwright/test";
 import { build } from "esbuild";
 import fs from "node:fs";
@@ -124,36 +125,6 @@ async function seed(c) {
   }, legacyKey);
   await p.close();
 }
-async function waitMenuReady(p) {
-  const transition = p.locator(".split-shutter, .menu-route-shutter");
-  await transition.waitFor({ state: "visible", timeout: 1500 }).catch(() => {});
-  await transition.waitFor({ state: "detached" });
-}
-async function solo(p) {
-  await p.locator("#solo").waitFor();
-  await waitMenuReady(p);
-  const titleStart = p.locator("dialog.title-entry[open] .title-entry-start");
-  if (await titleStart.count()) {
-    await titleStart.click();
-    await p.locator("dialog.title-entry").waitFor({ state: "detached" });
-  }
-  await p.locator("#solo").click();
-  await waitMenuReady(p);
-  const operation = p.locator("dialog.operation-picker-dialog[open]");
-  assert.equal(
-    await operation.count(),
-    1,
-    "Expected one solo operation picker",
-  );
-  await operation
-    .locator('[data-operation="advance"]')
-    .click({ noWaitAfter: true });
-  const deferTraining = p.getByRole("button", { name: "あとで", exact: true });
-  await p.locator("#pt-start").or(deferTraining).first().waitFor();
-  if (await deferTraining.isVisible()) await deferTraining.click();
-  await p.locator("#pt-start").waitFor();
-  await waitMenuReady(p);
-}
 async function reward(p, id) {
   return p.evaluate(
     async ({ id, key }) => {
@@ -211,7 +182,7 @@ try {
   const independent = await context();
   const independentPage = await independent.newPage();
   await independentPage.goto(origin);
-  await independentPage.locator("#solo").waitFor();
+  await homeReady(independentPage);
   assert.equal(
     await independentPage.locator("#save-writer-blocked").count(),
     0,
@@ -349,10 +320,12 @@ try {
           ),
           () => 0.5,
         );
-        localStorage.setItem(key, JSON.stringify(result));
+        // 画面が読むのは戦果の前の保存。戦果は、画面の中でまだ保存していない。
+        localStorage.setItem(key, JSON.stringify(base));
         localStorage.setItem("swarm-front-player-name-v1", "戦果回復監査");
         return {
           base,
+          result,
           rewardId,
           rewardCoins: result.result.coins,
           run: result.result.run,
@@ -360,8 +333,8 @@ try {
       },
       { key, action },
     );
+    // 同じ進行の続きとして、別の画面が先に保存した内容。
     const unrelated = structuredClone(seeded.base);
-    unrelated.revision++;
     unrelated.coins = 23;
     unrelated.locks = [unrelated.inventory[2].id];
     unrelated.soldiers[0].equipped = [
@@ -374,17 +347,23 @@ try {
       async (route) => {
         const response = await route.fetch();
         const body = await response.text();
-        const loaded = "let found = loadProgress(mode);";
-        assert.ok(body.includes(loaded));
+        for (const name of ["let save", "function commit("])
+          assert.ok(body.includes(name), `${name} が見つからない`);
+        // 保存を読み終えた画面で1回だけ、別の画面の保存を挟んでから、戦果を本来の保存処理へ渡す。
         await route.fulfill({
           response,
-          body: body.replace(
-            loaded,
-            `${loaded}
-          if (found?.revision === ${seeded.base.revision} && found.result?.run === ${JSON.stringify(seeded.run)}) {
-            localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(unrelated))});
-          }`,
-          ),
+          body: `${body}
+;(() => {
+  if (sessionStorage.getItem("audit-conflict")) return;
+  const wait = setInterval(() => {
+    if (!save || !document.querySelector("#solo")) return;
+    clearInterval(wait);
+    sessionStorage.setItem("audit-conflict", "1");
+    const at = save.revision ?? 0;
+    localStorage.setItem(${JSON.stringify(key)}, JSON.stringify({ ...${JSON.stringify(unrelated)}, revision: at + 1 }));
+    commit({ ...${JSON.stringify(seeded.result)}, revision: at });
+  }, 100);
+})();`,
         });
       },
     );
@@ -453,8 +432,10 @@ try {
         seeded.run,
       );
       await a.screenshot({ path: `${out}/quota-recovery-blocked.png` });
+      // 起動は止まらず、今の保存の画面の上に知らせが出ている。
+      assert.equal(await a.locator("#solo").count(), 1);
       await a.locator("#pt-retry-recovery").click();
-      await a.locator("#pt-retry-recovery").waitFor();
+      await a.locator("#pt-retry-recovery").last().waitFor();
       assert.ok(
         await a.evaluate(() =>
           sessionStorage.getItem("swarm-front-pending-result-v3"),
@@ -463,7 +444,7 @@ try {
       await a.evaluate(() => localStorage.removeItem("audit-quota-fill"));
       await a.locator("#pt-retry-recovery").click();
     } else await a.reload();
-    await a.locator("#solo").waitFor();
+    await homeReady(a);
     const recovered = await a.evaluate(
       (k) => JSON.parse(localStorage.getItem(k)),
       key,
@@ -486,7 +467,7 @@ try {
     );
     const recoveredRaw = JSON.stringify(recovered);
     await a.reload();
-    await a.locator("#solo").waitFor();
+    await homeReady(a);
     assert.equal(
       await a.evaluate((k) => localStorage.getItem(k), key),
       recoveredRaw,
@@ -504,7 +485,7 @@ try {
       reloadDidNotDuplicate: true,
       coins: recovered.coins,
       fixture:
-        "Synthetic pending result; a newer save is written after loading it. Automatic result confirmation triggers the real conflict, journal, recovery and download UI.",
+        "Synthetic result handed to the app's own commit() after a newer save of the same progress was written. The conflict, journal, recovery and download UI are the real implementation.",
       screenshots: [
         `result-conflict-${action}.png`,
         `result-recovered-${action}.png`,

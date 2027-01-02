@@ -487,6 +487,20 @@ sup {
 .pt-result > aside > button:first-of-type {
   margin-top: auto;
 }
+/* 低い横画面でも、戦果からの行き先（最大3つ）を1画面に収める。 */
+@media (max-height: 500px) {
+  .playtest #ui .pt-result > aside {
+    gap: 6px;
+  }
+  .playtest #ui .pt-result > aside > p {
+    margin: 0;
+  }
+  .playtest #ui .pt-result > aside > button {
+    flex: none;
+    min-height: 40px;
+    padding-block: 4px;
+  }
+}
 .pt-summary {
   display: flex;
   gap: 8px;

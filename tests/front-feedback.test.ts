@@ -20,6 +20,8 @@ import { encodeState, prepareState } from "../src/shared/state-wire";
 import { encodeStateChunks } from "../src/shared/state-chunks";
 import { StateDeltaSender } from "../src/shared/state-delta";
 import { DEFAULT_PLAYER_NAME } from "../src/shared/social";
+import { namesNextBuddy } from "../src/shared/buddy-progression";
+import { NEXT_BUDDY_SCREEN } from "../src/shared/screen-version";
 import {
   StateDelivery,
   deliverState,
@@ -289,6 +291,8 @@ describe("戦闘フィードバックの回帰", () => {
           TextEncoder,
           performance,
           DEFAULT_PLAYER_NAME,
+          NEXT_BUDDY_SCREEN,
+          namesNextBuddy,
           retireEvents() {},
         });
         const worker = runInContext(actualMethods, context);

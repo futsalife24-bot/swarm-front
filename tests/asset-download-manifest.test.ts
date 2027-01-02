@@ -362,7 +362,12 @@ describe("事前保存manifestの生成", () => {
       "movies",
     ]);
     // ロビーのバディ34体は任意パックだけに入り、共通データへ混ざらない。
-    const lobbyBuddies = packs.find((p: any) => p.id === "lobby-buddies")!.urls;
+    const lobbyPack = packs.find((p: any) => p.id === "lobby-buddies")!.urls;
+    const isIdle = (url: string) => url.startsWith("assets/lobby-buddy-idle/");
+    const lobbyBuddies = lobbyPack.filter((url: string) => !isIdle(url));
+    // 待機モーション28本も同じ任意パックに入る。
+    expect(new Set(lobbyPack.filter(isIdle)).size).toBe(28);
+    expect(common.some(isIdle)).toBe(false);
     expect(lobbyBuddies).toHaveLength(34);
     expect(new Set(lobbyBuddies).size).toBe(34);
     expect(
