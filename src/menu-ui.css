@@ -2934,3 +2934,94 @@ body[data-screen="title"] .title h1.title-logo {
 body[data-screen="title"] .title h1.title-logo {
   mix-blend-mode: screen;
 }
+
+/* Compact landscape only. Keep the reading pane scrollable for larger text,
+   safe-area insets and extra optional actions; do not clip unfinished text. */
+@media (orientation: landscape) and (min-width: 541px) and (max-height: 600px) {
+  body dialog.menu-dialog.tutorial-guide {
+    --menu-navigation-height: 44px;
+    width: min(1040px, calc(100% - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right))));
+    height: calc(100dvh - var(--menu-navigation-clearance, 6px) - var(--menu-navigation-bottom, 8px));
+  }
+
+  body dialog.tutorial-guide > header.field-header {
+    min-height: 52px;
+    box-sizing: border-box;
+    padding-block: 1px;
+  }
+  .tutorial-guide > .field-header > div:has(> h2) {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-inline-start: 8px;
+  }
+  .tutorial-guide > .field-header :is(.eyebrow, h2) {
+    margin-block: 0;
+  }
+  .tutorial-guide > .field-header h2 {
+    line-height: 1.2;
+  }
+  .tutorial-guide .modal-menu-navigation > button,
+  .tutorial-guide > .field-header > :is([data-menu-back], [data-menu-toggle]) {
+    min-width: 44px;
+  }
+
+  /* align() may run before the compact header has finished resizing. The
+     landscape modal has a known inset: anchor the tap targets inside it. */
+  dialog.tutorial-guide.menu-navigation-panel > .field-header :is(button[data-menu-back], button[data-menu-toggle]) {
+    top: calc(var(--menu-navigation-clearance, 6px) + 4px);
+  }
+  body dialog.menu-dialog.tutorial-guide:modal {
+    margin-block: 0;
+    inset-block-start: var(--menu-navigation-clearance, 6px);
+  }
+  .tutorial-guide > .reading-guide {
+    padding-block: 1px;
+    line-height: 1.3;
+  }
+  .tutorial-guide > .tutorial-tabs {
+    gap: 4px;
+    padding: 1px 8px;
+  }
+  .tutorial-guide > .tutorial-tabs > button {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+  .tutorial-guide > .menu-dialog-body {
+    flex: 1 1 auto;
+    padding: 4px 12px 6px;
+    line-height: 1.45;
+    overflow-y: auto;
+  }
+  .tutorial-guide .tutorial-actions {
+    gap: 2px 6px;
+    margin-block: 0 5px;
+  }
+  .tutorial-guide .tutorial-actions > button {
+    min-height: 44px;
+    padding-inline: 9px;
+  }
+  .tutorial-guide .tutorial-entries {
+    gap: 6px 16px;
+  }
+  .tutorial-guide .tutorial-entries h3 {
+    margin-block: 0 2px;
+    line-height: 1.35;
+  }
+  .tutorial-guide .tutorial-entries > section:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Restore a relaxed reading rhythm where landscape width/height allows it. */
+@media (orientation: landscape) and (min-width: 850px) and (min-height: 410px) and (max-height: 600px) {
+  .tutorial-guide > .menu-dialog-body { padding: 8px 16px; line-height: 1.6; }
+  .tutorial-guide .tutorial-entries { gap: 9px 20px; }
+  .tutorial-guide .tutorial-entries h3 { font-size: 15px; margin-block-end: 3px; }
+  .tutorial-guide .tutorial-entries p { font-size: 14px; }
+}
+@media (orientation: landscape) and (min-width: 541px) and (max-height: 380px) {
+  .tutorial-guide > .menu-dialog-body { padding: 3px 10px 4px; }
+  .tutorial-guide .tutorial-actions { margin-block-end: 3px; }
+  .tutorial-guide .tutorial-entries { row-gap: 4px; }
+}
