@@ -2041,6 +2041,7 @@ function frame(now: number) {
           tutorialStage?.playing === true),
       controls.scoped,
       controls.aiming,
+      true, false, screen === "field-defeat",
     );
   // Only what both the picture and the sound have taken is retired, so an
   // introduction that skips drawing keeps its events for the next frame.

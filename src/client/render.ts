@@ -65,6 +65,7 @@ import {
   zoomOf,
   type Block,
 } from "../shared/defs";
+import { fieldDefeatShot, occludesDefeatShot } from "./field-defeat-shot";
 import { NORMAL_FOV, SCOPE_FOV, scopeFov } from "../shared/aim";
 import { lodDistanceScale } from "./enemy-lod";
 import { aimCamera, cameraShot } from "../shared/game";
@@ -1195,6 +1196,7 @@ export class Renderer {
     readyAim = false,
     draw = true,
     rewardPause = false,
+    fieldDefeat = false,
   ) {
     if (draw && document.hidden) {
       this.framePacer.reset();
@@ -1246,7 +1248,8 @@ export class Renderer {
     const localAim = w && local ? cameraShot(w, local, { yaw, pitch }) : null;
     scoped = scoped && !!local && local.hp > 0 && local.swapCd <= 0;
     const held = local?.weapons[local.slot];
-    const fov = scoped
+    const defeatShot = fieldDefeat && local && w ? fieldDefeatShot(local, mapFor(w).blocks) : undefined;
+    const fov = defeatShot ? 42 : scoped
       ? scopeFov(held ? zoomOf(held.kind) : undefined)
       : NORMAL_FOV;
     if (this.camera.fov !== fov) {
@@ -1506,7 +1509,10 @@ export class Renderer {
       let hi = 0;
       let ri = 0,
         bodyCount = 0;
-      const visibleEnemies = w.tutorialStage ? [] : w.enemies;
+      // 近接で倒れたとき、兵士とカメラの間だけを描画から除く。World/当たり判定に書かない。
+      const visibleEnemies = w.tutorialStage ? [] : defeatShot
+        ? w.enemies.filter(e => !occludesDefeatShot(defeatShot, e, 1.25 + 1.9 * enemySize(e)))
+        : w.enemies;
       this.gait.beginFrame();
       for (const [kind, mesh] of this.enemies) {
         let n = 0;
@@ -2210,6 +2216,10 @@ export class Renderer {
         );
         this.defenseVisual.camera(w, this.camera);
         if (droneActive) this.drone!.apply(this.camera, pos, dt, animate);
+        if (defeatShot) {
+          this.camera.position.copy(defeatShot.eye);
+          this.camera.lookAt(defeatShot.target.x, defeatShot.target.y, defeatShot.target.z);
+        }
       }
     } else {
       this.run = "";
@@ -2343,7 +2353,15 @@ export class Renderer {
     this.buddyReview?.update(w, id, animate ? dt : 0);
     if (draw && visualTimeScale > 0) {
       const began = this.buddyReview ? performance.now() : 0;
-      this.renderer.render(this.scene, this.camera);
+      // 大きな相棒も手前を覆う場合だけこの1枚の描画から外し、直後に元へ戻す。
+      const blockers: T.Object3D[] = [];
+      if (defeatShot && this.buddies) for (const { root } of this.buddies.entries.values()) {
+        if (root.visible && occludesDefeatShot(defeatShot, root.position, 3.4)) {
+          root.visible = false; blockers.push(root);
+        }
+      }
+      try { this.renderer.render(this.scene, this.camera); }
+      finally { for (const root of blockers) root.visible = true; }
       this.buddyReview?.afterRender(performance.now() - began);
     }
     this.drawCalls = this.renderer.info.render.calls;
