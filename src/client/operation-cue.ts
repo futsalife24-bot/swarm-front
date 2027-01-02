@@ -2,6 +2,7 @@ import {
   OPERATION_CUE_ASSETS,
   OPERATION_CUE_IDS,
   OPERATION_CUE_LABELS,
+  OPERATION_CUE_TIMING,
   operationCuePlan,
   type OperationCueKind,
   type OperationCueSources,
@@ -10,6 +11,8 @@ import { getMenuReducedMotion } from "./menu-effects";
 import "./operation-cue.css";
 interface CueOptions {
   key?: string;
+  /** 戦場の敗北シーケンスが終了・スキップ・後始末を担当する。 */
+  ownedByField?: boolean;
 }
 interface RendererOptions {
   sources?: OperationCueSources;
@@ -131,7 +134,37 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
     entry.node.prepend(image);
     image.src = source[format];
   }
-  function show(id: OperationCueKind, { key }: CueOptions = {}) {
+  /** APNGの保持区間に、デコード済みの同じ絵を一度だけ差し込む。退場後に絵を復活させない。 */
+  function holdFieldImage(entry: Entry) {
+    const animated = entry.image;
+    const url = (options.sources ?? OPERATION_CUE_ASSETS)[entry.id]?.[entry.variant]?.png;
+    if (!animated || !url) return;
+    const still = document.createElement("img");
+    still.alt = ""; still.setAttribute("aria-hidden", "true"); still.decoding = "async";
+    still.width = animated.width; still.height = animated.height;
+    let ready = false, holding = false;
+    const swap = () => {
+      if (!ready || !holding || !valid(entry) || entry.image !== animated || entry.format !== "apng") return;
+      animated.onload = animated.onerror = null;
+      entry.format = "png"; entry.image = still;
+      animated.replaceWith(still);  // 一つのDOM操作。is-loaded、caption、key、音声には触れない。
+      animated.removeAttribute("src");
+    };
+    const onAnimatedLoad = () => schedule(entry, OPERATION_CUE_TIMING[entry.id].inMs + 100, () => { holding = true; swap(); });
+    if (animated.complete && animated.naturalWidth > 0) onAnimatedLoad();
+    else animated.addEventListener("load", onAnimatedLoad, { once: true, signal: entry.abort.signal });
+    entry.abort.signal.addEventListener("abort", () => {
+      still.onload = still.onerror = null;
+      if (entry.image !== still) still.removeAttribute("src");
+    }, {once: true});
+    still.onload = () => {
+      const decoded = () => { ready = true; swap(); };
+      if (typeof still.decode === "function") void still.decode().then(decoded, () => {});
+      else decoded();
+    };
+    still.src = url;
+  }
+  function show(id: OperationCueKind, { key, ownedByField = false }: CueOptions = {}) {
     if (!OPERATION_CUE_IDS.includes(id) || document.hidden) return false;
     const eventKey = key ?? `event-${serial + 1}`;
     if (seen.has(eventKey)) return false;
@@ -169,10 +202,11 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
       variant: plan.variant,
     };
     active = entry;
-    document.body.append(node, skip);
+    document.body.append(node);
+    if (!ownedByField) document.body.append(skip);
     // Put the optional control in normal menu flow. Battle input stays untouched;
     // opening its existing pause control cancels the cue instead.
-    schedule(entry, 0, () => {
+    if (!ownedByField) schedule(entry, 0, () => {
       if (document.body.dataset.screen === "battle" && id.endsWith("sortie"))
         return;
       const host = document.querySelector(
@@ -192,7 +226,7 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
         [{ opacity: 0 }, { opacity: 1 }],
         plan.fadeMs,
       );
-      schedule(entry, plan.durationMs - plan.fadeMs, () =>
+      if (!ownedByField) schedule(entry, plan.durationMs - plan.fadeMs, () =>
         animateOpacity(
           entry,
           image,
@@ -201,7 +235,8 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
         ),
       );
     }
-    schedule(entry, plan.durationMs, cancel);
+    if (!ownedByField) schedule(entry, plan.durationMs, cancel);
+    else if (plan.format === "apng") holdFieldImage(entry);
     window.dispatchEvent(
       new CustomEvent("swarm:operation-cue", {
         detail: { eventId: id, key: eventKey },
