@@ -58,3 +58,13 @@
   font-size: 12px;
   pointer-events: auto;
 }
+
+.field-defeat-guard {
+  position: fixed; inset: 0; z-index: 91; background: transparent;
+  pointer-events: auto; touch-action: none;
+}
+.field-defeat-skip {
+  position: absolute; top: max(8px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right)); min-width: 44px; min-height: 44px;
+  padding: 4px 12px; color: #f4f6f5; background: #182328e6; border: 1px solid #acbcbb;
+}

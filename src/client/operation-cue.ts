@@ -10,6 +10,8 @@ import { getMenuReducedMotion } from "./menu-effects";
 import "./operation-cue.css";
 interface CueOptions {
   key?: string;
+  /** 戦場の敗北シーケンスが終了・スキップ・後始末を担当する。 */
+  ownedByField?: boolean;
 }
 interface RendererOptions {
   sources?: OperationCueSources;
@@ -131,7 +133,7 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
     entry.node.prepend(image);
     image.src = source[format];
   }
-  function show(id: OperationCueKind, { key }: CueOptions = {}) {
+  function show(id: OperationCueKind, { key, ownedByField = false }: CueOptions = {}) {
     if (!OPERATION_CUE_IDS.includes(id) || document.hidden) return false;
     const eventKey = key ?? `event-${serial + 1}`;
     if (seen.has(eventKey)) return false;
@@ -172,7 +174,7 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
     document.body.append(node, skip);
     // Put the optional control in normal menu flow. Battle input stays untouched;
     // opening its existing pause control cancels the cue instead.
-    schedule(entry, 0, () => {
+    if (!ownedByField) schedule(entry, 0, () => {
       if (document.body.dataset.screen === "battle" && id.endsWith("sortie"))
         return;
       const host = document.querySelector(
@@ -192,7 +194,7 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
         [{ opacity: 0 }, { opacity: 1 }],
         plan.fadeMs,
       );
-      schedule(entry, plan.durationMs - plan.fadeMs, () =>
+      if (!ownedByField) schedule(entry, plan.durationMs - plan.fadeMs, () =>
         animateOpacity(
           entry,
           image,
@@ -201,7 +203,11 @@ export function createOperationCueRenderer(options: RendererOptions = {}) {
         ),
       );
     }
-    schedule(entry, plan.durationMs, cancel);
+    if (!ownedByField) schedule(entry, plan.durationMs, cancel);
+    else if (plan.format === "apng") {
+      // 長い台詞でも透明な最終フレームのまま待たず、同じ既存の静止画で保持。
+      schedule(entry, plan.durationMs, () => loadImage(entry, "png", true));
+    }
     window.dispatchEvent(
       new CustomEvent("swarm:operation-cue", {
         detail: { eventId: id, key: eventKey },

@@ -135,6 +135,7 @@ import { openLayoutEditor } from "./layout-editor";
 import { renderLayoutTraining } from "./layout-training";
 import * as T from "three";
 import { Renderer } from "./render";
+import { fieldDefeatSequence } from "./field-defeat-sequence";
 import {
   encounterCamera,
   encounterVisible,
@@ -883,15 +884,47 @@ function pause() {
   });
 }
 function defeatChoice() {
-  if (screen === "down") return;
+  if (screen === "down" || screen === "field-defeat") return;
+  // 通常の進撃で戦闘不能になった場合のみ。保存失敗・競合なら既存の回復処理を優先する。
+  if (!SHOW_AD_UI && mode === "normal" && world?.solo && !world.solo.test && !world.defense && !world.training &&
+      !world.front && !world.rebuild && !world.anomalyTest) {
+    const ended = world;
+    setScreen("field-defeat");
+    ui.hidden = true;
+    settleDefeat(() => presentFieldDefeat(ended));
+    return;
+  }
   setScreen("down");
-  // 倒れた時点で敗北を1回だけ保存し、画面を閉じても再開・再受領できないようにする。
   if (!SHOW_AD_UI && world?.solo && !world.defense) {
+    explicitResultCue = world.run;
     settleDefeat(downScreen);
     return;
   }
   discardCheckpoint();
   downScreen();
+}
+let cancelFieldDefeat: (() => void) | undefined;
+let explicitResultCue: string | undefined;
+function presentFieldDefeat(ended: World) {
+  if (screen !== "field-defeat" || world !== ended) return;
+  const key = ended.run + ":failed";
+  tutorialVoice.stop();
+  const presentation = fieldDefeatSequence({
+    showCue: () => {
+      showOperationCue("adv-failed", { key, ownedByField: true });
+      sound.announce("adv-failed", key);
+    },
+    cancelCue: cancelOperationCue,
+    voice: () => sound.announcementClock("adv-failed"),
+    stopVoice: () => sound.stopAnnouncement("adv-failed"),
+    onDown: () => {
+      cancelFieldDefeat = undefined;
+      if (screen !== "field-defeat" || world !== ended) return;
+      setScreen("down"); downScreen();
+    },
+  });
+  cancelFieldDefeat = presentation.cancel;
+  presentation.start();
 }
 function downScreen() {
   header(
@@ -962,7 +995,9 @@ function defeat() {
     finishDaily(true);
     return;
   }
-  settleDefeat(result);
+  // 任意のリタイア等には従来の結果側演出を残す。通常の戦闘不能は戦場でのみ。
+  const run = world.run;
+  settleDefeat(() => { explicitResultCue = run; result(); });
 }
 /** 敗北・リタイアを確定する。コイン・武装片は渡さず、同じ出撃は1回だけ記録する。 */
 function settleDefeat(after: () => void) {
@@ -2002,7 +2037,7 @@ function frame(now: number) {
       undefined,
       active &&
         (screen === "battle" ||
-          screen === "collection" ||
+          screen === "collection" || screen === "field-defeat" ||
           tutorialStage?.playing === true),
       controls.scoped,
       controls.aiming,
@@ -2484,6 +2519,9 @@ function backToMenu() {
   if (voiceSettings) settingsUI(voiceSettings);
 }
 function setScreen(next: string) {
+  if (screen === "field-defeat" && next !== screen) {
+    cancelFieldDefeat?.(); cancelFieldDefeat = undefined;
+  }
   menuGuide.leave();
   clearTimeout(buddyCareDayTimer);
   if (tutorialStage && next !== "tutorial-stage") {
@@ -2531,7 +2569,8 @@ function setScreen(next: string) {
       showOperationCue("adv-complete", { key: `${world?.run}:complete` });
       // 回収時間の案内（G4 の既存 stage-clear）。作戦達成の声と1本の枠を取り合うため、こちらを鳴らす。
       sound.announce("stage-clear", `${world?.run}:complete`);
-    } else if (next === "result" && save?.result?.win === false) {
+    } else if (next === "result" && save?.result?.win === false && explicitResultCue === save.result.run) {
+      explicitResultCue = undefined;
       showOperationCue("adv-failed", { key: `${save.result.run}:failed` });
       sound.announce("adv-failed", `${save.result.run}:failed`);
     }
@@ -2560,7 +2599,7 @@ function setScreen(next: string) {
       ? "title"
       : next === "collection" || next === "daily-cinematic"
         ? "stage-clear"
-        : next === "tutorial-stage"
+        : next === "tutorial-stage" || next === "field-defeat"
           ? "battle"
           : next;
   controls.reset();

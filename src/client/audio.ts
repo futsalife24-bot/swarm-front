@@ -680,6 +680,20 @@ export class Sound {
     }
     return this.requestControl(id);
   }
+  /** 特定の管制音声だけ確認・停止する。演出はmute・失敗時も待ち続けない。 */
+  announcementClock(id: string): number | "waiting" | "ended" {
+    if (this.controlVoice.current === id) {
+      for (const [media, source] of this.voiceSources) {
+        if (source.role === "control" && !media.dataset.tutorialVoice && !media.ended) return media.currentTime;
+      }
+      return "waiting";
+    }
+    return this.controlVoice.waiting === id || this.deferredControl === id ? "waiting" : "ended";
+  }
+  stopAnnouncement(id: string) {
+    if (this.deferredControl === id) this.deferredControl = undefined;
+    if (this.controlVoice.current === id || this.controlVoice.waiting === id) this.controlVoice.stop();
+  }
   /** 場面の採用分をまとめて準備する（戦闘の読み込み画面など）。 */
   prepareControlScene(scene: ControlVoiceScene) {
     return this.prepareControlVoice(controlVoiceIdsForScene(scene));

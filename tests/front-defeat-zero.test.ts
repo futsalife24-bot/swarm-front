@@ -96,7 +96,11 @@ describe("敗北・リタイアの報酬ゼロ", () => {
       app.indexOf("function defeatChoice()"),
       app.indexOf("function downScreen()"),
     );
-    expect(choice).toContain("settleDefeat(downScreen);");
+    expect(choice).toContain('setScreen("field-defeat")');
+    expect(choice).toContain("settleDefeat(() => presentFieldDefeat(ended))");
+    expect(choice).toContain('showOperationCue("adv-failed", { key, ownedByField: true })');
+    expect(choice).toContain('sound.announce("adv-failed", key)');
+    expect(choice).toContain("settleDefeat(downScreen);"); // テスト等は元の画面
     expect(app).not.toContain("進捗コイン");
     expect(app).toContain("終了するとコイン・武装片は入りません");
     const down = advanceDownMarkup({ stageLabel: "前哨掃討", kills: 0 });
