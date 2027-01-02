@@ -27,3 +27,9 @@ export function unitOccludesDefeatShot(s: ReturnType<typeof fieldDefeatShot>,
   return occludesDefeatShot(s,unit,radius) ||
     (unit.segments?.some(part => part.partHp !== 0 && occludesDefeatShot(s,part,radius)) ?? false);
 }
+/** 収集後に状態が変わっても、実描画直前の可視性を厳密に戻す。通常戦闘には呼ばない。 */
+export function withoutFieldBlockers(nodes: Set<{visible:boolean}>, draw: ()=>void) {
+  const changed = [...nodes].filter(n => n.visible);
+  try { for (const n of changed) n.visible = false; draw(); }
+  finally { for (const n of changed) n.visible = true; }
+}

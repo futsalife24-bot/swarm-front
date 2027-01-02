@@ -65,7 +65,7 @@ import {
   zoomOf,
   type Block,
 } from "../shared/defs";
-import { fieldDefeatShot, occludesDefeatShot, unitOccludesDefeatShot } from "./field-defeat-shot";
+import { fieldDefeatShot, occludesDefeatShot, unitOccludesDefeatShot, withoutFieldBlockers } from "./field-defeat-shot";
 import { NORMAL_FOV, SCOPE_FOV, scopeFov } from "../shared/aim";
 import { lodDistanceScale } from "./enemy-lod";
 import { aimCamera, cameraShot } from "../shared/game";
@@ -2365,9 +2365,7 @@ export class Renderer {
         if (this.buddies) for (const { root } of this.buddies.entries.values()) {
           if (root.visible && occludesDefeatShot(defeatShot, root.position, 3.4)) fieldBlockers.add(root);
         }
-        for (const root of fieldBlockers) root.visible = false;
-        try { this.renderer.render(this.scene, this.camera); }
-        finally { for (const root of fieldBlockers) root.visible = true; }
+        withoutFieldBlockers(fieldBlockers, () => this.renderer.render(this.scene, this.camera));
       } else this.renderer.render(this.scene, this.camera);
       this.buddyReview?.afterRender(performance.now() - began);
     }
