@@ -15,7 +15,7 @@ try {
     const before = await page.evaluate(()=>localStorage.getItem('swarm-front-progression-v2-normal'));
     await page.screenshot({path:`${out}/${width}-title.png`});
     await page.locator('#home-tutorial').click();
-    for (const [index,label] of ['各ページ','システム','進め方'].entries()) {
+    for (const [index,label] of ['メニューの見方','装備・育成','最初の進め方'].entries()) {
       await page.getByRole('tab',{name:label,exact:true}).click();
       assert.equal(await page.locator('[role=tabpanel]:visible').count(),1);
       assert.equal(await page.locator(`#tutorial-panel-${index}`).isVisible(),true);
@@ -30,7 +30,7 @@ try {
       await page.screenshot({path:`${out}/${width}-tab-${index}.png`});
       results.push({width,height,label,...layout});
     }
-    await page.getByRole('tab',{name:'進め方',exact:true}).press('ArrowRight');
+    await page.getByRole('tab',{name:'最初の進め方',exact:true}).press('ArrowRight');
     assert.equal(await page.locator('#tutorial-tab-0').getAttribute('aria-selected'),'true');
     await page.locator('#tutorial-tab-0').press('End');
     assert.equal(await page.locator('#tutorial-tab-2').getAttribute('aria-selected'),'true');
