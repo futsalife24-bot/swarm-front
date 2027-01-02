@@ -381,3 +381,52 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* G1: 779px以下の横画面で、出撃準備の所持一覧の連射欄が固定ロックに隠れるのを防ぐ。
+   名前幅・文字・行高30px・ロック28pxは変えず、性能列と余白を配分する。 */
+@media (orientation: landscape) and (max-width: 779px) {
+  /* 候補一覧だけ左右の既存余白を8px使う。左の装備枠・ヘッダー・フッターは縮めない。 */
+  .playtest #ui .gear.pt-screen:has(.gear-weapon-list:not(.front-weapon-table):not(.is-read-only)) > .gear-workspace {
+    margin-inline: -8px;
+    column-gap: 2px;
+  }
+  .playtest
+    #ui
+    .gear.pt-screen
+    .gear-weapon-list:not(.front-weapon-table):not(.is-read-only)
+    .pt-weapon-row {
+    grid-template-columns: var(--gear-identity) minmax(302px, 1fr) 30px;
+    /* 性能302 + ロック30 + 左右の枠4 */
+    width: max(100%, calc(var(--gear-identity) + 336px));
+  }
+  .playtest
+    #ui
+    .gear.pt-screen
+    .gear-weapon-list:not(.front-weapon-table):not(.is-read-only)
+    .pt-stat-inner {
+    /* 列の最小幅の合計298 + 左右の余白4 */
+    /* 旧形式の装弾3桁と、LRの小数・単位・変動印が並んでも分けて読める幅。 */
+    --gear-stats: 66px minmax(62px, 1fr) minmax(34px, 1fr) minmax(43px, 1fr)
+      minmax(56px, 1fr) minmax(37px, 1fr);
+    min-width: 302px;
+    padding: 0 2px;
+    column-gap: 0;
+  }
+  /* 固定列の境界線。見出しと各行で同じ位置に引く。影なのでタップ範囲は変わらない。 */
+  .playtest
+    #ui
+    .gear.pt-screen
+    .gear-weapon-list:not(.front-weapon-table):not(.is-read-only)
+    .gear-lock-head {
+    box-shadow: -1px 0 #829b8e;
+  }
+  .playtest
+    #ui
+    .gear.pt-screen
+    .gear-weapon-list:not(.front-weapon-table):not(.is-read-only)
+    [data-lock] {
+    box-shadow:
+      -2px 0 var(--row-surface),
+      -3px 0 #829b8e;
+  }
+}
