@@ -88,7 +88,10 @@ export function mountTriage(
     const missing = items.filter((w) => !byId.has(w.id));
     const scroll =
       host.querySelector(".triage-list")?.scrollTop ?? state.scroll;
-    host.innerHTML = `<details class="weapon-triage" ${(state.open ?? items.length > 3) ? "open" : ""}><summary>${title} ${items.length}丁　残す ${rows.length - candidates.length} ・ 整理候補 ${candidates.length}</summary>
+    const heading = host.matches(".pt-result [data-result-triage]") && !missing.length
+      ? `武器獲得${items.length}丁｜残す${rows.length - candidates.length}・整理候補${candidates.length}（全て所持中）`
+      : `${title} ${items.length}丁　残す ${rows.length - candidates.length} ・ 整理候補 ${candidates.length}`;
+    host.innerHTML = `<details class="weapon-triage" ${(state.open ?? items.length > 3) ? "open" : ""}><summary>${heading}</summary>
   <div class="triage-tools">${["すべて", "残す", "整理候補"].map((t, i) => `<button data-filter="${i}" aria-pressed="${state.filter === i}">${t}</button>`).join("")}</div>
   <div class="triage-list">${gearWeaponRows(shown, save, true, checked)}
   ${state.filter ? "" : missing.map((w) => `<p>${weaponGrade(w)} ${WEAPONS[w.kind].name} · ${save.weaponReceipts?.ids.includes(w.id) ? "解体済み" : "未保存"}</p>`).join("")}</div>

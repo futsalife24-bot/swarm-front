@@ -1245,6 +1245,30 @@ function result() {
   const triage = new TriageState();
   triage.open = true;
   organizeRewards(r.weapons, triage);
+  if (
+    r.win === false &&
+    knownOperation(r) &&
+    Number.isFinite(r.time) &&
+    r.time >= 0 &&
+    r.time <= Number.MAX_SAFE_INTEGER &&
+    Number.isSafeInteger(r.kills) &&
+    r.kills >= 0 &&
+    Array.isArray(r.missions) &&
+    r.missions.length === 3 &&
+    r.missions[0] === false && r.missions[1] === false && r.missions[2] === false &&
+    r.first === false &&
+    r.coins === 0 &&
+    r.firstCoins === 0 &&
+    (r.powder === undefined || r.powder === 0) &&
+    Array.isArray(r.weapons) && r.weapons.length === 0 &&
+    r.choice === "normal"
+  ) {
+    const next = r.kills === 0 ? "まずは1体。装備を見直して、もう一度。" : `${r.kills}体撃破。次はどの装備で挑む？`;
+    $("pt-result-retry").insertAdjacentHTML(
+      "beforebegin",
+      `<p class="pt-reward-notes">${next}</p>`,
+    );
+  }
   if (r.win) {
     const estimate = r.supplyEstimate;
     const fixed = estimate
@@ -1328,6 +1352,10 @@ function result() {
   if (guidedResult) {
     const primary = $("pt-result-retry");
     const later = document.getElementById("pt-result-loop-later");
+    const owned = new Set(allWeapons(save).map((w) => w.id));
+    const loot = r.weapons.length && r.weapons.every((w) => owned.has(w.id))
+      ? `初クリア時に武器を${r.weapons.length}丁獲得。今の所持状況は戦果の一覧で確認できます。`
+      : "";
     const explain = (postpone: boolean) => {
       const target = postpone ? later : primary;
       const first = r.stage === 1 && route === "buddy";
@@ -1336,7 +1364,7 @@ function result() {
         title: `ST${r.stage} クリア`,
         target,
         text: first
-          ? "基地と補給が開きました。「最初のバディを選ぶ」に進みましょう。"
+          ? `基地と補給が開きました。${loot}「最初のバディを選ぶ」に進みましょう。`
           : `「${target?.textContent}」をタップ。${r.stage === 2 ? "育成は任意です。" : r.stage === 3 ? "工房はあとでも大丈夫です。" : ""}`,
         line: first ? "cleared" : undefined,
         alternative: later
@@ -2821,8 +2849,8 @@ function currentLoopGuide(initialized: boolean) {
       const text = {
         sortie: `「${step.label}」をタップして出撃準備へ。`,
         buddy: "「バディを選ぶ」をタップ。中央の34体は展示用です。",
-        workshop: "「工房で武器強化」をタップ。強化はあとでも大丈夫です。",
-        survival: "「生存に挑戦」をタップ。試すか「あとで」を選べます。",
+        workshop: "「工房で武器強化」をタップ。「工房を開く」か「あとで」を選べます。",
+        survival: "「生存に挑戦」をタップ。「生存を開く」か「あとで」を選べます。",
         complete: "「進撃 ST4へ」で案内を終え、次の出撃準備に進めます。",
       }[step.kind];
       menuGuide.show({
@@ -2898,11 +2926,19 @@ function guideGear(option: ReturnType<typeof mountLoopOption>) {
     // 戦果から直接ST4準備へ進んだときも、ロビーの既存の選択肢に戻れる。
     queueMicrotask(() => {
       if (screen !== "gear" || !start.isConnected) return;
+      const previous = previousMenus.at(-1)?.screen ?? "home";
+      const before = previousMenus.at(-2)?.screen ?? "home";
+      const route =
+        previous === "home"
+          ? "「戻る」でロビーへ。"
+          : previous === "base" && before === "home"
+            ? "「戻る」で基地へ。もう一度「戻る」でロビーへ。"
+            : "ロビーに着くまで「戻る」を押してください。";
       menuGuide.show({
         id: "return-lobby",
-        title: "ST3 クリア",
+        title: "ST3 クリア｜次の作戦 ST4",
         target: ui.querySelector("[data-menu-back]"),
-        text: "「戻る」でロビーへ。工房と生存はどちらも後回しにできます。",
+        text: `${stageLabel(stage)}を選択中。${route}工房と生存は後回しにできます。`,
       });
     });
     return;
@@ -3233,6 +3269,28 @@ function gear() {
   const ready = canSortie(save, stage, difficulty),
     p = soldier(save),
     ally = battleBuddy(save.buddies);
+  const labels = ["クリア", `${cfg.timeLimit}秒以内`, "救急箱・復活なし"];
+  const [, timeGoal, kitGoal] = labels;
+  const showNextGoal =
+    mode === "normal" &&
+    !developerMode &&
+    !sampleMenus &&
+    ready &&
+    Array.isArray(m) &&
+    m.length === 3 &&
+    m[0] === true &&
+    typeof m[1] === "boolean" &&
+    typeof m[2] === "boolean" &&
+    (!m[1] || !m[2]);
+  const missionText = showNextGoal
+    ? `クリア済み · ${
+        m[1]
+          ? `${timeGoal}達成 · 次は${kitGoal}？`
+          : m[2]
+            ? `次は${timeGoal}？ · ${kitGoal}達成`
+            : `次は${timeGoal}？ ${kitGoal}？`
+      }`
+    : m.map((v, i) => `${v ? "✓" : "○"} ${labels[i]}`).join(" · ");
   header(
     "出撃準備",
     `<div class="gear-workspace"><aside class="gear-brief"><section class="mission-select"><div class="section-label"><span>01 出撃先</span></div><select id="pt-stage" aria-label="ステージ">${SOLO_STAGE_IDS.map((id) => `<option value="${id}" ${id === stage ? "selected" : ""}>${esc(stagePickerLabel(save, id))}</option>`).join("")}</select><div class="pt-difficulty"><select id="pt-difficulty" aria-label="難易度"><option value="normal">通常</option><option value="medium">ハード</option><option value="expert" disabled>EXPERT（未解放）</option></select><small title="クリア報酬">${resourceFrame("coins", victoryCoins(stage, difficulty), "gain")}</small></div></section><section class="equipment-select"><div class="section-label"><span>02 入替先</span><small>一覧タップで変更</small></div><div class="loadout-slots">${p.equipped
@@ -3242,7 +3300,7 @@ function gear() {
       })
       .join(
         "",
-      )}</div>${setButtons(save)}</section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? "通常ステージのクリアで解放されます。" : save.pending.length ? `整理待ち ${save.pending.length}丁（出撃できます）${save.pending.length >= 60 ? " 武器一覧でまとめて整理できます" : ""}` : `${ally ? `相棒 ${esc(buddyName(ally.id))} Lv${ally.level} · ` : ""}装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${m.map((v, i) => `${v ? "✓" : "○"} ${["クリア", cfg.timeLimit + "秒以内", "救急箱・復活なし"][i]}`).join(" · ")}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
+      )}</div>${setButtons(save)}</section></aside><section class="gear-arsenal"><div class="slot-hint"><b>所持武器</b><span>タップで比較・装備変更</span></div>${weaponList(allWeapons(save), "gear")}</section></div><footer class="gear-footer field-footer"><p class="status">${!ready ? "通常ステージのクリアで解放されます。" : save.pending.length ? `整理待ち ${save.pending.length}丁（出撃できます）${save.pending.length >= 60 ? " 武器一覧でまとめて整理できます" : ""}` : `${ally ? `相棒 ${esc(buddyName(ally.id))} Lv${ally.level} · ` : ""}装備${selectedGearSlot + 1}を選択中 · 一覧タップで入替`}<small>${missionText}</small></p><button id="pt-start" class="primary" ${ready ? "" : "disabled"}>ソロ出撃 ↗</button></footer>`,
   );
   ui.querySelectorAll<HTMLButtonElement>("[data-set-save]").forEach(button => {
     const slot = Number(button.dataset.setSave);
@@ -3794,7 +3852,7 @@ function buddy(tab: BuddyTab = "roster") {
       menuGuide.show({
         id: "buddy-pick",
         title: "最初のバディ",
-        target: root.querySelector(".bd-starter-grid"),
+        target: root.querySelector(".bd-starter-options"),
         text: "7体から好きな1体をタップ。ほかの6体も招集で仲間にできます。",
         line: "buddy",
       });
@@ -3986,7 +4044,7 @@ function growth() {
   const p = soldier(save);
   header(
     "兵士の育成",
-    `<div class="pt-growth">${growthMarkup(p.levels, save.unlocked, save.materials)}<p id="pt-point-preview" aria-live="polite">${resourceFrame("points", spent(p.levels), "used")} / ${save.points}</p><button id="pt-allocate">配分を確定</button><button id="pt-growth-cancel">編集をキャンセル</button></div>`,
+    `<div class="pt-growth">${growthMarkup(p.levels, save.unlocked, save.materials)}<p id="pt-point-preview" aria-live="polite">${resourceFrame("points", spent(p.levels), "used")} / ${save.points}</p><button id="pt-allocate">配分を確定</button><button id="pt-growth-cancel">配分を取り消す</button></div>`,
   );
   ui.querySelectorAll<HTMLButtonElement>("[data-unlock]").forEach(
     (b) =>

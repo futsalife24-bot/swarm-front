@@ -550,6 +550,13 @@
 .bd-starter-head h2 {
   word-break: keep-all;
 }
+.bd-starter-options {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 3px;
+}
 .bd-starter-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -671,6 +678,62 @@
   }
   .bd-starter-card .bd-role {
     text-align: center;
+  }
+}
+/* 初回の7体。ツギホだけ段階別の説明もあるため、文章に合わせて幅を配る。 */
+.bd-starter-charge {
+  display: none;
+}
+@media (min-width: 600px) and (max-height: 500px) {
+  .bd-starter-grid:has(> [data-id="tsugiho"]:nth-child(7):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.72fr);
+  }
+  .bd-starter .bd-starter-card {
+    gap: 1px;
+    line-height: 1.2;
+  }
+  .bd-starter-card .bd-portrait-m {
+    height: clamp(52px, 14vh, 70px);
+  }
+  .bd-starter-card .bd-portrait.is-fallback .bd-portrait-glyph {
+    top: 9px;
+    height: calc(100% - 25px);
+  }
+  .bd-starter-card .bd-element {
+    padding-inline: 2px;
+    gap: 1px;
+  }
+}
+@media (min-width: 600px) and (max-width: 820px) and (max-height: 500px) {
+  .bd-starter {
+    gap: 3px;
+  }
+  .bd-starter-confirm p {
+    line-height: 1.15;
+  }
+  .bd-starter-grid {
+    gap: 3px;
+  }
+  .bd-starter .bd-starter-card {
+    padding: 1px;
+  }
+  .bd-starter-card .bd-portrait-m {
+    min-height: 44px;
+    height: clamp(44px, 12vh, 62px);
+  }
+  .bd-starter:has(.bd-starter-charge) .bd-cooldown {
+    display: none;
+  }
+  .bd-starter-charge {
+    display: block;
+    text-align: center;
+    font-size: 12px;
+  }
+}
+@media (min-width: 600px) and (max-width: 710px) and (max-height: 500px) {
+  .bd-starter-grid:has(> [data-id="oriha"]:nth-child(4)):has(> [data-id="tsugiho"]:nth-child(7):last-child) {
+    grid-template-columns: repeat(2, minmax(0, .91fr)) minmax(0, 1fr)
+      minmax(0, 1.18fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.72fr);
   }
 }
 @media (max-width: 700px) {
