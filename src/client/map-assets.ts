@@ -188,8 +188,12 @@ export class MapAssets {
         // GPU memory is bounded by the active map, including both detail levels.
         const previous = this.selected;
         disposeMap(this.groups[previous]);
+        disposeMap(this.distantGroups[previous]);
         if (this.status[previous].state !== "loading")
           this.status[previous] = { state: "idle", error: "" };
+        // A revisit can select the same index before the old request settles.
+        // Replace the status object so only this visit's loader can update it.
+        this.distantStatus[previous] = { state: "idle", error: "" };
       }
       this.selected = index;
       this.shadowDirty = true;
@@ -247,10 +251,15 @@ export class MapAssets {
       VIEW_MAPS[index].biome !== "cave" &&
       this.distantStatus[index].state === "idle"
     ) {
-      this.distantStatus[index].state = "loading";
+      const request = this.distantStatus[index];
+      request.state = "loading";
       this.loader
         .loadAsync(`${import.meta.env.BASE_URL}${mapFiles.distant[assetIndex]}`)
         .then(({ scene }) => {
+          if (this.distantStatus[index] !== request) {
+            disposeMap(scene);
+            return;
+          }
           scene.traverse((o) => {
             if (!(o instanceof T.Mesh)) return;
             o.castShadow = false;
@@ -261,9 +270,10 @@ export class MapAssets {
             o.raycast = () => {};
           });
           this.distantGroups[index].add(scene);
-          this.distantStatus[index].state = "ready";
+          request.state = "ready";
         })
         .catch((e) => {
+          if (this.distantStatus[index] !== request) return;
           this.distantStatus[index] = { state: "error", error: String(e) };
           console.error("Distant scenery load failed", index, e);
         });
@@ -276,9 +286,7 @@ export class MapAssets {
     }
     this.status[index].state = "loading";
     this.loader
-      .loadAsync(
-        `${import.meta.env.BASE_URL}${mapFiles.map[assetIndex]}`,
-      )
+      .loadAsync(`${import.meta.env.BASE_URL}${mapFiles.map[assetIndex]}`)
       .then(({ scene }) => {
         if (this.selected !== index) {
           disposeMap(scene);
