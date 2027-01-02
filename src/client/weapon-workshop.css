@@ -56,3 +56,56 @@
     flex-wrap: wrap;
   }
 }
+
+/* 工房の操作はすべて表示。同じレイアウトを確認ダイアログや別の基地画面に流用しない。 */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 600px) {
+  body.playtest #ui > section.weapon-workshop.pt-screen {
+    --menu-navigation-height: 44px;
+    display: grid; box-sizing: border-box;
+    width: min(1380px,calc(100% - 2 * max(8px,env(safe-area-inset-left),env(safe-area-inset-right))));
+    height: calc(100dvh - var(--menu-navigation-clearance,6px) - var(--menu-navigation-bottom,8px));
+    padding: 3px clamp(6px,1.5vw,18px) 6px;
+    grid-template-columns: max-content minmax(0,1fr);
+    grid-template-rows: auto auto auto minmax(min-content,1fr) auto;
+    grid-template-areas: "head head" "wallet weapon" "stats stats" "tools tools" "status status";
+    gap: 3px 10px; overflow: auto;
+  }
+  body.playtest #ui .weapon-workshop > header { grid-area: head; min-height: 48px; padding-block: 1px; }
+  .weapon-workshop > header > div:has(> h1) { display: flex; gap: 8px; align-items: baseline; }
+  body.playtest #ui .weapon-workshop > header :is(.eyebrow,h1) { margin-block: 0; }
+  .weapon-workshop > .resource-wallet { grid-area: wallet; margin: 0; align-self: center; }
+  .weapon-workshop > label { grid-area: weapon; }
+  .weapon-workshop > p:not(#workshop-status) { grid-area: stats; }
+  .weapon-workshop > #workshop-status { grid-area: status; }
+  body.playtest #ui .weapon-workshop > p { margin: 0; line-height: 1.3; font-size: 13px; }
+  body.playtest #ui .weapon-workshop :is(select,button:not(.workshop-growth-result)) {
+    min-height: 44px; min-width: 44px;
+  }
+  body.playtest #ui .weapon-workshop label { min-width: 0; margin: 0; line-height: 1.25; font-size: 13px; }
+  .weapon-workshop label > select { min-width: 44px; flex: 1 1 0; }
+  body.playtest #ui .weapon-workshop > .workshop-actions {
+    grid-area: tools; display: grid; grid-template-columns: minmax(0,1.14fr) repeat(2,minmax(0,1fr));
+    grid-template-rows: minmax(min-content,1fr); gap: 6px; align-items: stretch;
+  }
+  body.playtest #ui .weapon-workshop .workshop-actions > section {
+    grid-column: auto; min-width: 0; padding: 4px 6px;
+    display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px;
+    overflow-wrap: anywhere;
+  }
+  body.playtest #ui .workshop-actions > section h2 { flex: none; margin: 0; font-size: clamp(15px,1.9vw,19px); line-height: 1.25; }
+  body.playtest #ui .workshop-actions > section p { flex: none; margin: 0; font-size: 13px; line-height: 1.3; }
+  body.playtest #ui .workshop-actions > section p:empty { margin: 0; }
+  body.playtest #ui .workshop-actions .workshop-rule-copy {
+    display: block; flex: 1 1 0; min-height: 2.6em; overflow-y: auto;
+    font-size: 12px; line-height: 1.3;
+  }
+  body.playtest #ui .workshop-actions .workshop-rule-copy:focus-visible { outline: 2px solid currentColor; }
+  body.playtest #ui .workshop-actions .workshop-goal { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 2px; }
+  body.playtest #ui .workshop-actions .workshop-goal > strong { margin: 0 4px 0 0; font-size: 13px; }
+  body.playtest #ui .workshop-actions .workshop-goal > button { padding: 2px 4px; min-width: 44px; }
+  body.playtest #ui .workshop-actions > section > button:not(.workshop-growth-result) { margin: 0; padding-block: 3px; }
+}
+/* 空間が足りない場合に説明・状態・操作を隠さない。 */
+@media (orientation: landscape) and (max-height: 310px) {
+  body.playtest #ui .weapon-workshop { overflow-y: auto; }
+}

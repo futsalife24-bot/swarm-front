@@ -121,7 +121,7 @@ export function openWeaponWorkshop(
       )
       .join(
         "",
-      )}</select></label><p>${metrics(converted)}</p><small>個体・レベル・品質・改造段階を維持。非対応の特殊効果は解除、弾速改造は休眠保存。</small><button id="workshop-convert" ${converted ? "" : "disabled"}>武装片 ${conversionCost(w)}で変換</button><p>${shortageNote("powder", save.powder, conversionCost(w)) || esc(conversionError)}</p></section><section><h2>性能を選んで改造</h2><label>性能<select id="workshop-mod">${Object.entries(
+      )}</select></label><p>${metrics(converted)}</p><small class="workshop-rule-copy" tabindex="0" aria-label="同レベル変換の説明">個体・レベル・品質・改造段階を維持。非対応の特殊効果は解除、弾速改造は休眠保存。</small><button id="workshop-convert" ${converted ? "" : "disabled"}>武装片 ${conversionCost(w)}で変換</button><p>${shortageNote("powder", save.powder, conversionCost(w)) || esc(conversionError)}</p></section><section><h2>性能を選んで改造</h2><label>性能<select id="workshop-mod">${Object.entries(
       WEAPON_MOD_NAMES,
     )
       .map(
@@ -130,7 +130,7 @@ export function openWeaponWorkshop(
       )
       .join(
         "",
-      )}</select></label><p>${metrics(modified)}</p><small>火力・弾速は最大10段階、1段階+5%。装填数は約10%・最低1発ずつ、重ロケット3／ロケット4／擲弾系5／その他10段階。変換先の上限超過分は休眠保存。ラン内の強化・融合は持ち越しません。</small><button id="workshop-modify" ${modified ? "" : "disabled"}>武装片 ${modificationCost(w, key)}で改造</button><p>${shortageNote("powder", save.powder, modificationCost(w, key)) || esc(modError)}</p></section></div><p id="workshop-status" role="status">${esc(notice)}</p></section>`;
+      )}</select></label><p>${metrics(modified)}</p><small class="workshop-rule-copy" tabindex="0" aria-label="性能改造の説明">火力・弾速は最大10段階、1段階+5%。装填数は約10%・最低1発ずつ、重ロケット3／ロケット4／擲弾系5／その他10段階。変換先の上限超過分は休眠保存。ラン内の強化・融合は持ち越しません。</small><button id="workshop-modify" ${modified ? "" : "disabled"}>武装片 ${modificationCost(w, key)}で改造</button><p>${shortageNote("powder", save.powder, modificationCost(w, key)) || esc(modError)}</p></section></div><p id="workshop-status" role="status">${esc(notice)}</p></section>`;
     const $ = (selector: string) =>
       root.querySelector<HTMLButtonElement>(selector)!;
     $("#workshop-back").onclick = back;
